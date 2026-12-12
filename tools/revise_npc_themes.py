@@ -14,6 +14,26 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import campaign as g, content
 
+# EDOPro TYPE_* bits of a card's type, and the sums used below.
+TYPE_MONSTER = 1
+TYPE_SPELL = 2
+TYPE_SPELL_OR_TRAP = 6  # TYPE_SPELL | TYPE_TRAP
+TYPE_RITUAL = 128
+TYPE_RITUAL_MONSTER = 129  # TYPE_RITUAL | TYPE_MONSTER
+TYPE_RITUAL_SPELL = 130  # TYPE_RITUAL | TYPE_SPELL
+TYPE_TOON = 0x400000
+# Deck building limits of the revision.
+TIER1_MAX_LEVEL = 4  # Tier 1 keeps the theme's weak monsters: Level 4 or lower,
+TIER1_MAX_ATK = 1700  # at most 1700 ATK
+TIER1_MAX_DEF = 1900  # and at most 1900 DEF,
+TIER1_STRONG_MONSTERS = 3  # plus this many of the others
+TIER12_MONSTERS = 18  # monsters and Spells/Traps a Tier 1 or 2 deck starts from
+TIER12_SPELLS = 12
+FILL_FROM_BASE = 28  # base deck cards are added until the deck has this many
+FILL_WITH_COPIES = 24  # then second copies until this many
+MIN_DECK = 20  # Main Deck size limits
+MAX_DECK = 60
+
 # Theme cards attributed in the original anime and its NPC recipes; original WCT
 # lists remain each deck's base. Do not use tournament/player deck lists here.
 THEMES = {
@@ -302,34 +322,44 @@ def repair(k, main, extra):
     copy limits."""
     # Ritual pairs are one-for-one, including the monster's corresponding spell.
     for cid in list(unique(main)):
-        c = card(cid)
-        if c['data']['type'] & 128:
-            if c['data']['type'] & 2:
-                matches = [x for x in g.CARDS if x['data']['type'] & 129 == 129 and x['name'] in c['desc']]
+        info = card(cid)
+        if info['data']['type'] & TYPE_RITUAL:
+            if info['data']['type'] & TYPE_SPELL:
+                matches = [
+                    candidate
+                    for candidate in g.CARDS
+                    if candidate['data']['type'] & TYPE_RITUAL_MONSTER == TYPE_RITUAL_MONSTER
+                    and candidate['name'] in info['desc']
+                ]
             else:
-                matches = [x for x in g.CARDS if x['data']['type'] & 130 == 130 and c['name'] in x['desc']]
+                matches = [
+                    candidate
+                    for candidate in g.CARDS
+                    if candidate['data']['type'] & TYPE_RITUAL_SPELL == TYPE_RITUAL_SPELL
+                    and info['name'] in candidate['desc']
+                ]
             if not matches:
                 main = [i for i in main if i != cid]
                 continue
             other = matches[0]['id']
-            n = min(2, max(main.count(cid), main.count(other)))
-            main = [i for i in main if i not in (cid, other)] + [cid] * n + [other] * n
-    if any(card(i)['data']['type'] & 0x400000 for i in main) and g.BY_NAME['Toon World']['id'] not in main:
+            copies = min(2, max(main.count(cid), main.count(other)))
+            main = [i for i in main if i not in (cid, other)] + [cid] * copies + [other] * copies
+    if any(card(i)['data']['type'] & TYPE_TOON for i in main) and g.BY_NAME['Toon World']['id'] not in main:
         main.append(g.BY_NAME['Toon World']['id'])
     valid = []
     for cid in unique(extra)[:2]:
-        c = card(cid)
-        line = c['desc'].split('\n')[0]
+        info = card(cid)
+        line = info['desc'].split('\n')[0]
         names = re.findall(r'"([^"]+)"', line)
-        if not names or any(n not in g.BY_NAME for n in names):
+        if not names or any(material not in g.BY_NAME for material in names):
             continue
-        if c['name'] == 'Blue-Eyes Ultimate Dragon':
+        if info['name'] == 'Blue-Eyes Ultimate Dragon':
             names = ['Blue-Eyes White Dragon'] * 3
-        if any(n > maximum(k, g.BY_NAME[name]['id']) for name, n in Counter(names).items()):
+        if any(copies > maximum(k, g.BY_NAME[material]['id']) for material, copies in Counter(names).items()):
             continue
-        for name, n in Counter(names).items():
-            i = g.BY_NAME[name]['id']
-            main += [i] * max(0, n - main.count(i))
+        for name, copies in Counter(names).items():
+            material_id = g.BY_NAME[name]['id']
+            main += [material_id] * max(0, copies - main.count(material_id))
         valid.append(cid)
     if valid and g.BY_NAME['Polymerization']['id'] not in main:
         main.append(g.BY_NAME['Polymerization']['id'])
@@ -343,12 +373,12 @@ def repair(k, main, extra):
     if g.BY_NAME['Mystical Beast of Serket']['id'] in main and g.BY_NAME['Temple of the Kings']['id'] not in main:
         main.append(g.BY_NAME['Temple of the Kings']['id'])
     counts = Counter()
-    out = []
+    limited = []
     for cid in main:
         if counts[cid] < maximum(k, cid):
-            out.append(cid)
+            limited.append(cid)
             counts[cid] += 1
-    return out, valid
+    return limited, valid
 
 
 for key, rows in meta['opponents'].items():
@@ -363,30 +393,40 @@ for key, rows in meta['opponents'].items():
         if tier < 3:
             spells = unique(
                 theme
-                + [i for i in base['main'] if card(i)['data']['type'] & 6 and card(i)['name'] not in GENERIC | POWER]
+                + [
+                    i
+                    for i in base['main']
+                    if card(i)['data']['type'] & TYPE_SPELL_OR_TRAP and card(i)['name'] not in GENERIC | POWER
+                ]
             )
-            spells = [i for i in spells if card(i)['data']['type'] & 6 and (tier == 2 or card(i)['name'] not in POWER)]
+            spells = [
+                i
+                for i in spells
+                if card(i)['data']['type'] & TYPE_SPELL_OR_TRAP and (tier == 2 or card(i)['name'] not in POWER)
+            ]
             monsters = unique(
-                [i for i in theme if card(i)['data']['type'] & 1]
-                + [i for i in old if card(i)['data']['type'] & 1]
-                + [i for i in base['main'] if card(i)['data']['type'] & 1]
+                [i for i in theme if card(i)['data']['type'] & TYPE_MONSTER]
+                + [i for i in old if card(i)['data']['type'] & TYPE_MONSTER]
+                + [i for i in base['main'] if card(i)['data']['type'] & TYPE_MONSTER]
             )
             if tier == 1:
                 low = [
                     i
                     for i in monsters
-                    if card(i)['level'] <= 4 and card(i)['atk'] <= 1700 and card(i)['defense'] <= 1900
+                    if card(i)['level'] <= TIER1_MAX_LEVEL
+                    and card(i)['atk'] <= TIER1_MAX_ATK
+                    and card(i)['defense'] <= TIER1_MAX_DEF
                 ]
                 high = [i for i in monsters if i not in low]
-                monsters = low + high[:3]
-            main = monsters[:18] + spells[:12]
+                monsters = low + high[:TIER1_STRONG_MONSTERS]
+            main = monsters[:TIER12_MONSTERS] + spells[:TIER12_SPELLS]
             for cid in unique(base['main']):
-                if len(main) >= 28:
+                if len(main) >= FILL_FROM_BASE:
                     break
                 if cid not in main and card(cid)['name'] not in GENERIC | POWER:
                     main.append(cid)
             for cid in monsters + spells:
-                if len(main) >= 24:
+                if len(main) >= FILL_WITH_COPIES:
                     break
                 if main.count(cid) < 2:
                     main.append(cid)
@@ -397,12 +437,12 @@ for key, rows in meta['opponents'].items():
                     0, 3 - main.count(g.BY_NAME['Blue-Eyes White Dragon']['id'])
                 )
             for cid in unique(base['main']):
-                if len(main) >= 28:
+                if len(main) >= FILL_FROM_BASE:
                     break
                 if cid not in main:
                     main.append(cid)
         main, extra = repair(k, main, record['extra'])
-        assert 20 <= len(main) <= 60, (k, tier, len(main))
+        assert MIN_DECK <= len(main) <= MAX_DECK, (k, tier, len(main))
         assert sum(n == 1 for n in Counter(main).values()) > sum(n > 1 for n in Counter(main).values()), (
             k,
             tier,

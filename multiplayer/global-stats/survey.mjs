@@ -45,6 +45,15 @@ const MAX_BODY = 8192,
   COUNTRY = /^[A-Z]{2}$/;
 // Answers per address per day, counted in memory only: enough for a family or a school sharing one connection.
 const PER_ADDRESS = 10;
+// Addresses counted at most per day (more answer 429).
+const MAX_TRACKED_ADDRESSES = 50000;
+// Longest kept answer text and wish text (characters).
+const ANSWER_MAX = 80;
+const WISH_MAX = 1000;
+// Shortest SURVEY_ADMIN_TOKEN accepted.
+const MIN_TOKEN_LENGTH = 16;
+// Rows per storage page of the CSV export.
+const EXPORT_PAGE = 1000;
 // Removes control characters, trims and cuts to `limit` characters.
 const clean = (value, limit) =>
   String(value ?? '')
@@ -55,7 +64,7 @@ const clean = (value, limit) =>
 // The answer as a stored row, or null when it isn't a valid answer to this survey.
 export function surveyRow(data, now = Date.now(), surveyId = SURVEY_ID) {
   if (!data || typeof data !== 'object' || Array.isArray(data) || data.survey !== surveyId) return null;
-  if (Object.keys(data).some(k => !['survey', 'id', 'country', 'countryName', 'answers', 'wish'].includes(k)))
+  if (Object.keys(data).some(key => !['survey', 'id', 'country', 'countryName', 'answers', 'wish'].includes(key)))
     return null;
   const id = String(data.id || ''),
     country = String(data.country || ''),
@@ -64,8 +73,8 @@ export function surveyRow(data, now = Date.now(), surveyId = SURVEY_ID) {
   if (
     typeof answers !== 'object' ||
     Array.isArray(answers) ||
-    Object.keys(answers).some(k => !ANSWERS.includes(k)) ||
-    Object.values(answers).some(v => typeof v !== 'string')
+    Object.keys(answers).some(key => !ANSWERS.includes(key)) ||
+    Object.values(answers).some(answer => typeof answer !== 'string')
   )
     return null;
   if (typeof (data.wish ?? '') !== 'string' || typeof (data.countryName ?? '') !== 'string') return null;
@@ -73,29 +82,33 @@ export function surveyRow(data, now = Date.now(), surveyId = SURVEY_ID) {
     received_utc: new Date(now).toISOString().slice(0, 16).replace('T', ' '),
     response_id: id.toLowerCase(),
     country_code: country,
-    country: country ? clean(data.countryName, 80) : ''
+    country: country ? clean(data.countryName, ANSWER_MAX) : ''
   };
-  for (const k of ANSWERS) row[k] = clean(answers[k], 80);
-  row.wish = clean(data.wish, 1000);
+  for (const key of ANSWERS) row[key] = clean(answers[key], ANSWER_MAX);
+  row.wish = clean(data.wish, WISH_MAX);
   return row;
 }
 
 // RFC 4180 with a byte-order mark for Excel. A cell starting with = + - @ gets a ' so a spreadsheet never runs it.
 export function surveyCsv(rows) {
   // One CSV cell: formula-like starts get a ', and cells with quotes, commas or line breaks are quoted.
-  const cell = v => {
-    let s = String(v ?? '');
-    if (/^[=+\-@]/.test(s)) s = "'" + s;
-    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  const cell = value => {
+    let text = String(value ?? '');
+    if (/^[=+\-@]/.test(text)) text = "'" + text;
+    return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
   };
-  return '﻿' + [COLUMNS.join(','), ...rows.map(r => COLUMNS.map(k => cell(r[k])).join(','))].join('\r\n') + '\r\n';
+  return (
+    '﻿' +
+    [COLUMNS.join(','), ...rows.map(row => COLUMNS.map(column => cell(row[column])).join(','))].join('\r\n') +
+    '\r\n'
+  );
 }
 
 // Constant-time token check.
 export function adminAllowed(request, env) {
   const token = String(env?.SURVEY_ADMIN_TOKEN || ''),
     given = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
-  if (token.length < 16 || given.length !== token.length) return false;
+  if (token.length < MIN_TOKEN_LENGTH || given.length !== token.length) return false;
   let diff = 0;
   for (let i = 0; i < token.length; i++) diff |= token.charCodeAt(i) ^ given.charCodeAt(i);
   return diff === 0;
@@ -148,21 +161,21 @@ export class SurveyAnswers {
       this.addresses.clear();
     }
     const address = request.headers.get('CF-Connecting-IP') || 'unknown',
-      n = (this.addresses.get(address) || 0) + 1;
-    if (n > PER_ADDRESS || (!this.addresses.has(address) && this.addresses.size >= 50000))
+      answersToday = (this.addresses.get(address) || 0) + 1;
+    if (answersToday > PER_ADDRESS || (!this.addresses.has(address) && this.addresses.size >= MAX_TRACKED_ADDRESSES))
       return reply({ error: 'Too many answers from your network today.' }, 429);
-    this.addresses.set(address, n);
+    this.addresses.set(address, answersToday);
     await this.ctx.storage.put(key, row);
     return reply({ accepted: true });
   }
-  // All rows, oldest first, as a CSV download (1000 rows per storage page).
+  // All rows, oldest first, as a CSV download (EXPORT_PAGE rows per storage page).
   async export(survey = SURVEYS['/v1/survey']) {
     const rows = [];
     let startAfter;
     for (;;) {
-      const page = await this.ctx.storage.list({ prefix: 'a:', startAfter, limit: 1000 });
+      const page = await this.ctx.storage.list({ prefix: 'a:', startAfter, limit: EXPORT_PAGE });
       for (const row of page.values()) rows.push(row);
-      if (page.size < 1000) break;
+      if (page.size < EXPORT_PAGE) break;
       startAfter = [...page.keys()].pop();
     }
     rows.sort((a, b) => a.received_utc.localeCompare(b.received_utc) || a.response_id.localeCompare(b.response_id));

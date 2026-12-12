@@ -29,11 +29,11 @@ def _bases():
 def look_defaults(settings):
     """{base look id ('' = Default): {setting key: the game's value}} for settings that are CSS variables."""
     css = (WEB / 'mobile.css').read_text(encoding='utf8')
-    wanted = {s['var']: s['key'] for s in settings if s.get('var')}
+    wanted = {setting['var']: setting['key'] for setting in settings if setting.get('var')}
     out = {}
-    for m in re.finditer(r':root(?:\[data-duel-theme="([a-z-]+)"\])?\s*\{([^{}]*)\}', css):
-        base = m.group(1) or ''
-        for decl in m.group(2).split(';'):
+    for match in re.finditer(r':root(?:\[data-duel-theme="([a-z-]+)"\])?\s*\{([^{}]*)\}', css):
+        base = match.group(1) or ''
+        for decl in match.group(2).split(';'):
             name, _, value = decl.partition(':')
             name = name.strip()
             if name in wanted and value.strip():
@@ -51,12 +51,12 @@ def sleeves():
     rule can use."""
     rows = json.loads((ROOT / 'data/card-sleeves.json').read_text(encoding='utf8'))['sleeves']
     keys = {}
-    for s in rows:
-        rule = s['rule']
+    for sleeve in rows:
+        rule = sleeve['rule']
         if 'key' in rule and rule['kind'] in ('lifetime', 'win', 'duel', 'run', 'mark'):
             keys.setdefault(rule['kind'], set()).add(rule['key'])
-        for k in rule.get('keys', {}):
-            keys.setdefault('lifetime', set()).add(k)
+        for key in rule.get('keys', {}):
+            keys.setdefault('lifetime', set()).add(key)
     import sleeve_progress
 
     keys.setdefault('lifetime', set()).update(
@@ -66,10 +66,16 @@ def sleeves():
     keys.setdefault('mark', set()).update(sleeve_progress.MARKS)
     return dict(
         list=[
-            dict(id=s['id'], name=s['art'], text=s['text'], tier=s.get('tier', ''), kind=s['rule']['kind'])
-            for s in rows
+            dict(
+                id=sleeve['id'],
+                name=sleeve['art'],
+                text=sleeve['text'],
+                tier=sleeve.get('tier', ''),
+                kind=sleeve['rule']['kind'],
+            )
+            for sleeve in rows
         ],
-        keys={k: sorted(v) for k, v in keys.items()},
+        keys={kind: sorted(kind_keys) for kind, kind_keys in keys.items()},
     )
 
 
@@ -77,9 +83,9 @@ def soundtrack():
     """The soundtrack's tracks (id, title, game) that have their .m4a file."""
     tracks = json.loads((ROOT / 'assets/music/soundtrack.json').read_text(encoding='utf8'))['tracks']
     return [
-        dict(id=k, title=v.get('title', k), game=v.get('game', ''))
-        for k, v in tracks.items()
-        if (ROOT / 'assets/music' / f'{k}.m4a').exists()
+        dict(id=track_id, title=track.get('title', track_id), game=track.get('game', ''))
+        for track_id, track in tracks.items()
+        if (ROOT / 'assets/music' / f'{track_id}.m4a').exists()
     ]
 
 
@@ -98,7 +104,7 @@ def cosmetics():
         looks=dict(
             bases=_bases(),
             settings=settings,
-            fonts=[f for f in fonts if f in ('default', 'serif', 'sans', 'mono', 'card', 'display', 'pixel')],
+            fonts=[font for font in fonts if font in ('default', 'serif', 'sans', 'mono', 'card', 'display', 'pixel')],
             defaults=look_defaults(settings),
         ),
     )

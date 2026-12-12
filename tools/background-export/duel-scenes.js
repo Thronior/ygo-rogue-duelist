@@ -2,8 +2,8 @@
 // Scenes are drawn on a 1024 x 1024 stage centred on the field. `seconds` is the loop: every layer repeats a
 // whole number of times inside it, so the last frame runs straight into the first.
 (() => {
-  const url = (w, h, body) =>
-    `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'>${body}</svg>`)}")`;
+  const url = (width, height, body) =>
+    `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${width}' height='${height}' viewBox='0 0 ${width} ${height}'>${body}</svg>`)}")`;
   const rng = seed => () => (
     (seed = (Math.imul(seed ^ (seed >>> 15), seed | 1) + 0x6d2b79f5) | 0),
     ((seed ^ (seed >>> 14)) >>> 0) / 4294967296
@@ -26,90 +26,95 @@
     );
   };
   const dots = (seed, count, sizes, color) => {
-    const r = rng(seed);
-    let s = '';
+    const random = rng(seed);
+    let svg = '';
     for (let i = 0; i < count; i++) {
-      const size = sizes[Math.floor(r() * sizes.length)];
-      s += `<circle cx='${(12 + r() * 488).toFixed(1)}' cy='${(12 + r() * 488).toFixed(1)}' r='${size}' fill='${color}' opacity='${(0.4 + r() * 0.6).toFixed(2)}'/>`;
+      const size = sizes[Math.floor(random() * sizes.length)];
+      svg += `<circle cx='${(12 + random() * 488).toFixed(1)}' cy='${(12 + random() * 488).toFixed(1)}' r='${size}' fill='${color}' opacity='${(0.4 + random() * 0.6).toFixed(2)}'/>`;
     }
-    return url(512, 512, s);
+    return url(512, 512, svg);
   };
   const sparks = (seed, count, sizes) => {
-    const r = rng(seed);
-    let s = `<defs><radialGradient id='e'><stop offset='0' stop-color='#ffe9b0'/><stop offset='.35' stop-color='#ff9a3c'/><stop offset='1' stop-color='#ff3c00' stop-opacity='0'/></radialGradient></defs>`;
+    const random = rng(seed);
+    let svg = `<defs><radialGradient id='e'><stop offset='0' stop-color='#ffe9b0'/><stop offset='.35' stop-color='#ff9a3c'/><stop offset='1' stop-color='#ff3c00' stop-opacity='0'/></radialGradient></defs>`;
     for (let i = 0; i < count; i++) {
-      const size = sizes[Math.floor(r() * sizes.length)];
-      s += `<circle cx='${(16 + r() * 480).toFixed(1)}' cy='${(16 + r() * 480).toFixed(1)}' r='${size}' fill='url(#e)' opacity='${(0.5 + r() * 0.5).toFixed(2)}'/>`;
+      const size = sizes[Math.floor(random() * sizes.length)];
+      svg += `<circle cx='${(16 + random() * 480).toFixed(1)}' cy='${(16 + random() * 480).toFixed(1)}' r='${size}' fill='url(#e)' opacity='${(0.5 + random() * 0.5).toFixed(2)}'/>`;
     }
-    return url(512, 512, s);
+    return url(512, 512, svg);
   };
   // Twelve-fold, so turning it by 60 degrees lands on itself.
   function ring() {
-    const c = 500,
+    const centre = 500,
       gold = '#e8c47a';
-    let s = `<g fill='none' stroke='${gold}'><circle cx='${c}' cy='${c}' r='480' stroke-width='5' opacity='.6'/><circle cx='${c}' cy='${c}' r='446' stroke-width='3' opacity='.45'/><circle cx='${c}' cy='${c}' r='360' stroke-width='3.5' opacity='.4'/>`;
+    let svg = `<g fill='none' stroke='${gold}'><circle cx='${centre}' cy='${centre}' r='480' stroke-width='5' opacity='.6'/><circle cx='${centre}' cy='${centre}' r='446' stroke-width='3' opacity='.45'/><circle cx='${centre}' cy='${centre}' r='360' stroke-width='3.5' opacity='.4'/>`;
     for (let i = 0; i < 72; i++) {
-      const a = (i * 5 * Math.PI) / 180,
+      const angle = (i * 5 * Math.PI) / 180,
         long = i % 6 === 0,
-        r0 = long ? 446 : 462;
-      s += `<line x1='${(c + Math.cos(a) * r0).toFixed(1)}' y1='${(c + Math.sin(a) * r0).toFixed(1)}' x2='${(c + Math.cos(a) * 480).toFixed(1)}' y2='${(c + Math.sin(a) * 480).toFixed(1)}' stroke-width='${long ? 5 : 3}' opacity='.6'/>`;
+        innerRadius = long ? 446 : 462;
+      svg += `<line x1='${(centre + Math.cos(angle) * innerRadius).toFixed(1)}' y1='${(centre + Math.sin(angle) * innerRadius).toFixed(1)}' x2='${(centre + Math.cos(angle) * 480).toFixed(1)}' y2='${(centre + Math.sin(angle) * 480).toFixed(1)}' stroke-width='${long ? 5 : 3}' opacity='.6'/>`;
     }
     for (let i = 0; i < 12; i++) {
-      const a = ((i * 30 + 15) * Math.PI) / 180,
-        x = c + Math.cos(a) * 403,
-        y = c + Math.sin(a) * 403;
-      s += `<g transform='translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${i * 30 + 105})' stroke-width='3.5' opacity='.6'><path d='M-18 16L0-20L18 16Z'/><circle r='5'/></g>`;
+      const angle = ((i * 30 + 15) * Math.PI) / 180,
+        x = centre + Math.cos(angle) * 403,
+        y = centre + Math.sin(angle) * 403;
+      svg += `<g transform='translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${i * 30 + 105})' stroke-width='3.5' opacity='.6'><path d='M-18 16L0-20L18 16Z'/><circle r='5'/></g>`;
     }
-    return url(1000, 1000, s + '</g>');
+    return url(1000, 1000, svg + '</g>');
   }
   // An aurora curtain tile, 1024 wide so it tiles across: uneven vertical rays standing on a wavy lower edge, bright at
   // the edge and fading up through green to violet. Wave and ray heights use whole cycles per tile so the seam is clean.
-  function curtain(seed, { w = 1024, h, base, amp, k, rays, tall, edge, low, high }) {
-    const r = rng(seed),
-      T = Math.PI * 2,
-      p = [r() * T, r() * T, r() * T, r() * T];
-    let s = '';
+  function curtain(seed, { w: width = 1024, h: height, base, amp, k: cycles, rays, tall, edge, low, high }) {
+    const random = rng(seed),
+      fullTurn = Math.PI * 2,
+      phases = [random() * fullTurn, random() * fullTurn, random() * fullTurn, random() * fullTurn];
+    let svg = '';
     const ground = x =>
-      base * h + amp[0] * Math.sin((T * k[0] * x) / w + p[0]) + amp[1] * Math.sin((T * k[1] * x) / w + p[1]);
-    const lift = x => 0.5 + 0.3 * Math.sin((T * 2 * x) / w + p[2]) + 0.2 * Math.sin((T * 7 * x) / w + p[3]);
-    for (let x = 0; x < w;) {
-      const step = rays[0] + r() * (rays[1] - rays[0]),
+      base * height +
+      amp[0] * Math.sin((fullTurn * cycles[0] * x) / width + phases[0]) +
+      amp[1] * Math.sin((fullTurn * cycles[1] * x) / width + phases[1]);
+    const lift = x =>
+      0.5 +
+      0.3 * Math.sin((fullTurn * 2 * x) / width + phases[2]) +
+      0.2 * Math.sin((fullTurn * 7 * x) / width + phases[3]);
+    for (let x = 0; x < width;) {
+      const step = rays[0] + random() * (rays[1] - rays[0]),
         y = ground(x),
-        t = (tall[0] + (tall[1] - tall[0]) * lift(x)) * (0.7 + 0.3 * r()),
-        o = (0.25 + 0.6 * lift(x) * r() + 0.15).toFixed(2);
-      for (const dx of [-w, 0, w])
-        s += `<rect x='${(x + dx).toFixed(1)}' y='${(y - t).toFixed(1)}' width='${(step * 1.6).toFixed(1)}' height='${(t + 26).toFixed(1)}' fill='url(#g)' opacity='${o}'/>`;
+        rayHeight = (tall[0] + (tall[1] - tall[0]) * lift(x)) * (0.7 + 0.3 * random()),
+        opacity = (0.25 + 0.6 * lift(x) * random() + 0.15).toFixed(2);
+      for (const offset of [-width, 0, width])
+        svg += `<rect x='${(x + offset).toFixed(1)}' y='${(y - rayHeight).toFixed(1)}' width='${(step * 1.6).toFixed(1)}' height='${(rayHeight + 26).toFixed(1)}' fill='url(#g)' opacity='${opacity}'/>`;
       x += step;
     }
     return url(
-      w,
-      h,
-      `<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='${high}' stop-opacity='0'/><stop offset='.35' stop-color='${high}' stop-opacity='.35'/><stop offset='.68' stop-color='${low}' stop-opacity='.62'/><stop offset='.86' stop-color='${edge}' stop-opacity='.78'/><stop offset='1' stop-color='${edge}' stop-opacity='0'/></linearGradient><filter id='f' x='-5%' y='-5%' width='110%' height='110%'><feGaussianBlur stdDeviation='2.5 5'/></filter></defs><g filter='url(#f)'>${s}</g>`
+      width,
+      height,
+      `<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='${high}' stop-opacity='0'/><stop offset='.35' stop-color='${high}' stop-opacity='.35'/><stop offset='.68' stop-color='${low}' stop-opacity='.62'/><stop offset='.86' stop-color='${edge}' stop-opacity='.78'/><stop offset='1' stop-color='${edge}' stop-opacity='0'/></linearGradient><filter id='f' x='-5%' y='-5%' width='110%' height='110%'><feGaussianBlur stdDeviation='2.5 5'/></filter></defs><g filter='url(#f)'>${svg}</g>`
     );
   }
   // A curtain scrolls one whole tile per loop inside a wrapper that rises and brightens.
-  const drape = (key, image, top, h, direction, seconds) =>
+  const drape = (key, image, top, height, direction, seconds) =>
     `<div class="l sway ${key}">` +
     layer(
       'curtain',
-      `top:${top}px;height:${h}px;background:${image} 0 0/1024px ${h}px repeat-x;` +
+      `top:${top}px;height:${height}px;background:${image} 0 0/1024px ${height}px repeat-x;` +
         (direction === 'left' ? 'left:0;right:-1024px;--to:-1024px,0' : 'left:-1024px;right:0;--to:1024px,0') +
         `;animation-duration:${seconds}s`
     ) +
     '</div>';
   // Six-fold, the same for 60 degrees.
   function star() {
-    const c = 500,
+    const centre = 500,
       gold = '#e8c47a',
-      point = (i, r) => {
-        const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
-        return `${(c + Math.cos(a) * r).toFixed(1)} ${(c + Math.sin(a) * r).toFixed(1)}`;
+      point = (i, radius) => {
+        const angle = (i / 6) * Math.PI * 2 - Math.PI / 2;
+        return `${(centre + Math.cos(angle) * radius).toFixed(1)} ${(centre + Math.sin(angle) * radius).toFixed(1)}`;
       },
-      tri = off => `M${point(off, 352)}L${point(2 + off, 352)}L${point(4 + off, 352)}Z`;
+      triangle = offset => `M${point(offset, 352)}L${point(2 + offset, 352)}L${point(4 + offset, 352)}Z`;
     return url(
       1000,
       1000,
-      `<g fill='none' stroke='${gold}' stroke-width='4.5' opacity='.5'><path d='${tri(0)}'/><path d='${tri(1)}'/><circle cx='${c}' cy='${c}' r='176'/><circle cx='${c}' cy='${c}' r='58'/></g>`
+      `<g fill='none' stroke='${gold}' stroke-width='4.5' opacity='.5'><path d='${triangle(0)}'/><path d='${triangle(1)}'/><circle cx='${centre}' cy='${centre}' r='176'/><circle cx='${centre}' cy='${centre}' r='58'/></g>`
     );
   }
   // Hieroglyphs from the Unicode Egyptian block, set in temple columns: ankh, eye of Horus, djed, was sceptre,
@@ -119,19 +124,19 @@
     0x13191, 0x1308b, 0x1309d, 0x13250, 0x13171, 0x130c0, 0x133cf
   ];
   function hieroglyphs(seed, columns, rows, size, color, rule) {
-    const r = rng(seed),
+    const random = rng(seed),
       width = 512 / columns,
       height = 512 / rows;
-    let s = `<g font-family='Segoe UI Historic' font-size='${size}' text-anchor='middle' fill='${color}'>`;
-    for (let c = 0; c < columns; c++) {
-      s += `<line x1='${c * width}' y1='0' x2='${c * width}' y2='512' stroke='${rule}' stroke-width='2'/>`;
+    let svg = `<g font-family='Segoe UI Historic' font-size='${size}' text-anchor='middle' fill='${color}'>`;
+    for (let column = 0; column < columns; column++) {
+      svg += `<line x1='${column * width}' y1='0' x2='${column * width}' y2='512' stroke='${rule}' stroke-width='2'/>`;
       for (let row = 0; row < rows; row++) {
-        if (r() < 0.12) continue;
-        const glyph = String.fromCodePoint(HIEROGLYPHS[Math.floor(r() * HIEROGLYPHS.length)]);
-        s += `<text x='${(c + 0.5) * width}' y='${(row + 0.5) * height + size * 0.36}' opacity='${(0.55 + r() * 0.45).toFixed(2)}'>&#x${glyph.codePointAt(0).toString(16)};</text>`;
+        if (random() < 0.12) continue;
+        const glyph = String.fromCodePoint(HIEROGLYPHS[Math.floor(random() * HIEROGLYPHS.length)]);
+        svg += `<text x='${(column + 0.5) * width}' y='${(row + 0.5) * height + size * 0.36}' opacity='${(0.55 + random() * 0.45).toFixed(2)}'>&#x${glyph.codePointAt(0).toString(16)};</text>`;
       }
     }
-    return url(512, 512, s + '</g>');
+    return url(512, 512, svg + '</g>');
   }
   const round = (radius, image, seconds, back, turn) =>
     layer(

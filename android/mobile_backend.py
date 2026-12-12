@@ -2,6 +2,9 @@
 import json, random, re
 import campaign as g, content, storage, achievement_model, passives, random_cards
 
+# Longest active playtime one finished duel may add to a run's "Run time" (seconds; a day).
+MAX_DUEL_PLAYTIME = 86400
+
 run=None
 tag_session=None
 # What state() last checked the encounter screen's relic previews against (see state()).
@@ -41,12 +44,12 @@ def restartable(r):
 
 def dispatch(raw):
  global run,tag_session
- req=json.loads(raw);action=req['action'];value=req.get('value');result=None
+ request=json.loads(raw);action=request['action'];value=request.get('value');result=None
  # A trusted mod's own commands (mod_hooks.command): 'mod:<mod id>:<name>', with a save file of its own.
  if action.startswith('mod:'):
   import mod_hooks
-  r=mod_hooks.command(action[4:],value)
-  return partial(r['result'],persist=r['saved'])
+  answer=mod_hooks.command(action[4:],value)
+  return partial(answer['result'],persist=answer['saved'])
  if action in ('relic-pick','relic-pick-reroll','card-pick','name-change','weight-pick'):
   import choice_relics
   {'relic-pick':lambda:choice_relics.choose_relic(run,str(value)),'relic-pick-reroll':lambda:choice_relics.reroll_relic(run),
@@ -226,12 +229,12 @@ def dispatch(raw):
   # Card marks for this run (minotalen thread, 2026-11-16): Yes 1, No -1, Maybe removes it. relic_affinity.deck_cards
   # weighs a Yes as 2 more copies in the Deck and a No as none.
   # value[0] is one card id, or a list of them ("★ All" in the deck editor, user 2026-11-22).
-  ids=[int(x) for x in value[0]] if isinstance(value[0],(list,tuple)) else [int(value[0])];mark=int(value[1])
-  if mark not in (-1,0,1) or any(cid not in g.BY_ID for cid in ids):raise ValueError('Unknown card')
+  ids=[int(card_id) for card_id in value[0]] if isinstance(value[0],(list,tuple)) else [int(value[0])];mark=int(value[1])
+  if mark not in (-1,0,1) or any(card_id not in g.BY_ID for card_id in ids):raise ValueError('Unknown card')
   marks=dict(run.get('card_marks') or {})
-  for cid in ids:
-   if mark:marks[str(cid)]=mark
-   else:marks.pop(str(cid),None)
+  for card_id in ids:
+   if mark:marks[str(card_id)]=mark
+   else:marks.pop(str(card_id),None)
   run['card_marks']=marks
  elif action=='toggle':
   if content.copies_deck(run):raise ValueError('Copycat uses the borrowed deck plus one Copycat.')
@@ -244,9 +247,9 @@ def dispatch(raw):
    index=int(index)
    if index<0 or index>=len(run['pool']):raise ValueError('Unknown card')
    if index in selected:selected.remove(index);continue
-   cid=run['pool'][index];limit=card_limit(run,cid)
+   card_id=run['pool'][index];limit=card_limit(run,card_id)
    # A mod's deck rules (mod_deck_rules.py) can set other copy limits and Forbidden/Limited cards.
-   if limit is not None and sum(g.limit_identity(run['pool'][i])==g.limit_identity(cid) for i in selected)>=limit:raise ValueError('Maximum three copies of a card.' if limit==3 else 'Singleton Pact allows only 1 copy of each card.' if 'cursed_singleton_pact' in run.get('artifacts',[]) else 'This card is Forbidden.' if limit==0 else f'Maximum {limit} {"copy" if limit==1 else "copies"} of this card.')
+   if limit is not None and sum(g.limit_identity(run['pool'][i])==g.limit_identity(card_id) for i in selected)>=limit:raise ValueError('Maximum three copies of a card.' if limit==3 else 'Singleton Pact allows only 1 copy of each card.' if 'cursed_singleton_pact' in run.get('artifacts',[]) else 'This card is Forbidden.' if limit==0 else f'Maximum {limit} {"copy" if limit==1 else "copies"} of this card.')
    selected.append(index)
   run['selected']=selected
  elif action=='choose':
@@ -258,7 +261,7 @@ def dispatch(raw):
   g.prepare_duel(run)
   lua=(g.RUNTIME/'puzzles/shadow-run.lua').read_text(encoding='utf8')
   groups={}
-  for cid,player,location in re.findall(r'Debug.AddCard\((\d+),(\d),\d,(LOCATION_\w+),',lua):groups.setdefault((int(player),location),[]).append(int(cid))
+  for card_id,player,location in re.findall(r'Debug.AddCard\((\d+),(\d),\d,(LOCATION_\w+),',lua):groups.setdefault((int(player),location),[]).append(int(card_id))
   info=re.findall(r'Debug.SetPlayerInfo\((\d),(\d+),(\d+),1\)',lua)
   run['mobile_duel']=dict(deck=groups.get((0,'LOCATION_DECK'),[]),enemy=groups.get((1,'LOCATION_DECK'),[]),extra=groups.get((0,'LOCATION_EXTRA'),[]),enemyExtra=groups.get((1,'LOCATION_EXTRA'),[]),lp=int(info[0][1]),enemyLP=int(info[1][1]),draw=int(info[0][2]),enemyDraw=int(info[1][2]),seed=random.randrange(1,2**31),responses=[],passives=passives.script(run))
   # A mod's duel rules may pick Master Rule 2 (mod_hooks.master_rule); the client passes it to the engine.
@@ -279,7 +282,7 @@ def dispatch(raw):
   # Run card "Run time" (Discord 2026-12-08, thewildlink): the client's active playtime since the last finished duel
   # (android/web/run-playtime.js), not the wall clock between the run's start and end. At most a day per duel. A run that
   # had finished duels before this existed is not counted (it would show only part of its time).
-  played=value.get('active_seconds');played=int(played) if type(played) in (int,float) and 0<played<=86400 else 0
+  played=value.get('active_seconds');played=int(played) if type(played) in (int,float) and 0<played<=MAX_DUEL_PLAYTIME else 0
   if 'active_seconds' in run or not run.get('timeline'):run['active_seconds']=int(run.get('active_seconds') or 0)+played
   g.finish_duel(run,result);run.pop('mobile_duel',None)
   if run.get('secret_challenge')=='relicless':

@@ -13,6 +13,10 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT / 'android/web')
+# The most bytes read from one posted survey answer.
+MAX_ANSWER_BYTES = 8192
+# serve() tries this many ports from the default one before giving up.
+PORTS_TO_TRY = 20
 # The local survey demo's answers (survey_csv.py); outside the repository.
 SURVEY_CSV = Path(os.environ.get('SURVEY_CSV', 'D:/Codex Exports/Demos/2026-11-24-player-survey/survey-answers.csv'))
 
@@ -67,7 +71,8 @@ if 'gy' in __import__('js').location.search:r['artifacts']=r['artifacts']+['corp
 
         try:
             fresh = survey_csv.append(
-                SURVEY_CSV, json.loads(self.rfile.read(min(int(self.headers.get('Content-Length') or 0), 8192)))
+                SURVEY_CSV,
+                json.loads(self.rfile.read(min(int(self.headers.get('Content-Length') or 0), MAX_ANSWER_BYTES))),
             )
             status = 200 if fresh else 409
         except ValueError as e:
@@ -87,7 +92,7 @@ def serve(handler, default):
     import os, socket
 
     wanted = os.environ.get('PORT')
-    for port in [int(wanted)] if wanted else range(default, default + 20):
+    for port in [int(wanted)] if wanted else range(default, default + PORTS_TO_TRY):
         try:
             server = ThreadingHTTPServer(('127.0.0.1', port), handler)
         except OSError:

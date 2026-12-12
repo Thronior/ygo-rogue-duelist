@@ -9,24 +9,24 @@ const data = new Map([
   ['total', { since: '2026-09-01', devices: 123, runs: 40, duels: 70, wins: 45, losses: 25, seconds: 7200 }]
 ]);
 const storage = {
-  get: async k => structuredClone(data.get(k)),
+  get: async key => structuredClone(data.get(key)),
   put: async rows => {
     writes++;
-    for (const [k, v] of Object.entries(rows)) data.set(k, structuredClone(v));
+    for (const [key, value] of Object.entries(rows)) data.set(key, structuredClone(value));
   },
   getAlarm: async () => alarm,
-  setAlarm: async n => (alarm = n),
+  setAlarm: async at => (alarm = at),
   list: async ({ prefix, limit, startAfter, end }) =>
     new Map(
       [...data]
-        .filter(([k]) => k.startsWith(prefix) && (!startAfter || k > startAfter) && (!end || k < end))
+        .filter(([key]) => key.startsWith(prefix) && (!startAfter || key > startAfter) && (!end || key < end))
         .sort()
         .slice(0, limit)
     ),
-  delete: async keys => keys.forEach(k => data.delete(k))
+  delete: async keys => keys.forEach(key => data.delete(key))
 };
-storage.transaction = fn => fn(storage);
-const worker = new GlobalStats({ storage, blockConcurrencyWhile: fn => fn() }),
+storage.transaction = job => job(storage);
+const worker = new GlobalStats({ storage, blockConcurrencyWhile: job => job() }),
   id = () => crypto.randomUUID(),
   expiry = Date.now() + 86400000;
 // POST one upload batch / GET the totals, straight to the object (no Worker checks).
@@ -43,7 +43,7 @@ assert.equal(total.firstTimePlayers, 124);
 assert.equal(total.seconds, 7800);
 assert.equal(total.runs, 41);
 assert.equal(total.duels, 71);
-const restart = new GlobalStats({ storage, blockConcurrencyWhile: fn => fn() });
+const restart = new GlobalStats({ storage, blockConcurrencyWhile: job => job() });
 await restart.ready;
 assert.equal(data.get('migration:aggregate-v2').baseline.firstTimePlayers, 123);
 const before = writes;
@@ -76,9 +76,9 @@ assert(!data.has('batch:' + batch.batchId), 'no per-batch receipt row');
 const legacy = id();
 data.set('batch:' + legacy, expiry);
 {
-  const w = writes;
+  const writesBefore = writes;
   assert.equal((await post({ batchId: legacy, expiresAt: expiry, counts: { runs: 5 } })).status, 200);
-  assert.equal(writes, w, 'legacy receipt honoured');
+  assert.equal(writes, writesBefore, 'legacy receipt honoured');
 }
 data.set('batch:expired', Date.now() - 1);
 data.set('expiry:' + String(Date.now() - 1).padStart(16, '0') + ':expired', 'batch:expired');
@@ -87,13 +87,13 @@ await worker.alarm();
 assert(!data.has('batch:expired'));
 assert(!data.has('rcpt:000000000001'), 'expired slot deleted');
 assert(data.has(slot), 'live slot kept');
-assert(![...data.keys()].some(k => k.startsWith('client:')));
+assert(![...data.keys()].some(key => key.startsWith('client:')));
 let pulls = 0,
   cancelled = false;
 const stream = new ReadableStream({
-  pull(c) {
+  pull(controller) {
     pulls++;
-    c.enqueue(new Uint8Array(1100));
+    controller.enqueue(new Uint8Array(1100));
   },
   cancel() {
     cancelled = true;
@@ -154,9 +154,9 @@ assert.equal(
   'relic results are accepted'
 );
 {
-  const r = (await get()).results;
-  assert.equal(r['r:dice_jar:w'], 1);
-  assert.equal(r['r:cursed_blood_toll:l'], 2);
+  const results = (await get()).results;
+  assert.equal(results['r:dice_jar:w'], 1);
+  assert.equal(results['r:cursed_blood_toll:l'], 2);
 }
 for (const results of [
   { 'r:Dice Jar:w': 1 },

@@ -62,6 +62,16 @@ EXTENSIONS = {
     '.mp4',
     '.m4a',
 }
+# Longest entry path the launcher accepts (characters).
+MAX_PATH_CHARS = 240
+# The Unix mode sits in the high 16 bits of a ZIP entry's external attributes: its file type bits (0xF000) must say
+# none, directory (0x4000) or regular file (0x8000). The Windows reparse point attribute (0x400) marks a link.
+UNIX_FILE_TYPE = 0xF000
+UNIX_DIRECTORY = 0x4000
+UNIX_REGULAR_FILE = 0x8000
+WINDOWS_REPARSE_POINT = 0x400
+# windows-launcher.json may be this many seconds older than the installer (both come from one build.ps1 run).
+MANIFEST_CLOCK_SLACK = 120
 # Files the launcher checks for (IsPlayable). SEGMENT and DEVICE refuse path parts Windows can't store: reserved
 # characters and device names such as CON or COM1.
 REQUIRED = ('index.html', 'mobile.js', 'campaign-files.json', 'engine-data.json', 'live-version.json')
@@ -83,44 +93,49 @@ def check_web_zip(path, version):
     path = Path(path)
     assert path.is_file(), f'Missing {path}'
     assert path.stat().st_size <= MAX_ZIP, 'web ZIP is over the launcher limit'
-    with zipfile.ZipFile(path) as z:
-        infos = z.infolist()
+    with zipfile.ZipFile(path) as archive:
+        infos = archive.infolist()
         assert 1 <= len(infos) <= MAX_ENTRIES, f'{len(infos)} entries'
         seen, total, names = set(), 0, set()
-        for e in infos:
-            rel = e.filename[:-1] if e.is_dir() else e.filename
-            parts = rel.split('/')
-            assert len(rel) <= 240 and rel.lower() not in seen, 'Bad entry ' + rel
-            seen.add(rel.lower())
-            for p in parts:
+        for entry in infos:
+            entry_path = entry.filename[:-1] if entry.is_dir() else entry.filename
+            parts = entry_path.split('/')
+            assert len(entry_path) <= MAX_PATH_CHARS and entry_path.lower() not in seen, 'Bad entry ' + entry_path
+            seen.add(entry_path.lower())
+            for part in parts:
                 assert (
-                    p not in ('.', '..')
-                    and SEGMENT.match(p)
-                    and not p.endswith(('.', ' '))
-                    and not DEVICE.match(p.split('.')[0].rstrip())
-                ), 'Unsafe entry ' + rel
-            # Unix file type only none, directory (0x4000) or regular file (0x8000), and no Windows reparse point
-            # (0x400): links are refused.
-            assert ((e.external_attr >> 16) & 0xF000) in (0, 0x4000, 0x8000) and not e.external_attr & 0x400, (
-                'Linked entry ' + rel
-            )
-            if e.is_dir():
+                    part not in ('.', '..')
+                    and SEGMENT.match(part)
+                    and not part.endswith(('.', ' '))
+                    and not DEVICE.match(part.split('.')[0].rstrip())
+                ), 'Unsafe entry ' + entry_path
+            # Unix file type only none, directory or regular file, and no Windows reparse point: links are refused.
+            assert ((entry.external_attr >> 16) & UNIX_FILE_TYPE) in (
+                0,
+                UNIX_DIRECTORY,
+                UNIX_REGULAR_FILE,
+            ) and not entry.external_attr & WINDOWS_REPARSE_POINT, 'Linked entry ' + entry_path
+            if entry.is_dir():
                 continue
-            ext = Path(rel).suffix.lower()
-            assert ext in EXTENSIONS or parts[-1] in ('_headers', 'LICENSE'), 'Launcher rejects file type: ' + rel
-            assert e.file_size <= MAX_ENTRY, 'Entry too large: ' + rel
-            total += e.file_size
-            names.add(rel)
+            ext = Path(entry_path).suffix.lower()
+            assert ext in EXTENSIONS or parts[-1] in ('_headers', 'LICENSE'), (
+                'Launcher rejects file type: ' + entry_path
+            )
+            assert entry.file_size <= MAX_ENTRY, 'Entry too large: ' + entry_path
+            total += entry.file_size
+            names.add(entry_path)
         assert total <= MAX_EXPANDED, 'Expanded bundle too large'
-        missing = [n for n in REQUIRED if n not in names]
+        missing = [required for required in REQUIRED if required not in names]
         assert not missing, f'Missing {missing}'
-        assert json.loads(z.read('live-version.json'))['version'] == version, 'live-version.json does not match VERSION'
-        assert 'web-boot.js' in z.read('index.html').decode('utf8'), (
+        assert json.loads(archive.read('live-version.json'))['version'] == version, (
+            'live-version.json does not match VERSION'
+        )
+        assert 'web-boot.js' in archive.read('index.html').decode('utf8'), (
             'index.html must boot through web-boot.js (hosted build, not --bundle-artwork)'
         )
         assert 'startup-assets.json' in names, 'startup-assets.json missing (launcher artwork preload)'
         if 'replays.js' in names:
-            assert REPLAY_ANCHOR in z.read('replays.js').decode('utf8'), (
+            assert REPLAY_ANCHOR in archive.read('replays.js').decode('utf8'), (
                 'replays.js changed: the launcher can no longer save replay files (update REPLAY_ANCHOR and the launcher)'
             )
     return len(names)
@@ -130,7 +145,7 @@ def assets(version):
     """{release asset name: local file} the Windows app needs on every release."""
     assert INSTALLER.is_file(), f'Missing Windows installer {INSTALLER}'
     assert LAUNCHER_MANIFEST.is_file(), f'Missing {LAUNCHER_MANIFEST}: rebuild Setup with build.ps1 -CopyToRelease'
-    assert LAUNCHER_MANIFEST.stat().st_mtime >= INSTALLER.stat().st_mtime - 120, (
+    assert LAUNCHER_MANIFEST.stat().st_mtime >= INSTALLER.stat().st_mtime - MANIFEST_CLOCK_SLACK, (
         'windows-launcher.json is older than the installer: rebuild with build.ps1 -CopyToRelease'
     )
     json.loads(LAUNCHER_MANIFEST.read_text())['build']
@@ -153,9 +168,9 @@ def web_deltas(version, count=3):
     key = lambda v: tuple(map(int, v.split('.')))
     older = sorted(
         (
-            m[1]
-            for p in (ROOT / 'releases').glob('web-*.zip')
-            if (m := re.fullmatch(r'web-(\d+\.\d+\.\d+)\.zip', p.name)) and key(m[1]) < key(version)
+            match[1]
+            for zip_path in (ROOT / 'releases').glob('web-*.zip')
+            if (match := re.fullmatch(r'web-(\d+\.\d+\.\d+)\.zip', zip_path.name)) and key(match[1]) < key(version)
         ),
         key=key,
     )[-count:]

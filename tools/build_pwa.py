@@ -17,6 +17,12 @@ import safe_write
 
 safe_write.install()
 
+# itch.io refuses a ZIP with 1,000 or more entries (files and folders); a hosted build only gets a sanity limit.
+ITCH_MAX_ENTRIES = 990
+HOSTED_MAX_ENTRIES = 20000
+# Content hashes are cut to this many hex digits (build version and per-file hashes).
+HASH_DIGITS = 16
+
 
 def swap(text, snippet, replacement, what, every=False):
     """Replaces the code that matches `snippet`, however it is laid out (tools/source_text.py).
@@ -54,12 +60,12 @@ def patch_mobile(text):
     # Dec 8: persist() frees room in localStorage before a big save (storeWithRoom); the web build still saves to IndexedDB.
     old = next(
         (
-            o
-            for o in (
+            candidate
+            for candidate in (
                 "else try{storeWithRoom(localStorage,'shadow-run-mobile',data)}catch{throw Error(SAVE_FAILED)}",
                 "else try{localStorage.setItem('shadow-run-mobile',data)}catch{throw Error(SAVE_FAILED)}",
             )
-            if len(loose_code(o).findall(text)) == 1
+            if len(loose_code(candidate).findall(text)) == 1
         ),
         None,
     )
@@ -165,7 +171,10 @@ def build(root, out, templates, bundle_artwork=False):
         background_color='#081923',
         theme_color='#102936',
         orientation='any',
-        icons=[dict(src=f'icon-{s}.png', sizes=f'{s}x{s}', type='image/png', purpose='any') for s in [192, 512]],
+        icons=[
+            dict(src=f'icon-{icon_size}.png', sizes=f'{icon_size}x{icon_size}', type='image/png', purpose='any')
+            for icon_size in [192, 512]
+        ],
     )
     (out / 'manifest.webmanifest').write_text(json.dumps(manifest, indent=2), encoding='utf8')
     page = out / 'index.html'
@@ -199,11 +208,11 @@ def build(root, out, templates, bundle_artwork=False):
                     encoding='utf8'
                 )
         leftovers = [
-            p
-            for p in notes.rglob('*')
-            if p.is_file()
-            and p.name != 'index.json'
-            and p.relative_to(notes).as_posix().removesuffix('.html') not in sheets
+            path
+            for path in notes.rglob('*')
+            if path.is_file()
+            and path.name != 'index.json'
+            and path.relative_to(notes).as_posix().removesuffix('.html') not in sheets
         ]
         assert not leftovers, f'patch-notes files the sheet bundle would drop: {leftovers[:5]}'
         for entry in index['versions']:
@@ -215,12 +224,12 @@ def build(root, out, templates, bundle_artwork=False):
         )
     else:
         # Hosted builds compare with the live version before booting (web-boot.js). Each itch upload has its own URL.
-        text, n = re.subn(
+        text, replaced = re.subn(
             r'<script type="module" src="mobile\.js(?:\?[^"]*)?"></script><script type="module" src="pwa\.js"></script>',
             '<script type="module" src="web-boot.js"></script>',
             page.read_text(encoding='utf8'),
         )
-        assert n == 1, 'Expected one mobile.js + pwa.js entrypoint pair'
+        assert replaced == 1, 'Expected one mobile.js + pwa.js entrypoint pair'
         page.write_text(text, encoding='utf8')
         shutil.copy2(templates / 'web-boot.js', out / 'web-boot.js')
         # Never stored by the offline worker, so it always reflects the deployment.
@@ -234,9 +243,9 @@ def build(root, out, templates, bundle_artwork=False):
         json.dumps(
             dict(
                 bytes=sum(
-                    p.stat().st_size
-                    for p in out.rglob('*')
-                    if p.is_file() and not online_only(p.relative_to(out).as_posix())
+                    path.stat().st_size
+                    for path in out.rglob('*')
+                    if path.is_file() and not online_only(path.relative_to(out).as_posix())
                 )
             )
         ),
@@ -244,11 +253,11 @@ def build(root, out, templates, bundle_artwork=False):
     )
     worker = templates / ('bundle-sw.js' if bundle_artwork else 'pwa-sw.js')
     files = sorted(
-        p.relative_to(out).as_posix()
-        for p in out.rglob('*')
-        if p.is_file()
-        and p.name not in ('_headers', 'live-version.json')
-        and not online_only(p.relative_to(out).as_posix())
+        path.relative_to(out).as_posix()
+        for path in out.rglob('*')
+        if path.is_file()
+        and path.name not in ('_headers', 'live-version.json')
+        and not online_only(path.relative_to(out).as_posix())
     )
     # Per-file content hashes let the offline worker keep one shared copy and download only changed files.
     digest = hashlib.sha256()
@@ -257,10 +266,10 @@ def build(root, out, templates, bundle_artwork=False):
         data = (out / name).read_bytes()
         digest.update(name.encode())
         digest.update(data)
-        hashes[name] = hashlib.sha256(data).hexdigest()[:16]
+        hashes[name] = hashlib.sha256(data).hexdigest()[:HASH_DIGITS]
     digest.update(worker.read_bytes())
     digest.update(json.dumps(entries, sort_keys=True).encode())
-    version = digest.hexdigest()[:16]
+    version = digest.hexdigest()[:HASH_DIGITS]
     if bundle_artwork:
         boot = out / 'bundle-boot.js'
         boot.write_text(boot.read_text(encoding='utf8').replace('__BUNDLE_VERSION__', version), encoding='utf8')
@@ -275,24 +284,27 @@ def build(root, out, templates, bundle_artwork=False):
     )
     (out / 'sw.js').write_text(sw, encoding='utf8')
     # itch.io refuses a ZIP with 1,000 or more entries and counts folders too (v0.2.54: 956 files + 52 folders = 1,008).
-    every = [p.relative_to(out).as_posix() for p in out.rglob('*') if p.is_file()]
-    folders = {p.as_posix() for f in every for p in Path(f).parents if p.as_posix() != '.'}
-    assert len(every) + len(folders) < (990 if bundle_artwork else 20000), (len(every), len(folders))
-    assert all(p.stat().st_size <= 25 * 1024 * 1024 for p in out.rglob('*') if p.is_file())
+    every = [path.relative_to(out).as_posix() for path in out.rglob('*') if path.is_file()]
+    folders = {folder.as_posix() for file in every for folder in Path(file).parents if folder.as_posix() != '.'}
+    assert len(every) + len(folders) < (ITCH_MAX_ENTRIES if bundle_artwork else HOSTED_MAX_ENTRIES), (
+        len(every),
+        len(folders),
+    )
+    assert all(path.stat().st_size <= 25 * 1024 * 1024 for path in out.rglob('*') if path.is_file())
     report = dict(
         version=version,
         artworkImages=len(entries),
         artworkBundles=len(packs),
         files=len(files),
-        bytes=sum(p.stat().st_size for p in out.rglob('*') if p.is_file()),
+        bytes=sum(path.stat().st_size for path in out.rglob('*') if path.is_file()),
         scriptChunks=len(chunks),
         scriptCount=len(scripts),
     )
     (out.parent / (out.name + '-build.json')).write_text(json.dumps(report, indent=2))
     with zipfile.ZipFile(out.parent / (out.name + '.zip'), 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
-        for p in out.rglob('*'):
-            if p.is_file():
-                archive.write(p, p.relative_to(out).as_posix())
+        for path in out.rglob('*'):
+            if path.is_file():
+                archive.write(path, path.relative_to(out).as_posix())
     print(json.dumps(report, indent=2), flush=True)
 
 

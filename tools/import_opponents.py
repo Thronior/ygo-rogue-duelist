@@ -7,6 +7,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import campaign as g
 
+# The FAQ line where the deck tables end: a closing header there ends the last deck.
+TABLES_END_LINE = 1133
+
 lines = {}
 for file in (ROOT / 'temp').glob('wct-decks-*.json'):
     for number, text in re.findall(r'^L(\d+):[ \t]*(.*)$', json.loads(file.read_text(encoding='utf8')), re.M):
@@ -73,7 +76,7 @@ for number, text in sorted(lines.items()):
     m = re.match(r'(\d{3})\s+(.+?)\s+(\*+)\s+\((\d+)\)', text)
     if m:
         headers.append((number, int(m[1]), m[2].strip(), len(m[3]), int(m[4])))
-headers.append((1133, 0, 'END', 0, 0))
+headers.append((TABLES_END_LINE, 0, 'END', 0, 0))
 result = {}
 missing = []
 for h, next_h in zip(headers, headers[1:]):

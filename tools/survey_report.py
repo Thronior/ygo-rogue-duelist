@@ -33,6 +33,9 @@ SURVEY = (
     else {'label': '10K', 'route': '/v1/survey.csv', 'folder': 'D:/Codex Exports/Survey', 'csv': 'survey-answers.csv'}
 )
 WEB = ROOT / 'android/web'
+# The word list shows at most this many words; pictures are embedded for this many top answers per question.
+TOP_WORDS = 40
+PICTURED_ANSWERS = 40
 # (CSV column, title on the page) per question, in page order.
 QUESTIONS = [
     ('fav_character', 'Favourite character to play'),
@@ -124,7 +127,7 @@ def words(wishes):
             if word not in STOP and word not in seen and len(word) > 2:
                 seen.add(word)
                 counts[word] += 1
-    return [[w, n] for w, n in counts.most_common(40) if n > 1]
+    return [[top_word, wish_count] for top_word, wish_count in counts.most_common(TOP_WORDS) if wish_count > 1]
 
 
 def page_template():
@@ -140,20 +143,20 @@ def page_template():
 
 def build(text):
     """The finished HTML page for an answers CSV: the template with all tallies, wishes and pictures filled in."""
-    rows = [r for r in csv.DictReader(io.StringIO(text.lstrip('\ufeff')))]
+    rows = [row for row in csv.DictReader(io.StringIO(text.lstrip('\ufeff')))]
     files = art_index()
-    tally = {key: Counter(r[key] for r in rows if r.get(key)) for key, _ in QUESTIONS}
-    used = {name for counter in tally.values() for name, _ in counter.most_common(40)}
+    tally = {key: Counter(row[key] for row in rows if row.get(key)) for key, _ in QUESTIONS}
+    used = {name for counter in tally.values() for name, _ in counter.most_common(PICTURED_ANSWERS)}
     images = {name: thumb(files[name]) for name in used if name in files and files[name].exists()}
-    days = Counter((r.get('received_utc') or '')[:10] for r in rows if r.get('received_utc'))
-    countries = Counter(r['country'] for r in rows if r.get('country'))
+    days = Counter((row.get('received_utc') or '')[:10] for row in rows if row.get('received_utc'))
+    countries = Counter(row['country'] for row in rows if row.get('country'))
     # The map colours countries by ISO code (country_code); the name (English) is for its tooltip.
-    codes = Counter(r['country_code'] for r in rows if r.get('country_code'))
-    names = {r['country_code']: r.get('country') or r['country_code'] for r in rows if r.get('country_code')}
+    codes = Counter(row['country_code'] for row in rows if row.get('country_code'))
+    names = {row['country_code']: row.get('country') or row['country_code'] for row in rows if row.get('country_code')}
     wishes = [
-        {'at': r.get('received_utc', ''), 'from': r.get('country', ''), 'text': r['wish'].lstrip("'")}
-        for r in rows
-        if (r.get('wish') or '').strip()
+        {'at': row.get('received_utc', ''), 'from': row.get('country', ''), 'text': row['wish'].lstrip("'")}
+        for row in rows
+        if (row.get('wish') or '').strip()
     ]
     wishes.sort(key=lambda w: w['at'], reverse=True)
     data = {
@@ -162,13 +165,13 @@ def build(text):
         'answered': {key: sum(tally[key].values()) for key, _ in QUESTIONS},
         'questions': {key: {'title': title, 'counts': tally[key].most_common()} for key, title in QUESTIONS},
         'countries': countries.most_common(),
-        'countryCodes': [[c, names[c], n] for c, n in codes.most_common()],
-        'skippedCountry': sum(1 for r in rows if not r.get('country')),
+        'countryCodes': [[code, names[code], count] for code, count in codes.most_common()],
+        'skippedCountry': sum(1 for row in rows if not row.get('country')),
         'days': sorted(days.items()),
         'wishes': wishes,
-        'words': words(w['text'] for w in wishes),
+        'words': words(wish['text'] for wish in wishes),
         'images': images,
-        'last': max((r.get('received_utc') or '' for r in rows), default=''),
+        'last': max((row.get('received_utc') or '' for row in rows), default=''),
     }
     return page_template().replace('/*DATA*/null', json.dumps(data, ensure_ascii=False).replace('</', '<\\/'))
 
@@ -176,7 +179,7 @@ def build(text):
 def main():
     """Command line (see the module docstring)."""
     stamp = datetime.now().strftime('%Y-%m-%dT%H-%M')
-    args = [a for a in sys.argv[1:] if a != '--50k']
+    args = [arg for arg in sys.argv[1:] if arg != '--50k']
     default = Path(f"{SURVEY['folder']}/{stamp}/survey-report.html")
     if args:
         text = Path(args[0]).read_text(encoding='utf-8-sig')

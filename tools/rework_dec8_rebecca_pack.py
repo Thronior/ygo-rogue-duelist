@@ -108,10 +108,10 @@ HEALING_BACK = {
 def main():
     """Applies REMOVE (by name, whatever art ID the pack holds), ADD_COMMON, ADD_RARE and HEALING_BACK to the pack in
     data/packs.json; writes only when something changed."""
-    by_name = {c['name']: c['id'] for c in json.loads((ROOT / 'data/cards.json').read_text(encoding='utf8'))}
+    by_name = {card['name']: card['id'] for card in json.loads((ROOT / 'data/cards.json').read_text(encoding='utf8'))}
     path = ROOT / 'data/packs.json'
     packs = json.loads(path.read_text(encoding='utf8'))
-    pack = next(p for p in packs if p['id'] == PACK)
+    pack = next(entry for entry in packs if entry['id'] == PACK)
     before = json.dumps(pack, sort_keys=True)
     # Packs can hold an alternate-art ID (Dark Magician 46986414, Dian Keto 84257639, The Forgiving Maiden 84080938),
     # so cards leave by name, whatever ID the pack uses.
@@ -122,23 +122,23 @@ def main():
 
     gone = set(REMOVE)
     for key in ('common', 'rare', 'rare_display'):
-        drop = [x for x in pack.get(key, []) if g.BY_ID.get(x, {}).get('name') in gone]
-        pack[key] = [x for x in pack.get(key, []) if x not in drop]
-        for x in drop:
-            pack.get('rarities', {}).pop(str(x), None)
+        drop = [held_id for held_id in pack.get(key, []) if g.BY_ID.get(held_id, {}).get('name') in gone]
+        pack[key] = [held_id for held_id in pack.get(key, []) if held_id not in drop]
+        for held_id in drop:
+            pack.get('rarities', {}).pop(str(held_id), None)
     for names, key, rarity in ((ADD_COMMON, 'common', 'Common'), (ADD_RARE, 'rare', 'Rare')):
         for name in names:
-            cid = by_name[name]
-            if cid not in pack[key]:
-                pack[key].append(cid)
-            if key == 'rare' and cid not in pack['rare_display']:
-                pack['rare_display'].append(cid)
-            pack['rarities'][str(cid)] = [rarity]
-    for name, cid in HEALING_BACK.items():
-        assert g.BY_ID[cid]['name'] == name, name
-        if not any(g.BY_ID.get(x, {}).get('name') == name for x in pack['common'] + pack['rare']):
-            pack['common'].append(cid)
-        pack['rarities'][str(cid)] = ['Common']
+            card_id = by_name[name]
+            if card_id not in pack[key]:
+                pack[key].append(card_id)
+            if key == 'rare' and card_id not in pack['rare_display']:
+                pack['rare_display'].append(card_id)
+            pack['rarities'][str(card_id)] = [rarity]
+    for name, card_id in HEALING_BACK.items():
+        assert g.BY_ID[card_id]['name'] == name, name
+        if not any(g.BY_ID.get(held_id, {}).get('name') == name for held_id in pack['common'] + pack['rare']):
+            pack['common'].append(card_id)
+        pack['rarities'][str(card_id)] = ['Common']
     if json.dumps(pack, sort_keys=True) != before:
         path.write_text(json.dumps(packs, ensure_ascii=False, indent=2) + '\n', encoding='utf8')
         print(f"{PACK}: {len(pack['common'])} commons, {len(pack['rare'])} rares")

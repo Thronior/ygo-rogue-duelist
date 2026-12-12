@@ -6,6 +6,10 @@
 // IndexedDB database 'ygo-rogue-saves' with its object store 'saves'. The whole save is one JSON text: an object of
 // file name ('profile.json', 'run.json', ...) to that file's JSON text.
 const KEY = 'shadow-run-mobile';
+// saveTime(): a time above this (in seconds that would be the year 5138) must be in milliseconds.
+const MILLISECONDS_ABOVE = 1e11;
+// exportSave() keeps the download's blob URL alive this long (ms).
+const BLOB_URL_LIFETIME_MS = 60000;
 let database;
 // Opens the save database once and shares the connection; a connection the browser closes is forgotten.
 function open() {
@@ -100,13 +104,13 @@ export function saveTime(text) {
       return;
     }
     if (value && typeof value === 'object') {
-      for (const [k, v] of Object.entries(value)) visit(v, k);
+      for (const [childKey, child] of Object.entries(value)) visit(child, childKey);
       return;
     }
     if (!/(_at|At)$/.test(key || '')) return;
-    let t = typeof value === 'number' ? value : typeof value === 'string' ? Date.parse(value) / 1000 : NaN;
-    if (t > 1e11) t /= 1000;
-    if (Number.isFinite(t) && t > newest) newest = t;
+    let seconds = typeof value === 'number' ? value : typeof value === 'string' ? Date.parse(value) / 1000 : NaN;
+    if (seconds > MILLISECONDS_ABOVE) seconds /= 1000;
+    if (Number.isFinite(seconds) && seconds > newest) newest = seconds;
   };
   try {
     for (const file of Object.values(JSON.parse(text))) visit(JSON.parse(file));
@@ -135,14 +139,14 @@ function dropLegacy() {
 // opens the recovery window below instead of throwing.
 export const webStorage = {
   async load() {
-    const saved = await transaction('readonly', s => s.get(KEY)),
+    const saved = await transaction('readonly', saves => saves.get(KEY)),
       legacy = legacySave();
     // v0.2.44 web builds wrote every save to localStorage while still reading this database first, so progress looked
     // lost after a reload (Discord, 2026-11-25). Whichever copy was played last wins; the other is kept in the database
     // under its own key, and the localStorage copy is cleared so this runs once.
     if (saved !== undefined && legacy && legacy !== saved) {
       const adopt = saveTime(legacy) > saveTime(saved);
-      await transaction('readwrite', s => s.put(adopt ? saved : legacy, KEY + '-replaced-0.2.44'));
+      await transaction('readwrite', saves => saves.put(adopt ? saved : legacy, KEY + '-replaced-0.2.44'));
       if (adopt) await this.store(legacy);
       dropLegacy();
       return adopt ? legacy : saved;
@@ -160,7 +164,7 @@ export const webStorage = {
     return '{}';
   },
   async store(text) {
-    const write = () => transaction('readwrite', s => s.put(text, KEY));
+    const write = () => transaction('readwrite', saves => saves.put(text, KEY));
     try {
       await write();
       return true;
@@ -204,11 +208,11 @@ export function storageError(error) {
 export function exportSave(text) {
   validateSave(text);
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'YGO-Rogue-save-backup.json';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'YGO-Rogue-save-backup.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), BLOB_URL_LIFETIME_MS);
 }
 // A save that could not be written: a window that can't be dismissed offers Export and Retry, and the save call
 // stays pending until a retry succeeds.

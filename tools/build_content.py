@@ -13,6 +13,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.stdout.reconfigure(encoding='utf8')
+# EDOPro TYPE_* bits of a card's type.
+TYPE_MONSTER = 1
+TYPE_SPELL = 2
+TYPE_EFFECT = 32
+TYPE_FUSION = 64
+LEVEL_MASK = 255  # the low byte of the engine's level field is the Level
+SET_CODE_MASK = 65535  # one 16-bit set code; the setcode field packs up to four
 old = json.loads((ROOT / 'data/cards.json').read_text(encoding='utf-8-sig'))
 # The era cutoff: cards released up to 2004-03-31.
 cards = {c['id']: c for c in old if c['date'] <= '2004-03-31'}
@@ -40,7 +47,7 @@ for cid, c in list(cards.items()):
 def import_card(c, date):
     """The id of a YGOJSON card in the pool, adding it from the engine database when missing (None if unknown)."""
     name = c.get('text', {}).get('en', {}).get('name')
-    existing = next((x['id'] for x in cards.values() if x['name'] == name), None)
+    existing = next((card['id'] for card in cards.values() if card['name'] == name), None)
     if existing:
         return existing
     for password in c.get('passwords', []):
@@ -48,10 +55,10 @@ def import_card(c, date):
         if cid in cards:
             return cid
         row = db.execute('select * from datas where id=?', (cid,)).fetchone()
-        txt = db.execute('select * from texts where id=?', (cid,)).fetchone()
-        if not row or not txt:
+        text_row = db.execute('select * from texts where id=?', (cid,)).fetchone()
+        if not row or not text_row:
             continue
-        _, ot, alias, setcode, typ, atk, defense, level, race, attr, cat = row
+        _, ot, alias, setcode, card_type, atk, defense, level, race, attribute_bits, cat = row
         # EDOPro RACE_* and ATTRIBUTE_* bits -> names.
         types = {
             1: 'Warrior',
@@ -79,21 +86,20 @@ def import_card(c, date):
         text = c.get('text', {}).get('en', {})
         cards[cid] = dict(
             id=cid,
-            name=txt[1],
-            desc=txt[2],
-            # EDOPro TYPE_FUSION 64, TYPE_EFFECT 32, TYPE_MONSTER 1, TYPE_SPELL 2.
+            name=text_row[1],
+            desc=text_row[2],
             type='Fusion Monster'
-            if typ & 64
+            if card_type & TYPE_FUSION
             else 'Effect Monster'
-            if typ & 32
+            if card_type & TYPE_EFFECT
             else 'Normal Monster'
-            if typ & 1
+            if card_type & TYPE_MONSTER
             else 'Spell Card'
-            if typ & 2
+            if card_type & TYPE_SPELL
             else 'Trap Card',
             race=types.get(race, 'Normal'),
-            attribute=attributes.get(attr, ''),
-            level=level & 255,
+            attribute=attributes.get(attribute_bits, ''),
+            level=level & LEVEL_MASK,
             atk=atk,
             defense=defense,
             date=date,
@@ -102,10 +108,14 @@ def import_card(c, date):
             data=dict(
                 code=cid,
                 alias=alias,
-                setcodes=[(setcode >> n) & 65535 for n in (0, 16, 32, 48) if (setcode >> n) & 65535],
-                type=typ,
-                level=level & 255,
-                attribute=attr,
+                setcodes=[
+                    (setcode >> shift) & SET_CODE_MASK
+                    for shift in (0, 16, 32, 48)
+                    if (setcode >> shift) & SET_CODE_MASK
+                ],
+                type=card_type,
+                level=level & LEVEL_MASK,
+                attribute=attribute_bits,
                 race=str(race),
                 attack=atk,
                 defense=defense,
@@ -113,7 +123,7 @@ def import_card(c, date):
                 rscale=0,
                 link_marker=0,
             ),
-            strings=list(txt[3:]),
+            strings=list(text_row[3:]),
         )
         return cid
 
@@ -227,7 +237,7 @@ for card in json.loads((ROOT / 'data/opponent-card-exceptions.json').read_text(e
 # (flag 4c884cbf, 2026-11-26: Roulette Spider). Trap monsters such as Stronghold keep their monster Type.
 def _spell_trap_race(t):
     # Bits: SPELL 2, RITUAL 0x80, FIELD 0x80000, EQUIP 0x40000, CONTINUOUS 0x20000, QUICKPLAY 0x10000, COUNTER 0x100000.
-    if t & 2:
+    if t & TYPE_SPELL:
         return (
             'Ritual'
             if t & 0x80
@@ -248,7 +258,7 @@ for card in cards.values():
     t = card['data']['type']
     if (
         t & 6
-        and not t & 1
+        and not t & TYPE_MONSTER
         and card.get('race') in ('Normal', '0', 'Quick-Play', 'Continuous', 'Equip', 'Field', 'Ritual', 'Counter')
     ):
         card['race'] = _spell_trap_race(t)

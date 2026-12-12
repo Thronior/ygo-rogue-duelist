@@ -15,11 +15,13 @@ def annotate(packs):
     rarity) and 'rarity_source' from YGOJSON (or a saved checklist in temp/pack-<code>.json). Raises when a card
     of a pack has no known rarity."""
     sets = json.loads((ROOT / 'dependencies/ygojson/sets.json').read_text(encoding='utf8'))
-    raw = {c['id']: c for c in json.loads((ROOT / 'dependencies/ygojson/cards.json').read_text(encoding='utf8'))}
+    raw = {
+        card['id']: card for card in json.loads((ROOT / 'dependencies/ygojson/cards.json').read_text(encoding='utf8'))
+    }
     cards = json.loads((ROOT / 'data/era-cards.json').read_text(encoding='utf8'))
-    byname = {c['name']: c['id'] for c in cards}
+    byname = {card['name']: card['id'] for card in cards}
     aliases = json.loads((ROOT / 'data/card-aliases.json').read_text())
-    valid = {c['id'] for c in cards}
+    valid = {card['id'] for card in cards}
     # YGOJSON rarity -> the label shown in the game (short prints count as Common).
     labels = {
         'common': 'Common',
@@ -36,51 +38,56 @@ def annotate(packs):
     missing = []
     for pack in packs:
         locale = 'na' if pack['region'] == 'EN' else 'jp'
-        s = next(
-            s
-            for s in sets
-            if s['name'].get('en', '').replace(' (set)', '') == pack['name'] and locale in s.get('locales', {})
+        card_set = next(
+            card_set
+            for card_set in sets
+            if card_set['name'].get('en', '').replace(' (set)', '') == pack['name']
+            and locale in card_set.get('locales', {})
         )
         rarities = {}
-        for co in s['contents']:
-            if locale not in co.get('locales', []):
+        for content in card_set['contents']:
+            if locale not in content.get('locales', []):
                 continue
-            for printing in co['cards']:
-                c = raw[printing['card']]
-                cid = byname.get(c.get('text', {}).get('en', {}).get('name')) or next(
+            for printing in content['cards']:
+                card = raw[printing['card']]
+                card_id = byname.get(card.get('text', {}).get('en', {}).get('name')) or next(
                     (
-                        int(aliases.get(str(x), x))
-                        for x in c.get('passwords', [])
-                        if int(aliases.get(str(x), x)) in valid
+                        int(aliases.get(str(password), password))
+                        for password in card.get('passwords', [])
+                        if int(aliases.get(str(password), password)) in valid
                     ),
                     None,
                 )
-                if cid and printing.get('rarity'):
+                if card_id and printing.get('rarity'):
                     rarity = printing['rarity']
                     label = labels.get(rarity, rarity.replace('_', ' ').title())
-                    rarities.setdefault(str(cid), [])
-                    if label not in rarities[str(cid)]:
-                        rarities[str(cid)].append(label)
+                    rarities.setdefault(str(card_id), [])
+                    if label not in rarities[str(card_id)]:
+                        rarities[str(card_id)].append(label)
         fallback = ROOT / f'temp/pack-{pack["code"]}.json'
         if not rarities and fallback.exists():
             text = json.loads(fallback.read_text(encoding='utf8'))
             for match in re.finditer(
                 re.escape(pack['code']) + r'-\d+ - \$[\d.]+ (.*?)(?=' + re.escape(pack['code']) + r'-\d+|\n|$)', text
             ):
-                cid = byname.get(match.group(1).strip())
+                card_id = byname.get(match.group(1).strip())
                 headers = list(
                     re.finditer(
                         r'## (Common|Normal|Rare|Super Rare|Ultra Rare|Secret Rare|Ultimate Rare)',
                         text[: match.start()],
                     )
                 )
-                if cid and headers:
-                    rarities.setdefault(str(cid), []).append('Common' if headers[-1][1] == 'Normal' else headers[-1][1])
+                if card_id and headers:
+                    rarities.setdefault(str(card_id), []).append(
+                        'Common' if headers[-1][1] == 'Normal' else headers[-1][1]
+                    )
         ids = set(pack['common'] + pack['rare'])
-        missing.extend((pack['id'], cid) for cid in ids if str(cid) not in rarities)
-        pack['rarities'] = {str(cid): sorted(set(rarities[str(cid)])) for cid in sorted(ids) if str(cid) in rarities}
+        missing.extend((pack['id'], card_id) for card_id in ids if str(card_id) not in rarities)
+        pack['rarities'] = {
+            str(card_id): sorted(set(rarities[str(card_id)])) for card_id in sorted(ids) if str(card_id) in rarities
+        }
         pack['rare_display'] = [
-            cid for cid in sorted(ids) if any('Rare' in name for name in rarities.get(str(cid), []))
+            card_id for card_id in sorted(ids) if any('Rare' in name for name in rarities.get(str(card_id), []))
         ]
         pack['rarity_source'] = (
             'Original '

@@ -10,6 +10,8 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 # Deds' pictures, <file>.jpg each.
 FOLDER = Path(r'C:/Users/Win/Desktop/various ygo rogue files/sleeves/cards')
+# Deds draws a frame this many pixels wide around each picture; it is trimmed off.
+FRAME_PX = 13
 
 
 def L(key, n):
@@ -513,34 +515,34 @@ ROWS = [
 def main():
     """Adds the missing rows before Rainbow in data/card-sleeves.json, writes each picture with Deds' 13 px frame trimmed
     and records its source in tools/sleeve-art/sources.json; prints the ids to generate."""
-    assert len(ROWS) == 74 and len({r[0] for r in ROWS}) == 74
+    assert len(ROWS) == 74 and len({entry[0] for entry in ROWS}) == 74
     content = json.loads((ROOT / 'android/web/content.json').read_text(encoding='utf-8-sig'))
-    by_name = {c['name']: c['id'] for c in content['cards']}
+    by_name = {card['name']: card['id'] for card in content['cards']}
     path = ROOT / 'data/card-sleeves.json'
     data = json.loads(path.read_text(encoding='utf8'))
-    have = {s['id'] for s in data['sleeves']}
+    have = {sleeve['id'] for sleeve in data['sleeves']}
     sources_path = ROOT / 'tools/sleeve-art/sources.json'
     sources = json.loads(sources_path.read_text(encoding='utf8'))
-    new = []
-    for sid, file, art, text, rule in ROWS:
-        if sid in have:
+    added = []
+    for sleeve_id, file, art, text, rule in ROWS:
+        if sleeve_id in have:
             continue
-        row = {'id': sid, 'art': art, 'text': text, 'rule': rule}
+        row = {'id': sleeve_id, 'art': art, 'text': text, 'rule': rule}
         if art in by_name:
             row['card'] = by_name[art]
-        new.append(row)
-        with Image.open(FOLDER / f'{file}.jpg') as im:
-            w, h = im.size
-            im.convert('RGB').crop((13, 13, w - 13, h - 13)).save(
-                ROOT / f'tools/sleeve-art/cards/{sid}.webp', quality=85, method=6
+        added.append(row)
+        with Image.open(FOLDER / f'{file}.jpg') as image:
+            width, height = image.size
+            image.convert('RGB').crop((FRAME_PX, FRAME_PX, width - FRAME_PX, height - FRAME_PX)).save(
+                ROOT / f'tools/sleeve-art/cards/{sleeve_id}.webp', quality=85, method=6
             )
-        sources[sid] = f'{file}.jpg'
-    at = [s['id'] for s in data['sleeves']].index('rainbow')
-    data['sleeves'][at:at] = new
+        sources[sleeve_id] = f'{file}.jpg'
+    rainbow_at = [sleeve['id'] for sleeve in data['sleeves']].index('rainbow')
+    data['sleeves'][rainbow_at:rainbow_at] = added
     path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf8', newline='\n')
     sources_path.write_text(json.dumps(sources, indent=1) + '\n', encoding='utf8')
-    print('added', len(new), 'total', len(data['sleeves']))
-    print(','.join(r['id'] for r in new))
+    print('added', len(added), 'total', len(data['sleeves']))
+    print(','.join(entry['id'] for entry in added))
 
 
 if __name__ == '__main__':

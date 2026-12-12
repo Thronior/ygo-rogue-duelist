@@ -33,20 +33,22 @@ OUT = ROOT / 'android/web/patch-notes'
 LANGS = ('en', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'pt', 'zh', 'ar')
 # The class of the element that holds one sheet in the game's patch notes window (patch-notes.js).
 SCOPE = '.patch-notes-sheet'
+TOLERANCE_PX = 3  # a box may sit this many px elsewhere in the game's window than alone
+MOVED_LISTED = 6  # moved elements listed one by one; the rest are counted
 
 
 def _blocks(css):
     """Top-level (prelude, body) pairs of a stylesheet."""
-    out, i = [], 0
+    blocks, i = [], 0
     while True:
         start = css.find('{', i)
         if start < 0:
-            return out
+            return blocks
         depth, j = 1, start + 1
         while depth and j < len(css):
             depth += {'{': 1, '}': -1}.get(css[j], 0)
             j += 1
-        out.append((css[i:start].strip(), css[start + 1 : j - 1]))
+        blocks.append((css[i:start].strip(), css[start + 1 : j - 1]))
         i = j
 
 
@@ -63,15 +65,15 @@ def scope_css(css):
             rules.append(f'{prelude}{{{scope_css(body)}}}')
             continue
         selectors = []
-        for sel in (s.strip() for s in prelude.split(',')):
-            if sel in ('html', 'body', ':root') or not sel:
+        for selector in (part.strip() for part in prelude.split(',')):
+            if selector in ('html', 'body', ':root') or not selector:
                 continue
-            if sel.startswith('#card'):
-                selectors.append(SCOPE + sel[len('#card') :])
-            elif sel == '*':
+            if selector.startswith('#card'):
+                selectors.append(SCOPE + selector[len('#card') :])
+            elif selector == '*':
                 selectors += [SCOPE, SCOPE + ' *']
             else:
-                selectors.append(f'{SCOPE} {sel}')
+                selectors.append(f'{SCOPE} {selector}')
         if selectors:
             rules.append(f'{",".join(selectors)}{{{body}}}')
     return '\n'.join(rules)
@@ -117,7 +119,7 @@ def rewrite_urls(text, drop_images, problems):
 
     text = re.sub(r'''src=(?:"([^"]+)"|'([^']+)')''', src, text)
     if drop_images:
-        bad = '|'.join(re.escape(p) for p in problems)
+        bad = '|'.join(re.escape(problem) for problem in problems)
         if bad:
             text = re.sub(r'''<img\b[^>]*src=(?:"(?:%s)"|'(?:%s)')[^>]*>''' % (bad, bad), '', text)
     return text
@@ -125,7 +127,7 @@ def rewrite_urls(text, drop_images, problems):
 
 # The link of a url()/src= match, whichever quote form matched.
 def _link(m):
-    return next(g for g in m.groups() if g is not None)
+    return next(group for group in m.groups() if group is not None)
 
 
 # Every class becomes pn<version>-<name>, e.g. pn0_2_38-ways, and the sheet's own rules are scoped to
@@ -151,30 +153,30 @@ def _name(name, t):
 # A sheet's CSS with every class in a selector given the version tag, and .patch-notes-sheet made
 # .patch-notes-sheet.<tag>.
 def prefix_css(css, version):
-    t, rules = tag(version), []
+    version_tag, rules = tag(version), []
     for prelude, body in _blocks(css):
         if prelude.startswith(('@font-face', '@keyframes')):
             rules.append(f'{prelude}{{{body}}}')
         elif prelude.startswith(('@media', '@supports')):
             rules.append(f'{prelude}{{{prefix_css(body, version)}}}')
         else:
-            sel = re.sub(r'\.(-?[A-Za-z_][\w-]*)', lambda m: '.' + _name(m.group(1), t), prelude)
-            sel = re.sub(r'\.patch-notes-sheet(?![\w.-])', f'.patch-notes-sheet.{t}', sel)
-            rules.append(f'{sel}{{{body}}}')
+            selector = re.sub(r'\.(-?[A-Za-z_][\w-]*)', lambda m: '.' + _name(m.group(1), version_tag), prelude)
+            selector = re.sub(r'\.patch-notes-sheet(?![\w.-])', f'.patch-notes-sheet.{version_tag}', selector)
+            rules.append(f'{selector}{{{body}}}')
     return '\n'.join(rules)
 
 
 def prefix_fragment(text, version):
     """Scope a fragment to its version: no class the game or another version's sheet uses can reach it. Idempotent."""
-    t = tag(version)
+    version_tag = tag(version)
     text = re.sub(
         r'<style>(.*?)</style>', lambda m: f'<style>{prefix_css(m.group(1), version)}</style>', text, flags=re.S
     )
 
     def attr(m):
-        names = [_name(n, t) for n in m.group(2).split()]
-        if 'patch-notes-sheet' in names and t not in names:
-            names.append(t)
+        names = [_name(name, version_tag) for name in m.group(2).split()]
+        if 'patch-notes-sheet' in names and version_tag not in names:
+            names.append(version_tag)
         return f'class={m.group(1)}{" ".join(names)}{m.group(1)}'
 
     return CLASS_ATTR.sub(attr, text)
@@ -182,12 +184,12 @@ def prefix_fragment(text, version):
 
 def stray_classes(text, version):
     """Classes in a fragment that are not scoped to its version."""
-    t = tag(version)
+    version_tag = tag(version)
     return [
-        n
-        for m in CLASS_ATTR.finditer(text)
-        for n in m.group(2).split()
-        if n not in KEEP and n != t and not n.startswith(t + '-')
+        name
+        for match in CLASS_ATTR.finditer(text)
+        for name in match.group(2).split()
+        if name not in KEEP and name != version_tag and not name.startswith(version_tag + '-')
     ]
 
 
@@ -196,11 +198,11 @@ def card_inner(page):
     start = re.search(r'<div[^>]*\bid=["\']card["\'][^>]*>', page)
     if not start:
         raise SystemExit('No <div id="card"> sheet in the page.')
-    depth, i = 1, start.end()
-    for m in re.finditer(r'<(/?)div\b[^>]*>', page[i:]):
-        depth += -1 if m.group(1) else 1
+    depth, body_start = 1, start.end()
+    for match in re.finditer(r'<(/?)div\b[^>]*>', page[body_start:]):
+        depth += -1 if match.group(1) else 1
         if not depth:
-            return page[i : i + m.start()]
+            return page[body_start : body_start + match.start()]
     raise SystemExit('The <div id="card"> sheet is not closed.')
 
 
@@ -223,15 +225,15 @@ def import_page(path, version, lang, drop_images=False):
             + '\n  '.join(sorted(set(problems)))
             + '\nUse game art instead, or pass --drop-images to leave them out.'
         )
-    out = SOURCE / version / f'{lang}.html'
-    out.parent.mkdir(parents=True, exist_ok=True)
+    fragment_path = SOURCE / version / f'{lang}.html'
+    fragment_path.parent.mkdir(parents=True, exist_ok=True)
     left = sorted(set(re.findall(r'''(?:file:|https?://)[^"')\s]*''', styles + body)))
     if left:
         raise SystemExit('Links left absolute (file:/// or http):\n  ' + '\n  '.join(left))
     fragment = prefix_fragment(f'<style>{styles}</style><div class="patch-notes-sheet">{body.strip()}</div>\n', version)
-    out.write_text(fragment, encoding='utf8', newline='\n')
+    fragment_path.write_text(fragment, encoding='utf8', newline='\n')
     print(
-        f'{out.relative_to(ROOT)}: {out.stat().st_size:,} bytes'
+        f'{fragment_path.relative_to(ROOT)}: {fragment_path.stat().st_size:,} bytes'
         + (f', left out {len(set(problems))} image(s)' if problems else '')
     )
 
@@ -241,10 +243,10 @@ def build():
     versions = []
     for folder in SOURCE.glob('*') if SOURCE.exists() else []:
         if folder.is_dir() and re.fullmatch(r'\d+\.\d+\.\d+', folder.name):
-            langs = [l for l in LANGS if (folder / f'{l}.html').exists()]
+            langs = [lang for lang in LANGS if (folder / f'{lang}.html').exists()]
             if 'en' in langs:
                 versions.append((tuple(map(int, folder.name.split('.'))), folder.name, langs))
-                missing = [l for l in LANGS if l not in langs]
+                missing = [lang for lang in LANGS if lang not in langs]
                 if missing:
                     print(f'patch notes {folder.name}: no {", ".join(missing)} (English is shown instead)')
     versions.sort(reverse=True)
@@ -256,7 +258,7 @@ def build():
         for lang in langs:
             text = prefix_fragment((SOURCE / version / f'{lang}.html').read_text(encoding='utf8'), version)
             (OUT / version / f'{lang}.html').write_text(text, encoding='utf8', newline='\n')
-    index = {'versions': [{'version': v, 'languages': langs} for _, v, langs in versions]}
+    index = {'versions': [{'version': version, 'languages': langs} for _, version, langs in versions]}
     (OUT / 'index.json').write_text(json.dumps(index, ensure_ascii=False) + '\n', encoding='utf8', newline='\n')
     return index
 
@@ -330,16 +332,23 @@ def _compare(a, b):
     if len(a['boxes']) != len(b['boxes']):
         return problems + [f'{len(a["boxes"])} elements alone, {len(b["boxes"])} in the game']
     # The game's window may zoom the whole sheet (it fits 1400 px into the window): compare at the same scale.
-    k = b['size'][0] / a['size'][0] if a['size'][0] else 1
-    if abs(a['size'][1] * k - b['size'][1]) > 3:
+    scale = b['size'][0] / a['size'][0] if a['size'][0] else 1
+    if abs(a['size'][1] * scale - b['size'][1]) > TOLERANCE_PX:
         problems.append(
             f'sheet is {a["size"][0]:.0f}x{a["size"][1]:.0f} alone, {b["size"][0]:.0f}x{b["size"][1]:.0f} in the game'
         )
-    moved = [(x, y) for x, y in zip(a['boxes'], b['boxes']) if any(abs(p * k - q) > 3 for p, q in zip(x[2:], y[2:]))]
-    for x, y in moved[:6]:
-        problems.append(f'{x[0]} "{x[1]}" at {x[2:]} alone, {y[2:]} in the game')
-    if len(moved) > 6:
-        problems.append(f'...and {len(moved) - 6} more elements moved')
+    moved = [
+        (alone_box, game_box)
+        for alone_box, game_box in zip(a['boxes'], b['boxes'])
+        if any(
+            abs(alone_value * scale - game_value) > TOLERANCE_PX
+            for alone_value, game_value in zip(alone_box[2:], game_box[2:])
+        )
+    ]
+    for alone_box, game_box in moved[:MOVED_LISTED]:
+        problems.append(f'{alone_box[0]} "{alone_box[1]}" at {alone_box[2:]} alone, {game_box[2:]} in the game')
+    if len(moved) > MOVED_LISTED:
+        problems.append(f'...and {len(moved) - MOVED_LISTED} more elements moved')
     return problems
 
 
@@ -350,23 +359,23 @@ def render_check(stack, edge, alone_cache):
     game = (
         f'{head}<link rel="stylesheet" href="mobile.css"><link rel="stylesheet" href="vector-backgrounds.css"></head><body>'
         f'<dialog id="modal" class="patch-notes-modal" open><div class="modal-head"><h2>Patch notes</h2><button>Close</button></div>'
-        f'<div class="patch-notes" data-no-i18n>{"".join(f for _, f in stack)}</div></dialog>{MEASURE}</body></html>'
+        f'<div class="patch-notes" data-no-i18n>{"".join(fragment for _, fragment in stack)}</div></dialog>{MEASURE}</body></html>'
     )
     problems = []
     # Own folder (removed on success, failure and Ctrl+C): TemporaryDirectory raises when Edge still holds a file.
-    tmp = Path(tempfile.mkdtemp(prefix='patch-notes-check-'))
+    temp_folder = Path(tempfile.mkdtemp(prefix='patch-notes-check-'))
     try:
-        drawn = _measure(edge, game, tmp)
+        drawn = _measure(edge, game, temp_folder)
         if len(drawn) != len(stack):
             return [f'{len(stack)} sheets in the window, {len(drawn)} drawn']
-        for (name, fragment), b in zip(stack, drawn):
+        for (name, fragment), drawn_sheet in zip(stack, drawn):
             if name not in alone_cache:
                 alone_cache[name] = _measure(
-                    edge, f'{head}</head><body style="margin:0">{fragment}{MEASURE}</body></html>', tmp
+                    edge, f'{head}</head><body style="margin:0">{fragment}{MEASURE}</body></html>', temp_folder
                 )[0]
-            problems += [f'{name}: {p}' for p in _compare(alone_cache[name], b)]
+            problems += [f'{name}: {problem}' for problem in _compare(alone_cache[name], drawn_sheet)]
     finally:
-        _remove_temp(tmp)
+        _remove_temp(temp_folder)
     return problems
 
 
@@ -374,7 +383,7 @@ def check(render=True, version=None):
     """Problems in the shipped fragments; empty when the patch notes are safe to release."""
     problems = []
     versions = sorted(
-        (f for f in SOURCE.glob('*') if f.is_dir() and re.fullmatch(r'\d+\.\d+\.\d+', f.name)),
+        (folder for folder in SOURCE.glob('*') if folder.is_dir() and re.fullmatch(r'\d+\.\d+\.\d+', folder.name)),
         key=lambda f: tuple(map(int, f.name.split('.'))),
         reverse=True,
     )
@@ -398,7 +407,8 @@ def check(render=True, version=None):
                 if not link.startswith('data:') and not (ROOT / 'android/web' / unquote(link)).is_file():
                     problems.append(f'{name}: missing asset {link}')
             problems += [
-                f'{name}: class {n} is not scoped to {tag(folder.name)}' for n in stray_classes(text, folder.name)
+                f'{name}: class {stray} is not scoped to {tag(folder.name)}'
+                for stray in stray_classes(text, folder.name)
             ]
     if not render:
         return problems
@@ -414,7 +424,7 @@ def check(render=True, version=None):
             if name in shipped:
                 stack.append((name, shipped[name]))
         try:
-            problems += [p for p in render_check(stack, edge, alone) if p not in problems]
+            problems += [problem for problem in render_check(stack, edge, alone) if problem not in problems]
         except Exception as error:
             problems.append(f'{lang}: could not draw the sheets ({error})')
     return problems
@@ -423,16 +433,18 @@ def check(render=True, version=None):
 # Command line: import, build or check (see the module docstring).
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = parser.add_subparsers(dest='command', required=True)
-    imp = sub.add_parser('import', help='turn a notes page into data/patch-notes/<version>/<lang>.html')
-    imp.add_argument('page')
-    imp.add_argument('--version', required=True)
-    imp.add_argument('--lang', default='en')
-    imp.add_argument('--drop-images', action='store_true', help='leave out images that are not game assets')
-    sub.add_parser('build', help='copy every version into android/web/patch-notes/')
-    chk = sub.add_parser('check', help='refuse broken sheets before a release push')
-    chk.add_argument('--no-render', action='store_true', help='skip drawing the newest sheets in headless Edge')
-    chk.add_argument('--version', help='the version whose sheets are drawn (default: VERSION)')
+    commands = parser.add_subparsers(dest='command', required=True)
+    import_parser = commands.add_parser('import', help='turn a notes page into data/patch-notes/<version>/<lang>.html')
+    import_parser.add_argument('page')
+    import_parser.add_argument('--version', required=True)
+    import_parser.add_argument('--lang', default='en')
+    import_parser.add_argument('--drop-images', action='store_true', help='leave out images that are not game assets')
+    commands.add_parser('build', help='copy every version into android/web/patch-notes/')
+    check_parser = commands.add_parser('check', help='refuse broken sheets before a release push')
+    check_parser.add_argument(
+        '--no-render', action='store_true', help='skip drawing the newest sheets in headless Edge'
+    )
+    check_parser.add_argument('--version', help='the version whose sheets are drawn (default: VERSION)')
     args = parser.parse_args()
     if args.command == 'check':
         problems = check(not args.no_render, args.version)

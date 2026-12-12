@@ -70,22 +70,32 @@ UNLOCK = [
     'lifetime',
     'shadow betting',
 ]
+HUE_BINS = 36  # hue histogram bins of 10 degrees each
+BIN_DEGREES = 10  # 360 / HUE_BINS
+MIN_CHROMA = 0.06  # a pixel greyer than this adds nothing to the hue histogram
+GREY_CHROMA = 0.05  # a sleeve whose average chroma is under this has no hue
+# EDOPro TYPE_* bits of a card's type.
+TYPE_MONSTER = 1
+TYPE_SPELL = 2
+TYPE_TRAP = 4
+SET_CODE_MASK = 0xFFFF  # one 16-bit set code; a card's setcode packs up to four
+ARCHETYPE_BITS = 0xFFF  # the low 12 bits of a set code are the base archetype
 
 
 def slug(name):
     """A duelist's sleeve picture name: lower case, every run of other characters turned into '-'."""
     import unicodedata, re
 
-    s = unicodedata.normalize('NFKD', str(name or '').lower())
-    return re.sub(r'^-|-$', '', re.sub(r'[^a-z0-9]+', '-', s))
+    text = unicodedata.normalize('NFKD', str(name or '').lower())
+    return re.sub(r'^-|-$', '', re.sub(r'[^a-z0-9]+', '-', text))
 
 
 def picture(key, sleeve=None):
     """The sleeve's picture, as android/web/sleeves.js sleeveImage names it (source first, then the web copy)."""
-    rel = f'sleeves/cards/{key}.jpg' if sleeve is not None else f'sleeves/{key}.jpg'
+    relative = f'sleeves/cards/{key}.jpg' if sleeve is not None else f'sleeves/{key}.jpg'
     for base in (ROOT / 'assets', ROOT / 'android/web/assets'):
-        if (base / rel).exists():
-            return base / rel
+        if (base / relative).exists():
+            return base / relative
     return None
 
 
@@ -95,37 +105,39 @@ def colour(path):
     black like the Obelisk and Ra card backs) has no hue (-1)."""
     from PIL import Image
 
-    with Image.open(path) as im:
-        im = im.convert('RGB')
-        w, h = im.size
-        im = im.crop((int(w * 0.1), int(h * 0.08), int(w * 0.9), int(h * 0.92))).resize((24, 32), Image.BOX)
-        data = im.tobytes()
+    with Image.open(path) as image:
+        image = image.convert('RGB')
+        width, height = image.size
+        image = image.crop((int(width * 0.1), int(height * 0.08), int(width * 0.9), int(height * 0.92))).resize(
+            (24, 32), Image.BOX
+        )
+        data = image.tobytes()
     pixels = [(data[i], data[i + 1], data[i + 2]) for i in range(0, len(data), 3)]
-    bins = [0.0] * 36
+    bins = [0.0] * HUE_BINS
     chroma_sum = light_sum = 0.0
-    for r, g, b in pixels:
-        hi, lo = max(r, g, b) / 255, min(r, g, b) / 255
-        chroma = hi - lo
-        light_sum += (hi + lo) / 2
+    for red, green, blue in pixels:
+        high, low = max(red, green, blue) / 255, min(red, green, blue) / 255
+        chroma = high - low
+        light_sum += (high + low) / 2
         chroma_sum += chroma
-        if chroma > 0.06:
-            hue = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)[0]
-            bins[int(hue * 36) % 36] += chroma * chroma
-    n = len(pixels)
-    light = round(light_sum / n * 100)
-    if chroma_sum / n < 0.05 or not any(bins):
+        if chroma > MIN_CHROMA:
+            hue = colorsys.rgb_to_hsv(red / 255, green / 255, blue / 255)[0]
+            bins[int(hue * HUE_BINS) % HUE_BINS] += chroma * chroma
+    count = len(pixels)
+    light = round(light_sum / count * 100)
+    if chroma_sum / count < GREY_CHROMA or not any(bins):
         return -1, light
-    smooth = [bins[i - 1] + bins[i] * 2 + bins[(i + 1) % 36] for i in range(36)]
-    peak = max(range(36), key=smooth.__getitem__)
+    smooth = [bins[i - 1] + bins[i] * 2 + bins[(i + 1) % HUE_BINS] for i in range(HUE_BINS)]
+    peak = max(range(HUE_BINS), key=smooth.__getitem__)
     # Circular mean of the peak bin and its neighbours.
     import math
 
-    x = y = 0.0
+    vector_x = vector_y = 0.0
     for i in (peak - 1, peak, peak + 1):
-        angle = ((i % 36) + 0.5) * 10 * math.pi / 180
-        x += math.cos(angle) * bins[i % 36]
-        y += math.sin(angle) * bins[i % 36]
-    return round(math.degrees(math.atan2(y, x))) % 360, light
+        angle = ((i % HUE_BINS) + 0.5) * BIN_DEGREES * math.pi / 180
+        vector_x += math.cos(angle) * bins[i % HUE_BINS]
+        vector_y += math.sin(angle) * bins[i % HUE_BINS]
+    return round(math.degrees(math.atan2(vector_y, vector_x))) % 360, light
 
 
 def md5(path):
@@ -151,10 +163,12 @@ def git_dates(card_ids, duelist_slugs):
         for row in rows:
             dates.setdefault(row['id'], date)
     for key, name in duelist_slugs.items():
-        out = git('log', '--diff-filter=A', '--format=%ad', '--date=short', '--', f'assets/sleeves/{name}.jpg').split()
-        if out:
-            dates[key] = out[-1]
-    return {k: v for k, v in dates.items() if k in card_ids or k in duelist_slugs}
+        found = git(
+            'log', '--diff-filter=A', '--format=%ad', '--date=short', '--', f'assets/sleeves/{name}.jpg'
+        ).split()
+        if found:
+            dates[key] = found[-1]
+    return {key: added for key, added in dates.items() if key in card_ids or key in duelist_slugs}
 
 
 def refresh(keys, dates_from_git=False, duelist_slugs=None):
@@ -207,15 +221,16 @@ def card_lookup():
     archetypes = json.loads((ROOT / 'data/archetypes.json').read_text(encoding='utf8'))['archetypes']
 
     def archetype(setcode):
-        parts = [(setcode >> (16 * i)) & 0xFFFF for i in range(4)]
+        parts = [(setcode >> (16 * i)) & SET_CODE_MASK for i in range(4)]
         for part in parts:
             if not part:
                 continue
             # EDOPro's set check: same base archetype and every bit of the (sub-)archetype present.
             hits = [
-                a
-                for a in archetypes
-                if (part & 0xFFF) == (a['setcode'] & 0xFFF) and (part & a['setcode']) == a['setcode']
+                entry
+                for entry in archetypes
+                if (part & ARCHETYPE_BITS) == (entry['setcode'] & ARCHETYPE_BITS)
+                and (part & entry['setcode']) == entry['setcode']
             ]
             if hits:
                 return max(hits, key=lambda a: a['setcode'])['name']
@@ -234,42 +249,44 @@ def card_lookup():
             ).fetchone()
         if row is None:
             return {}
-        _, cname, ctype, race, setcode = row
-        kind = 'm' if ctype & 1 else 's' if ctype & 2 else 't' if ctype & 4 else ''
-        out = {'k': kind, 'n': cname, 'g': archetype(setcode) or cname} if kind else {}
+        _, card_name, card_type, race, setcode = row
+        kind = (
+            'm' if card_type & TYPE_MONSTER else 's' if card_type & TYPE_SPELL else 't' if card_type & TYPE_TRAP else ''
+        )
+        fields = {'k': kind, 'n': card_name, 'g': archetype(setcode) or card_name} if kind else {}
         if kind == 'm':
             races = [RACES[i] for i in range(len(RACES)) if race >> i & 1]
             if races:
-                out['r'] = races[0]
-        return out
+                fields['r'] = races[0]
+        return fields
 
     return card
 
 
 def unlock(rule):
     """(index into UNLOCK, order inside that group) for a sleeve's unlock rule."""
-    kind, key, low = rule.get('kind'), str(rule.get('key', '')), rule.get('min', 0) or 0
+    kind, key, minimum = rule.get('kind'), str(rule.get('key', '')), rule.get('min', 0) or 0
     if kind == 'default':
         return 0, 0
     if kind in ('duelists', 'duelists_level', 'level6_all'):
-        return 1, low + 100 * (rule.get('level') or 0) + (1000 if kind == 'level6_all' else 0)
+        return 1, minimum + 100 * (rule.get('level') or 0) + (1000 if kind == 'level6_all' else 0)
     if kind == 'win_control':
         return 2, 0
     if kind == 'duel':
-        return 3, low
+        return 3, minimum
     if kind == 'win':
-        return 4, low
+        return 4, minimum
     if kind in ('run', 'streak') or key == 'lostEarly':
-        return 5, low
+        return 5, minimum
     if kind == 'mark':
         return 6, 0
     if key.split(':')[0] in ('oppWin', 'oppLoss', 'beat'):
-        return 7, low
+        return 7, minimum
     if key in ('boss1', 'boss2', 'boss3'):
-        return 8, int(key[-1]) * 1000 + low
+        return 8, int(key[-1]) * 1000 + minimum
     if kind == 'shadow_betting':
         return 10, 0
-    return 9, low
+    return 9, minimum
 
 
 def design(sleeve, card):
@@ -292,28 +309,28 @@ def table(characters=None, playable=None, dates_from_git=False):
         characters, playable = content.CHARACTERS, content.PLAYABLE_IDS
     sleeves = json.loads(SLEEVES.read_text(encoding='utf8'))['sleeves']
     pack_art = {
-        p['name']: p['card']
-        for p in json.loads((ROOT / 'data/character-pack-art.json').read_text(encoding='utf8'))['packs']
+        pack['name']: pack['card']
+        for pack in json.loads((ROOT / 'data/character-pack-art.json').read_text(encoding='utf8'))['packs']
     }
     duelists = {str(i): slug(characters[i]['name']) for i in playable}
-    pictures = {k: picture(s) for k, s in duelists.items()}
-    pictures.update({s['id']: picture(s['id'], s) for s in sleeves})
+    pictures = {key: picture(name) for key, name in duelists.items()}
+    pictures.update({sleeve['id']: picture(sleeve['id'], sleeve) for sleeve in sleeves})
     cache = refresh(pictures, dates_from_git, duelists)
     card = card_lookup()
-    out = {}
+    rows = {}
     for i in playable:
-        c = characters[i]
-        signature = card(pack_art.get(c['name']), (c.get('cards') or [None])[0])
-        out[str(i)] = {**signature, 'd': 1, 'u': 1, 'um': i, 'p': c['name']}
-    for s in sleeves:
-        info = card(s.get('card'), s.get('art'))
-        u, um = unlock(s['rule'])
-        row = {**info, 'd': design(s, info), 'u': u, 'um': um}
-        key = str(s['rule'].get('key', ''))
+        character = characters[i]
+        signature = card(pack_art.get(character['name']), (character.get('cards') or [None])[0])
+        rows[str(i)] = {**signature, 'd': 1, 'u': 1, 'um': i, 'p': character['name']}
+    for sleeve in sleeves:
+        info = card(sleeve.get('card'), sleeve.get('art'))
+        group, order = unlock(sleeve['rule'])
+        row = {**info, 'd': design(sleeve, info), 'u': group, 'um': order}
+        key = str(sleeve['rule'].get('key', ''))
         if key.split(':')[0] in ('oppWin', 'oppLoss', 'beat'):
             row['p'] = key.split(':', 1)[1]
-        out[s['id']] = row
-    for key, row in out.items():
+        rows[sleeve['id']] = row
+    for key, row in rows.items():
         cached = cache.get(key, {})
         if 'h' in cached:
             row['h'], row['l'] = cached['h'], cached['l']
@@ -324,7 +341,7 @@ def table(characters=None, playable=None, dates_from_git=False):
             row.pop('g', None)
         if not row.get('um'):
             row.pop('um', None)
-    return out
+    return rows
 
 
 if __name__ == '__main__':
@@ -336,13 +353,13 @@ if __name__ == '__main__':
     from collections import Counter
 
     print(len(result), 'sleeves')
-    print('kinds', Counter(r.get('k', '-') for r in result.values()))
-    print('design', Counter(r['d'] for r in result.values()))
-    print('unlock', Counter(UNLOCK[r['u']] for r in result.values()))
+    print('kinds', Counter(row.get('k', '-') for row in result.values()))
+    print('design', Counter(row['d'] for row in result.values()))
+    print('unlock', Counter(UNLOCK[row['u']] for row in result.values()))
     print(
         'neutral',
-        sum(r.get('h') == -1 for r in result.values()),
+        sum(row.get('h') == -1 for row in result.values()),
         'no picture',
-        sum('h' not in r for r in result.values()),
+        sum('h' not in row for row in result.values()),
     )
-    print('dates', Counter(r.get('a') for r in result.values()))
+    print('dates', Counter(row.get('a') for row in result.values()))

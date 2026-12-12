@@ -33,6 +33,18 @@ import { adminRoute } from './admin.mjs';
 import { officialBuild, rateLimited, UNOFFICIAL, TOO_MANY } from '../shared/official-build.mjs';
 // Per address per minute (rateLimited): Tag/Draft play stays far below it; a flood is cut off.
 const RATE_LIMIT = 300;
+// A Tag room nobody touched for this long (24 h, ms) counts as gone (registry.mjs drops it).
+const ROOM_LIFETIME = 86400000;
+// Largest POST body for a room action, in bytes (64 KiB).
+const MAX_BODY_BYTES = 65536;
+// Largest relayed game packet, in characters (1 MiB).
+const MAX_PACKET = 1048576;
+// Lifetime of Cloudflare TURN credentials (seconds, 24 h) and how long to wait for them (ms).
+const TURN_TTL_SECONDS = 86400;
+const TURN_TIMEOUT = 7000;
+// GameRelay close codes: this socket was replaced by a newer one of the same seat / the other seat left.
+const CLOSE_REPLACED = 4001;
+const CLOSE_PEER_LEFT = 4002;
 // CORS headers for every JSON answer. Clients are the game running from many origins (app, web, itch.io), so any origin is allowed;
 // access is controlled by the signed build ID and room tokens, not by origin.
 const headers = {
@@ -77,7 +89,7 @@ export default {
       // Only official releases (signed build ID) past this point; the admin tool has its own token. See official-build.mjs.
       // Maintainer tools prove themselves with their own token (the room tool on /v3/admin, backup list/export).
       const auth = request.headers.get('Authorization') || '',
-        admin = [env.ADMIN_TOKEN, env.BACKUP_ADMIN_TOKEN].some(t => t && auth === 'Bearer ' + t);
+        admin = [env.ADMIN_TOKEN, env.BACKUP_ADMIN_TOKEN].some(token => token && auth === 'Bearer ' + token);
       if (request.method !== 'OPTIONS' && path !== '/health' && path !== '/v3/admin' && !admin) {
         if (rateLimited(request, RATE_LIMIT)) return reply(TOO_MANY.status, TOO_MANY.body);
         if (!(await officialBuild(request, env))) return reply(UNOFFICIAL.status, UNOFFICIAL.body);
@@ -186,18 +198,20 @@ export class RoomRegistry {
         });
       }
       const rows = await ctx.storage.list({ prefix: 'room:' }),
-        saved = Object.fromEntries([...rows].map(([k, v]) => [k.slice(5), v]));
-      let previous = new Map(Object.entries(saved).map(([k, v]) => [k, JSON.stringify(v)]));
+        // The room code follows the 5-character 'room:' prefix.
+        saved = Object.fromEntries([...rows].map(([key, room]) => [key.slice(5), room]));
+      // Each room's last written JSON, so save() writes only rooms that changed.
+      let previous = new Map(Object.entries(saved).map(([code, room]) => [code, JSON.stringify(room)]));
       this.registry = new Registry({
         saved,
         save: async data => {
-          const next = new Map(Object.entries(data).map(([k, v]) => [k, JSON.stringify(v)]));
-          const changed = [...next].filter(([k, v]) => previous.get(k) !== v),
-            removed = [...previous.keys()].filter(k => !next.has(k));
+          const next = new Map(Object.entries(data).map(([code, room]) => [code, JSON.stringify(room)]));
+          const changed = [...next].filter(([code, json]) => previous.get(code) !== json),
+            removed = [...previous.keys()].filter(code => !next.has(code));
           if (changed.length || removed.length)
             await ctx.storage.transaction(async tx => {
-              for (const [k, v] of changed) await tx.put('room:' + k, JSON.parse(v));
-              for (const k of removed) await tx.delete('room:' + k);
+              for (const [code, json] of changed) await tx.put('room:' + code, JSON.parse(json));
+              for (const code of removed) await tx.delete('room:' + code);
             });
           previous = next;
         },
@@ -209,19 +223,19 @@ export class RoomRegistry {
   }
   // Whether anyone is connected to a Tag room's hub (Registry.pruneEmpty deletes rooms empty for 10 minutes).
   async presence(code) {
-    const r = await this.env.TAG_HUB.get(this.env.TAG_HUB.idFromName(code)).fetch(
+    const response = await this.env.TAG_HUB.get(this.env.TAG_HUB.idFromName(code)).fetch(
       new Request('https://hub/presence', { method: 'POST' })
     );
-    if (!r.ok) return true;
-    return !!(await r.json()).occupied;
+    if (!response.ok) return true;
+    return !!(await response.json()).occupied;
   }
   // Whether a seat's player is connected to the room hub (Registry join: a lobby seat nobody holds can be taken over).
   async seatOnline(code, seat) {
-    const r = await this.env.TAG_HUB.get(this.env.TAG_HUB.idFromName(code)).fetch(
+    const response = await this.env.TAG_HUB.get(this.env.TAG_HUB.idFromName(code)).fetch(
       new Request('https://hub/seat', { method: 'POST', body: JSON.stringify({ seat }) })
     );
-    if (!r.ok) return true;
-    return !!(await r.json()).online;
+    if (!response.ok) return true;
+    return !!(await response.json()).online;
   }
   // ICE servers for WebRTC signaling: Cloudflare TURN credentials (valid 24 h) when TURN_KEY_ID and TURN_KEY_API_TOKEN secrets are set,
   // otherwise only the free Cloudflare STUN server.
@@ -236,8 +250,8 @@ export class RoomRegistry {
       {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + this.env.TURN_KEY_API_TOKEN, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ttl: 86400 }),
-        signal: AbortSignal.timeout(7000)
+        body: JSON.stringify({ ttl: TURN_TTL_SECONDS }),
+        signal: AbortSignal.timeout(TURN_TIMEOUT)
       }
     );
     if (!response.ok) throw Error('Relay service is temporarily unavailable. Try again.');
@@ -251,7 +265,8 @@ export class RoomRegistry {
       if (new URL(request.url).pathname === '/v3/admin') {
         const { code, action } = await request.json(),
           room = this.registry.rooms.get(code);
-        if (!room || Date.now() - room.touched >= 86400000) return reply(404, { error: 'No Tag room with that code.' });
+        if (!room || Date.now() - room.touched >= ROOM_LIFETIME)
+          return reply(404, { error: 'No Tag room with that code.' });
         const hub = await this.env.TAG_HUB.get(this.env.TAG_HUB.idFromName(code)).fetch(
           new Request('https://hub/admin', { method: 'POST', body: JSON.stringify(action) })
         );
@@ -265,12 +280,12 @@ export class RoomRegistry {
       // Tag room hub socket. The browser WebSocket API cannot set headers, so the client packs room code, seat token and spectator key into the
       // Sec-WebSocket-Protocol list as "room.<CODE>", "auth.<seat token>", "watch.<watch key>". The token is checked here (against room.tokens), and the
       // seat number is passed on to the hub in the X-Seat header; the hub trusts it because client-sent X-Seat/X-Watch/X-Room are deleted first. Rooms
-      // untouched for 24 h (86400000 ms) are treated as gone (403).
+      // untouched for 24 h (ROOM_LIFETIME) are treated as gone (403). Each slice drops its prefix ('room.', 'auth.', 'watch.').
       if (new URL(request.url).pathname === '/v3/hub') {
-        const parts = (request.headers.get('Sec-WebSocket-Protocol') || '').split(',').map(x => x.trim());
-        const code = parts.find(x => x.startsWith('room.'))?.slice(5),
-          token = parts.find(x => x.startsWith('auth.'))?.slice(5),
-          watch = parts.find(x => x.startsWith('watch.'))?.slice(6);
+        const parts = (request.headers.get('Sec-WebSocket-Protocol') || '').split(',').map(part => part.trim());
+        const code = parts.find(part => part.startsWith('room.'))?.slice(5),
+          token = parts.find(part => part.startsWith('auth.'))?.slice(5),
+          watch = parts.find(part => part.startsWith('watch.'))?.slice(6);
         const room = this.registry.rooms.get(code),
           headers = new Headers(request.headers);
         headers.delete('X-Seat');
@@ -278,13 +293,13 @@ export class RoomRegistry {
         headers.delete('X-Room');
         // A spectator holds the room's watch key (registry.mjs watchTicket), never a seat token, and does not keep the room alive.
         if (watch && !token) {
-          if (!room?.watch || watch !== room.watch || Date.now() - room.touched >= 86400000)
+          if (!room?.watch || watch !== room.watch || Date.now() - room.touched >= ROOM_LIFETIME)
             return reply(403, { error: 'Invalid hub session.' });
           headers.set('X-Watch', '1');
           return this.env.TAG_HUB.get(this.env.TAG_HUB.idFromName(code)).fetch(new Request(request, { headers }));
         }
         const seat = room?.tokens.indexOf(token);
-        if (!token || !room || seat < 0 || Date.now() - room.touched >= 86400000)
+        if (!token || !room || seat < 0 || Date.now() - room.touched >= ROOM_LIFETIME)
           return reply(403, { error: 'Invalid hub session.' });
         room.touched = Date.now();
         headers.set('X-Seat', String(seat));
@@ -311,10 +326,10 @@ export class RoomRegistry {
       // Relay socket: same subprotocol trick plus "gen.<n>", the room generation, so a stale connection from before a room restart is refused. The seat
       // goes to GameRelay in X-Relay-Seat. One relay object per room generation (name code:generation).
       if (new URL(request.url).pathname.endsWith('/relay')) {
-        const parts = (request.headers.get('Sec-WebSocket-Protocol') || '').split(',').map(x => x.trim());
-        const code = parts.find(x => x.startsWith('room.'))?.slice(5),
-          token = parts.find(x => x.startsWith('auth.'))?.slice(5),
-          generation = Number(parts.find(x => x.startsWith('gen.'))?.slice(4));
+        const parts = (request.headers.get('Sec-WebSocket-Protocol') || '').split(',').map(part => part.trim());
+        const code = parts.find(part => part.startsWith('room.'))?.slice(5),
+          token = parts.find(part => part.startsWith('auth.'))?.slice(5),
+          generation = Number(parts.find(part => part.startsWith('gen.'))?.slice(4));
         const room = this.registry.rooms.get(code),
           seat = room?.tokens.indexOf(token);
         if (
@@ -323,7 +338,7 @@ export class RoomRegistry {
           seat < 0 ||
           !room.relay ||
           generation !== room.generation ||
-          Date.now() - room.touched >= 86400000
+          Date.now() - room.touched >= ROOM_LIFETIME
         )
           return reply(403, { error: 'Invalid relay session.' });
         return this.env.RELAY.get(this.env.RELAY.idFromName(code + ':' + generation)).fetch(
@@ -333,7 +348,7 @@ export class RoomRegistry {
       // Plain POST actions: body must be a JSON object of at most 64 KiB (checked by header and again while reading). The last path segment is the
       // action name (create, join, ...), the Authorization bearer is the seat token, and the address comes from Cloudflare for per-address limits.
       // Requests run one after another through this.tail so room changes never interleave. Errors answer 400 {error}.
-      if (Number(request.headers.get('Content-Length')) > 65536) throw Error('Request too large.');
+      if (Number(request.headers.get('Content-Length')) > MAX_BODY_BYTES) throw Error('Request too large.');
       const reader = request.body?.getReader();
       if (!reader) throw Error('Empty request.');
       let size = 0;
@@ -342,7 +357,7 @@ export class RoomRegistry {
         const { done, value } = await reader.read();
         if (done) break;
         size += value.length;
-        if (size > 65536) {
+        if (size > MAX_BODY_BYTES) {
           await reader.cancel();
           throw Error('Request too large.');
         }
@@ -385,12 +400,14 @@ export class GameRelay {
     // A reconnect of the same seat replaces the old socket; mark it first so its close does not tear down the peer.
     for (const old of this.ctx.getWebSockets('seat' + seat)) {
       old.serializeAttachment({ ...old.deserializeAttachment(), replaced: true });
-      old.close(4001, 'Replaced connection');
+      old.close(CLOSE_REPLACED, 'Replaced connection');
     }
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server, ['seat' + seat]);
     server.serializeAttachment({ seat });
-    const peers = this.ctx.getWebSockets().filter(p => !p.deserializeAttachment()?.replaced && p.readyState === 1);
+    const peers = this.ctx
+      .getWebSockets()
+      .filter(peer => !peer.deserializeAttachment()?.replaced && peer.readyState === 1);
     // Both seats connected: tell them (once) that the relay is ready.
     if (peers.length === 2) for (const peer of peers) peer.send(JSON.stringify({ relay: 'ready' }));
     return new Response(null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': 'shadowrun' } });
@@ -399,23 +416,23 @@ export class GameRelay {
   // means this socket was replaced by a newer connection of the same seat (the client must not reconnect), 4002 means the peer left.
   webSocketMessage(ws, message) {
     if (ws.deserializeAttachment()?.replaced) return;
-    if (typeof message !== 'string' || message.length > 1048576) {
+    if (typeof message !== 'string' || message.length > MAX_PACKET) {
       ws.close(1009, 'Packet too large');
       return;
     }
     const { seat } = ws.deserializeAttachment();
     const peers = this.ctx
       .getWebSockets('seat' + (1 - Number(seat)))
-      .filter(p => !p.deserializeAttachment()?.replaced && p.readyState === 1);
+      .filter(peer => !peer.deserializeAttachment()?.replaced && peer.readyState === 1);
     if (!peers.length) {
-      ws.close(4002, 'Peer disconnected');
+      ws.close(CLOSE_PEER_LEFT, 'Peer disconnected');
       return;
     }
     for (const peer of peers)
       try {
         peer.send(message);
       } catch {
-        ws.close(4002, 'Peer disconnected');
+        ws.close(CLOSE_PEER_LEFT, 'Peer disconnected');
       }
   }
   webSocketClose(ws, code, reason) {
@@ -426,7 +443,7 @@ export class GameRelay {
     for (const peer of this.ctx.getWebSockets())
       if (peer !== ws && !peer.deserializeAttachment()?.replaced)
         try {
-          peer.close(4002, 'Peer disconnected');
+          peer.close(CLOSE_PEER_LEFT, 'Peer disconnected');
         } catch {}
   }
   webSocketError(ws) {

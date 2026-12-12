@@ -15,6 +15,12 @@ import campaign as g, card_rarity
 from complete_character_pack_references import references
 
 ANCIENT_TREASURE = 190000050  # Stays exclusive to the All Spells pack.
+# TYPE_FUSION (0x40) | TYPE_RITUAL (0x80).
+FUSION_OR_RITUAL = 0xC0
+# The low 12 bits of a set code name the base archetype; the high bits a sub-archetype.
+BASE_ARCHETYPE_BITS = 0xFFF
+# Added cards of this Level or higher go in the Rare slot.
+RARE_MIN_LEVEL = 7
 ARCHETYPES = json.loads((ROOT / 'data/archetypes.json').read_text(encoding='utf8'))['archetypes']
 # Archetypes each pack really plays. Engine set codes also tag cards by name alone (Goblin Zombie as
 # Goblin, Morphing Jar #2 as Chaos, Metal Guardian as Guardian), so those overlaps are left out.
@@ -30,54 +36,61 @@ PACK_ARCHETYPES = {
 
 def member(c, code):
     # A sub-archetype code carries its parent's low 12 bits, so match the full code it names.
-    return any(int(x) & 0xFFF == code & 0xFFF and int(x) & code == code for x in c.get('data', {}).get('setcodes', []))
+    return any(
+        int(setcode) & BASE_ARCHETYPE_BITS == code & BASE_ARCHETYPE_BITS and int(setcode) & code == code
+        for setcode in c.get('data', {}).get('setcodes', [])
+    )
 
 
 def members(code):
     """Ids of every card of an archetype set code."""
-    return {c['id'] for c in g.CARDS if member(c, code) and c['id'] != ANCIENT_TREASURE}
+    return {card['id'] for card in g.CARDS if member(card, code) and card['id'] != ANCIENT_TREASURE}
 
 
 def pool_for(c):
     """The slot an added card gets: Rare for Fusion/Ritual monsters (type & 0xC0), Level 7 or more, or card_rarity.ULTRA
     cards (drawn less often); else Common."""
-    return 'rare' if c['data']['type'] & 0xC0 or c.get('level', 0) >= 7 or c['id'] in card_rarity.ULTRA else 'common'
+    return (
+        'rare'
+        if c['data']['type'] & FUSION_OR_RITUAL or c.get('level', 0) >= RARE_MIN_LEVEL or c['id'] in card_rarity.ULTRA
+        else 'common'
+    )
 
 
 def complete(packs):
     """Adds the missing cards to the custom packs and returns the additions. A card already present in any art
     (same card_identity) is not added again."""
     changes = []
-    for p in packs:
-        if not p['id'].startswith('CUSTOM-'):
+    for pack in packs:
+        if not pack['id'].startswith('CUSTOM-'):
             continue
-        present = set(p['common'] + p['rare'])
+        present = set(pack['common'] + pack['rare'])
         queue = sorted(present)
-        identities = {g.card_identity(c) for c in present}
+        identities = {g.card_identity(card_id) for card_id in present}
 
         def add(cid, why):
             if g.card_identity(cid) in identities or cid == ANCIENT_TREASURE:
                 return
-            c = g.BY_ID[cid]
-            pool = pool_for(c)
-            p[pool].append(cid)
-            p['rarities'][str(cid)] = ['Rare' if pool == 'rare' else 'Common']
+            card = g.BY_ID[cid]
+            pool = pool_for(card)
+            pack[pool].append(cid)
+            pack['rarities'][str(cid)] = ['Rare' if pool == 'rare' else 'Common']
             if pool == 'rare':
-                p['rare_display'].append(cid)
+                pack['rare_display'].append(cid)
             present.add(cid)
             identities.add(g.card_identity(cid))
             queue.append(cid)
-            changes.append(dict(pack=p['name'], card=c['name'], pool=pool, requiredBy=why))
+            changes.append(dict(pack=pack['name'], card=card['name'], pool=pool, requiredBy=why))
 
-        for name in PACK_ARCHETYPES.get(p['id'], ()):
-            code = next(a['setcode'] for a in ARCHETYPES if a['name'] == name)
-            for cid in sorted(members(code)):
-                add(cid, 'archetype: ' + name)
+        for name in PACK_ARCHETYPES.get(pack['id'], ()):
+            code = next(archetype['setcode'] for archetype in ARCHETYPES if archetype['name'] == name)
+            for card_id in sorted(members(code)):
+                add(card_id, 'archetype: ' + name)
         # Named references last, and recursively, so archetype additions bring their own.
         while queue:
-            c = g.BY_ID[queue.pop(0)]
-            for ref in sorted(references(c)):
-                add(ref, c['name'])
+            card = g.BY_ID[queue.pop(0)]
+            for ref in sorted(references(card)):
+                add(ref, card['name'])
     return changes
 
 

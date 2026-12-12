@@ -39,7 +39,7 @@ HEADING = {
 def entries(after=None):
     items = json.loads(NOTES.read_text(encoding='utf8'))['entries']
     if after:
-        versions = [e['version'] for e in items]
+        versions = [entry['version'] for entry in items]
         if after not in versions:
             raise SystemExit(f'No Shadow Betting entry {after}; known: {", ".join(versions)}')
         items = items[: versions.index(after)]
@@ -49,22 +49,22 @@ def entries(after=None):
 def check():
     """Every entry has a version, a date and the same number of lines in all 9 languages."""
     problems, seen = [], set()
-    for e in json.loads(NOTES.read_text(encoding='utf8'))['entries']:
-        v = e.get('version')
-        if not v or v in seen:
-            problems.append(f'missing or repeated version: {v!r}')
-        seen.add(v)
-        if not e.get('date'):
-            problems.append(f'{v}: no date')
-        counts = {lang: len(e.get('notes', {}).get(lang) or []) for lang in LANGS}
+    for entry in json.loads(NOTES.read_text(encoding='utf8'))['entries']:
+        version = entry.get('version')
+        if not version or version in seen:
+            problems.append(f'missing or repeated version: {version!r}')
+        seen.add(version)
+        if not entry.get('date'):
+            problems.append(f'{version}: no date')
+        counts = {lang: len(entry.get('notes', {}).get(lang) or []) for lang in LANGS}
         if not counts['en'] or len(set(counts.values())) != 1:
-            problems.append(f'{v}: lines per language differ: {counts}')
+            problems.append(f'{version}: lines per language differ: {counts}')
     return problems
 
 
 # The HTML section for one language (English lines where a language has none); '' when there is nothing new.
 def section(lang, after=None):
-    lines = [line for e in entries(after) for line in (e['notes'].get(lang) or e['notes']['en'])]
+    lines = [line for entry in entries(after) for line in (entry['notes'].get(lang) or entry['notes']['en'])]
     if not lines:
         return ''
     items = ''.join(f'<li>{html.escape(line)}</li>' for line in lines)
@@ -75,23 +75,23 @@ def section(lang, after=None):
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--lang', choices=LANGS, default='en')
-    p.add_argument('--after', help='only entries newer than this Shadow Betting version')
-    p.add_argument('--list', action='store_true')
-    p.add_argument('--check', action='store_true', help='every entry complete in all 9 languages')
-    a = p.parse_args()
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--lang', choices=LANGS, default='en')
+    parser.add_argument('--after', help='only entries newer than this Shadow Betting version')
+    parser.add_argument('--list', action='store_true')
+    parser.add_argument('--check', action='store_true', help='every entry complete in all 9 languages')
+    args = parser.parse_args()
     sys.stdout.reconfigure(encoding='utf-8')
-    if a.check:
+    if args.check:
         problems = check()
         if problems:
             raise SystemExit('Shadow Betting notes check FAILED:\n  ' + '\n  '.join(problems))
         print('Shadow Betting notes check passed.')
-    elif a.list:
-        for e in entries():
-            print(e['version'], e['date'], len(e['notes']['en']), 'lines')
+    elif args.list:
+        for entry in entries():
+            print(entry['version'], entry['date'], len(entry['notes']['en']), 'lines')
     else:
-        print(section(a.lang, a.after))
+        print(section(args.lang, args.after))
 
 
 if __name__ == '__main__':

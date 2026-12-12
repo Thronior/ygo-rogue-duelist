@@ -15,7 +15,7 @@ const VERSION = __VERSION__,
 const root = new URL('./', self.location.href),
   CACHE = 'ygo-bundled-' + VERSION,
   ART_CACHE = 'ygo-artwork-bundles-v1';
-const allowed = new Set(FILES.map(p => new URL(p, root).href));
+const allowed = new Set(FILES.map(path => new URL(path, root).href));
 // resident: the last 2 bundles used, kept in memory as Blobs (most recent last); inflight: bundle downloads under
 // way, so one bundle is never fetched twice at once; waiters: requests waiting for one of the 2 download slots.
 const resident = new Map(),
@@ -99,12 +99,12 @@ async function ordinary(request, url) {
   }
   const range = request.headers.get('range');
   if (!range || response.status !== 200) return response;
-  const m = /^bytes=(\d*)-(\d*)$/.exec(range);
-  if (!m) return response;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+  if (!match) return response;
   const blob = await response.blob(),
     length = blob.size,
-    start = m[1] ? Number(m[1]) : Math.max(0, length - Number(m[2]));
-  const end = m[1] ? (m[2] ? Math.min(Number(m[2]), length - 1) : length - 1) : length - 1;
+    start = match[1] ? Number(match[1]) : Math.max(0, length - Number(match[2]));
+  const end = match[1] ? (match[2] ? Math.min(Number(match[2]), length - 1) : length - 1) : length - 1;
   if (start >= length || end < start)
     return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${length}` } });
   const headers = new Headers(response.headers);
@@ -119,9 +119,9 @@ self.addEventListener('install', event =>
       const cache = await caches.open(CACHE);
       for (const path of ['index.html', 'bundle-boot.js']) {
         const url = new URL(path, root),
-          r = await fetch(url);
-        if (!r.ok) throw Error('Startup download failed');
-        await cache.put(url, clean(r));
+          response = await fetch(url);
+        if (!response.ok) throw Error('Startup download failed');
+        await cache.put(url, clean(response));
       }
       // Preserve open duels: subsequent versions wait until existing windows close.
     })()
@@ -137,7 +137,7 @@ self.addEventListener('activate', event =>
         )
           await caches.delete(name);
       const cache = await caches.open(ART_CACHE),
-        packs = new Set(Object.keys(PACKS).map(p => new URL(p, root).href));
+        packs = new Set(Object.keys(PACKS).map(pack => new URL(pack, root).href));
       for (const request of await cache.keys())
         if (request.url.startsWith(root.href) && !packs.has(request.url)) await cache.delete(request);
       await self.clients.claim();
@@ -158,9 +158,9 @@ async function downloadOffline() {
             url = new URL(path, root);
           if (PACKS[path]) await getBundle(path);
           else if (!(await cache.match(url))) {
-            const r = await fetch(url);
-            if (!r.ok) throw Error(path + ': ' + r.status);
-            await cache.put(url, clean(r));
+            const response = await fetch(url);
+            if (!response.ok) throw Error(path + ': ' + response.status);
+            await cache.put(url, clean(response));
           }
           done++;
           if (done % 20 === 0 || done === FILES.length)
@@ -168,7 +168,7 @@ async function downloadOffline() {
         }
       })
     );
-    const failure = results.find(r => r.status === 'rejected');
+    const failure = results.find(result => result.status === 'rejected');
     if (failure) throw failure.reason;
     await cache.put(new URL('__offline_ready__', root), new Response('ready'));
     await broadcast({ type: 'CACHE_READY' });
@@ -199,7 +199,7 @@ self.addEventListener('message', event => {
           version: VERSION,
           offlineReady: !!(await cache.match(new URL('__offline_ready__', root))),
           residentBundles: resident.size,
-          residentBytes: [...resident.values()].reduce((n, b) => n + b.size, 0)
+          residentBytes: [...resident.values()].reduce((total, blob) => total + blob.size, 0)
         });
       })()
     );

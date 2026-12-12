@@ -42,10 +42,30 @@ export const MAX_REPLAY_BYTES = 100000,
   MAX_SCRIPT_CHARS = 1000000,
   TOO_LARGE = 'Replay must be below 100 kB.';
 const MAX_ENCODED = Math.ceil(MAX_REPLAY_BYTES / 3) * 4;
+// Smallest upload that can be a gzip replay (bytes); a shorter one gets the TOO_LARGE answer too.
+const MIN_REPLAY_BYTES = 20;
+// Most characters a replay may gunzip to.
+const MAX_EXPANDED_CHARS = 2000000;
+// Most responses in one replay, most cards in one deck, and the highest card code (0x7fffffff, the largest int32).
+const MAX_RESPONSES = 25000;
+const MAX_DECK_CARDS = 200;
+const MAX_CARD_CODE = 2147483647;
+// Index of the duel script text and of the optional rules value in start[], and the Master Rule a replay may ask for.
+const SCRIPT_INDEX = 8;
+const RULES_INDEX = 11;
+const MASTER_RULE_2 = 2;
+// Largest batch body (bytes), most replays per batch, and how many replays of a batch are stored at once.
+const MAX_BATCH_BYTES = 280000;
+const MAX_BATCH_REPLAYS = 10;
+const BATCH_WORKERS = 2;
+// Rows per storage page in a bucket's listing and export.
+const BUCKET_PAGE = 100;
+// Bytes of an export frame's big-endian header length.
+const FRAME_LENGTH_BYTES = 4;
 // Checks a compressed replay (gunzips it, at most 2,000,000 characters) and returns {build, steps, ended}; throws Error with one of the short messages the upload
 // routes pass back to the client. start[] holds the duel setup: decks at 0, 1, 6, 7, the duel script text at 8, and an optional rules value (null or 2) at 11.
 export async function validate(bytes) {
-  if (bytes.byteLength >= MAX_REPLAY_BYTES || bytes.byteLength < 20) throw Error(TOO_LARGE);
+  if (bytes.byteLength >= MAX_REPLAY_BYTES || bytes.byteLength < MIN_REPLAY_BYTES) throw Error(TOO_LARGE);
   const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
   let length = 0,
     chunks = [];
@@ -54,36 +74,41 @@ export async function validate(bytes) {
       const { done, value } = await reader.read();
       if (done) break;
       length += value.length;
-      if (length > 2000000) throw Error('Replay expands beyond the limit.');
+      if (length > MAX_EXPANDED_CHARS) throw Error('Replay expands beyond the limit.');
       chunks.push(value);
     }
   } finally {
     await reader.cancel().catch(() => {});
   }
   const text = await new Blob(chunks).text(),
-    r = JSON.parse(text);
+    replay = JSON.parse(text);
   if (
-    r.format !== 'ygo-replay' ||
-    r.version !== 1 ||
-    r.core !== 'ocgcore-wasm-0.1.2' ||
-    !Array.isArray(r.start) ||
-    ![11, 12].includes(r.start.length) ||
-    !Array.isArray(r.responses) ||
-    r.responses.length > 25000 ||
-    typeof r.start[8] !== 'string' ||
-    r.start[8].length > MAX_SCRIPT_CHARS ||
-    typeof r.ended !== 'boolean'
+    replay.format !== 'ygo-replay' ||
+    replay.version !== 1 ||
+    replay.core !== 'ocgcore-wasm-0.1.2' ||
+    !Array.isArray(replay.start) ||
+    ![11, 12].includes(replay.start.length) ||
+    !Array.isArray(replay.responses) ||
+    replay.responses.length > MAX_RESPONSES ||
+    typeof replay.start[SCRIPT_INDEX] !== 'string' ||
+    replay.start[SCRIPT_INDEX].length > MAX_SCRIPT_CHARS ||
+    typeof replay.ended !== 'boolean'
   )
     throw Error('Invalid replay.');
-  if (r.start.length === 12 && r.start[11] !== null && r.start[11] !== 2) throw Error('Invalid duel rules.');
-  for (const deck of [r.start[0], r.start[1], r.start[6], r.start[7]])
-    if (!Array.isArray(deck) || deck.length > 200 || deck.some(x => !Number.isInteger(x) || x < 1 || x > 0x7fffffff))
+  if (replay.start.length === 12 && replay.start[RULES_INDEX] !== null && replay.start[RULES_INDEX] !== MASTER_RULE_2)
+    throw Error('Invalid duel rules.');
+  for (const deck of [replay.start[0], replay.start[1], replay.start[6], replay.start[7]])
+    if (
+      !Array.isArray(deck) ||
+      deck.length > MAX_DECK_CARDS ||
+      deck.some(code => !Number.isInteger(code) || code < 1 || code > MAX_CARD_CODE)
+    )
       throw Error('Invalid deck.');
-  return { build: String(r.build).slice(0, 32), steps: r.responses.length, ended: r.ended };
+  return { build: String(replay.build).slice(0, 32), steps: replay.responses.length, ended: replay.ended };
 }
 // Reads a request body, failing once it exceeds `limit` bytes.
-async function readLimited(req, limit) {
-  const reader = req.body?.getReader();
+async function readLimited(request, limit) {
+  const reader = request.body?.getReader();
   if (!reader) throw Error('Missing upload body.');
   let size = 0,
     chunks = [];
@@ -102,8 +127,8 @@ async function readLimited(req, limit) {
 // Validates one replay, then stores it in the bucket picked by the first two hex characters of its SHA-256 (the same replay twice is a duplicate).
 async function storeValidated(bytes, env) {
   const meta = await validate(bytes),
-    id = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), n =>
-      n.toString(16).padStart(2, '0')
+    id = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), byte =>
+      byte.toString(16).padStart(2, '0')
     ).join('');
   const bucket = env.REPLAYS.get(env.REPLAYS.idFromName(id.slice(0, 2)));
   const response = await storageRequest(
@@ -117,19 +142,19 @@ async function storeValidated(bytes, env) {
   return { status: response.status, ...(await response.json()) };
 }
 // The bundle body stays capped at 280 kB: clients split bundles by size (replayBundles), so a large replay travels alone.
-export async function uploadBatch(req, env) {
+export async function uploadBatch(request, env) {
   let body;
   try {
-    body = JSON.parse(new TextDecoder().decode(await readLimited(req, 280000)));
+    body = JSON.parse(new TextDecoder().decode(await readLimited(request, MAX_BATCH_BYTES)));
   } catch {
     return reply({ error: 'Invalid or oversized replay bundle.' }, 400);
   }
-  if (!Array.isArray(body?.replays) || !body.replays.length || body.replays.length > 10)
+  if (!Array.isArray(body?.replays) || !body.replays.length || body.replays.length > MAX_BATCH_REPLAYS)
     return reply({ error: 'Bundles must contain 1 to 10 replays.' }, 400);
   const results = new Array(body.replays.length);
   let next = 0;
   await Promise.all(
-    Array.from({ length: 2 }, async () => {
+    Array.from({ length: BATCH_WORKERS }, async () => {
       for (;;) {
         const index = next++;
         if (index >= results.length) return;
@@ -137,7 +162,7 @@ export async function uploadBatch(req, env) {
           const encoded = body.replays[index];
           if (typeof encoded !== 'string' || encoded.length > MAX_ENCODED || !/^[A-Za-z0-9+/]*={0,2}$/.test(encoded))
             throw Error('Invalid replay encoding.');
-          const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+          const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
           results[index] = await storeValidated(bytes, env);
         } catch (error) {
           results[index] = {
@@ -169,11 +194,11 @@ export const EXPORT_BUCKETS = 256,
   EXPORT_WINDOW = 8;
 // Builds one export frame (layout in the comment above).
 export function frame(header, body) {
-  const h = new TextEncoder().encode(JSON.stringify(body ? { ...header, bytes: body.byteLength } : header)),
-    out = new Uint8Array(4 + h.length + (body?.byteLength || 0));
-  new DataView(out.buffer).setUint32(0, h.length);
-  out.set(h, 4);
-  if (body) out.set(new Uint8Array(body), 4 + h.length);
+  const headerBytes = new TextEncoder().encode(JSON.stringify(body ? { ...header, bytes: body.byteLength } : header)),
+    out = new Uint8Array(FRAME_LENGTH_BYTES + headerBytes.length + (body?.byteLength || 0));
+  new DataView(out.buffer).setUint32(0, headerBytes.length);
+  out.set(headerBytes, FRAME_LENGTH_BYTES);
+  if (body) out.set(new Uint8Array(body), FRAME_LENGTH_BYTES + headerBytes.length);
   return out;
 }
 // Streams the whole export; buckets that fail are listed in the final frame's `failed`.
@@ -181,35 +206,35 @@ export function exportReplays(env, after, ctx) {
   const { readable, writable } = new TransformStream(),
     failed = [];
   let count = 0;
-  // Asks bucket n (two hex characters) for its export; a failed call gives r = null.
-  const call = n => {
-    const b = n.toString(16).padStart(2, '0');
+  // Asks bucket number `index` (two hex characters) for its export; a failed call gives response = null.
+  const call = index => {
+    const name = index.toString(16).padStart(2, '0');
     return Promise.resolve()
       .then(() =>
-        env.REPLAYS.get(env.REPLAYS.idFromName(b)).fetch(new Request('https://bucket/?export=1&after=' + after))
+        env.REPLAYS.get(env.REPLAYS.idFromName(name)).fetch(new Request('https://bucket/?export=1&after=' + after))
       )
       .catch(() => null)
-      .then(r => ({ b, r }));
+      .then(response => ({ b: name, r: response }));
   };
   const pending = [];
-  for (let n = 0; n < Math.min(EXPORT_WINDOW, EXPORT_BUCKETS); n++) pending.push(call(n));
+  for (let index = 0; index < Math.min(EXPORT_WINDOW, EXPORT_BUCKETS); index++) pending.push(call(index));
   // Copies the buckets' frames into the stream in bucket order while the next calls are already running.
   const pump = (async () => {
-    for (let n = 0; n < EXPORT_BUCKETS; n++) {
-      const { b, r } = await pending[n];
+    for (let index = 0; index < EXPORT_BUCKETS; index++) {
+      const { b: name, r: response } = await pending[index];
       if (pending.length < EXPORT_BUCKETS) pending.push(call(pending.length));
-      if (!r?.ok || !r.body) {
-        failed.push(b);
-        await r?.body?.cancel().catch(() => {});
+      if (!response?.ok || !response.body) {
+        failed.push(name);
+        await response?.body?.cancel().catch(() => {});
         continue;
       }
       // A body that breaks part-way aborts the whole stream: the client then sees no trailer and stops.
       try {
-        await r.body.pipeTo(writable, { preventClose: true });
+        await response.body.pipeTo(writable, { preventClose: true });
       } catch {
         return;
       }
-      count += Number(r.headers.get('X-Replay-Count')) || 0;
+      count += Number(response.headers.get('X-Replay-Count')) || 0;
     }
     const writer = writable.getWriter();
     await writer.write(frame({ end: true, count, failed }));
@@ -229,23 +254,24 @@ export { RequestMeter } from '../cloudflare/meter.mjs';
 const RATE_LIMIT = 60;
 // Router for the routes listed at the top.
 export default {
-  async fetch(req, env, ctx) {
-    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-    const url = new URL(req.url);
+  async fetch(request, env, ctx) {
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    const url = new URL(request.url);
     if (url.pathname === '/health') return reply({ ok: true });
-    const admin = !!env.REPLAY_ADMIN_TOKEN && req.headers.get('Authorization') === 'Bearer ' + env.REPLAY_ADMIN_TOKEN;
+    const admin =
+      !!env.REPLAY_ADMIN_TOKEN && request.headers.get('Authorization') === 'Bearer ' + env.REPLAY_ADMIN_TOKEN;
     if (!admin) {
       if (overCap(env, ctx))
         return reply({ error: "The online servers have reached today's usage limit.", serverLimit: true }, 503);
-      if (rateLimited(req, RATE_LIMIT)) return reply(TOO_MANY.body, TOO_MANY.status);
-      if (!(await officialBuild(req, env))) return reply(UNOFFICIAL.body, UNOFFICIAL.status);
+      if (rateLimited(request, RATE_LIMIT)) return reply(TOO_MANY.body, TOO_MANY.status);
+      if (!(await officialBuild(request, env))) return reply(UNOFFICIAL.body, UNOFFICIAL.status);
     }
-    if (req.method === 'POST' && url.pathname === '/v1/replays/batch') return uploadBatch(req, env);
-    if (req.method === 'POST' && url.pathname === '/v1/replays') {
-      if (Number(req.headers.get('content-length')) >= MAX_REPLAY_BYTES)
+    if (request.method === 'POST' && url.pathname === '/v1/replays/batch') return uploadBatch(request, env);
+    if (request.method === 'POST' && url.pathname === '/v1/replays') {
+      if (Number(request.headers.get('content-length')) >= MAX_REPLAY_BYTES)
         return reply({ error: 'Replay too large' }, 413);
       try {
-        const reader = req.body.getReader();
+        const reader = request.body.getReader();
         let size = 0,
           chunks = [];
         for (;;) {
@@ -260,8 +286,8 @@ export default {
         }
         const bytes = await new Blob(chunks).arrayBuffer(),
           meta = await validate(bytes),
-          id = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), n =>
-            n.toString(16).padStart(2, '0')
+          id = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), byte =>
+            byte.toString(16).padStart(2, '0')
           ).join('');
         const bucket = env.REPLAYS.get(env.REPLAYS.idFromName(id.slice(0, 2)));
         return storageRequest(
@@ -290,8 +316,8 @@ export default {
       }
     }
     // Replay downloads and listings are private to the game's maintainer.
-    if (req.method === 'GET' && url.pathname.startsWith('/v1/replays')) {
-      if (!env.REPLAY_ADMIN_TOKEN || req.headers.get('Authorization') !== 'Bearer ' + env.REPLAY_ADMIN_TOKEN)
+    if (request.method === 'GET' && url.pathname.startsWith('/v1/replays')) {
+      if (!env.REPLAY_ADMIN_TOKEN || request.headers.get('Authorization') !== 'Bearer ' + env.REPLAY_ADMIN_TOKEN)
         return reply({ error: 'Unauthorized' }, 401);
       if (url.pathname === '/v1/replays/export') {
         const after = Number(url.searchParams.get('after') || 0);
@@ -327,38 +353,38 @@ export class ReplayBucket {
     let size = 0,
       cursor = null;
     for (;;) {
-      const rows = await storage.list({ limit: 100, ...(cursor ? { startAfter: cursor } : {}) });
+      const rows = await storage.list({ limit: BUCKET_PAGE, ...(cursor ? { startAfter: cursor } : {}) });
       for (const [id, row] of rows) {
         if (!((Number(row?.received) || 0) > after)) continue;
         let bytes = row.bytes;
         if (!bytes && row.object) {
-          const o = await this.objects?.get(row.object);
-          bytes = o ? await new Response(o.body).arrayBuffer() : null;
+          const object = await this.objects?.get(row.object);
+          bytes = object ? await new Response(object.body).arrayBuffer() : null;
         }
         if (!bytes) throw Error('Replay file temporarily unavailable');
-        const f = frame(
+        const framed = frame(
           { id, received: row.received, build: row.meta?.build, steps: row.meta?.steps, ended: row.meta?.ended },
           bytes
         );
-        parts.push(f);
-        size += f.length;
+        parts.push(framed);
+        size += framed.length;
       }
-      if (rows.size < 100) break;
+      if (rows.size < BUCKET_PAGE) break;
       cursor = [...rows.keys()].at(-1);
     }
     const out = new Uint8Array(size);
     let at = 0;
-    for (const f of parts) {
-      out.set(f, at);
-      at += f.length;
+    for (const framed of parts) {
+      out.set(framed, at);
+      at += framed.length;
     }
     return new Response(out, {
       headers: { 'Content-Type': 'application/octet-stream', 'X-Replay-Count': String(parts.length) }
     });
   }
   // Requests to one bucket run one at a time behind this.tail.
-  fetch(req) {
-    const job = this.tail.then(() => this.handle(req));
+  fetch(request) {
+    const job = this.tail.then(() => this.handle(request));
     this.tail = job.catch(() => {});
     return job;
   }
@@ -371,22 +397,22 @@ export class ReplayBucket {
     return next;
   }
   // Store, download, list or export (see the class comment above).
-  async handle(req) {
-    const u = new URL(req.url),
-      id = u.pathname.slice(1),
+  async handle(request) {
+    const url = new URL(request.url),
+      id = url.pathname.slice(1),
       storage = this.ctx.storage;
-    if (req.method === 'GET' && !id && u.searchParams.get('export')) {
+    if (request.method === 'GET' && !id && url.searchParams.get('export')) {
       try {
-        return await this.exportSince(Number(u.searchParams.get('after')) || 0);
+        return await this.exportSince(Number(url.searchParams.get('after')) || 0);
       } catch (error) {
         return reply({ error: String(error?.message || error) }, 503);
       }
     }
-    if (req.method === 'POST') {
+    if (request.method === 'POST') {
       const existing = await storage.get(id);
       if (existing) return reply({ ok: true, id, duplicate: true });
-      const bytes = await req.arrayBuffer(),
-        meta = JSON.parse(req.headers.get('X-Replay-Meta'));
+      const bytes = await request.arrayBuffer(),
+        meta = JSON.parse(request.headers.get('X-Replay-Meta'));
       const row = { bytes, meta, received: Date.now() };
       if (this.objects) await this.archive(id, row);
       else await storage.put(id, row);
@@ -407,16 +433,16 @@ export class ReplayBucket {
         }
       });
     }
-    const cursor = new URL(req.url).searchParams.get('cursor'),
-      rows = await storage.list({ limit: 100, ...(cursor ? { startAfter: cursor } : {}) });
+    const cursor = new URL(request.url).searchParams.get('cursor'),
+      rows = await storage.list({ limit: BUCKET_PAGE, ...(cursor ? { startAfter: cursor } : {}) });
     return reply({
-      replays: Array.from(rows, ([id, r]) => ({
+      replays: Array.from(rows, ([id, row]) => ({
         id,
-        ...r.meta,
-        received: r.received,
-        bytes: r.size ?? r.bytes.byteLength
+        ...row.meta,
+        received: row.received,
+        bytes: row.size ?? row.bytes.byteLength
       })),
-      cursor: rows.size === 100 ? [...rows.keys()].at(-1) : null
+      cursor: rows.size === BUCKET_PAGE ? [...rows.keys()].at(-1) : null
     });
   }
 }

@@ -16,6 +16,13 @@ import randomizer as R
 
 R.DEAL_MODE = False  # the gate forces blocks onto rolled cards
 
+ROLL_SEED = 11  # fixed seed, so a gate run rolls the same cards again
+ID_RANGE = 900000  # card ids handed out from R.FIRST_ID on
+FORCED_WEIGHT = 10000  # the tested block's weight, so nearly every roll picks it
+MAX_TRIES = 400  # card rolls per block before giving up
+SNIPPET_LENGTH = 200  # characters kept of an error or a bad card text
+CARDS_PER_GROUP = '12'  # tools/test_randomizer_engine.mjs: cards per group of duels
+
 # Card slot -> (kind, frame or sub-type) asked of R.make_card to roll a card of that slot.
 SHAPE = {
     'm_main': ('monster', 'effect'),
@@ -41,24 +48,29 @@ SENTENCE = re.compile(r'^(Once|When|If|During|While|At|Each|You cannot|This card
 def make(out, per):
     """Rolls up to `per` card sets for each template block (its weight raised so it gets picked), writes them to `out`
     and returns {block: {cards, errors, bad_text}}."""
-    cat_of = {k: c for c, t in R.CATEGORIES.items() for k in t}
-    keys = [k for c, t in R.CATEGORIES.items() for k, m in t.items() if m.get('templates')]
-    rng = random.Random(11)
-    ids = iter(range(R.FIRST_ID, R.FIRST_ID + 900000))
+    category_of = {block_key: category for category, blocks in R.CATEGORIES.items() for block_key in blocks}
+    keys = [
+        block_key
+        for category, blocks in R.CATEGORIES.items()
+        for block_key, block in blocks.items()
+        if block.get('templates')
+    ]
+    rng = random.Random(ROLL_SEED)
+    ids = iter(range(R.FIRST_ID, R.FIRST_ID + ID_RANGE))
     used = set()
     saved = dict(R.BLOCK_WEIGHTS)
     cards = []
     gate = {}
     for key in keys:
-        slots = sorted(R.CATEGORIES[cat_of[key]][key].get('roll_fits') or [])
+        slots = sorted(R.CATEGORIES[category_of[key]][key].get('roll_fits') or [])
         R.BLOCK_WEIGHTS.clear()
         R.BLOCK_WEIGHTS.update(saved)
-        R.BLOCK_WEIGHTS[key] = 10000
-        got = []
+        R.BLOCK_WEIGHTS[key] = FORCED_WEIGHT
+        rolled = []
         errors = []
         texts = []
         tries = 0
-        while len(got) < per and tries < 400 and slots:
+        while len(rolled) < per and tries < MAX_TRIES and slots:
             tries += 1
             kind, shape = SHAPE[slots[tries % len(slots)]]
             try:
@@ -70,66 +82,77 @@ def make(out, per):
                     frame=shape if kind == 'monster' else None,
                     sub=shape if kind != 'monster' else None,
                 )
-            except Exception as e:
-                errors.append(''.join(traceback.format_exception_only(e)).strip()[:200])
+            except Exception as error:
+                errors.append(''.join(traceback.format_exception_only(error)).strip()[:SNIPPET_LENGTH])
                 continue
-            if not any(key in (p['k'], p.get('bundle')) for c in batch for cat in c['parts'].values() for p in cat):
+            if not any(
+                key in (part['k'], part.get('bundle'))
+                for card in batch
+                for category_parts in card['parts'].values()
+                for part in category_parts
+            ):
                 continue  # bundles roll as their steps
-            texts += [c['desc'][:200] for c in batch if not c.get('flavor') and BADTEXT.search(c['desc'])]
-            got.append([R.as_game_card(c) for c in batch])
-        gate[key] = dict(cards=len(got), errors=errors[:3], bad_text=texts[:3])
-        for b in got:
-            cards += b
+            texts += [
+                card['desc'][:SNIPPET_LENGTH]
+                for card in batch
+                if not card.get('flavor') and BADTEXT.search(card['desc'])
+            ]
+            rolled.append([R.as_game_card(card) for card in batch])
+        gate[key] = dict(cards=len(rolled), errors=errors[:3], bad_text=texts[:3])
+        for card_set in rolled:
+            cards += card_set
     R.BLOCK_WEIGHTS.clear()
     R.BLOCK_WEIGHTS.update(saved)
-    out.write_text(json.dumps({'seed': 11, 'cards': cards}), encoding='utf8')
+    out.write_text(json.dumps({'seed': ROLL_SEED, 'cards': cards}), encoding='utf8')
     return gate
 
 
 def score(out, gate):
     """(blocks to turn off with the reason, stalled duels, engine report) from the gate and the engine's
     <out>.engine.json."""
-    cat_of = {k: c for c, t in R.CATEGORIES.items() for k in t}
+    category_of = {block_key: category for category, blocks in R.CATEGORIES.items() for block_key in blocks}
     cards = json.loads(out.read_text(encoding='utf8'))['cards']
     report = json.loads(out.with_suffix('.engine.json').read_text(encoding='utf8'))
-    rep = {r['id']: r for r in report['cards']}
-    tmpl = set(gate)
-    agg = collections.defaultdict(lambda: dict(cards=0, act=0, summ=0, err=0))
-    for c in cards:
-        r = rep.get(c['card']['id'], {})
-        for k in (set(re.findall(r'k="(\w+)"', c['script'])) | set(re.findall(r'bundle="(\w+)"', c['script']))) & tmpl:
-            a = agg[k]
-            a['cards'] += 1
-            a['act'] += r.get('activated', 0)
-            a['summ'] += r.get('summoned', 0)
-            a['err'] += bool(r.get('errors'))
+    engine_by_id = {row['id']: row for row in report['cards']}
+    template_keys = set(gate)
+    tally = collections.defaultdict(lambda: dict(cards=0, act=0, summ=0, err=0))
+    for rolled in cards:
+        engine_row = engine_by_id.get(rolled['card']['id'], {})
+        for key in (
+            set(re.findall(r'k="(\w+)"', rolled['script'])) | set(re.findall(r'bundle="(\w+)"', rolled['script']))
+        ) & template_keys:
+            counts = tally[key]
+            counts['cards'] += 1
+            counts['act'] += engine_row.get('activated', 0)
+            counts['summ'] += engine_row.get('summoned', 0)
+            counts['err'] += bool(engine_row.get('errors'))
     off = {}
-    for k, g in gate.items():
-        meta = R.CATEGORIES[cat_of[k]][k]
-        a = agg.get(k)
+    for key, result in gate.items():
+        meta = R.CATEGORIES[category_of[key]][key]
+        counts = tally.get(key)
         text = (meta.get('tclause', '') + ' ' + meta.get('gen_text', meta.get('text', ''))).strip()
         activated = (
-            cat_of[k] in ('acts', 'costs')
-            and k not in R.AURAS
-            or (cat_of[k] == 'conds' and R.CONDS[k]['kind'] == 'event')
+            category_of[key] in ('acts', 'costs')
+            and key not in R.AURAS
+            or (category_of[key] == 'conds' and R.CONDS[key]['kind'] == 'event')
         )
-        if not g['cards']:
-            off[k] = 'never rolled'
-        elif g['bad_text']:
-            off[k] = 'text: ' + g['bad_text'][0][:90]
+        if not result['cards']:
+            off[key] = 'never rolled'
+        elif result['bad_text']:
+            off[key] = 'text: ' + result['bad_text'][0][:90]
         elif re.search(r'\b(mapped|listed|selected)\b', text):
-            off[k] = 'text describes the recreation'
-        elif cat_of[k] in ('acts', 'costs') and k not in R.AURAS and SENTENCE.search(meta.get('text', '')):
-            off[k] = 'a whole sentence'
-        elif not a:
-            off[k] = 'not in the engine test'
-        elif a['err']:
-            off[k] = f"Lua errors on {a['err']} of {a['cards']} cards"
-        elif activated and a['act'] == 0:
-            off[k] = f"never used in {a['cards']} cards' duels"
-        elif not activated and a['act'] + a['summ'] == 0:
-            off[k] = f"never on the field in {a['cards']} cards' duels"
-    stalls = [x for x in report['failures'] if x['kind'] == 'stall']
+            off[key] = 'text describes the recreation'
+        elif category_of[key] in ('acts', 'costs') and key not in R.AURAS and SENTENCE.search(meta.get('text', '')):
+            off[key] = 'a whole sentence'
+        elif not counts:
+            off[key] = 'not in the engine test'
+        elif counts['err']:
+            off[key] = f"Lua errors on {counts['err']} of {counts['cards']} cards"
+        elif activated and counts['act'] == 0:
+            off[key] = f"never used in {counts['cards']} cards' duels"
+        elif not activated and counts['act'] + counts['summ'] == 0:
+            off[key] = f"never on the field in {counts['cards']} cards' duels"
+    stalls = [failure for failure in report['failures'] if failure['kind'] == 'stall']
     return off, stalls, report
 
 
@@ -147,12 +170,14 @@ def main():
     )
     node = ROOT / 'runtime/ai/node.exe'
     subprocess.run(
-        [str(node), str(ROOT / 'tools/test_randomizer_engine.mjs'), str(out), duels, '12'], cwd=ROOT, check=True
+        [str(node), str(ROOT / 'tools/test_randomizer_engine.mjs'), str(out), duels, CARDS_PER_GROUP],
+        cwd=ROOT,
+        check=True,
     )
     off, stalls, report = score(out, gate)
     print(f"{report['duels']} duels, {report['capped']} hit the turn cap, {len(stalls)} stalled (6000 steps: a loop)")
-    for k, why in sorted(off.items()):
-        print(f'  {k}: {why}')
+    for key, why in sorted(off.items()):
+        print(f'  {key}: {why}')
     print('Add to TEMPLATE_OFF:', sorted(off) if off else 'nothing')
     (out_dir / 'gate-off.json').write_text(json.dumps(off, indent=1, ensure_ascii=False), encoding='utf8')
 

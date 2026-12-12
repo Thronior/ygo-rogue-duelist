@@ -614,48 +614,54 @@ ROWS = [
 # Sleeve ids the new rows are placed next to in data/card-sleeves.json (its order is the picker's order).
 DEFAULTS_AFTER = 'millennium-trials'
 REST_BEFORE = 'solid-gold'
+# Deds draws a frame this many pixels wide around each card-art picture; it is trimmed off.
+FRAME_PX = 13
+# A prebuilt card back is resized straight to the card-sleeve size.
+SLEEVE_WIDTH = 214
+SLEEVE_HEIGHT = 307
 
 
 def main():
     """Adds the missing rows to data/card-sleeves.json, writes each picture and records its source file in
     tools/sleeve-art/sources.json; prints the ids to generate."""
     folder = Path(sys.argv[1])
-    assert len(ROWS) == 121 and len({r[0] for r in ROWS}) == 121
+    assert len(ROWS) == 121 and len({entry[0] for entry in ROWS}) == 121
     content = json.loads((ROOT / 'android/web/content.json').read_text(encoding='utf-8-sig'))
-    by_name = {c['name']: c['id'] for c in content['cards']}
+    by_name = {card['name']: card['id'] for card in content['cards']}
     path = ROOT / 'data/card-sleeves.json'
     data = json.loads(path.read_text(encoding='utf8'))
-    have = {s['id'] for s in data['sleeves']}
+    have = {sleeve['id'] for sleeve in data['sleeves']}
     sources_path = ROOT / 'tools/sleeve-art/sources.json'
     sources = json.loads(sources_path.read_text(encoding='utf8'))
     defaults, rest, generate = [], [], []
-    for sid, file, art, text, rule, *prebuilt in ROWS:
-        if sid in have:
+    for sleeve_id, file, art, text, rule, *prebuilt in ROWS:
+        if sleeve_id in have:
             continue
-        row = {'id': sid, 'art': art, 'text': text, 'rule': rule}
-        with Image.open(folder / file) as im:
-            im = im.convert('RGBA')
-            flat = Image.new('RGBA', im.size, (0, 0, 0, 255))
-            flat.alpha_composite(im)
+        row = {'id': sleeve_id, 'art': art, 'text': text, 'rule': rule}
+        with Image.open(folder / file) as image:
+            image = image.convert('RGBA')
+            flat = Image.new('RGBA', image.size, (0, 0, 0, 255))
+            flat.alpha_composite(image)
             flat = flat.convert('RGB')
             if prebuilt:
                 row['prebuilt'] = True
-                flat.resize((214, 307), Image.LANCZOS).save(ROOT / f'assets/sleeves/cards/{sid}.jpg', quality=88)
-            else:
-                w, h = flat.size
-                # Trims Deds' 13 px frame off the art.
-                flat.crop((13, 13, w - 13, h - 13)).save(
-                    ROOT / f'tools/sleeve-art/cards/{sid}.webp', quality=85, method=6
+                flat.resize((SLEEVE_WIDTH, SLEEVE_HEIGHT), Image.LANCZOS).save(
+                    ROOT / f'assets/sleeves/cards/{sleeve_id}.jpg', quality=88
                 )
-                generate.append(sid)
+            else:
+                width, height = flat.size
+                flat.crop((FRAME_PX, FRAME_PX, width - FRAME_PX, height - FRAME_PX)).save(
+                    ROOT / f'tools/sleeve-art/cards/{sleeve_id}.webp', quality=85, method=6
+                )
+                generate.append(sleeve_id)
         row['card'] = by_name.get(art)
         (defaults if rule is D else rest).append(row)
-        sources[sid] = file
-    ids = [s['id'] for s in data['sleeves']]
-    at = ids.index(REST_BEFORE)
-    data['sleeves'][at:at] = rest
-    at = ids.index(DEFAULTS_AFTER) + 1
-    data['sleeves'][at:at] = defaults
+        sources[sleeve_id] = file
+    ids = [sleeve['id'] for sleeve in data['sleeves']]
+    position = ids.index(REST_BEFORE)
+    data['sleeves'][position:position] = rest
+    position = ids.index(DEFAULTS_AFTER) + 1
+    data['sleeves'][position:position] = defaults
     path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf8', newline='\n')
     sources_path.write_text(json.dumps(sources, indent=1) + '\n', encoding='utf8')
     print('added', len(defaults) + len(rest), 'total', len(data['sleeves']))

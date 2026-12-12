@@ -16,30 +16,41 @@ import gzip, hashlib, json, struct, zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MAGIC = b'YGODLT01'
+# A ZIP local file header is 30 bytes; its file name and extra field lengths (two u16) start at byte 26.
+LOCAL_HEADER_BYTES = 30
+NAME_LENGTHS_AT = 26
+# Smaller unchanged entries are sent as literals: a copy record would save too little.
+MIN_COPY_BYTES = 256
+# How many of the newest APKs are kept as delta bases (and get a delta to the new APK).
+KEPT_BASES = 3
+# A base file's name is the 64 hex digits of its SHA-256.
+SHA256_HEX_DIGITS = 64
+# A delta this share of the full APK size or larger is dropped (the full download is about as cheap).
+MAX_DELTA_SHARE = 0.8
 
 
 def digest(path):
     """SHA-256 of a file (raw bytes), read in 1 MB chunks."""
-    h = hashlib.sha256()
+    sha = hashlib.sha256()
     with open(path, 'rb') as f:
-        for b in iter(lambda: f.read(1024 * 1024), b''):
-            h.update(b)
-    return h.digest()
+        for chunk in iter(lambda: f.read(1024 * 1024), b''):
+            sha.update(chunk)
+    return sha.digest()
 
 
 def segments(path):
     """ZIP entry name -> (offset of its compressed data in the file, compressed length, SHA-256 of those bytes)."""
     result = {}
-    with zipfile.ZipFile(path) as z, open(path, 'rb') as f:
-        for entry in z.infolist():
-            f.seek(entry.header_offset)
-            header = f.read(30)
+    with zipfile.ZipFile(path) as archive, open(path, 'rb') as stream:
+        for entry in archive.infolist():
+            stream.seek(entry.header_offset)
+            header = stream.read(LOCAL_HEADER_BYTES)
             if header[:4] != b'PK\x03\x04':
                 raise ValueError('Bad ZIP header')
-            names, extra = struct.unpack_from('<HH', header, 26)
-            offset = entry.header_offset + 30 + names + extra
-            f.seek(offset)
-            data = f.read(entry.compress_size)
+            name_length, extra_length = struct.unpack_from('<HH', header, NAME_LENGTHS_AT)
+            offset = entry.header_offset + LOCAL_HEADER_BYTES + name_length + extra_length
+            stream.seek(offset)
+            data = stream.read(entry.compress_size)
             if len(data) != entry.compress_size:
                 raise ValueError('Truncated ZIP entry')
             result[entry.filename] = (offset, len(data), hashlib.sha256(data).digest())
@@ -77,7 +88,7 @@ def create(base, target, output, base_hash=None, target_hash=None, new=None):
 
         for name, (offset, length, hash_) in sorted(new.items(), key=lambda item: item[1][0]):
             prior = old.get(name)
-            if length < 256 or not prior or prior[1:] != (length, hash_):
+            if length < MIN_COPY_BYTES or not prior or prior[1:] != (length, hash_):
                 continue
             literal(position, offset - position)
             out.write(b'\x00' + struct.pack('>QI', prior[0], length))
@@ -100,10 +111,10 @@ def archive_base(apk):
         shutil.copy2(apk, dest)
     # Only our content-addressed historical APKs; never touch live releases or saves.
     bases = sorted(folder.glob('*.apk'), key=lambda p: p.stat().st_mtime, reverse=True)
-    for old in bases[3:]:
+    for old in bases[KEPT_BASES:]:
         if (
-            len(old.stem) == 64
-            and all(c in '0123456789abcdef' for c in old.stem)
+            len(old.stem) == SHA256_HEX_DIGITS
+            and all(digit in '0123456789abcdef' for digit in old.stem)
             and old.resolve().parent == folder.resolve()
         ):
             old.unlink()
@@ -117,14 +128,14 @@ def generate(target, target_hash=None):
     folder = target.parent / 'delta-bases'
     target_hash = target_hash or digest(target)
     new = None
-    for base in sorted(folder.glob('*.apk'), key=lambda p: p.stat().st_mtime, reverse=True)[:3]:
+    for base in sorted(folder.glob('*.apk'), key=lambda p: p.stat().st_mtime, reverse=True)[:KEPT_BASES]:
         base_hash = digest(base)
         if base_hash == target_hash:
             continue
         patch = target.parent / ('ygo-update-' + base_hash.hex() + '.delta.gz')
         new = new or segments(target)
         size = create(base, target, patch, base_hash, target_hash, new)
-        if size >= target.stat().st_size * 0.8:
+        if size >= target.stat().st_size * MAX_DELTA_SHARE:
             patch.unlink()
             continue
         rows[patch.name] = {

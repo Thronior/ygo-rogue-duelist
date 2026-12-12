@@ -18,21 +18,23 @@ def generate():
     """Writes the Draft and collector catalogs (see the module docstring)."""
     import content, card_rarity
 
-    ids = lambda names: [campaign.BY_NAME[n]['id'] for n in names]
+    ids = lambda names: [campaign.BY_NAME[name]['id'] for name in names]
 
     # A second loadout carries its own signature card ids (Draft Duels, user 2026-11-16).
     def character(i):
-        c = dict(content.CHARACTERS[i], id=i, signatures=ids(content.CHARACTERS[i]['cards']))
-        if c.get('alternate'):
-            c['alternate'] = dict(c['alternate'], signatures=ids(c['alternate'].get('cards', [])))
-        return c
+        duelist = dict(content.CHARACTERS[i], id=i, signatures=ids(content.CHARACTERS[i]['cards']))
+        if duelist.get('alternate'):
+            duelist['alternate'] = dict(duelist['alternate'], signatures=ids(duelist['alternate'].get('cards', [])))
+        return duelist
 
     draft = {
         'characters': [character(i) for i in content.PLAYABLE_IDS],
         'packs': content.PACKS,
         # Card id -> pull weight, only for cards whose weight is not 1 (card_rarity.weight).
         'weights': {
-            str(c['id']): card_rarity.weight(c['id']) for c in campaign.CARDS if card_rarity.weight(c['id']) != 1
+            str(card['id']): card_rarity.weight(card['id'])
+            for card in campaign.CARDS
+            if card_rarity.weight(card['id']) != 1
         },
     }
     (ROOT / 'multiplayer/cloudflare/draft-catalog.json').write_text(
@@ -41,18 +43,18 @@ def generate():
     generate_draft_relics()
     cards = [
         {
-            'id': c['id'],
-            'name': c['name'],
-            'type': c['type'],
-            'data': {'type': c['data']['type'], 'alias': c['data'].get('alias', 0)},
+            'id': card['id'],
+            'name': card['name'],
+            'type': card['type'],
+            'data': {'type': card['data']['type'], 'alias': card['data'].get('alias', 0)},
         }
-        for c in campaign.CARDS
+        for card in campaign.CARDS
     ]
     (ROOT / 'multiplayer/cloudflare/collector-cards.json').write_text(
         json.dumps(cards, separators=(',', ':')), encoding='utf-8'
     )
     rules = json.loads((ROOT / 'data/collector-banlist.json').read_text(encoding='utf8'))
-    limits = {c['id']: rules['names'][c['name']] for c in campaign.CARDS if c['name'] in rules['names']}
+    limits = {card['id']: rules['names'][card['name']] for card in campaign.CARDS if card['name'] in rules['names']}
     path = ROOT / 'android/web/collector-rules.js'
     source = path.read_text(encoding='utf-8')
     # The limits (card id -> copies allowed) are the JSON inside the first Object.freeze(...) of collector-rules.js
@@ -72,8 +74,8 @@ def released_version():
         ).stdout.split()
     except Exception:
         tags = []
-    parse = lambda v: tuple(int(x) for x in v.split('.'))
-    versions = [t[1:] for t in tags if all(x.isdigit() for x in t[1:].split('.'))]
+    parse = lambda v: tuple(int(part) for part in v.split('.'))
+    versions = [tag[1:] for tag in tags if all(part.isdigit() for part in tag[1:].split('.'))]
     return max(versions, key=parse) if versions else (ROOT / 'VERSION').read_text().strip()
 
 
@@ -87,7 +89,7 @@ def generate_draft_relics():
 
     path = ROOT / 'multiplayer/cloudflare/draft-relics.json'
     try:
-        old = {r['key']: r.get('after') for r in json.loads(path.read_text(encoding='utf-8'))}
+        old = {relic['key']: relic.get('after') for relic in json.loads(path.read_text(encoding='utf-8'))}
     except (OSError, ValueError):
         old = {}
     released = released_version()
@@ -97,9 +99,9 @@ def generate_draft_relics():
     import content
 
     broken = [
-        r['key']
-        for r in offers
-        if r['key'] not in content.ARTIFACTS or not (content.ART_INFO.get(r['key']) or {}).get('art')
+        relic['key']
+        for relic in offers
+        if relic['key'] not in content.ARTIFACTS or not (content.ART_INFO.get(relic['key']) or {}).get('art')
     ]
     if broken:
         raise SystemExit('Draft relics without a name or artwork in content: ' + ', '.join(broken))

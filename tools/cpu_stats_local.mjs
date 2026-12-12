@@ -10,9 +10,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url)),
   web = path.join(root, 'android/web');
 const args = process.argv.slice(2),
-  opt = (n, f) => {
-    const i = args.indexOf(n);
-    return i >= 0 ? args[i + 1] : f;
+  opt = (flag, fallback) => {
+    const i = args.indexOf(flag);
+    return i >= 0 ? args[i + 1] : fallback;
   };
 const port = Number(opt('--port', 4212)),
   seedPath = opt('--seed', null);
@@ -24,9 +24,9 @@ const seed = seedPath
   : undefined;
 const data = new Map(),
   storage = {
-    get: async k => structuredClone(data.get(k)),
+    get: async key => structuredClone(data.get(key)),
     put: async rows => {
-      for (const [k, v] of Object.entries(rows)) data.set(k, structuredClone(v));
+      for (const [key, value] of Object.entries(rows)) data.set(key, structuredClone(value));
     },
     getAlarm: async () => null,
     setAlarm: async () => {},
@@ -70,9 +70,9 @@ http
   .createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/local-cpu-stats') {
-      const r = await stats.fetch(new Request('https://stats/v2/cpu-stats' + url.search));
-      res.writeHead(r.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      res.end(await r.text());
+      const response = await stats.fetch(new Request('https://stats/v2/cpu-stats' + url.search));
+      res.writeHead(response.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(await response.text());
       return;
     }
     let file = path.join(web, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname));

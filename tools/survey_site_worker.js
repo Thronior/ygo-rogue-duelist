@@ -15,6 +15,9 @@
 const CONFIG = /*CONFIG*/ null;
 const REUSE_MS = 120e3;
 const STOP = new Set(CONFIG.stop);
+const BASIC_PREFIX_LENGTH = 6; // 'Basic '.length, before the base64 user:password
+const WORD_CLOUD_SIZE = 40; // words shown in the wish word cloud
+const PICTURED_ANSWERS = 40; // answers per question that get a thumbnail on the page
 // The last download and the page built from it (rebuilt only when the CSV changed).
 let cache = { at: 0, csv: null, page: null };
 
@@ -54,16 +57,16 @@ function authorized(request, password) {
   if (!header.startsWith('Basic ')) return false;
   let given = '';
   try {
-    const bytes = Uint8Array.from(atob(header.slice(6).trim()), c => c.charCodeAt(0));
+    const bytes = Uint8Array.from(atob(header.slice(BASIC_PREFIX_LENGTH).trim()), char => char.charCodeAt(0));
     const text = new TextDecoder().decode(bytes);
     given = text.slice(text.indexOf(':') + 1);
   } catch {
     return false;
   }
-  const a = new TextEncoder().encode(given),
-    b = new TextEncoder().encode(password);
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < b.length; i++) diff |= (a[i] ?? 0) ^ b[i];
+  const givenBytes = new TextEncoder().encode(given),
+    passwordBytes = new TextEncoder().encode(password);
+  let diff = givenBytes.length ^ passwordBytes.length;
+  for (let i = 0; i < passwordBytes.length; i++) diff |= (givenBytes[i] ?? 0) ^ passwordBytes[i];
   return diff === 0;
 }
 
@@ -88,38 +91,40 @@ function parseCSV(text) {
     field = '',
     quoted = false;
   for (let i = 0; i < text.length; i++) {
-    const c = text[i];
+    const char = text[i];
     if (quoted) {
-      if (c === '"') {
+      if (char === '"') {
         if (text[i + 1] === '"') {
           field += '"';
           i++;
         } else quoted = false;
-      } else field += c;
-    } else if (c === '"') quoted = true;
-    else if (c === ',') {
+      } else field += char;
+    } else if (char === '"') quoted = true;
+    else if (char === ',') {
       row.push(field);
       field = '';
-    } else if (c === '\n' || c === '\r') {
-      if (c === '\r' && text[i + 1] === '\n') i++;
+    } else if (char === '\n' || char === '\r') {
+      if (char === '\r' && text[i + 1] === '\n') i++;
       row.push(field);
       rows.push(row);
       row = [];
       field = '';
-    } else field += c;
+    } else field += char;
   }
   if (field !== '' || row.length) {
     row.push(field);
     rows.push(row);
   }
   const [head = [], ...body] = rows;
-  return body.filter(r => r.length > 1 || r[0]).map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
+  return body
+    .filter(record => record.length > 1 || record[0])
+    .map(record => Object.fromEntries(head.map((column, i) => [column, record[i] ?? ''])));
 }
 
 // Python's Counter(...).most_common(): highest count first, ties in first-seen order.
 function mostCommon(values, limit = Infinity) {
   const counts = new Map();
-  for (const v of values) counts.set(v, (counts.get(v) || 0) + 1);
+  for (const value of values) counts.set(value, (counts.get(value) || 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1]).slice(0, limit);
 }
 
@@ -139,8 +144,8 @@ function words(wishes) {
   }
   return [...counts]
     .sort((a, b) => b[1] - a[1])
-    .slice(0, 40)
-    .filter(([, n]) => n > 1);
+    .slice(0, WORD_CLOUD_SIZE)
+    .filter(([, count]) => count > 1);
 }
 
 // Builds the page: the template with its data placeholder replaced by the tallies (the same fields as
@@ -148,35 +153,41 @@ function words(wishes) {
 function render(csv) {
   const rows = parseCSV(csv);
   const tally = Object.fromEntries(
-    CONFIG.questions.map(([key]) => [key, mostCommon(rows.map(r => r[key]).filter(Boolean))])
+    CONFIG.questions.map(([key]) => [key, mostCommon(rows.map(answer => answer[key]).filter(Boolean))])
   );
-  const used = new Set(Object.values(tally).flatMap(counts => counts.slice(0, 40).map(([name]) => name)));
+  const used = new Set(Object.values(tally).flatMap(counts => counts.slice(0, PICTURED_ANSWERS).map(([name]) => name)));
   const images = Object.fromEntries([...used].filter(name => CONFIG.art[name]).map(name => [name, CONFIG.art[name]]));
   const wishes = rows
-    .filter(r => (r.wish || '').trim())
-    .map(r => ({ at: r.received_utc || '', from: r.country || '', text: r.wish.replace(/^'+/, '') }));
+    .filter(answer => (answer.wish || '').trim())
+    .map(answer => ({
+      at: answer.received_utc || '',
+      from: answer.country || '',
+      text: answer.wish.replace(/^'+/, '')
+    }));
   wishes.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   const now = new Date().toISOString();
   const data = {
     generated: `${now.slice(0, 10)} ${now.slice(11, 16)} UTC`,
     total: rows.length,
-    answered: Object.fromEntries(CONFIG.questions.map(([key]) => [key, tally[key].reduce((sum, [, n]) => sum + n, 0)])),
+    answered: Object.fromEntries(
+      CONFIG.questions.map(([key]) => [key, tally[key].reduce((sum, [, count]) => sum + count, 0)])
+    ),
     questions: Object.fromEntries(CONFIG.questions.map(([key, title]) => [key, { title, counts: tally[key] }])),
-    countries: mostCommon(rows.map(r => r.country).filter(Boolean)),
+    countries: mostCommon(rows.map(answer => answer.country).filter(Boolean)),
     // The map colours countries by ISO code; the name is for its tooltip (survey_report.py build() does the same).
-    countryCodes: mostCommon(rows.map(r => r.country_code).filter(Boolean)).map(([code, n]) => [
+    countryCodes: mostCommon(rows.map(answer => answer.country_code).filter(Boolean)).map(([code, count]) => [
       code,
-      (rows.find(r => r.country_code === code) || {}).country || code,
-      n
+      (rows.find(answer => answer.country_code === code) || {}).country || code,
+      count
     ]),
-    skippedCountry: rows.filter(r => !r.country).length,
-    days: mostCommon(rows.map(r => (r.received_utc || '').slice(0, 10)).filter(Boolean)).sort((a, b) =>
+    skippedCountry: rows.filter(answer => !answer.country).length,
+    days: mostCommon(rows.map(answer => (answer.received_utc || '').slice(0, 10)).filter(Boolean)).sort((a, b) =>
       a[0] < b[0] ? -1 : 1
     ),
     wishes,
-    words: words(wishes.map(w => w.text)),
+    words: words(wishes.map(wish => wish.text)),
     images,
-    last: rows.reduce((max, r) => ((r.received_utc || '') > max ? r.received_utc : max), '')
+    last: rows.reduce((max, answer) => ((answer.received_utc || '') > max ? answer.received_utc : max), '')
   };
   return CONFIG.template
     .replace('/*DATA*/null', () => JSON.stringify(data).replace(/<\//g, '<\\/'))

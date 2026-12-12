@@ -25,6 +25,13 @@ IMAGE_TYPES = {'.jpg', '.jpeg', '.png', '.gif'}
 # Replace an image only when WebP is at least 10% smaller; PNGs up to 128 px on their longer side stay lossless.
 MIN_SAVING = 0.10
 LOSSLESS_MAX = 128
+# WebP quality for card pictures and for every other image.
+CARD_QUALITY = 85
+OTHER_QUALITY = 82
+# WebP encoder effort (0 fast .. 6 smallest).
+WEBP_METHOD = 4
+# Frame length (ms) for a GIF frame that does not give one.
+DEFAULT_FRAME_MS = 100
 CARD_ID = re.compile(r'(?<![A-Za-z0-9_.])c?(\d{4,9})(?![0-9])')  # also matches c12345.lua
 # CARD_*/TOKEN_* names scripts use for card ids, and their definitions in card_counter_constants.lua.
 CARD_NAME = re.compile(r'\b(?:CARD|TOKEN)_\w+')
@@ -33,38 +40,38 @@ CARD_CONSTANT = re.compile(r'^\s*((?:CARD|TOKEN)_\w+)\s*=\s*(\d+)', re.M)
 
 def _quality(relative):
     """WebP quality: 85 for card pictures, 82 for everything else."""
-    return 85 if relative.parts[:2] == ('assets', 'cards') else 82
+    return CARD_QUALITY if relative.parts[:2] == ('assets', 'cards') else OTHER_QUALITY
 
 
 def _encode_image(data, suffix, quality):
     """WebP bytes of an image; an animated GIF stays animated, transparency is kept."""
     from PIL import Image
 
-    with Image.open(io.BytesIO(data)) as im:
-        frames = getattr(im, 'n_frames', 1)
+    with Image.open(io.BytesIO(data)) as image:
+        frames = getattr(image, 'n_frames', 1)
         out = io.BytesIO()
         if suffix == '.gif' and frames > 1:
             durations, images = [], []
             for i in range(frames):
-                im.seek(i)
-                durations.append(im.info.get('duration', 100))
-                images.append(im.convert('RGBA'))
+                image.seek(i)
+                durations.append(image.info.get('duration', DEFAULT_FRAME_MS))
+                images.append(image.convert('RGBA'))
             images[0].save(
                 out,
                 'WEBP',
                 save_all=True,
                 append_images=images[1:],
                 duration=durations,
-                loop=im.info.get('loop', 0),
+                loop=image.info.get('loop', 0),
                 quality=quality,
-                method=4,
+                method=WEBP_METHOD,
             )
             return out.getvalue()
-        im.load()
-        alpha = im.mode in ('RGBA', 'LA') or (im.mode == 'P' and 'transparency' in im.info)
-        lossless = suffix == '.png' and (max(im.size) <= LOSSLESS_MAX or im.mode == 'P')
-        im.convert('RGBA' if alpha else 'RGB').save(
-            out, 'WEBP', quality=100 if lossless else quality, lossless=lossless, method=4
+        image.load()
+        alpha = image.mode in ('RGBA', 'LA') or (image.mode == 'P' and 'transparency' in image.info)
+        lossless = suffix == '.png' and (max(image.size) <= LOSSLESS_MAX or image.mode == 'P')
+        image.convert('RGBA' if alpha else 'RGB').save(
+            out, 'WEBP', quality=100 if lossless else quality, lossless=lossless, method=WEBP_METHOD
         )
         return out.getvalue()
 
@@ -124,7 +131,7 @@ def shrink_images(files, workers=None):
 
 def _numbers(text):
     """Every number of 4 to 9 digits in a text (possible card ids)."""
-    return {int(n) for n in CARD_ID.findall(text)}
+    return {int(number) for number in CARD_ID.findall(text)}
 
 
 def _named_cards(scripts):
@@ -145,9 +152,9 @@ def duel_card_ids(web, engine_data, scripts):
     ]:
         if path.is_file():
             seeds |= _numbers(path.read_text(encoding='utf8', errors='ignore'))
-    known = {int(k) for k in engine_data}
+    known = {int(card_key) for card_key in engine_data}
     named = _named_cards(scripts)
-    keep, queue = set(), [n for n in seeds if n in known]
+    keep, queue = set(), [card_id for card_id in seeds if card_id in known]
     while queue:
         code = queue.pop()
         if code in keep:
@@ -157,7 +164,7 @@ def duel_card_ids(web, engine_data, scripts):
         found = {int(row['alias'])} if row.get('alias') else set()
         script = scripts.get(f'c{code}.lua', '')
         found |= _numbers(script) | {named[name] for name in CARD_NAME.findall(script) if name in named}
-        queue.extend(n for n in found if n in known and n not in keep)
+        queue.extend(card_id for card_id in found if card_id in known and card_id not in keep)
     return keep
 
 
@@ -171,7 +178,7 @@ def pruned_engine_files(web):
     pruned_scripts = {
         name: text
         for name, text in scripts.items()
-        if not (m := card_script.fullmatch(name)) or int(m.group(1)) in keep
+        if not (match := card_script.fullmatch(name)) or int(match.group(1)) in keep
     }
     pruned_data = {code: row for code, row in engine_data.items() if int(code) in keep}
     return pruned_scripts, pruned_data, keep
@@ -197,10 +204,10 @@ def extra_engine_files(web, keep=None):
     ids = set()
     card_script = re.compile(r'c(\d+)\.lua')
     for name, text in scripts.items():
-        m = card_script.fullmatch(name)
-        if m and int(m.group(1)) not in keep:
-            ids.add(int(m.group(1)))
-            buckets[int(m.group(1)) % EXTRA_BUCKETS]['s'][name] = text
+        match = card_script.fullmatch(name)
+        if match and int(match.group(1)) not in keep:
+            ids.add(int(match.group(1)))
+            buckets[int(match.group(1)) % EXTRA_BUCKETS]['s'][name] = text
     for code, row in engine_data.items():
         if int(code) not in keep:
             ids.add(int(code))
@@ -219,14 +226,14 @@ def unused_textures(web):
     """EDOPro textures no client page, script or stylesheet mentions by file name."""
     web = Path(web)
     sources = ''.join(
-        p.read_text(encoding='utf8', errors='ignore')
-        for p in [*web.glob('*.js'), *web.glob('*.css'), *web.glob('*.html')]
-        if p.name not in ('scripts.json', 'engine-data.json')
+        path.read_text(encoding='utf8', errors='ignore')
+        for path in [*web.glob('*.js'), *web.glob('*.css'), *web.glob('*.html')]
+        if path.name not in ('scripts.json', 'engine-data.json')
     )
     return {
-        p.relative_to(web).as_posix()
-        for p in (web / 'textures').glob('*')
-        if p.is_file() and p.suffix.lower() != '.txt' and p.name not in sources
+        path.relative_to(web).as_posix()
+        for path in (web / 'textures').glob('*')
+        if path.is_file() and path.suffix.lower() != '.txt' and path.name not in sources
     }  # keep credit notices
 
 

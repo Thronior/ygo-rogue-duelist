@@ -65,10 +65,12 @@ async function prune(keep) {
   keep = keep.filter(Boolean);
   const meta = await caches.open(META),
     store = await caches.open(STORE),
-    versions = new Set(keep.map(m => m.version)),
+    versions = new Set(keep.map(manifest => manifest.version)),
     needed = new Set();
-  for (const m of keep) for (const path in m.hashes) needed.add(entry(new URL(path, root).href, m.hashes[path]));
-  for (const m of await manifests()) if (!versions.has(m.version)) await meta.delete(metaKey('manifest/' + m.version));
+  for (const manifest of keep)
+    for (const path in manifest.hashes) needed.add(entry(new URL(path, root).href, manifest.hashes[path]));
+  for (const manifest of await manifests())
+    if (!versions.has(manifest.version)) await meta.delete(metaKey('manifest/' + manifest.version));
   for (const request of await store.keys()) if (!needed.has(request.url)) await store.delete(request);
 }
 // Only bytes matching this build's hash are stored, so files from another deployment never mix in.
@@ -76,7 +78,7 @@ async function verified(response, hash) {
   if (!response?.ok) return null;
   const bytes = await response.arrayBuffer(),
     digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes), 0, hash.length / 2);
-  if (Array.from(digest, b => b.toString(16).padStart(2, '0')).join('') !== hash) return null;
+  if (Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('') !== hash) return null;
   const headers = new Headers(response.headers);
   headers.delete('Content-Encoding');
   headers.set('Content-Length', String(bytes.byteLength));
@@ -214,9 +216,9 @@ self.addEventListener('install', event =>
       const start = async () => {
         await record(mine);
         const all = await manifests(),
-          active = all.find(m => m.version === state.active);
+          active = all.find(manifest => manifest.version === state.active);
         const waiting = all
-          .filter(m => m.installed && m.version !== state.active && m.version !== VERSION)
+          .filter(manifest => manifest.installed && manifest.version !== state.active && manifest.version !== VERSION)
           .sort((a, b) => b.createdAt - a.createdAt)[0];
         await prune([{ version: VERSION, hashes: HASHES }, active, waiting]);
       };
@@ -267,10 +269,10 @@ self.addEventListener('activate', event =>
   event.waitUntil(
     (async () => {
       // Downloads that started after this one belong to newer versions and stay.
-      const mine = (await manifests()).find(m => m.version === VERSION) || { createdAt: 0 };
+      const mine = (await manifests()).find(manifest => manifest.version === VERSION) || { createdAt: 0 };
       await prune([
         { version: VERSION, hashes: HASHES },
-        ...(await manifests()).filter(m => m.createdAt > mine.createdAt)
+        ...(await manifests()).filter(manifest => manifest.createdAt > mine.createdAt)
       ]);
       for (const name of await caches.keys()) if (name.startsWith(LEGACY)) await caches.delete(name);
       await updateState({ active: VERSION });
@@ -285,7 +287,7 @@ async function download() {
   const added = [];
   try {
     const skipped = await fill(null, added),
-      mine = (await manifests()).find(m => m.version === VERSION) || { createdAt: Date.now() };
+      mine = (await manifests()).find(manifest => manifest.version === VERSION) || { createdAt: Date.now() };
     await record({ ...mine, installed: true, complete: !skipped });
     await updateState({ quota: false });
     await broadcast({ type: 'CACHE_READY', complete: !skipped });
@@ -319,7 +321,7 @@ self.addEventListener('message', event => {
   if (type === 'OFFLINE_STATUS')
     event.waitUntil(
       (async () => {
-        const mine = (await manifests()).find(m => m.version === VERSION),
+        const mine = (await manifests()).find(manifest => manifest.version === VERSION),
           state = (await readMeta('state')) || {};
         event.ports[0]?.postMessage({ version: VERSION, complete: !!mine?.complete, quota: !!state.quota });
       })()

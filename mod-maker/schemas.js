@@ -42,6 +42,28 @@ import {
   setDeckShopChange
 } from './deck-shop-editor.js';
 
+// The first card id of the range reserved for mod cards (201,000,001 to 299,999,999).
+const FIRST_MOD_CARD_ID = 201000001;
+// Copies of one card a deck may hold.
+const MAX_DECK_COPIES = 3;
+// A Main Deck holds 40 to 60 cards.
+const MIN_MAIN_DECK = 40;
+const MAX_MAIN_DECK = 60;
+// Most starting packs a loadout can have.
+const MAX_STARTING_PACKS = 8;
+// Most copies of a pack an old pack-side "starting" entry gives when it is moved to the duelist.
+const MAX_MIGRATED_PACK_COPIES = 4;
+// The highest Challenge Level of the game (levels 0-6); a higher one is the mod's own.
+const LAST_GAME_LEVEL = 6;
+// The mod icon: a square of this many px at most, and at most 1 MB (1024 * 1024 bytes).
+const MOD_ICON_SIZE = 256;
+const MAX_MOD_ICON_BYTES = 1048576;
+// How many changed cards a changed game deck lists, and unknown cards a deck upload names.
+const DECK_CHANGES_SHOWN = 12;
+const UNKNOWN_CARDS_SHOWN = 5;
+// Characters of a menu item's text shown in its one-line title.
+const MENU_TEXT_PREVIEW = 40;
+
 // The game's exported data (cards, packs, relics, blocks, opponents...) that the pickers list; set by app.js at start.
 export let game = null;
 // Called by app.js once the game's data has loaded.
@@ -56,7 +78,7 @@ export function setBlockEditor(open, text) {
   relicBlockText = text;
 }
 // Opens the block editor for a card or relic effect.
-export const openBlocks = (...a) => openBlocksFn(...a);
+export const openBlocks = (...args) => openBlocksFn(...args);
 // "Test in a duel" (test-duel.js), set by app.js.
 let duelTestFn = () => {};
 export function setDuelTester(fn) {
@@ -137,63 +159,69 @@ const SCREENS = [
 const mine = path => project.files[path] || {};
 // [id, label] option lists for pickers: the game's entries plus this mod's own (labelled "this mod").
 const packs = () => [
-  ...game.packs.map(p => [p.id, `${p.name} (${p.id})`]),
-  ...(mine('packs.json').add || []).filter(p => p.id).map(p => [p.id, `${p.name || p.id} (this mod)`])
+  ...game.packs.map(pack => [pack.id, `${pack.name} (${pack.id})`]),
+  ...(mine('packs.json').add || []).filter(pack => pack.id).map(pack => [pack.id, `${pack.name || pack.id} (this mod)`])
 ];
 const characters = () => [
-  ...game.characters.map(c => [String(c.id), `${c.name} (${c.id})`]),
-  ...(mine('characters.json').add || []).filter(c => c.key).map(c => [c.key, `${c.name || c.key} (this mod)`])
+  ...game.characters.map(character => [String(character.id), `${character.name} (${character.id})`]),
+  ...(mine('characters.json').add || [])
+    .filter(character => character.key)
+    .map(character => [character.key, `${character.name || character.key} (this mod)`])
 ];
 // Opponents: the game's, plus this mod's duelists that are opponents (characters.json add[] with "opponent").
 const opponents = () => [
-  ...game.opponents.map(c => [String(c.id), `${c.name} (${c.id})`]),
+  ...game.opponents.map(opponent => [String(opponent.id), `${opponent.name} (${opponent.id})`]),
   ...(mine('characters.json').add || [])
-    .filter(c => c.key && c.opponent)
-    .map(c => [c.key, `${c.name || c.key} (this mod)`])
+    .filter(character => character.key && character.opponent)
+    .map(character => [character.key, `${character.name || character.key} (this mod)`])
 ];
 // (relic options come from pickers.js)
 const relics = () => relicOptions();
 // The mod's own menus (Menus page), to pick instead of typing a menu ID (UX pass, Dec 10).
 const menuIds = () =>
-  Object.entries(project.files['menus.json']?.menus || {}).map(([k, m]) => [k, m?.title ? `${m.title} (${k})` : k]);
+  Object.entries(project.files['menus.json']?.menus || {}).map(([id, menu]) => [
+    id,
+    menu?.title ? `${menu.title} (${id})` : id
+  ]);
 // Opponent decks by name (data/decks/index.json keys): "Tea Gardner · Tier 1", grouped by tier; tutorial-N are the
 // Opening Duel decks (main deck only).
 // Decks the game reads by file name (Tier 4, WCT 2004...) are named from game.gameDecks: "Aknadin · Tier 2".
-const gameDeckOf = key => (game.gameDecks || []).find(d => d.name === key || d.file === key);
+const gameDeckOf = key => (game.gameDecks || []).find(deck => deck.name === key || deck.file === key);
 // Readable name of a deck key ("Tea Gardner · Tier 1").
 export const deckLabel = key => {
-  let m = /^opponent-(\d+)-tier-(\d+)$/.exec(key);
-  if (m) return `${game.opponents.find(o => String(o.id) === m[1])?.name || 'Opponent ' + m[1]} · Tier ${m[2]}`;
-  m = /^tutorial-(\d+)$/.exec(key);
-  if (m) return `Opening Duel deck ${m[1]}`;
-  const d = gameDeckOf(key);
-  return d ? `${d.opponent} · Tier ${d.tier}` : key;
+  let match = /^opponent-(\d+)-tier-(\d+)$/.exec(key);
+  if (match)
+    return `${game.opponents.find(opponent => String(opponent.id) === match[1])?.name || 'Opponent ' + match[1]} · Tier ${match[2]}`;
+  match = /^tutorial-(\d+)$/.exec(key);
+  if (match) return `Opening Duel deck ${match[1]}`;
+  const gameDeck = gameDeckOf(key);
+  return gameDeck ? `${gameDeck.opponent} · Tier ${gameDeck.tier}` : key;
 };
 // The heading a deck is listed under in a picker.
 const deckGroup = key => {
-  const m = /-tier-(\d+)$/.exec(key);
-  if (m) return `Tier ${m[1]}`;
+  const match = /-tier-(\d+)$/.exec(key);
+  if (match) return `Tier ${match[1]}`;
   if (/^tutorial-/.test(key)) return 'Opening Duel (first duel of a run)';
-  const d = gameDeckOf(key);
-  return d ? `Tier ${d.tier}` : 'Other decks';
+  const gameDeck = gameDeckOf(key);
+  return gameDeck ? `Tier ${gameDeck.tier}` : 'Other decks';
 };
 // [key, label, group] for every game deck, ordered by tier then name.
 const decks = () =>
   game.decks
-    .map(k => [k, deckLabel(k), deckGroup(k)])
+    .map(key => [key, deckLabel(key), deckGroup(key)])
     .sort((a, b) => a[2].localeCompare(b[2]) || a[1].localeCompare(b[1], undefined, { numeric: true }));
 // The Opening Duel picks 1 of these decks at random, so a card meant for it goes in all of them.
 const openingDecks = () =>
-  game.decks.filter(k => /^tutorial-\d+$/.test(k)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  game.decks.filter(key => /^tutorial-\d+$/.test(key)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 // A button that adds a card to every Opening Duel deck (card.decks = [{deck, copies}]).
 const openingField = {
   key: '_opening',
   type: 'custom',
-  show: c => c.type !== 'Token',
+  show: card => card.type !== 'Token',
   render: (card, rerender) => {
     const all = openingDecks(),
-      have = new Set((card.decks || []).map(d => d.deck)),
-      missing = all.filter(k => !have.has(k));
+      have = new Set((card.decks || []).map(entry => entry.deck)),
+      missing = all.filter(deckKey => !have.has(deckKey));
     return el(
       'div',
       { class: 'row' },
@@ -221,28 +249,37 @@ const openingField = {
   }
 };
 // [kind, label] of the game's effect kinds a relic's "effect" can name.
-const effectKinds = () => game.effectKinds.map(k => [k.kind, `${k.kind}${k.sample ? ' — ' + k.sample : ''}`]);
+const effectKinds = () =>
+  game.effectKinds.map(effectKind => [
+    effectKind.kind,
+    `${effectKind.kind}${effectKind.sample ? ' — ' + effectKind.sample : ''}`
+  ]);
 // effectKinds plus effects only game relics use.
 const relicEffects = () => [
   ...effectKinds(),
-  ...[...new Set(game.relics.map(r => r.effect).filter(e => e && !game.effectKinds.some(k => k.kind === e)))]
+  ...[
+    ...new Set(
+      game.relics
+        .map(relic => relic.effect)
+        .filter(effect => effect && !game.effectKinds.some(effectKind => effectKind.kind === effect))
+    )
+  ]
     .sort()
-    .map(e => [e, `${e} (a game relic's effect)`])
+    .map(effect => [effect, `${effect} (a game relic's effect)`])
 ];
 // Text -> lowercase id with "-" between words ("file" when empty), for suggested file names.
-const slug = t =>
-  String(t || '')
+const slug = text =>
+  String(text || '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '') || 'file';
 
 // ---- Pictures and sounds on the things they belong to ---------------------------------------------------------------
-// Paths "under assets/" (duelist portraits, achievement pictures) are stored without the "assets/" part.
 // Paths "under assets/" (duelist portraits, achievement pictures) are stored without the "assets/" part, because
 // the game adds it itself; toPath/toValue convert between the stored value and the file path.
 const underAssets = {
-  toPath: v => 'assets/' + String(v).replace(/^assets\//, ''),
-  toValue: p => p.replace(/^assets\//, '')
+  toPath: value => 'assets/' + String(value).replace(/^assets\//, ''),
+  toValue: path => path.replace(/^assets\//, '')
 };
 // A sound picker field; new files are suggested under `folder`.
 const sound = (key, label, folder = 'assets/sfx/') => ({
@@ -251,7 +288,7 @@ const sound = (key, label, folder = 'assets/sfx/') => ({
   type: 'asset',
   kind: 'audio',
   placeholder: folder + 'my-sound.mp3',
-  suggest: (o, f) => folder + f.name
+  suggest: (o, upload) => folder + upload.name
 });
 // A picture picker field; new files are suggested under `folder`.
 const picture = (key, label, folder) => ({
@@ -260,7 +297,7 @@ const picture = (key, label, folder) => ({
   type: 'asset',
   kind: 'image',
   placeholder: folder + 'my-picture.png',
-  suggest: (o, f) => folder + f.name
+  suggest: (o, upload) => folder + upload.name
 });
 // Preview URL of a mod file path, or null.
 export const thumbOf = path => (path ? assetURL(path) : null);
@@ -272,23 +309,30 @@ const amount = (key, label) => ({
   label,
   type: 'custom',
   render: obj => {
-    const v = obj[key],
-      how = v && typeof v === 'object' ? ('set' in v ? 'set' : 'multiply' in v ? 'multiply' : 'add') : 'add',
-      n = v && typeof v === 'object' ? (v.set ?? v.multiply ?? v.add) : v;
+    const stored = obj[key],
+      how =
+        stored && typeof stored === 'object'
+          ? 'set' in stored
+            ? 'set'
+            : 'multiply' in stored
+              ? 'multiply'
+              : 'add'
+          : 'add',
+      number = stored && typeof stored === 'object' ? (stored.set ?? stored.multiply ?? stored.add) : stored;
     const select = el(
         'select',
         { 'aria-label': label + ': how' },
-        ...['add', 'set', 'multiply'].map(h =>
-          el('option', { value: h, text: { add: 'add', set: 'set to', multiply: 'multiply by' }[h] })
+        ...['add', 'set', 'multiply'].map(how =>
+          el('option', { value: how, text: { add: 'add', set: 'set to', multiply: 'multiply by' }[how] })
         )
       ),
-      input = el('input', { type: 'number', step: 'any', value: n ?? '', 'aria-label': label });
+      input = el('input', { type: 'number', step: 'any', value: number ?? '', 'aria-label': label });
     select.value = how;
     // "add" stores the plain number; "set" and "multiply" store {set: n} or {multiply: n}.
     const update = () => {
-      const x = input.value === '' ? undefined : Number(input.value);
-      if (x === undefined) delete obj[key];
-      else obj[key] = select.value === 'add' ? x : { [select.value]: x };
+      const value = input.value === '' ? undefined : Number(input.value);
+      if (value === undefined) delete obj[key];
+      else obj[key] = select.value === 'add' ? value : { [select.value]: value };
       changed();
     };
     select.onchange = update;
@@ -309,24 +353,24 @@ const range = (key, label, hint) => ({
   type: 'custom',
   narrow: true,
   render: obj => {
-    const v = obj[key],
+    const stored = obj[key],
       min = el('input', {
         type: 'number',
         placeholder: 'from',
-        value: v && typeof v === 'object' ? (v.min ?? '') : (v ?? '')
+        value: stored && typeof stored === 'object' ? (stored.min ?? '') : (stored ?? '')
       }),
       max = el('input', {
         type: 'number',
         placeholder: 'to',
-        value: v && typeof v === 'object' ? (v.max ?? '') : (v ?? '')
+        value: stored && typeof stored === 'object' ? (stored.max ?? '') : (stored ?? '')
       });
     // Equal ends store one number; otherwise {min, max} with either one missing.
     const update = () => {
-      const a = min.value === '' ? undefined : Number(min.value),
-        b = max.value === '' ? undefined : Number(max.value);
-      if (a === undefined && b === undefined) delete obj[key];
-      else if (a === b) obj[key] = a;
-      else obj[key] = { ...(a !== undefined ? { min: a } : {}), ...(b !== undefined ? { max: b } : {}) };
+      const low = min.value === '' ? undefined : Number(min.value),
+        high = max.value === '' ? undefined : Number(max.value);
+      if (low === undefined && high === undefined) delete obj[key];
+      else if (low === high) obj[key] = low;
+      else obj[key] = { ...(low !== undefined ? { min: low } : {}), ...(high !== undefined ? { max: high } : {}) };
       changed();
     };
     min.oninput = update;
@@ -346,27 +390,27 @@ const checkbox = (key, label, on, off) => ({
   label,
   type: 'custom',
   narrow: true,
-  render: o => {
-    const b = el('input', { type: 'checkbox' });
-    b.checked = on(o);
-    b.onchange = () => {
-      off(o, b.checked);
+  render: obj => {
+    const tick = el('input', { type: 'checkbox' });
+    tick.checked = on(obj);
+    tick.onchange = () => {
+      off(obj, tick.checked);
       changed();
     };
-    return el('div', { class: 'field field-inline' }, b, el('label', { text: label }));
+    return el('div', { class: 'field field-inline' }, tick, el('label', { text: label }));
   }
 });
 // Marks the project changed; onSchemaChange hands in the real function.
 let changed = () => {};
 // The archetypes a card is in besides those picked: what its name says, and which of them do not fit (EDOPro keeps 4).
-function archetypeNote(c) {
-  const all = cardArchetypes(c),
-    named = all.filter(x => x.how === 'name' && !x.dropped),
-    dropped = all.filter(x => x.dropped);
-  const q = list => list.map(x => `"${x.name}"`).join(', ');
+function archetypeNote(card) {
+  const all = cardArchetypes(card),
+    named = all.filter(archetype => archetype.how === 'name' && !archetype.dropped),
+    dropped = all.filter(archetype => archetype.dropped);
+  const quoted = list => list.map(archetype => `"${archetype.name}"`).join(', ');
   return [
-    named.length ? `By its name, also in ${q(named)}.` : '',
-    dropped.length ? `Left out (4 at most): ${q(dropped)}.` : ''
+    named.length ? `By its name, also in ${quoted(named)}.` : '',
+    dropped.length ? `Left out (4 at most): ${quoted(dropped)}.` : ''
   ]
     .filter(Boolean)
     .join(' ');
@@ -401,8 +445,8 @@ async function newArchetype() {
   return name;
 }
 // After a rename followed into other settings, say so once.
-const followed = n => {
-  if (n) say(`Also changed it in ${n} other place${n > 1 ? 's' : ''}.`);
+const followed = count => {
+  if (count) say(`Also changed it in ${count} other place${count > 1 ? 's' : ''}.`);
 };
 // app.js calls this once; it also passes the function on to the editors that keep their own copy.
 export function onSchemaChange(fn) {
@@ -425,7 +469,7 @@ const PLUS = eventsPlus({
   game: () => game,
   packs,
   relics: () => relics(),
-  group: (...a) => group(...a)
+  group: (...args) => group(...args)
 });
 // The "Only when" conditions of run.json rules, bosses and events (all must hold): duelist, opponent, loadout (stored
 // as a number), Challenge Level range, duel number, boss duel, relic owned, mode, chance, plus those from events-plus.js.
@@ -442,20 +486,20 @@ const CONDITIONS = [
     type: 'custom',
     narrow: true,
     render: obj => {
-      const s = el(
+      const select = el(
         'select',
         {},
         el('option', { value: '', text: '—' }),
         el('option', { value: 'true', text: 'Only boss duels' }),
         el('option', { value: 'false', text: 'Never boss duels' })
       );
-      s.value = obj.boss === undefined ? '' : String(obj.boss);
-      s.onchange = () => {
-        if (s.value === '') delete obj.boss;
-        else obj.boss = s.value === 'true';
+      select.value = obj.boss === undefined ? '' : String(obj.boss);
+      select.onchange = () => {
+        if (select.value === '') delete obj.boss;
+        else obj.boss = select.value === 'true';
         changed();
       };
-      return el('div', { class: 'field' }, el('label', { text: 'Boss duel' }), s);
+      return el('div', { class: 'field' }, el('label', { text: 'Boss duel' }), select);
     }
   },
   { key: 'relic', label: 'Only if the player owns this relic', type: 'select', options: relics },
@@ -465,8 +509,8 @@ const CONDITIONS = [
 ];
 // form.js's form(), set by app.js (avoids an import cycle).
 let formOf = null;
-export function setForm(f) {
-  formOf = f;
+export function setForm(formFn) {
+  formOf = formFn;
 }
 // A custom field editing obj[key] (created when missing) as a titled box of fields from make(obj).
 const group = (title, make, iconName) => (obj, rerender, key) => {
@@ -499,9 +543,9 @@ const RULE_LUA = () =>
   '-- Runs at the start of the duels this rule applies to.\n-- Player 0 is the player, 1 the opponent.\nDuel.Recover(0,500,REASON_EFFECT)\n';
 // A free file name rules/rule-<n>.lua (or .py) in the mod.
 const ruleLuaPath = () => {
-  let n = 1;
-  while (project.text[`rules/rule-${n}.lua`] != null) n++;
-  return `rules/rule-${n}.lua`;
+  let number = 1;
+  while (project.text[`rules/rule-${number}.lua`] != null) number++;
+  return `rules/rule-${number}.lua`;
 };
 // A rule's own Python (do.python): apply(run, info) runs at the rule's trigger in the game (mod_hooks.py _code).
 const RULE_INFO = {
@@ -528,9 +572,9 @@ const rulePy = when => () =>
   `# Runs when this rule's trigger happens (after the fields above).\n# run: the run (run['lp'], run['gold'] = coins, run['artifacts'] = relic keys, run['pool'] = card IDs, run['round']...)\n# ${RULE_INFO[when] || 'info: what the trigger knows'}\ndef apply(run, info):\n${RULE_PY_EXAMPLE[when] || '    pass\n'}`;
 // The first free rules/rule-<n>.py path for a new rule's Python file.
 const rulePyPath = () => {
-  let n = 1;
-  while (project.text[`rules/rule-${n}.py`] != null) n++;
-  return `rules/rule-${n}.py`;
+  let number = 1;
+  while (project.text[`rules/rule-${number}.py`] != null) number++;
+  return `rules/rule-${number}.py`;
 };
 // Starting text of a menu's JavaScript file.
 const MENU_JS = () =>
@@ -544,13 +588,13 @@ const listGroup = (label, short, get, set) => ({
   short,
   ids: () => get() || [],
   add: id => {
-    const l = [...(get() || [])];
-    if (!l.includes(id)) l.push(id);
-    set(l);
+    const list = [...(get() || [])];
+    if (!list.includes(id)) list.push(id);
+    set(list);
   },
   remove: id => {
-    const l = (get() || []).filter(x => Number(x) !== id);
-    set(l.length ? l : undefined);
+    const list = (get() || []).filter(listed => Number(listed) !== id);
+    set(list.length ? list : undefined);
   }
 });
 // A card-picker group over "the game's list plus/minus this mod's changes": get() -> {plus, minus}, set({plus, minus}).
@@ -558,55 +602,55 @@ const listGroup = (label, short, get, set) => ({
 export function diffGroup(label, short, base, get, set) {
   base = (base || []).map(Number);
   const read = () => {
-    const d = get() || {};
-    return { plus: (d.plus || []).map(Number), minus: (d.minus || []).map(Number) };
+    const stored = get() || {};
+    return { plus: (stored.plus || []).map(Number), minus: (stored.minus || []).map(Number) };
   };
   return {
     label,
     short,
     ids: () => {
-      const d = read(),
-        minus = new Set(d.minus);
-      return [...base.filter(i => !minus.has(i)), ...d.plus.filter(i => !base.includes(i))];
+      const diff = read(),
+        minus = new Set(diff.minus);
+      return [...base.filter(id => !minus.has(id)), ...diff.plus.filter(id => !base.includes(id))];
     },
     add: id => {
-      const d = read();
-      if (d.minus.includes(id)) d.minus = d.minus.filter(x => x !== id);
-      else if (!base.includes(id) && !d.plus.includes(id)) d.plus.push(id);
-      set(d);
+      const diff = read();
+      if (diff.minus.includes(id)) diff.minus = diff.minus.filter(listed => listed !== id);
+      else if (!base.includes(id) && !diff.plus.includes(id)) diff.plus.push(id);
+      set(diff);
     },
     remove: id => {
-      const d = read();
-      if (d.plus.includes(id)) d.plus = d.plus.filter(x => x !== id);
-      else if (base.includes(id) && !d.minus.includes(id)) d.minus.push(id);
-      set(d);
+      const diff = read();
+      if (diff.plus.includes(id)) diff.plus = diff.plus.filter(listed => listed !== id);
+      else if (base.includes(id) && !diff.minus.includes(id)) diff.minus.push(id);
+      set(diff);
     }
   };
 }
 // Picker group for one zone (common or rare) of a pack: a plain list for a new pack, or {"+": [...], "-": [...]}
 // against the game's list for a changed game pack.
-const packZone = (p, zone, base, label, short) =>
-  Array.isArray(p[zone]) || !base
+const packZone = (pack, zone, base, label, short) =>
+  Array.isArray(pack[zone]) || !base
     ? listGroup(
         label,
         short,
-        () => p[zone],
-        v => {
-          if (v) p[zone] = v;
-          else delete p[zone];
+        () => pack[zone],
+        list => {
+          if (list) pack[zone] = list;
+          else delete pack[zone];
         }
       )
     : diffGroup(
         label,
         short,
         base[zone],
-        () => ({ plus: p[zone]?.['+'], minus: p[zone]?.['-'] }),
-        d => {
-          const v = {};
-          if (d.plus.length) v['+'] = d.plus;
-          if (d.minus.length) v['-'] = d.minus;
-          if (Object.keys(v).length) p[zone] = v;
-          else delete p[zone];
+        () => ({ plus: pack[zone]?.['+'], minus: pack[zone]?.['-'] }),
+        diff => {
+          const change = {};
+          if (diff.plus.length) change['+'] = diff.plus;
+          if (diff.minus.length) change['-'] = diff.minus;
+          if (Object.keys(change).length) pack[zone] = change;
+          else delete pack[zone];
         }
       );
 // A pack's cards come from two places: the pack's own lists and each mod card's "In packs" (mod-merge.js addToPack:
@@ -614,62 +658,66 @@ const packZone = (p, zone, base, label, short) =>
 // Dec 10); taking out a card placed from its own screen removes that placement.
 const placedIn = (packId, zone) =>
   (project.files['cards/cards.json']?.add || [])
-    .filter(c =>
-      (c.packs || []).some(
-        x => (x?.pack ?? x) === packId && ((x?.rarity || 'Common') === 'Common') === (zone === 'common')
+    .filter(card =>
+      (card.packs || []).some(
+        placement =>
+          (placement?.pack ?? placement) === packId &&
+          ((placement?.rarity || 'Common') === 'Common') === (zone === 'common')
       )
     )
-    .map(c => Number(c.id));
+    .map(card => Number(card.id));
 // packId: a changed game pack's entry has no id of its own (its key is the id), so cards placed in a game pack from
 // their own screen did not show on its page (player report, Dec 10).
-const withPlacements = (g, p, zone, packId = p.id) => ({
-  ...g,
-  ids: () => [...new Set([...g.ids().map(Number), ...(packId ? placedIn(packId, zone) : [])])],
+const withPlacements = (pickerGroup, pack, zone, packId = pack.id) => ({
+  ...pickerGroup,
+  ids: () => [...new Set([...pickerGroup.ids().map(Number), ...(packId ? placedIn(packId, zone) : [])])],
   remove: id => {
     if (packId && placedIn(packId, zone).includes(id)) {
-      const c = project.files['cards/cards.json'].add.find(x => Number(x.id) === id);
-      c.packs = c.packs.filter(x => (x?.pack ?? x) !== packId);
-      if (!c.packs.length) delete c.packs;
+      const card = project.files['cards/cards.json'].add.find(candidate => Number(candidate.id) === id);
+      card.packs = card.packs.filter(placement => (placement?.pack ?? placement) !== packId);
+      if (!card.packs.length) delete card.packs;
     }
-    g.remove(id);
+    pickerGroup.remove(id);
   }
 });
 // The rarity of each card the mod puts in a pack's Rare slot: Rare, Super, Ultra or Secret Rare (player report, Dec 10:
 // the pack page only offered Common and Rare). Pack-list cards keep it in the pack's "rarities" (mod-merge.js), cards
 // placed from their own screen on the card. The game's own cards keep the game's rarities.
-function rareRarities(p, base, packId, rerender) {
-  const mine = Array.isArray(p.rare) ? p.rare.map(Number) : (p.rare?.['+'] || []).map(Number);
-  const placed = (project.files['cards/cards.json']?.add || []).filter(c =>
-    (c.packs || []).some(x => (x?.pack ?? x) === packId && (x?.rarity || 'Common') !== 'Common')
+function rareRarities(pack, base, packId, rerender) {
+  const listed = Array.isArray(pack.rare) ? pack.rare.map(Number) : (pack.rare?.['+'] || []).map(Number);
+  const placed = (project.files['cards/cards.json']?.add || []).filter(card =>
+    (card.packs || []).some(
+      placement => (placement?.pack ?? placement) === packId && (placement?.rarity || 'Common') !== 'Common'
+    )
   );
-  if (!mine.length && !placed.length) return el('span');
+  if (!listed.length && !placed.length) return el('span');
   const names = allCardNames();
   // A rarity select (every rarity above Common) that calls set on change.
   const pick = (value, set) => {
-    const s = el('select', { 'aria-label': 'Rarity' }, ...RARITIES.slice(1).map(rarityOption));
-    s.value = value || 'Rare';
-    s.onchange = () => {
-      set(s.value);
+    const select = el('select', { 'aria-label': 'Rarity' }, ...RARITIES.slice(1).map(rarityOption));
+    select.value = value || 'Rare';
+    select.onchange = () => {
+      set(select.value);
       changed();
     };
-    return s;
+    return select;
   };
   const rows = [
-    ...mine.map(id => [
+    ...listed.map(id => [
       id,
-      pick(p.rarities?.[String(id)]?.[0], r => {
-        p.rarities ??= {};
-        if (r === 'Rare') delete p.rarities[String(id)];
-        else p.rarities[String(id)] = [r];
-        if (!Object.keys(p.rarities).length) delete p.rarities;
+      pick(pack.rarities?.[String(id)]?.[0], rarity => {
+        pack.rarities ??= {};
+        if (rarity === 'Rare') delete pack.rarities[String(id)];
+        else pack.rarities[String(id)] = [rarity];
+        if (!Object.keys(pack.rarities).length) delete pack.rarities;
       })
     ]),
-    ...placed.map(c => {
-      const e = c.packs.find(x => (x?.pack ?? x) === packId);
+    ...placed.map(card => {
+      const placement = card.packs.find(candidate => (candidate?.pack ?? candidate) === packId);
       return [
-        Number(c.id),
-        pick(e.rarity, r => {
-          e.rarity = r;
+        Number(card.id),
+        pick(placement.rarity, rarity => {
+          placement.rarity = rarity;
         })
       ];
     })
@@ -678,7 +726,9 @@ function rareRarities(p, base, packId, rerender) {
     'div',
     { class: 'field wide pack-rarities' },
     el('label', { text: 'Rarity of the Rare cards this mod adds' }),
-    ...rows.map(([id, s]) => el('div', { class: 'row' }, el('span', { text: names.get(id) || `Card ${id}` }), s)),
+    ...rows.map(([id, select]) =>
+      el('div', { class: 'row' }, el('span', { text: names.get(id) || `Card ${id}` }), select)
+    ),
     el('small', {
       class: 'hint',
       text: "Every rarity above Common comes from the pack's rare slot. The rarity is the card's label when the pack opens, sets its shine (Super, Ultra or Secret) and how often it is pulled: the % is its chance against a Rare card of the pack. Common cards go in the Common list above."
@@ -688,11 +738,11 @@ function rareRarities(p, base, packId, rerender) {
 // Map(card id -> name) of the game's cards and this mod's.
 const allCardNames = () =>
   new Map([
-    ...game.cards.map(c => [c[0], c[1]]),
-    ...(project.files['cards/cards.json']?.add || []).map(c => [Number(c.id), c.name || 'New card'])
+    ...game.cards.map(row => [row[0], row[1]]),
+    ...(project.files['cards/cards.json']?.add || []).map(card => [Number(card.id), card.name || 'New card'])
   ]);
 // The "Cards in the pack" picker.
-function packCards(p, base) {
+function packCards(pack, base) {
   const box = el(
     'div',
     { class: 'field' },
@@ -707,8 +757,8 @@ function packCards(p, base) {
   box.append(
     cardPicker({
       groups: [
-        withPlacements(packZone(p, 'common', base, 'Common', 'C'), p, 'common', base?.id ?? p.id),
-        withPlacements(packZone(p, 'rare', base, 'Rare', 'R'), p, 'rare', base?.id ?? p.id)
+        withPlacements(packZone(pack, 'common', base, 'Common', 'C'), pack, 'common', base?.id ?? pack.id),
+        withPlacements(packZone(pack, 'rare', base, 'Rare', 'R'), pack, 'rare', base?.id ?? pack.id)
       ],
       onChange: () => changed()
     })
@@ -825,19 +875,21 @@ function shopRelics(o, k) {
   );
 }
 // One-line title of a weights rule (relic, card category, single card or group, plus the duelist and multiplier).
-function ruleTitle(r) {
-  const what = r.relic
-    ? relicList().find(x => x.key === r.relic)?.name || r.relic
-    : r.card_category
-      ? `Cards: ${categoryOptions(project.files['weights.json']).find(x => x[0] === r.card_category)?.[1] || r.card_category}`
-      : r.single
-        ? `Card ${r.single}`
-        : r.category
-          ? `Group ${r.category}`
+function ruleTitle(rule) {
+  const what = rule.relic
+    ? relicList().find(relic => relic.key === rule.relic)?.name || rule.relic
+    : rule.card_category
+      ? `Cards: ${categoryOptions(project.files['weights.json']).find(option => option[0] === rule.card_category)?.[1] || rule.card_category}`
+      : rule.single
+        ? `Card ${rule.single}`
+        : rule.category
+          ? `Group ${rule.category}`
           : 'Rule';
   const who =
-    r.character != null ? ` · ${duelistOptions().find(d => d[0] === String(r.character))?.[1] || r.character}` : '';
-  return `${what}${who} · ×${r.multiplier ?? 1}`;
+    rule.character != null
+      ? ` · ${duelistOptions().find(option => option[0] === String(rule.character))?.[1] || rule.character}`
+      : '';
+  return `${what}${who} · ×${rule.multiplier ?? 1}`;
 }
 // The "Do" fields of a run rule for its trigger: what it changes (run.json rules[].do.*). "count" adds 1 to a mod
 // counter that achievements and unlocks read as mod:<name>; "lua" and "python" name files of the mod that run code.
@@ -916,28 +968,28 @@ const RULE = [
     key: 'do',
     label: 'Do',
     type: 'custom',
-    render: (obj, rerender) => group('Do', o => doFields(o.when))(obj, rerender, 'do')
+    render: (obj, rerender) => group('Do', rule => doFields(rule.when))(obj, rerender, 'do')
   }
 ];
 
 // ---- Cards (the Cards tab, card-studio.js) ----------------------------------------------------------------------------
 // A card id from a typed id, "Name (id)" (from the datalist) or an exact game card name; null when unknown.
 export const cardId = value => {
-  const v = String(value || '').trim();
-  if (/^\d+$/.test(v)) return Number(v);
-  const m = /\((\d+)\)\s*$/.exec(v);
-  if (m) return Number(m[1]);
-  const c = game.cards.find(c => c[1].toLowerCase() === v.toLowerCase());
-  return c ? c[0] : null;
+  const text = String(value || '').trim();
+  if (/^\d+$/.test(text)) return Number(text);
+  const match = /\((\d+)\)\s*$/.exec(text);
+  if (match) return Number(match[1]);
+  const row = game.cards.find(candidate => candidate[1].toLowerCase() === text.toLowerCase());
+  return row ? row[0] : null;
 };
 // True for card types that are monsters.
-const isMonster = c => MONSTER_TYPES.includes(c.type);
+const isMonster = card => MONSTER_TYPES.includes(card.type);
 // A new card's art (cards/art-source/<id>.png or .jpg, kept in the Maker only): the card picture the game shows,
 // cards/art/<id>.jpg, is made from it like the game's randomized cards (card-art.js). A changed game card's picture is
 // a whole card picture that replaces the official one.
-const ART_SOURCE = id => ['png', 'jpg'].map(x => `cards/art-source/${id}.${x}`);
+const ART_SOURCE = id => ['png', 'jpg'].map(extension => `cards/art-source/${id}.${extension}`);
 // The stored art-source file of a mod card, if any (png or jpg).
-export const artSourcePath = id => ART_SOURCE(id).find(p => project.assets[p]);
+export const artSourcePath = id => ART_SOURCE(id).find(path => project.assets[path]);
 // The picture field of a card. With an id (a changed game card): the whole card picture, stored as cards/art/<id>.jpg or
 // .png. Without (a new card): the illustration alone, stored as cards/art-source/<id>.* inside the Maker only; the exported
 // cards/art/<id>.jpg is made from it (card-art.js). `uploaded` removes the other extension so only one file stays.
@@ -950,12 +1002,13 @@ const cardArt = id =>
         kind: 'image',
         own: true,
         fixed: () =>
-          ['jpg', 'png'].map(x => `cards/art/${id}.${x}`).find(p => project.assets[p]) || `cards/art/${id}.jpg`,
+          ['jpg', 'png'].map(extension => `cards/art/${id}.${extension}`).find(path => project.assets[path]) ||
+          `cards/art/${id}.jpg`,
         suggest: (o, f, ext) => `cards/art/${id}.${ext === 'png' ? 'png' : 'jpg'}`,
         uploaded: (o, path) => {
-          for (const x of ['jpg', 'png']) {
-            const p = path.replace(/\.(jpg|png)$/, '.' + x);
-            if (p !== path) delete project.assets[p];
+          for (const extension of ['jpg', 'png']) {
+            const otherPath = path.replace(/\.(jpg|png)$/, '.' + extension);
+            if (otherPath !== path) delete project.assets[otherPath];
           }
         },
         hint: 'A whole card picture (288 × 420 or larger) that replaces the official one.'
@@ -966,11 +1019,11 @@ const cardArt = id =>
         type: 'asset',
         kind: 'image',
         own: true,
-        fixed: o => artSourcePath(o.id) || ART_SOURCE(o.id)[0],
-        suggest: (o, f, ext) => (o.id ? `cards/art-source/${o.id}.${ext === 'png' ? 'png' : 'jpg'}` : null),
+        fixed: card => artSourcePath(card.id) || ART_SOURCE(card.id)[0],
+        suggest: (card, f, ext) => (card.id ? `cards/art-source/${card.id}.${ext === 'png' ? 'png' : 'jpg'}` : null),
         need: 'Give the card an ID first.',
-        uploaded: (o, path) => {
-          for (const p of ART_SOURCE(o.id)) if (p !== path) delete project.assets[p];
+        uploaded: (card, path) => {
+          for (const candidate of ART_SOURCE(card.id)) if (candidate !== path) delete project.assets[candidate];
         },
         hint: "Only the illustration: the card is drawn around it with the game's own frames, like its randomized cards. Until then the art box stays empty."
       };
@@ -984,9 +1037,9 @@ export const CARD_FIELDS = ({ renamed, retitled = () => {} }) => ({
       label: 'Name',
       type: 'text',
       placeholder: 'Skybound Dragon',
-      after: (c, old) => {
-        if (old && old !== c.name) retitled(old);
-        document.querySelectorAll('.relic-chips').forEach(b => b.redraw?.());
+      after: (card, old) => {
+        if (old && old !== card.name) retitled(old);
+        document.querySelectorAll('.relic-chips').forEach(chips => chips.redraw?.());
       }
     },
     {
@@ -994,8 +1047,8 @@ export const CARD_FIELDS = ({ renamed, retitled = () => {} }) => ({
       label: 'Card ID',
       type: 'number',
       hint: 'Your own range: 201,000,000 to 299,999,999.',
-      after: (c, old) => {
-        if (old && old !== c.id) renamed(old);
+      after: (card, old) => {
+        if (old && old !== card.id) renamed(old);
       }
     },
     {
@@ -1004,18 +1057,18 @@ export const CARD_FIELDS = ({ renamed, retitled = () => {} }) => ({
       type: 'select',
       options: CARD_TYPES,
       rerender: true,
-      after: c => {
+      after: card => {
         // A Spell or Trap has no Attribute, Level or stats, and its "race" is its kind; a monster's is its Type.
-        if (isMonster(c)) {
-          if (!RACES.includes(c.race)) c.race = 'Warrior';
-          c.attribute ??= 'DARK';
+        if (isMonster(card)) {
+          if (!RACES.includes(card.race)) card.race = 'Warrior';
+          card.attribute ??= 'DARK';
         } else {
-          for (const k of ['attribute', 'level', 'atk', 'defense']) delete c[k];
-          if (!(c.type === 'Spell Card' ? SPELL_KINDS : TRAP_KINDS).includes(c.race)) c.race = 'Normal';
+          for (const field of ['attribute', 'level', 'atk', 'defense']) delete card[field];
+          if (!(card.type === 'Spell Card' ? SPELL_KINDS : TRAP_KINDS).includes(card.race)) card.race = 'Normal';
         }
         // Summon settings that only fit the old type go with it (card-studio.js summonBox).
-        if (!/Fusion/.test(c.type)) delete c.materials;
-        if (c.type !== 'Spell Card' || c.race !== 'Ritual') delete c.ritual_for;
+        if (!/Fusion/.test(card.type)) delete card.materials;
+        if (card.type !== 'Spell Card' || card.race !== 'Ritual') delete card.ritual_for;
       }
     },
     { key: 'race', label: 'Type', type: 'select', options: RACES, show: isMonster },
@@ -1024,13 +1077,13 @@ export const CARD_FIELDS = ({ renamed, retitled = () => {} }) => ({
       label: 'Spell kind',
       type: 'select',
       options: SPELL_KINDS,
-      show: c => c.type === 'Spell Card',
+      show: card => card.type === 'Spell Card',
       rerender: true,
-      after: c => {
-        if (c.race !== 'Ritual') delete c.ritual_for;
+      after: card => {
+        if (card.race !== 'Ritual') delete card.ritual_for;
       }
     },
-    { key: 'race', label: 'Trap kind', type: 'select', options: TRAP_KINDS, show: c => c.type === 'Trap Card' },
+    { key: 'race', label: 'Trap kind', type: 'select', options: TRAP_KINDS, show: card => card.type === 'Trap Card' },
     { key: 'attribute', label: 'Attribute', type: 'select', options: ATTRIBUTES, show: isMonster },
     { key: 'level', label: 'Level', type: 'number', min: 0, max: 12, show: isMonster },
     { key: 'atk', label: 'ATK', type: 'number', step: 50, show: isMonster },
@@ -1060,43 +1113,45 @@ export const CARD_FIELDS = ({ renamed, retitled = () => {} }) => ({
       ...checkbox(
         'archetypes_by_name',
         'Not in the archetypes its name says',
-        c => c.archetypes_by_name === false,
-        (c, v) => {
-          if (v) c.archetypes_by_name = false;
-          else delete c.archetypes_by_name;
+        card => card.archetypes_by_name === false,
+        (card, checked) => {
+          if (checked) card.archetypes_by_name = false;
+          else delete card.archetypes_by_name;
         }
       ),
-      show: c =>
-        c.archetypes_by_name === false ||
-        cardArchetypes({ ...c, archetypes: [], archetypes_by_name: true }).some(x => x.how === 'name')
+      show: card =>
+        card.archetypes_by_name === false ||
+        cardArchetypes({ ...card, archetypes: [], archetypes_by_name: true }).some(
+          archetype => archetype.how === 'name'
+        )
     }
   ],
   where: [
     {
       key: '_token',
       type: 'custom',
-      show: c => c.type === 'Token',
-      render: c =>
+      show: card => card.type === 'Token',
+      render: card =>
         el('p', {
           class: 'hint wide',
-          text: `A token is in no pack or deck: card effects make it, e.g. Duel.CreateToken(tp,${c.id || '<its ID>'}) in a card's Lua script. Give it the name, Type, Attribute, Level, ATK and DEF the token should have.`
+          text: `A token is in no pack or deck: card effects make it, e.g. Duel.CreateToken(tp,${card.id || '<its ID>'}) in a card's Lua script. Give it the name, Type, Attribute, Level, ATK and DEF the token should have.`
         })
     },
     {
       key: '_packLists',
       type: 'custom',
-      show: c => c.type !== 'Token',
-      render: c => {
-        const id = Number(c.id),
-          inPacks = (project.files['packs.json']?.add || []).filter(p =>
-            [...(Array.isArray(p.common) ? p.common : []), ...(Array.isArray(p.rare) ? p.rare : [])]
+      show: card => card.type !== 'Token',
+      render: card => {
+        const id = Number(card.id),
+          inPacks = (project.files['packs.json']?.add || []).filter(pack =>
+            [...(Array.isArray(pack.common) ? pack.common : []), ...(Array.isArray(pack.rare) ? pack.rare : [])]
               .map(Number)
               .includes(id)
           );
         return inPacks.length
           ? el('p', {
               class: 'hint wide',
-              text: `Also in ${inPacks.map(p => `${p.name || p.id} (${(p.rare || []).map(Number).includes(id) ? 'Rare' : 'Common'})`).join(', ')}: set on the Packs page.`
+              text: `Also in ${inPacks.map(pack => `${pack.name || pack.id} (${(pack.rare || []).map(Number).includes(id) ? 'Rare' : 'Common'})`).join(', ')}: set on the Packs page.`
             })
           : el('span');
       }
@@ -1104,13 +1159,13 @@ export const CARD_FIELDS = ({ renamed, retitled = () => {} }) => ({
     // Several packs at once, picked by their pictures, each with its rarity (user, Dec 10; pack-pick.js).
     {
       key: 'packs',
-      show: c => c.type !== 'Token',
+      show: card => card.type !== 'Token',
       type: 'custom',
-      render: (c, rerender) => cardPacksField(c, rerender, changed)
+      render: (card, rerender) => cardPacksField(card, rerender, changed)
     },
     {
       key: 'decks',
-      show: c => c.type !== 'Token',
+      show: card => card.type !== 'Token',
       label: 'In opponent decks',
       icon: 'deck',
       type: 'list',
@@ -1127,8 +1182,10 @@ export const CARD_FIELDS = ({ renamed, retitled = () => {} }) => ({
           options: [['extra', 'Extra Deck (Fusion Monsters only)']]
         }
       ],
-      title: d =>
-        d.deck ? `${deckLabel(d.deck)} × ${d.copies || 1}${d.section === 'extra' ? ' (Extra Deck)' : ''}` : 'Deck',
+      title: entry =>
+        entry.deck
+          ? `${deckLabel(entry.deck)} × ${entry.copies || 1}${entry.section === 'extra' ? ' (Extra Deck)' : ''}`
+          : 'Deck',
       copy: false
     },
     openingField
@@ -1148,10 +1205,10 @@ const cardArtOnly = (id, onArt) => ({
   kind: 'image',
   own: true,
   fixed: () => artSourcePath(id) || ART_SOURCE(id)[0],
-  show: () => !!artSourcePath(id) || !['jpg', 'png'].some(x => project.assets[`cards/art/${id}.${x}`]),
+  show: () => !!artSourcePath(id) || !['jpg', 'png'].some(extension => project.assets[`cards/art/${id}.${extension}`]),
   suggest: (o, f, ext) => `cards/art-source/${id}.${ext === 'png' ? 'png' : 'jpg'}`,
   uploaded: (o, path) => {
-    for (const p of ART_SOURCE(id)) if (p !== path) delete project.assets[p];
+    for (const candidate of ART_SOURCE(id)) if (candidate !== path) delete project.assets[candidate];
     onArt?.();
   },
   removed: () => onArt?.(true),
@@ -1187,8 +1244,8 @@ export const CHANGE_FIELDS = (base, id, { onArt } = {}) => [
 ];
 // The lowest free id from 201,000,001 (the range reserved for mod cards).
 export function nextCardId() {
-  const used = new Set((mine('cards/cards.json').add || []).map(c => Number(c.id)));
-  let id = 201000001;
+  const used = new Set((mine('cards/cards.json').add || []).map(card => Number(card.id)));
+  let id = FIRST_MOD_CARD_ID;
   while (used.has(id)) id++;
   return id;
 }
@@ -1199,16 +1256,16 @@ const signatures = (key = 'cards', label = 'Signature cards') => ({
   key,
   label,
   type: 'custom',
-  render: o =>
+  render: entry =>
     el(
       'div',
       { class: 'field wide' },
       el('label', { text: label }),
       namePicker(
-        () => o[key],
-        v => {
-          if (v.length) o[key] = v;
-          else delete o[key];
+        () => entry[key],
+        names => {
+          if (names.length) entry[key] = names;
+          else delete entry[key];
           changed();
         },
         { label }
@@ -1229,9 +1286,9 @@ const relicArt = {
   kind: 'image',
   own: true,
   square: true,
-  toPath: v => (/\.(png|jpe?g|webp|gif)$/i.test(v) ? `assets/relics/${v}` : null),
-  toValue: p => p.replace(/^assets\/relics\//, ''),
-  suggest: (r, f, ext) => (r.key ? `assets/relics/${r.key}.${ext}` : null),
+  toPath: value => (/\.(png|jpe?g|webp|gif)$/i.test(value) ? `assets/relics/${value}` : null),
+  toValue: path => path.replace(/^assets\/relics\//, ''),
+  suggest: (relic, f, ext) => (relic.key ? `assets/relics/${relic.key}.${ext}` : null),
   need: 'Give the relic a key first.',
   placeholder: "storm-charm.png, or a card's name",
   list: 'dl-card-names',
@@ -1239,8 +1296,12 @@ const relicArt = {
 };
 // Relic kinds (user, 2026-12-07): a shadow relic's key starts with "cursed_" (the game knows them by it); a fused relic
 // lists the relics it is made of in "fused_from".
-const kindOf = r =>
-  r.shadow || String(r.key || '').startsWith('cursed_') ? 'shadow' : Array.isArray(r.fused_from) ? 'fused' : 'normal';
+const kindOf = relic =>
+  relic.shadow || String(relic.key || '').startsWith('cursed_')
+    ? 'shadow'
+    : Array.isArray(relic.fused_from)
+      ? 'fused'
+      : 'normal';
 const KIND_HINT = {
   normal: 'Sold in shops and offered as rewards.',
   fused: "The player never buys it: once they own its pieces, the pieces fuse into it, like the game's fused relics.",
@@ -1248,18 +1309,18 @@ const KIND_HINT = {
 };
 // A relic's picture and code files follow its key, and so does every use of the key (store.js followKey).
 // Called when a relic's key changes.
-function moveRelicFiles(r, old) {
-  if (!old || old === r.key) return;
-  followed(followKey(old, r.key, { skip: r }));
-  for (const x of ['png', 'jpg', 'jpeg', 'webp', 'gif'])
-    if (r.art === `${old}.${x}`) {
-      moveAsset(`assets/relics/${old}.${x}`, `assets/relics/${r.key}.${x}`);
-      r.art = `${r.key}.${x}`;
+function moveRelicFiles(relic, old) {
+  if (!old || old === relic.key) return;
+  followed(followKey(old, relic.key, { skip: relic }));
+  for (const extension of ['png', 'jpg', 'jpeg', 'webp', 'gif'])
+    if (relic.art === `${old}.${extension}`) {
+      moveAsset(`assets/relics/${old}.${extension}`, `assets/relics/${relic.key}.${extension}`);
+      relic.art = `${relic.key}.${extension}`;
     }
-  for (const x of ['lua', 'py'])
-    if (project.text[`relics/${old}.${x}`] != null) {
-      project.text[`relics/${r.key}.${x}`] = project.text[`relics/${old}.${x}`];
-      delete project.text[`relics/${old}.${x}`];
+  for (const extension of ['lua', 'py'])
+    if (project.text[`relics/${old}.${extension}`] != null) {
+      project.text[`relics/${relic.key}.${extension}`] = project.text[`relics/${old}.${extension}`];
+      delete project.text[`relics/${old}.${extension}`];
     }
 }
 // The Kind buttons. Shadow adds the "cursed_" key prefix and drops the price (never sold); leaving shadow strips the
@@ -1267,28 +1328,34 @@ function moveRelicFiles(r, old) {
 const relicKindField = {
   key: '_kind',
   type: 'custom',
-  render: (r, rerender) => {
-    const now = kindOf(r);
-    const set = k => {
-      if (k === now) return;
-      const old = r.key;
-      delete r.shadow;
-      delete r.needed;
-      if (k === 'fused') r.fused_from ??= [];
-      else delete r.fused_from;
-      if (k === 'shadow') {
-        r.shadow = true;
-        delete r.price;
-        if (r.key && !r.key.startsWith('cursed_')) r.key = 'cursed_' + r.key;
-      } else if (r.key?.startsWith('cursed_') && r.key.length > 9) r.key = r.key.slice(7);
-      moveRelicFiles(r, old);
+  render: (relic, rerender) => {
+    const now = kindOf(relic);
+    const setKind = kind => {
+      if (kind === now) return;
+      const old = relic.key;
+      delete relic.shadow;
+      delete relic.needed;
+      if (kind === 'fused') relic.fused_from ??= [];
+      else delete relic.fused_from;
+      if (kind === 'shadow') {
+        relic.shadow = true;
+        delete relic.price;
+        if (relic.key && !relic.key.startsWith('cursed_')) relic.key = 'cursed_' + relic.key;
+      } else if (relic.key?.startsWith('cursed_') && relic.key.length > 9) relic.key = relic.key.slice(7); // drops "cursed_" (7 characters)
+      moveRelicFiles(relic, old);
       changed();
       rerender();
     };
-    const b = (k, label, tip) =>
+    const kindButton = (kind, label, tip) =>
       el(
         'button',
-        { type: 'button', class: 'kind-' + k, 'aria-pressed': String(now === k), title: tip, onclick: () => set(k) },
+        {
+          type: 'button',
+          class: 'kind-' + kind,
+          'aria-pressed': String(now === kind),
+          title: tip,
+          onclick: () => setKind(kind)
+        },
         el('span', { text: label })
       );
     return el(
@@ -1298,9 +1365,9 @@ const relicKindField = {
       el(
         'div',
         { class: 'kind-switch', role: 'group', 'aria-label': 'Kind of relic' },
-        b('normal', 'Normal relic', KIND_HINT.normal),
-        b('fused', 'Fused relic', KIND_HINT.fused),
-        b('shadow', 'Shadow relic', KIND_HINT.shadow)
+        kindButton('normal', 'Normal relic', KIND_HINT.normal),
+        kindButton('fused', 'Fused relic', KIND_HINT.fused),
+        kindButton('shadow', 'Shadow relic', KIND_HINT.shadow)
       ),
       el('small', { class: 'hint', text: KIND_HINT[now] })
     );
@@ -1310,30 +1377,30 @@ const fusedFields = [
   {
     key: '_pieces',
     type: 'custom',
-    show: r => kindOf(r) === 'fused',
-    render: (r, rerender) =>
+    show: relic => kindOf(relic) === 'fused',
+    render: (relic, rerender) =>
       el(
         'div',
         { class: 'field wide' },
         el('label', { text: 'Made of (2 relics or more)' }),
         relicChips(
-          () => r.fused_from || [],
-          l => {
-            r.fused_from = l;
-            if (r.needed != null && !(r.needed >= 2 && r.needed < l.length)) delete r.needed;
+          () => relic.fused_from || [],
+          pieces => {
+            relic.fused_from = pieces;
+            if (relic.needed != null && !(relic.needed >= 2 && relic.needed < pieces.length)) delete relic.needed;
             changed();
             rerender();
           },
           {
             label: 'Add a piece…',
             empty: 'No pieces yet: pick the relics it is made of.',
-            filter: x => x.key !== r.key
+            filter: candidate => candidate.key !== relic.key
           }
         ),
         el('small', {
           class: 'hint',
           text:
-            (r.fused_from?.length || 0) < 2
+            (relic.fused_from?.length || 0) < 2
               ? 'Pick at least 2 relics.'
               : "They leave the player's relics when they fuse."
         })
@@ -1344,16 +1411,16 @@ const fusedFields = [
     label: 'Pieces needed (empty: all of them)',
     type: 'number',
     min: 2,
-    show: r => kindOf(r) === 'fused' && (r.fused_from?.length || 0) > 2,
-    hint: r =>
-      r.needed
-        ? `Any ${r.needed} of its ${r.fused_from.length} pieces fuse into it.`
-        : `All ${r.fused_from.length} pieces are needed. 2 here lets any 2 of them fuse.`
+    show: relic => kindOf(relic) === 'fused' && (relic.fused_from?.length || 0) > 2,
+    hint: relic =>
+      relic.needed
+        ? `Any ${relic.needed} of its ${relic.fused_from.length} pieces fuse into it.`
+        : `All ${relic.fused_from.length} pieces are needed. 2 here lets any 2 of them fuse.`
   }
 ];
 // What a relic's Python can do outside duels (mod_hooks.relic_moment and relic_amount in the game).
 // Kinds of amount a relic's Python can add to (mod_hooks.relic_amount).
-const amountKinds = () => [...new Set(game.relics.filter(r => r.amountKind).map(r => r.effect))].sort();
+const amountKinds = () => [...new Set(game.relics.filter(relic => relic.amountKind).map(relic => relic.effect))].sort();
 // Starting text of a relic's Python file; lists the optional hook functions the game calls.
 const RELIC_PY = (name, base = null) => `# Runs outside duels while the player owns ${name}. run is the run's save:
 # run['gold'] (coins), run['lp'] (Life Points), run['shop_rerolls']... Every function is optional.
@@ -1378,7 +1445,7 @@ const relicPyField = (path, name, base, hint) => ({
   label: 'Python outside duels (code)',
   type: 'code',
   path,
-  template: r => RELIC_PY(name(r), base),
+  template: relic => RELIC_PY(name(relic), base),
   need: 'Give the relic a key first.',
   hint
 });
@@ -1392,15 +1459,15 @@ const relicFields = [
     key: 'key',
     label: 'Key',
     type: 'text',
-    placeholder: r => (kindOf(r) === 'shadow' ? 'cursed_storm_charm' : 'storm_charm'),
-    hint: r =>
-      kindOf(r) === 'shadow'
+    placeholder: relic => (kindOf(relic) === 'shadow' ? 'cursed_storm_charm' : 'storm_charm'),
+    hint: relic =>
+      kindOf(relic) === 'shadow'
         ? 'Starts with cursed_, then lowercase letters, digits or _.'
         : '2-40 lowercase letters, digits or _.',
-    after: (r, old) => {
-      if (!old || old === r.key) return;
-      if (kindOf(r) !== 'shadow' && r.key.startsWith('cursed_')) r.shadow = true;
-      moveRelicFiles(r, old);
+    after: (relic, old) => {
+      if (!old || old === relic.key) return;
+      if (kindOf(relic) !== 'shadow' && relic.key.startsWith('cursed_')) relic.shadow = true;
+      moveRelicFiles(relic, old);
       changed();
     }
   },
@@ -1410,8 +1477,8 @@ const relicFields = [
     label: 'Price',
     type: 'number',
     min: 0,
-    show: r => kindOf(r) !== 'shadow',
-    placeholder: r => (kindOf(r) === 'fused' ? 'Empty: what its pieces cost' : '')
+    show: relic => kindOf(relic) !== 'shadow',
+    placeholder: relic => (kindOf(relic) === 'fused' ? 'Empty: what its pieces cost' : '')
   },
   { key: 'tag', label: 'Group', type: 'select', options: TAGS },
   relicArt,
@@ -1466,28 +1533,28 @@ const relicFields = [
     label: 'Or an effect kind (no code)',
     type: 'select',
     options: relicEffects,
-    show: r => !r.blocks?.length
+    show: relic => !relic.blocks?.length
   },
-  { key: 'amount', label: 'Amount', type: 'number', show: r => !r.blocks?.length && !!r.effect },
+  { key: 'amount', label: 'Amount', type: 'number', show: relic => !relic.blocks?.length && !!relic.effect },
   {
     key: 'filter',
     label: 'Only for (Type or Attribute)',
     type: 'text',
     list: 'dl-filters',
-    show: r => !r.blocks?.length && !!r.effect
+    show: relic => !relic.blocks?.length && !!relic.effect
   },
   {
     key: '_lua',
     label: 'Or a Lua script (code)',
     type: 'code',
-    path: r => (r.key ? `relics/${r.key}.lua` : null),
-    template: r => RELIC_LUA(r.key),
+    path: relic => (relic.key ? `relics/${relic.key}.lua` : null),
+    template: relic => RELIC_LUA(relic.key),
     need: 'Give the relic a key first.',
     hint: 'Runs in every duel while the player owns the relic.'
   },
   relicPyField(
-    r => (r.key ? `relics/${r.key}.py` : null),
-    r => r.name || r.key,
+    relic => (relic.key ? `relics/${relic.key}.py` : null),
+    relic => relic.name || relic.key,
     null,
     'Coins, Life Points and shop amounts outside duels, beside the effect above. Players are asked to trust the mod.'
   ),
@@ -1597,9 +1664,9 @@ const curseIcon = fallback => [
     kind: 'image',
     own: true,
     square: true,
-    toPath: v => (PICTURE.test(v || '') ? `assets/curses/${v}` : null),
-    toValue: p => p.replace(/^assets\/curses\//, ''),
-    suggest: (c, f, ext) => `assets/curses/${c.key || 'curse'}.${ext}`,
+    toPath: value => (PICTURE.test(value || '') ? `assets/curses/${value}` : null),
+    toValue: path => path.replace(/^assets\/curses\//, ''),
+    suggest: (curse, f, ext) => `assets/curses/${curse.key || 'curse'}.${ext}`,
     placeholder: 'heavy-chains.png',
     hint: 'A picture in assets/curses/. Square pictures look best.'
   }
@@ -1613,16 +1680,16 @@ const curseFields = [
     type: 'text',
     placeholder: 'heavy_chains',
     hint: '2-40 lowercase letters, digits or _.',
-    after: (c, old) => {
-      if (!old || old === c.key) return;
+    after: (curse, old) => {
+      if (!old || old === curse.key) return;
       if (project.text[`curses/${old}.lua`] != null) {
-        project.text[`curses/${c.key}.lua`] = project.text[`curses/${old}.lua`];
+        project.text[`curses/${curse.key}.lua`] = project.text[`curses/${old}.lua`];
         delete project.text[`curses/${old}.lua`];
       }
-      for (const x of ['png', 'jpg', 'jpeg', 'webp', 'svg'])
-        if (c.icon === `${old}.${x}`) {
-          moveAsset(`assets/curses/${old}.${x}`, `assets/curses/${c.key}.${x}`);
-          c.icon = `${c.key}.${x}`;
+      for (const extension of ['png', 'jpg', 'jpeg', 'webp', 'svg'])
+        if (curse.icon === `${old}.${extension}`) {
+          moveAsset(`assets/curses/${old}.${extension}`, `assets/curses/${curse.key}.${extension}`);
+          curse.icon = `${curse.key}.${extension}`;
         }
       changed();
     }
@@ -1636,8 +1703,8 @@ const curseFields = [
     key: '_lua',
     label: 'Or a Lua script (code)',
     type: 'code',
-    path: c => (c.key ? `curses/${c.key}.lua` : null),
-    template: c => CURSE_LUA(c.name || c.key),
+    path: curse => (curse.key ? `curses/${curse.key}.lua` : null),
+    template: curse => CURSE_LUA(curse.name || curse.key),
     need: 'Give the curse a key first.',
     hint: 'Runs in the duel the curse is on. Players are asked to trust the mod.'
   },
@@ -1650,13 +1717,13 @@ const curseFields = [
 let relicCode = null;
 const loadRelicCode = () =>
   (relicCode ??= fetch('data/relic-code.json')
-    .then(r => (r.ok ? r.json() : {}))
+    .then(response => (response.ok ? response.json() : {}))
     .catch(() => ({})));
 // Read-only view of a game relic's Lua, with a button that copies it into relics/<key>.lua and sets relic.replace so the
 // mod's copy replaces the game's effect.
-function gameRelicCode(k, relic, rerender) {
-  const base = game.relics.find(r => r.key === k),
-    path = `relics/${k}.lua`;
+function gameRelicCode(key, relic, rerender) {
+  const base = game.relics.find(gameRelic => gameRelic.key === key),
+    path = `relics/${key}.lua`;
   const box = el(
     'details',
     { class: 'code-field' },
@@ -1672,14 +1739,14 @@ function gameRelicCode(k, relic, rerender) {
   const fill = async () => {
     if (box.dataset.loaded) return;
     box.dataset.loaded = '1';
-    const code = (await loadRelicCode())[k];
+    const code = (await loadRelicCode())[key];
     if (!code) {
       box.append(
         el('p', {
           class: 'hint',
           text: base?.outside
             ? `${base.name} has no duel code: it works outside duels (shops, rewards, coins). Change that with the Python box below.`
-            : `${base?.name || k} has no duel code of its own.`
+            : `${base?.name || key} has no duel code of its own.`
         })
       );
       return;
@@ -1703,7 +1770,7 @@ function gameRelicCode(k, relic, rerender) {
       relic.replace = true;
       changed();
       rerender();
-      say(`The game's code is in ${path}: it now replaces ${base?.name || k}'s effect.`, { level: 'ok' });
+      say(`The game's code is in ${path}: it now replaces ${base?.name || key}'s effect.`, { level: 'ok' });
     };
     box.append(
       el('small', {
@@ -1736,40 +1803,41 @@ function gameRelicCode(k, relic, rerender) {
 // Special pack id meaning the duelist's own character pack (it follows the duelist when that pack changes).
 const OWN_PACK = 'character';
 // A pack's label in the lists.
-const packLabel = id => (id === OWN_PACK ? "The duelist's character pack" : packs().find(([p]) => p === id)?.[1] || id);
+const packLabel = id =>
+  id === OWN_PACK ? "The duelist's character pack" : packs().find(([packId]) => packId === id)?.[1] || id;
 // An ordered list of pack ids (at least one) edited with selects; get() is the mod's list or undefined, base() the
 // game's. The list is stored only when it differs from the base.
 export function packList(get, set, base) {
   const list = () => get() || base(),
-    write = l => {
-      set(JSON.stringify(l) === JSON.stringify(base()) ? undefined : l);
+    write = ids => {
+      set(JSON.stringify(ids) === JSON.stringify(base()) ? undefined : ids);
     };
   const options = () => [[OWN_PACK, "The duelist's character pack"], ...packs()];
   const box = el('div', { class: 'pack-list' });
   const draw = () => {
-    const l = list();
+    const ids = list();
     box.replaceChildren(
       el(
         'ol',
         { class: 'pack-order' },
-        ...l.map((id, i) => {
-          const s = el(
+        ...ids.map((id, i) => {
+          const select = el(
             'select',
             { 'aria-label': `Starting pack ${i + 1}` },
-            ...options().map(([v, t]) => el('option', { value: v, text: t }))
+            ...options().map(([value, label]) => el('option', { value, text: label }))
           );
-          if (!options().some(([v]) => v === id)) s.append(el('option', { value: id, text: id }));
-          s.value = id;
-          s.onchange = () => {
-            const n = [...list()];
-            n[i] = s.value;
-            write(n);
+          if (!options().some(([value]) => value === id)) select.append(el('option', { value: id, text: id }));
+          select.value = id;
+          select.onchange = () => {
+            const next = [...list()];
+            next[i] = select.value;
+            write(next);
             draw();
           };
           return el(
             'li',
             { class: 'row' },
-            s,
+            select,
             el(
               'button',
               {
@@ -1777,11 +1845,11 @@ export function packList(get, set, base) {
                 class: 'icon-button',
                 title: 'Take this pack out',
                 'aria-label': `Take out starting pack ${i + 1}`,
-                disabled: l.length <= 1,
+                disabled: ids.length <= 1,
                 onclick: () => {
-                  const n = [...list()];
-                  n.splice(i, 1);
-                  write(n);
+                  const next = [...list()];
+                  next.splice(i, 1);
+                  write(next);
                   draw();
                 }
               },
@@ -1798,7 +1866,7 @@ export function packList(get, set, base) {
           {
             type: 'button',
             class: 'add',
-            disabled: l.length >= 8,
+            disabled: ids.length >= MAX_STARTING_PACKS,
             onclick: () => {
               write([...list(), OWN_PACK]);
               draw();
@@ -1842,23 +1910,25 @@ const loadoutPacks = row =>
 export function migrateStartingPacks() {
   const packsFile = project.files['packs.json'];
   let moved = 0;
-  for (const pk of packsFile?.add || []) {
-    for (const st of pk.starting || []) {
-      const key = String(st.character),
-        info = game.characters.find(x => String(x.id) === key);
-      if (!info || !pk.id) continue;
-      const v = Number(st.loadout) || 0,
-        chars = (project.files['characters.json'] ??= {}),
-        row = ((chars.change ??= {})[key] ??= {}),
-        lo = ((row.loadouts ??= {})[v] ??= {});
-      const base = (info.loadoutInfo?.[v]?.starting_packs || []).map(id => (id === info.pack ? OWN_PACK : id));
-      lo.starting_packs = [
-        ...(lo.starting_packs || base),
-        ...Array(Math.max(1, Math.min(4, Number(st.copies) || 1))).fill(pk.id)
+  for (const pack of packsFile?.add || []) {
+    for (const grant of pack.starting || []) {
+      const key = String(grant.character),
+        info = game.characters.find(candidate => String(candidate.id) === key);
+      if (!info || !pack.id) continue;
+      const loadoutIndex = Number(grant.loadout) || 0,
+        characters = (project.files['characters.json'] ??= {}),
+        row = ((characters.change ??= {})[key] ??= {}),
+        loadout = ((row.loadouts ??= {})[loadoutIndex] ??= {});
+      const base = (info.loadoutInfo?.[loadoutIndex]?.starting_packs || []).map(id =>
+        id === info.pack ? OWN_PACK : id
+      );
+      loadout.starting_packs = [
+        ...(loadout.starting_packs || base),
+        ...Array(Math.max(1, Math.min(MAX_MIGRATED_PACK_COPIES, Number(grant.copies) || 1))).fill(pack.id)
       ];
       moved++;
     }
-    delete pk.starting;
+    delete pack.starting;
   }
   return moved;
 }
@@ -1875,8 +1945,8 @@ const startingPacksField = (base, label = 'Starting packs') => ({
       el('label', { text: label }),
       packList(
         () => row.starting_packs,
-        v => {
-          if (v) row.starting_packs = v;
+        packIds => {
+          if (packIds) row.starting_packs = packIds;
           else delete row.starting_packs;
           delete row.supporting_packs;
           changed();
@@ -1899,8 +1969,8 @@ const moreRelicsField = () => ({
       el('label', { text: MORE_RELICS }),
       relicChips(
         () => row.more_starting_relics,
-        v => {
-          if (v?.length) row.more_starting_relics = v;
+        keys => {
+          if (keys?.length) row.more_starting_relics = keys;
           else delete row.more_starting_relics;
           changed();
         },
@@ -1922,7 +1992,7 @@ function LOADOUT() {
       type: 'number',
       min: 0,
       max: 6,
-      show: l => !l.unlock
+      show: loadout => !loadout.unlock
     },
     unlockField('Or locked until an achievement / condition (instead of a level)'),
     {
@@ -1932,7 +2002,7 @@ function LOADOUT() {
       kind: 'image',
       ...underAssets,
       placeholder: 'backgrounds/storm.jpg',
-      suggest: (o, f) => `assets/backgrounds/${f.name}`
+      suggest: (o, upload) => `assets/backgrounds/${upload.name}`
     }
   ];
 }
@@ -1945,9 +2015,9 @@ const duelistFields = [
     label: 'Key (how mods name it)',
     type: 'text',
     placeholder: 'aria',
-    after: (c, old) => {
-      if (old && old !== c.key) {
-        followed(followKey(old, c.key, { skip: c }));
+    after: (duelist, old) => {
+      if (old && old !== duelist.key) {
+        followed(followKey(old, duelist.key, { skip: duelist }));
         changed();
       }
     }
@@ -1960,7 +2030,7 @@ const duelistFields = [
     own: true,
     ...underAssets,
     placeholder: 'characters/aria.png',
-    suggest: (c, f, ext) => (c.key ? `assets/characters/${c.key}.${ext}` : null),
+    suggest: (duelist, f, ext) => (duelist.key ? `assets/characters/${duelist.key}.${ext}` : null),
     need: 'Give the duelist a key first.'
   },
   {
@@ -1971,7 +2041,7 @@ const duelistFields = [
     own: true,
     ...underAssets,
     placeholder: 'characters/aria-background.jpg',
-    suggest: (c, f, ext) => (c.key ? `assets/characters/${c.key}-background.${ext}` : null),
+    suggest: (duelist, f, ext) => (duelist.key ? `assets/characters/${duelist.key}-background.${ext}` : null),
     need: 'Give the duelist a key first.'
   },
   { key: 'race', label: 'Type', type: 'select', options: RACES },
@@ -2004,8 +2074,8 @@ const duelistFields = [
     itemLabel: 'Loadout',
     addLabel: 'Add a loadout',
     fields: LOADOUT(),
-    title: l => l.name || 'Loadout',
-    thumb: l => (l.background ? thumbOf('assets/' + l.background) : null)
+    title: loadout => loadout.name || 'Loadout',
+    thumb: loadout => (loadout.background ? thumbOf('assets/' + loadout.background) : null)
   },
   { type: 'section', label: 'Unlock', icon: 'level' },
   unlockField('Locked until (empty: unlocked from the start)')
@@ -2015,31 +2085,34 @@ const duelistFields = [
 // Which loadout of each changed duelist is open in the editor.
 const shownLoadout = new WeakMap();
 // The editor of a changed game duelist's loadouts: pick a loadout, then change it (only differences are stored).
-function changedLoadouts(c, key, rerender) {
-  const info = game.characters.find(x => String(x.id) === key)?.loadoutInfo || [],
+function changedLoadouts(duelist, key, rerender) {
+  const info = game.characters.find(candidate => String(candidate.id) === key)?.loadoutInfo || [],
     names = loadoutOptions(key);
-  const v = shownLoadout.get(c) ?? Number(Object.keys(c.loadouts || {})[0] ?? 0),
-    base = info[v] || {};
+  const loadoutIndex = shownLoadout.get(duelist) ?? Number(Object.keys(duelist.loadouts || {})[0] ?? 0),
+    base = info[loadoutIndex] || {};
   const which = el(
     'select',
     { 'aria-label': 'Loadout' },
-    ...names.map(([i, n]) => el('option', { value: String(i), text: n + (c.loadouts?.[i] ? ' (changed)' : '') }))
+    ...names.map(([index, label]) =>
+      el('option', { value: String(index), text: label + (duelist.loadouts?.[index] ? ' (changed)' : '') })
+    )
   );
-  which.value = String(v);
+  which.value = String(loadoutIndex);
   which.onchange = () => {
-    shownLoadout.set(c, Number(which.value));
+    shownLoadout.set(duelist, Number(which.value));
     rerender();
   };
-  const row = c.loadouts?.[v] || {},
-    ensure = () => ((c.loadouts ??= {})[v] ??= {}),
+  const row = duelist.loadouts?.[loadoutIndex] || {},
+    ensure = () => ((duelist.loadouts ??= {})[loadoutIndex] ??= {}),
     tidy = () => {
-      if (c.loadouts?.[v] && !Object.keys(c.loadouts[v]).length) delete c.loadouts[v];
-      if (c.loadouts && !Object.keys(c.loadouts).length) delete c.loadouts;
+      if (duelist.loadouts?.[loadoutIndex] && !Object.keys(duelist.loadouts[loadoutIndex]).length)
+        delete duelist.loadouts[loadoutIndex];
+      if (duelist.loadouts && !Object.keys(duelist.loadouts).length) delete duelist.loadouts;
       changed();
     };
-  const set = (k, val) => {
-    if (val === undefined || val === '' || (Array.isArray(val) && !val.length)) delete ensure()[k];
-    else ensure()[k] = val;
+  const set = (field, val) => {
+    if (val === undefined || val === '' || (Array.isArray(val) && !val.length)) delete ensure()[field];
+    else ensure()[field] = val;
     tidy();
   };
   const name = el('input', { type: 'text', placeholder: base.name || '', value: row.name || '' });
@@ -2049,31 +2122,31 @@ function changedLoadouts(c, key, rerender) {
     {},
     el('option', {
       value: '',
-      text: `Game's: ${relicList().find(r => r.key === base.starting_relic)?.name || base.starting_relic || '—'}`
+      text: `Game's: ${relicList().find(relic => relic.key === base.starting_relic)?.name || base.starting_relic || '—'}`
     }),
     el('option', { value: 'random', text: 'A random relic' }),
     el('option', { value: 'none', text: 'No relic' }),
-    ...relicList().map(r => el('option', { value: r.key, text: r.name }))
+    ...relicList().map(relic => el('option', { value: relic.key, text: relic.name }))
   );
   relic.value = row.starting_relic || '';
   relic.onchange = () => set('starting_relic', relic.value || undefined);
   const more = relicChips(
-    () => c.loadouts?.[v]?.more_starting_relics,
-    v => set('more_starting_relics', v),
+    () => duelist.loadouts?.[loadoutIndex]?.more_starting_relics,
+    keys => set('more_starting_relics', keys),
     { empty: 'Only the starting relic' }
   );
   // The game's list with its character pack written as "character", so it follows a new character pack.
-  const own = game.characters.find(x => String(x.id) === key)?.pack;
-  const basePacks = () => (base.starting_packs || []).map(p => (p === own ? OWN_PACK : p));
+  const ownPack = game.characters.find(candidate => String(candidate.id) === key)?.pack;
+  const basePacks = () => (base.starting_packs || []).map(pack => (pack === ownPack ? OWN_PACK : pack));
   // Read live: a loadout with no change yet gets its row on the first pick (X0dia on Discord, Dec 10: a game duelist's
   // starting packs "reverts back to the default upon choosing a new option").
-  const live = () => c.loadouts?.[v] || {};
+  const live = () => duelist.loadouts?.[loadoutIndex] || {};
   const startPacks = packList(
     () =>
       live().starting_packs || (live().supporting_packs ? [OWN_PACK, OWN_PACK, ...live().supporting_packs] : undefined),
-    v => {
+    packIds => {
       delete ensure().supporting_packs;
-      set('starting_packs', v);
+      set('starting_packs', packIds);
     },
     basePacks
   );
@@ -2107,7 +2180,7 @@ function changedLoadouts(c, key, rerender) {
           }
         )
       ),
-      c.loadouts?.[v]
+      duelist.loadouts?.[loadoutIndex]
         ? el(
             'div',
             { class: 'row wide' },
@@ -2116,7 +2189,7 @@ function changedLoadouts(c, key, rerender) {
               {
                 type: 'button',
                 onclick: () => {
-                  delete c.loadouts[v];
+                  delete duelist.loadouts[loadoutIndex];
                   tidy();
                   rerender();
                 }
@@ -2135,15 +2208,15 @@ function changedLoadouts(c, key, rerender) {
 // new ones in order; a skipped number becomes a level with no new modifiers.
 // Returns [level, label] options.
 function levelOptions() {
-  const mine = Object.keys(project.files['challenges.json']?.levels || {})
+  const levelNumbers = Object.keys(project.files['challenges.json']?.levels || {})
       .map(Number)
       .filter(Number.isInteger),
-    top = Math.max(game.levels.length - 1, ...mine);
+    top = Math.max(game.levels.length - 1, ...levelNumbers);
   return [
-    ...game.levels.map((t, i) => [String(i), `Level ${i}: ${t}`]),
+    ...game.levels.map((name, i) => [String(i), `Level ${i}: ${name}`]),
     ...Array.from({ length: top - game.levels.length + 2 }, (_, i) => {
-      const n = game.levels.length + i;
-      return [String(n), `Level ${n} (new)`];
+      const level = game.levels.length + i;
+      return [String(level), `Level ${level} (new)`];
     })
   ];
 }
@@ -2188,51 +2261,54 @@ const DECK_RX = /^decks\/(.+)\.ydk$/;
 // A deck whose file name is a game deck's (game.gameDecks[].file) replaces that deck (user 2026-12-07: edit existing
 // opponent decks); every other one is a new deck of the mod.
 // Map(file name -> game deck) for the decks the game reads by file name.
-const gameDeckByFile = () => new Map((game.gameDecks || []).map(d => [d.file, d]));
+const gameDeckByFile = () => new Map((game.gameDecks || []).map(deck => [deck.file, deck]));
 // Names of every decks/<name>.ydk of the mod.
 const allDeckFiles = () =>
   Object.keys(project.text)
-    .map(p => DECK_RX.exec(p)?.[1])
+    .map(path => DECK_RX.exec(path)?.[1])
     .filter(Boolean)
     .sort();
 // Mod decks that are new (not named like a game deck).
 export const modDecks = () => {
-  const g = gameDeckByFile();
-  return allDeckFiles().filter(d => !g.has(d));
+  const byFile = gameDeckByFile();
+  return allDeckFiles().filter(deck => !byFile.has(deck));
 };
 // Mod decks that replace a game deck of the same file name.
 export const changedGameDecks = () => {
-  const g = gameDeckByFile();
-  return allDeckFiles().filter(d => g.has(d));
+  const byFile = gameDeckByFile();
+  return allDeckFiles().filter(deck => byFile.has(deck));
 };
 // "Opponent · Tier n" for a game deck; deckOptions: [name, label] of this mod's decks, then the game's.
-const gameDeckLabel = d => `${d.opponent} · ${d.tier === 4 ? 'Tier 4' : 'Tier ' + d.tier}`;
-const deckOptions = () => [...modDecks().map(d => [d, `${d} (this mod)`]), ...game.decks.map(d => [d, d])];
+const gameDeckLabel = deck => `${deck.opponent} · ${deck.tier === 4 ? 'Tier 4' : 'Tier ' + deck.tier}`;
+const deckOptions = () => [
+  ...modDecks().map(deck => [deck, `${deck} (this mod)`]),
+  ...game.decks.map(deck => [deck, deck])
+];
 // An opponent's three tier decks (characters.json add[].opponent.decks, one name per tier).
 const tierDecks = {
   key: 'opponent',
   label: 'Decks',
   type: 'custom',
-  render: c => {
+  render: character => {
     const box = el('div', { class: 'field' }, el('label', { text: 'Deck for each tier (1, 2 and 3)' }));
-    const sels = [0, 1, 2].map(i => {
-      const s = el(
+    const selects = [0, 1, 2].map(i => {
+      const select = el(
         'select',
         { 'aria-label': `Tier ${i + 1} deck` },
         el('option', { value: '', text: `Tier ${i + 1}: —` }),
-        ...deckOptions().map(([v, l]) => el('option', { value: v, text: `Tier ${i + 1}: ${l}` }))
+        ...deckOptions().map(([value, label]) => el('option', { value, text: `Tier ${i + 1}: ${label}` }))
       );
-      s.value = c.opponent?.decks?.[i] || '';
-      s.onchange = () => {
-        const d = sels.map(x => x.value);
-        if (d.every(x => !x)) delete c.opponent;
-        else c.opponent = { ...(c.opponent || {}), decks: d };
+      select.value = character.opponent?.decks?.[i] || '';
+      select.onchange = () => {
+        const deckNames = selects.map(select => select.value);
+        if (deckNames.every(name => !name)) delete character.opponent;
+        else character.opponent = { ...(character.opponent || {}), decks: deckNames };
         changed();
       };
-      return s;
+      return select;
     });
     box.append(
-      el('div', { class: 'row wrap' }, ...sels),
+      el('div', { class: 'row wrap' }, ...selects),
       el('small', { class: 'hint', text: 'Make decks of your own below, or pick a game deck.' })
     );
     return box;
@@ -2247,9 +2323,9 @@ const opponentFields = [
     label: 'Key (how mods name it)',
     type: 'text',
     placeholder: 'storm_mage',
-    after: (c, old) => {
-      if (old && old !== c.key) {
-        followed(followKey(old, c.key, { skip: c }));
+    after: (character, old) => {
+      if (old && old !== character.key) {
+        followed(followKey(old, character.key, { skip: character }));
         changed();
       }
     }
@@ -2262,7 +2338,7 @@ const opponentFields = [
     own: true,
     ...underAssets,
     placeholder: 'characters/storm-mage.png',
-    suggest: (c, f, ext) => (c.key ? `assets/characters/${c.key}.${ext}` : null),
+    suggest: (character, f, ext) => (character.key ? `assets/characters/${character.key}.${ext}` : null),
     need: 'Give the opponent a key first.'
   },
   { key: 'race', label: 'Type', type: 'select', options: RACES },
@@ -2283,11 +2359,11 @@ function parseYdk(text) {
   const out = { main: [], extra: [], side: [] };
   let part = 'main';
   for (const raw of String(text || '').split(/\r?\n/)) {
-    const l = raw.trim();
-    if (l === '#main') part = 'main';
-    else if (l === '#extra') part = 'extra';
-    else if (l === '!side') part = 'side';
-    else if (/^\d+$/.test(l)) out[part].push(Number(l));
+    const line = raw.trim();
+    if (line === '#main') part = 'main';
+    else if (line === '#extra') part = 'extra';
+    else if (line === '!side') part = 'side';
+    else if (/^\d+$/.test(line)) out[part].push(Number(line));
   }
   return out;
 }
@@ -2297,49 +2373,52 @@ function parseCardList(text) {
   const out = { main: [], extra: [], side: [] },
     missing = [];
   let part = 'main';
-  const byName = new Map(game.cards.map(c => [String(c[1]).toLowerCase(), c[0]]));
-  for (const c of project.files['cards/cards.json']?.add || [])
-    if (c.name && c.id) byName.set(String(c.name).toLowerCase(), Number(c.id));
+  const byName = new Map(game.cards.map(row => [String(row[1]).toLowerCase(), row[0]]));
+  for (const card of project.files['cards/cards.json']?.add || [])
+    if (card.name && card.id) byName.set(String(card.name).toLowerCase(), Number(card.id));
   for (const raw of String(text || '').split(/\r?\n/)) {
-    const l = raw.trim();
-    if (!l) continue;
-    if (/^changes\b/i.test(l)) break;
-    if (/^#?\s*main\b/i.test(l)) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (/^changes\b/i.test(line)) break;
+    if (/^#?\s*main\b/i.test(line)) {
       part = 'main';
       continue;
     }
-    if (/^#?\s*extra\b/i.test(l)) {
+    if (/^#?\s*extra\b/i.test(line)) {
       part = 'extra';
       continue;
     }
-    if (/^[!#]?\s*side\b/i.test(l)) {
+    if (/^[!#]?\s*side\b/i.test(line)) {
       part = 'side';
       continue;
     }
-    if (/^\d{3,}$/.test(l)) {
-      out[part].push(Number(l));
+    if (/^\d{3,}$/.test(line)) {
+      out[part].push(Number(line));
       continue;
     }
-    const m = /^(?:(\d+)\s*x?\s+)?(.+?)(?:\s*\[(\d+)\])?$/i.exec(l);
-    if (!m || (!m[1] && !m[3])) continue;
-    const id = m[3] ? Number(m[3]) : byName.get(m[2].trim().toLowerCase());
+    const match = /^(?:(\d+)\s*x?\s+)?(.+?)(?:\s*\[(\d+)\])?$/i.exec(line);
+    if (!match || (!match[1] && !match[3])) continue;
+    const id = match[3] ? Number(match[3]) : byName.get(match[2].trim().toLowerCase());
     if (!id) {
-      missing.push(m[2].trim());
+      missing.push(match[2].trim());
       continue;
     }
-    out[part].push(...Array(Math.max(1, Math.min(3, Number(m[1]) || 1))).fill(id));
+    out[part].push(...Array(Math.max(1, Math.min(MAX_DECK_COPIES, Number(match[1]) || 1))).fill(id));
   }
   return { deck: out, missing };
 }
 // {main, extra, side} -> .ydk text.
-function writeYdk(d) {
-  return ['#created by YGO Mod Maker', '#main', ...d.main, '#extra', ...d.extra, '!side', ...d.side].join('\n') + '\n';
+function writeYdk(deck) {
+  return (
+    ['#created by YGO Mod Maker', '#main', ...deck.main, '#extra', ...deck.extra, '!side', ...deck.side].join('\n') +
+    '\n'
+  );
 }
 // "Name (id)" for a card of the game or the mod.
 const cardLabel = id => {
-  const g = game.cards.find(c => c[0] === id),
-    m = (project.files['cards/cards.json']?.add || []).find(c => Number(c.id) === id);
-  return `${g?.[1] || m?.name || 'Card'} (${id})`;
+  const gameRow = game.cards.find(row => row[0] === id),
+    modCard = (project.files['cards/cards.json']?.add || []).find(card => Number(card.id) === id);
+  return `${gameRow?.[1] || modCard?.name || 'Card'} (${id})`;
 };
 // The editor for one deck file decks/<name>.ydk: main and extra card lists (1-3 copies each), rename and delete with
 // Undo. A game deck (base given) goes through changedDeck instead. Renaming also updates opponents that use the deck.
@@ -2364,24 +2443,30 @@ function deckEditor(name, rerender, base = null) {
         el('span', { class: 'count', text: String(deck[key].length) })
       )
     );
-    for (const [id, n] of counts) {
+    for (const [id, copyCount] of counts) {
       const card = el('input', { type: 'text', list: 'dl-cards', value: cardLabel(id), 'aria-label': 'Card' }),
-        copies = el('input', { type: 'number', min: 1, max: 3, value: n, 'aria-label': 'Copies' });
+        copies = el('input', {
+          type: 'number',
+          min: 1,
+          max: MAX_DECK_COPIES,
+          value: copyCount,
+          'aria-label': 'Copies'
+        });
       card.onchange = () => {
         const next = cardId(card.value);
         if (!next) {
           card.value = cardLabel(id);
           return;
         }
-        deck[key] = deck[key].map(x => (x === id ? next : x));
+        deck[key] = deck[key].map(listed => (listed === id ? next : listed));
         save();
         rerender();
       };
       copies.onchange = () => {
-        const k = Math.max(1, Math.min(3, Number(copies.value) || 1));
-        deck[key] = deck[key].filter(x => x !== id);
+        const wanted = Math.max(1, Math.min(MAX_DECK_COPIES, Number(copies.value) || 1));
+        deck[key] = deck[key].filter(listed => listed !== id);
         const at = deck[key].length;
-        deck[key].push(...Array(k).fill(id));
+        deck[key].push(...Array(wanted).fill(id));
         save();
         rerender();
       };
@@ -2398,7 +2483,7 @@ function deckEditor(name, rerender, base = null) {
               class: 'danger',
               title: 'Take it out',
               onclick: () => {
-                deck[key] = deck[key].filter(x => x !== id);
+                deck[key] = deck[key].filter(listed => listed !== id);
                 save();
                 rerender();
               }
@@ -2441,9 +2526,8 @@ function deckEditor(name, rerender, base = null) {
     rerender();
   };
   const users = deckUsers(name);
-  // A Main Deck holds 40 to 60 cards.
-  const main = deck.main.length,
-    ok = main >= 40 && main <= 60;
+  const mainCount = deck.main.length,
+    ok = mainCount >= MIN_MAIN_DECK && mainCount <= MAX_MAIN_DECK;
   return el(
     'details',
     { class: 'item', open: true },
@@ -2452,7 +2536,7 @@ function deckEditor(name, rerender, base = null) {
       {},
       el('span', {
         class: 'item-title',
-        text: `${name} · main ${main}${deck.extra.length ? ' · extra ' + deck.extra.length : ''}`
+        text: `${name} · main ${mainCount}${deck.extra.length ? ' · extra ' + deck.extra.length : ''}`
       }),
       el('span', {
         class: ok ? 'chip chip-on' : 'chip chip-code',
@@ -2514,22 +2598,22 @@ function deckEditor(name, rerender, base = null) {
 // A changed game deck: the same editor, named after the opponent, with what changed from the game's list.
 function changedDeck(name, base, deck, part, path, rerender) {
   // {card id: copies} of a list.
-  const count = l => {
-    const m = new Map();
-    for (const id of l) m.set(id, (m.get(id) || 0) + 1);
-    return m;
+  const count = list => {
+    const counts = new Map();
+    for (const id of list) counts.set(id, (counts.get(id) || 0) + 1);
+    return counts;
   };
   const diff = [];
   for (const key of ['main', 'extra']) {
-    const a = count(base[key] || []),
-      b = count(deck[key]);
-    for (const id of new Set([...a.keys(), ...b.keys()])) {
-      const n = (b.get(id) || 0) - (a.get(id) || 0);
-      if (n) diff.push(`${n > 0 ? '+' : '−'}${Math.abs(n)} ${cardLabel(id).replace(/ \(\d+\)$/, '')}`);
+    const gameCounts = count(base[key] || []),
+      modCounts = count(deck[key]);
+    for (const id of new Set([...gameCounts.keys(), ...modCounts.keys()])) {
+      const change = (modCounts.get(id) || 0) - (gameCounts.get(id) || 0);
+      if (change) diff.push(`${change > 0 ? '+' : '−'}${Math.abs(change)} ${cardLabel(id).replace(/ \(\d+\)$/, '')}`);
     }
   }
-  const main = deck.main.length,
-    ok = main >= 40 && main <= 60;
+  const mainCount = deck.main.length,
+    ok = mainCount >= MIN_MAIN_DECK && mainCount <= MAX_MAIN_DECK;
   // Back to the game's deck (deletes the mod's file), with Undo.
   const reset = e => {
     e.preventDefault();
@@ -2556,7 +2640,7 @@ function changedDeck(name, base, deck, part, path, rerender) {
       {},
       el('span', {
         class: 'item-title',
-        text: `${gameDeckLabel(base)} · main ${main}${deck.extra.length ? ' · extra ' + deck.extra.length : ''}`
+        text: `${gameDeckLabel(base)} · main ${mainCount}${deck.extra.length ? ' · extra ' + deck.extra.length : ''}`
       }),
       el('span', {
         class: ok ? 'chip chip-on' : 'chip chip-code',
@@ -2580,7 +2664,7 @@ function changedDeck(name, base, deck, part, path, rerender) {
         { class: 'field wide' },
         el('small', {
           class: 'hint',
-          text: `Replaces the game's deck ${base.file}.ydk wherever ${base.opponent} plays it. ${diff.length ? 'Changed: ' + diff.slice(0, 12).join(', ') + (diff.length > 12 ? ` and ${diff.length - 12} more` : '') : "No change from the game's list yet."}`
+          text: `Replaces the game's deck ${base.file}.ydk wherever ${base.opponent} plays it. ${diff.length ? 'Changed: ' + diff.slice(0, DECK_CHANGES_SHOWN).join(', ') + (diff.length > DECK_CHANGES_SHOWN ? ` and ${diff.length - DECK_CHANGES_SHOWN} more` : '') : "No change from the game's list yet."}`
         })
       ),
       el('div', { class: 'wide deck-parts' }, part('main', 'Main deck'), part('extra', 'Extra deck'))
@@ -2594,7 +2678,7 @@ const changedDecksField = {
   type: 'custom',
   render: (obj, rerender) => {
     const byFile = gameDeckByFile(),
-      mine = changedGameDecks();
+      changedFiles = changedGameDecks();
     const box = el(
       'fieldset',
       { class: 'list' },
@@ -2603,31 +2687,33 @@ const changedDecksField = {
         { class: 'list-head' },
         icon('deck'),
         el('strong', { text: 'Changed game decks' }),
-        el('span', { class: 'count', text: String(mine.length || '') })
+        el('span', { class: 'count', text: String(changedFiles.length || '') })
       )
     );
-    for (const f of mine) box.append(deckEditor(f, rerender, byFile.get(f)));
-    const free = (game.gameDecks || []).filter(d => !mine.includes(d.file));
+    for (const fileName of changedFiles) box.append(deckEditor(fileName, rerender, byFile.get(fileName)));
+    const free = (game.gameDecks || []).filter(deck => !changedFiles.includes(deck.file));
     const who = el(
       'select',
       { 'aria-label': 'Game deck' },
       el('option', { value: '', text: "Pick an opponent's deck…" }),
-      ...[...new Set(free.map(d => d.opponent))].map(o =>
+      ...[...new Set(free.map(deck => deck.opponent))].map(opponent =>
         el(
           'optgroup',
-          { label: o },
-          ...free.filter(d => d.opponent === o).map(d => el('option', { value: d.file, text: gameDeckLabel(d) }))
+          { label: opponent },
+          ...free
+            .filter(deck => deck.opponent === opponent)
+            .map(deck => el('option', { value: deck.file, text: gameDeckLabel(deck) }))
         )
       )
     );
     // Copies the chosen game deck into decks/<file>.ydk, which then replaces the game's.
     const start = () => {
-      const d = byFile.get(who.value);
-      if (!d) return;
-      project.text[`decks/${d.file}.ydk`] = writeYdk({ main: [...d.main], extra: [...d.extra], side: [] });
+      const deck = byFile.get(who.value);
+      if (!deck) return;
+      project.text[`decks/${deck.file}.ydk`] = writeYdk({ main: [...deck.main], extra: [...deck.extra], side: [] });
       changed();
       rerender();
-      toast?.(`Editing ${gameDeckLabel(d)}: the mod's list replaces the game's.`, { level: 'ok' });
+      toast?.(`Editing ${gameDeckLabel(deck)}: the mod's list replaces the game's.`, { level: 'ok' });
     };
     box.append(
       el(
@@ -2670,29 +2756,32 @@ const decksField = {
         el('span', { class: 'count', text: String(modDecks().length || '') })
       )
     );
-    for (const d of modDecks()) box.append(deckEditor(d, rerender));
+    for (const deckName of modDecks()) box.append(deckEditor(deckName, rerender));
     // .ydk uploads (user 2026-12-07): EDOPro / YGOPro deck files, several at once, or dropped on this box.
     const upload = async files => {
       const added = [];
-      for (const f of files) {
-        if (/\.ydk$/i.test(f.name)) {
-          const name = addDeck(f.name.replace(/\.ydk$/i, ''), parseYdk(await f.text()), f.name);
+      for (const upload of files) {
+        if (/\.ydk$/i.test(upload.name)) {
+          const name = addDeck(upload.name.replace(/\.ydk$/i, ''), parseYdk(await upload.text()), upload.name);
           if (name) added.push(name);
           continue;
         }
-        if (/\.txt$/i.test(f.name)) {
-          const { deck, missing } = parseCardList(await f.text());
-          const name = addDeck(f.name.replace(/\.txt$/i, ''), deck, f.name, missing);
+        if (/\.txt$/i.test(upload.name)) {
+          const { deck, missing } = parseCardList(await upload.text());
+          const name = addDeck(upload.name.replace(/\.txt$/i, ''), deck, upload.name, missing);
           if (name) added.push(name);
           continue;
         }
-        toast?.(`${f.name} is not a .ydk deck file or a card list (.txt).`, { level: 'error' });
+        toast?.(`${upload.name} is not a .ydk deck file or a card list (.txt).`, { level: 'error' });
       }
       done(added);
     };
     // Card ids the Maker knows (the game's and this mod's).
     const known = () =>
-      new Set([...game.cards.map(c => c[0]), ...(project.files['cards/cards.json']?.add || []).map(c => Number(c.id))]);
+      new Set([
+        ...game.cards.map(row => row[0]),
+        ...(project.files['cards/cards.json']?.add || []).map(card => Number(card.id))
+      ]);
     // Writes a parsed deck under a free name (never a game deck's file name) and warns about unknown card ids;
     // returns the name, or null for a deck with no known cards.
     const addDeck = (stemRaw, deck, source, missing = []) => {
@@ -2706,8 +2795,8 @@ const decksField = {
           .trim() || 'deck';
       const games = gameDeckByFile();
       let name = stem,
-        n = 2;
-      while (project.text[`decks/${name}.ydk`] != null || games.has(name)) name = `${stem}-${n++}`;
+        suffix = 2;
+      while (project.text[`decks/${name}.ydk`] != null || games.has(name)) name = `${stem}-${suffix++}`;
       project.text[`decks/${name}.ydk`] = writeYdk(deck);
       const have = known(),
         unknown = [...new Set([...deck.main, ...deck.extra])]
@@ -2716,7 +2805,7 @@ const decksField = {
           .concat(missing);
       if (unknown.length)
         toast?.(
-          `${name}: ${unknown.length} card${unknown.length === 1 ? ' was' : 's were'} not found (${unknown.slice(0, 5).join(', ')}${unknown.length > 5 ? '…' : ''}): fix or remove ${unknown.length === 1 ? 'it' : 'them'}.`,
+          `${name}: ${unknown.length} card${unknown.length === 1 ? ' was' : 's were'} not found (${unknown.slice(0, UNKNOWN_CARDS_SHOWN).join(', ')}${unknown.length > UNKNOWN_CARDS_SHOWN ? '…' : ''}): fix or remove ${unknown.length === 1 ? 'it' : 'them'}.`,
           { level: 'warning', seconds: 9 }
         );
       return name;
@@ -2784,7 +2873,7 @@ const decksField = {
       pick.value = '';
     };
     box.addEventListener('dragover', e => {
-      if ([...e.dataTransfer.items].some(i => i.kind === 'file')) {
+      if ([...e.dataTransfer.items].some(item => item.kind === 'file')) {
         e.preventDefault();
         box.classList.add('drop');
       }
@@ -2834,20 +2923,20 @@ const playableAsOpponents = {
   key: '_asOpp',
   type: 'custom',
   render: (obj, rerender) => {
-    const mine = (obj.add || []).filter(c => c.playable !== false);
+    const playable = (obj.add || []).filter(character => character.playable !== false);
     const box = el(
       'fieldset',
       { class: 'list' },
       el('div', { class: 'list-head' }, el('strong', { text: 'Your playable duelists as opponents too' }))
     );
-    if (!mine.length) box.append(el('p', { class: 'muted', text: 'No playable duelists in this mod.' }));
-    for (const c of mine)
+    if (!playable.length) box.append(el('p', { class: 'muted', text: 'No playable duelists in this mod.' }));
+    for (const character of playable)
       box.append(
         el(
           'div',
           { class: 'item' },
-          el('strong', { text: c.name || c.key || 'Duelist' }),
-          formOf([tierDecks], c, rerender)
+          el('strong', { text: character.name || character.key || 'Duelist' }),
+          formOf([tierDecks], character, rerender)
         )
       );
     return box;
@@ -2899,8 +2988,8 @@ export const EDITORS = [
         kind: 'image',
         own: true,
         noText: true,
-        square: 256,
-        maxBytes: 1048576,
+        square: MOD_ICON_SIZE,
+        maxBytes: MAX_MOD_ICON_BYTES,
         suggest: (m, f, ext) => `icon.${ext}`,
         hint: "Shown on the left of the mod in the game's Mod Manager. Square, 256 × 256 is plenty, up to 1 MB."
       },
@@ -2946,7 +3035,7 @@ export const EDITORS = [
         type: 'list',
         itemLabel: 'Pack',
         addLabel: 'Add a pack',
-        thumb: p => (p.id ? thumbOf(`assets/packs/${p.id}.jpg`) : null),
+        thumb: pack => (pack.id ? thumbOf(`assets/packs/${pack.id}.jpg`) : null),
         itemIcon: 'pack',
         fields: [
           { key: 'name', label: 'Name', type: 'text' },
@@ -2955,10 +3044,10 @@ export const EDITORS = [
             label: 'Pack ID',
             type: 'text',
             placeholder: 'MOD-SKY',
-            after: (p, old) => {
-              if (old && old !== p.id) {
-                moveAsset(`assets/packs/${old}.jpg`, `assets/packs/${p.id}.jpg`);
-                followed(followKey(old, p.id, { skip: p }));
+            after: (pack, old) => {
+              if (old && old !== pack.id) {
+                moveAsset(`assets/packs/${old}.jpg`, `assets/packs/${pack.id}.jpg`);
+                followed(followKey(old, pack.id, { skip: pack }));
                 changed();
               }
             }
@@ -2969,8 +3058,8 @@ export const EDITORS = [
             type: 'asset',
             kind: 'image',
             own: true,
-            fixed: p => `assets/packs/${p.id || '?'}.jpg`,
-            suggest: p => (p.id ? `assets/packs/${p.id}.jpg` : null),
+            fixed: pack => `assets/packs/${pack.id || '?'}.jpg`,
+            suggest: pack => (pack.id ? `assets/packs/${pack.id}.jpg` : null),
             need: 'Give the pack an ID first.'
           },
           {
@@ -2983,8 +3072,8 @@ export const EDITORS = [
             placeholder: "Like the game's packs",
             hint: '1: every shop stocks it, in one of its random pack slots; 0.25: one shop in four; empty: it is just one of the ~90 packs a shop picks from at random. Not the same as card rarities (Super, Ultra, Secret…), which say how often a card comes out of the pack.'
           },
-          { key: '_cards', label: 'Cards', type: 'custom', render: p => packCards(p, null) },
-          { key: '_rarities', type: 'custom', render: (p, rerender) => rareRarities(p, null, p.id, rerender) },
+          { key: '_cards', label: 'Cards', type: 'custom', render: pack => packCards(pack, null) },
+          { key: '_rarities', type: 'custom', render: (pack, rerender) => rareRarities(pack, null, pack.id, rerender) },
           // Which duelist has the pack, and which packs a run starts with, are set on the duelist pages only (KooriJoufu on
           // Discord, Dec 10: giving a game duelist a pack was spread over two screens).
           {
@@ -2999,11 +3088,11 @@ export const EDITORS = [
             label: 'Pack the shop gives instead',
             type: 'select',
             options: packs,
-            show: p => p.draft_only
+            show: pack => pack.draft_only
           },
           ...packShopFields
         ],
-        title: p => `${p.name || 'New pack'} · ${p.id || 'no ID'}`
+        title: pack => `${pack.name || 'New pack'} · ${pack.id || 'no ID'}`
       },
       {
         key: 'change',
@@ -3011,7 +3100,7 @@ export const EDITORS = [
         icon: 'rule',
         type: 'map',
         keyLabel: 'Pack',
-        keyOptions: () => game.packs.map(p => [p.id, `${p.name} (${p.id})`]),
+        keyOptions: () => game.packs.map(pack => [pack.id, `${pack.name} (${pack.id})`]),
         addLabel: 'Change a game pack',
         title: () => '',
         thumb: ({ key }) => packPicture(key),
@@ -3019,10 +3108,15 @@ export const EDITORS = [
           pickPacks({
             title: 'Change a game pack',
             confirm: 'Change this pack',
-            exclude: [...taken, ...(project.files['packs.json']?.add || []).map(p => p.id)]
+            exclude: [...taken, ...(project.files['packs.json']?.add || []).map(pack => pack.id)]
           }),
-        fields: k => [
-          { key: 'name', label: 'Name', type: 'text', placeholder: game.packs.find(p => p.id === k)?.name || '' },
+        fields: packId => [
+          {
+            key: 'name',
+            label: 'Name',
+            type: 'text',
+            placeholder: game.packs.find(pack => pack.id === packId)?.name || ''
+          },
           {
             key: 'shop_chance',
             label: 'Chance to be in each shop (0 to 1)',
@@ -3037,20 +3131,20 @@ export const EDITORS = [
             key: '_cards',
             label: 'Cards',
             type: 'custom',
-            render: p =>
+            render: pack =>
               packCards(
-                p,
-                game.packs.find(x => x.id === k)
+                pack,
+                game.packs.find(gamePack => gamePack.id === packId)
               )
           },
           {
             key: '_rarities',
             type: 'custom',
-            render: (p, rerender) =>
+            render: (pack, rerender) =>
               rareRarities(
-                p,
-                game.packs.find(x => x.id === k),
-                k,
+                pack,
+                game.packs.find(gamePack => gamePack.id === packId),
+                packId,
                 rerender
               )
           },
@@ -3085,11 +3179,11 @@ export const EDITORS = [
         itemLabel: 'Duelist',
         addLabel: 'Add a playable duelist',
         itemIcon: 'duelist',
-        filter: c => c.playable !== false,
+        filter: character => character.playable !== false,
         empty: 'No playable duelists yet. Opponents are on "Opponents & decks".',
-        thumb: c => (c.sprite ? thumbOf('assets/' + c.sprite) : null),
+        thumb: character => (character.sprite ? thumbOf('assets/' + character.sprite) : null),
         fields: duelistFields,
-        title: c => `${c.name || 'New duelist'} · ${c.key || 'no key'}`
+        title: character => `${character.name || 'New duelist'} · ${character.key || 'no key'}`
       },
       {
         key: 'change',
@@ -3097,7 +3191,7 @@ export const EDITORS = [
         icon: 'rule',
         type: 'map',
         keyLabel: 'Duelist',
-        keyOptions: () => game.characters.map(c => [String(c.id), c.name]),
+        keyOptions: () => game.characters.map(character => [String(character.id), character.name]),
         addLabel: 'Change a game duelist',
         title: () => '',
         fields: key => [
@@ -3105,7 +3199,7 @@ export const EDITORS = [
             key: 'name',
             label: 'Name',
             type: 'text',
-            placeholder: game.characters.find(c => String(c.id) === key)?.name || ''
+            placeholder: game.characters.find(character => String(character.id) === key)?.name || ''
           },
           {
             key: 'sprite',
@@ -3120,18 +3214,18 @@ export const EDITORS = [
             key: '_pack',
             label: 'Character pack',
             type: 'custom',
-            render: (c, rerender) => {
-              const own = game.characters.find(x => String(x.id) === key)?.pack;
-              const s = el(
+            render: (change, rerender) => {
+              const ownPack = game.characters.find(character => String(character.id) === key)?.pack;
+              const select = el(
                 'select',
                 { 'aria-label': 'Character pack' },
-                el('option', { value: '', text: `Game's: ${packLabel(own)}` }),
-                ...packs().map(([id, l]) => el('option', { value: id, text: l }))
+                el('option', { value: '', text: `Game's: ${packLabel(ownPack)}` }),
+                ...packs().map(([id, label]) => el('option', { value: id, text: label }))
               );
-              s.value = c.pack && c.pack !== own ? c.pack : '';
-              s.onchange = () => {
-                if (s.value) c.pack = s.value;
-                else delete c.pack;
+              select.value = change.pack && change.pack !== ownPack ? change.pack : '';
+              select.onchange = () => {
+                if (select.value) change.pack = select.value;
+                else delete change.pack;
                 changed();
                 rerender();
               };
@@ -3139,7 +3233,7 @@ export const EDITORS = [
                 'div',
                 { class: 'field' },
                 el('label', { text: 'Character pack' }),
-                s,
+                select,
                 el('small', {
                   class: 'hint',
                   text: "Their shop offers it, and it takes the old pack's places in every loadout's starting packs."
@@ -3151,14 +3245,14 @@ export const EDITORS = [
             key: '_loadouts',
             label: 'Loadouts',
             type: 'custom',
-            render: (c, rerender) => changedLoadouts(c, key, rerender)
+            render: (change, rerender) => changedLoadouts(change, key, rerender)
           },
           // X0dia on Discord, Dec 10: "make it so that characters ... have only one loadout" (mod_hooks._hide_loadouts).
           {
             key: 'hide_loadouts',
             label: 'Loadouts taken away',
             type: 'chips',
-            options: () => loadoutOptions(key).filter(([v]) => v !== 0),
+            options: () => loadoutOptions(key).filter(([index]) => index !== 0),
             addLabel: 'Take away a loadout…',
             hint: 'Players can no longer pick them. The main loadout always stays.'
           }
@@ -3175,18 +3269,18 @@ export const EDITORS = [
             { class: 'list' },
             el('div', { class: 'list-head' }, el('strong', { text: 'Loadouts 3 and 4 for game duelists' }))
           );
-          for (const key of Object.keys(obj.loadouts).filter(k => !k.startsWith('_')))
+          for (const key of Object.keys(obj.loadouts).filter(name => !name.startsWith('_')))
             box.append(
               formOf(
                 [
                   {
                     key,
-                    label: `${game.characters.find(c => String(c.id) === key)?.name || 'Duelist ' + key}`,
+                    label: `${game.characters.find(character => String(character.id) === key)?.name || 'Duelist ' + key}`,
                     type: 'list',
                     itemLabel: 'Loadout',
                     addLabel: 'Add a loadout',
                     fields: LOADOUT(),
-                    title: l => l.name || 'Loadout'
+                    title: loadout => loadout.name || 'Loadout'
                   }
                 ],
                 obj.loadouts,
@@ -3196,7 +3290,7 @@ export const EDITORS = [
           const who = el(
             'select',
             { 'aria-label': 'Duelist' },
-            ...characters().map(([v, l]) => el('option', { value: v, text: l }))
+            ...characters().map(([value, label]) => el('option', { value, text: label }))
           );
           box.append(
             el(
@@ -3230,7 +3324,7 @@ export const EDITORS = [
               key: 'hide',
               label: 'Hidden from the roster',
               empty: 'Nobody hidden',
-              filter: t => t.ref !== '0' && t.ref !== '1',
+              filter: entry => entry.ref !== '0' && entry.ref !== '1',
               changed: () => changed(),
               hint: 'Takes the whole duelist off the character screen. Yami Yugi and Seto Kaiba always stay.'
             })
@@ -3252,12 +3346,12 @@ export const EDITORS = [
         itemLabel: 'Opponent',
         addLabel: 'Add an opponent',
         itemIcon: 'boss',
-        filter: c => c.playable === false,
+        filter: character => character.playable === false,
         make: () => ({ playable: false }),
         empty: 'No opponents yet.',
-        thumb: c => (c.sprite ? thumbOf('assets/' + c.sprite) : null),
+        thumb: character => (character.sprite ? thumbOf('assets/' + character.sprite) : null),
         fields: opponentFields,
-        title: c => `${c.name || 'New opponent'} · ${c.key || 'no key'}`
+        title: character => `${character.name || 'New opponent'} · ${character.key || 'no key'}`
       },
       decksField,
       changedDecksField,
@@ -3281,17 +3375,17 @@ export const EDITORS = [
         itemLabel: 'Relic',
         addLabel: 'Add a relic',
         itemIcon: 'relic',
-        thumb: r => (r.art ? thumbOf(`assets/relics/${r.art}`) : null),
+        thumb: relic => (relic.art ? thumbOf(`assets/relics/${relic.art}`) : null),
         fields: relicFields,
-        title: r => `${r.name || 'New relic'} · ${r.key || 'no key'}`,
-        rowClass: r => 'kind-' + kindOf(r),
-        badge: r => ({ shadow: ['Shadow', 'kind-shadow'], fused: ['Fused', 'kind-fused'] })[kindOf(r)] || null,
-        copy: r => {
-          const c = structuredClone(r);
-          c.key = (r.key || 'relic') + '_copy';
-          c.name = (r.name || 'Relic') + ' (copy)';
-          delete c.art;
-          return c;
+        title: relic => `${relic.name || 'New relic'} · ${relic.key || 'no key'}`,
+        rowClass: relic => 'kind-' + kindOf(relic),
+        badge: relic => ({ shadow: ['Shadow', 'kind-shadow'], fused: ['Fused', 'kind-fused'] })[kindOf(relic)] || null,
+        copy: relic => {
+          const duplicate = structuredClone(relic);
+          duplicate.key = (relic.key || 'relic') + '_copy';
+          duplicate.name = (relic.name || 'Relic') + ' (copy)';
+          delete duplicate.art;
+          return duplicate;
         }
       },
       {
@@ -3300,33 +3394,38 @@ export const EDITORS = [
         icon: 'rule',
         type: 'map',
         keyLabel: 'Relic',
-        keyOptions: () => relicOptions(relicList().filter(r => !r.mod)),
+        keyOptions: () => relicOptions(relicList().filter(relic => !relic.mod)),
         addLabel: 'Change a game relic',
         title: () => '',
-        rowClass: k => 'kind-' + relicKind(game.relics.find(r => r.key === k)),
-        badge: k => {
-          const g = game.relics.find(r => r.key === k);
-          return g?.shadow ? ['Shadow', 'kind-shadow'] : g?.fused ? ['Fused', 'kind-fused'] : null;
+        rowClass: relicKey => 'kind-' + relicKind(game.relics.find(relic => relic.key === relicKey)),
+        badge: relicKey => {
+          const gameRelic = game.relics.find(relic => relic.key === relicKey);
+          return gameRelic?.shadow ? ['Shadow', 'kind-shadow'] : gameRelic?.fused ? ['Fused', 'kind-fused'] : null;
         },
-        fields: k => [
-          { key: 'name', label: 'Name', type: 'text', placeholder: game.relics.find(r => r.key === k)?.name || '' },
+        fields: relicKey => [
+          {
+            key: 'name',
+            label: 'Name',
+            type: 'text',
+            placeholder: game.relics.find(relic => relic.key === relicKey)?.name || ''
+          },
           {
             key: 'price',
             label: 'Price',
             type: 'number',
-            placeholder: String(game.relics.find(r => r.key === k)?.price ?? '')
+            placeholder: String(game.relics.find(relic => relic.key === relicKey)?.price ?? '')
           },
           { key: 'amount', label: 'Amount', type: 'number' },
           {
             key: 'description',
             label: 'Text',
             type: 'textarea',
-            placeholder: game.relics.find(r => r.key === k)?.description || ''
+            placeholder: game.relics.find(relic => relic.key === relicKey)?.description || ''
           },
           // Dennis on Discord, Dec 11: "I cant also see an option in the mod maker for a relic picture" (game: mod_hooks.relic_ui).
           {
             ...relicArt,
-            suggest: (r, f, ext) => `assets/relics/${k}.${ext}`,
+            suggest: (r, f, ext) => `assets/relics/${relicKey}.${ext}`,
             need: undefined,
             placeholder: "The game's picture",
             hint: "Empty: the game's picture. Upload one (assets/relics/), or write a card's name to use that card's art."
@@ -3365,7 +3464,7 @@ export const EDITORS = [
                     {
                       type: 'button',
                       title: 'Opens the game in a duel set up for this test',
-                      onclick: () => testDuelFor({ relic: k })
+                      onclick: () => testDuelFor({ relic: relicKey })
                     },
                     icon('play'),
                     el('span', { text: 'Test in a duel…' })
@@ -3373,21 +3472,21 @@ export const EDITORS = [
                 )
               )
           },
-          { key: '_game', type: 'custom', render: (relic, rerender) => gameRelicCode(k, relic, rerender) },
+          { key: '_game', type: 'custom', render: (relic, rerender) => gameRelicCode(relicKey, relic, rerender) },
           {
             key: '_lua',
             label: 'Lua script (code)',
             type: 'code',
-            path: () => `relics/${k}.lua`,
+            path: () => `relics/${relicKey}.lua`,
             template: () =>
-              `-- Runs in every duel while the player owns ${game.relics.find(r => r.key === k)?.name || k} (the player is 0),\n-- beside the relic's own effect (or instead of it, with the box below).\n-- Relic.Show() shows the relic's picture over the field, Relic.Flash() flashes its icon: call one when it acts.\n`,
+              `-- Runs in every duel while the player owns ${game.relics.find(relic => relic.key === relicKey)?.name || relicKey} (the player is 0),\n-- beside the relic's own effect (or instead of it, with the box below).\n-- Relic.Show() shows the relic's picture over the field, Relic.Flash() flashes its icon: call one when it acts.\n`,
             hint: 'Players are asked to trust the mod.'
           },
           relicPyField(
-            () => `relics/${k}.py`,
-            () => game.relics.find(r => r.key === k)?.name || k,
-            game.relics.find(r => r.key === k),
-            game.relics.find(r => r.key === k)?.outside
+            () => `relics/${relicKey}.py`,
+            () => game.relics.find(relic => relic.key === relicKey)?.name || relicKey,
+            game.relics.find(relic => relic.key === relicKey),
+            game.relics.find(relic => relic.key === relicKey)?.outside
               ? "This relic works outside duels: write what it does there. With the box below on, the game's own effect stops and only this runs."
               : 'Coins, Life Points and shop amounts outside duels. Players are asked to trust the mod.'
           ),
@@ -3405,16 +3504,16 @@ export const EDITORS = [
         key: 'remove',
         label: 'Never offered',
         type: 'custom',
-        render: o =>
+        render: relicsFile =>
           el(
             'div',
             { class: 'field wide' },
             el('label', { text: 'Never offered' }),
             relicChips(
-              () => o.remove || [],
-              l => {
-                if (l.length) o.remove = l;
-                else delete o.remove;
+              () => relicsFile.remove || [],
+              keys => {
+                if (keys.length) relicsFile.remove = keys;
+                else delete relicsFile.remove;
                 changed();
               },
               { label: 'Never offer a relic…' }
@@ -3449,12 +3548,12 @@ export const EDITORS = [
         itemIcon: 'curse',
         rowClass: () => 'kind-curse',
         fields: curseFields,
-        title: c => `${c.name || 'New curse'} · ${c.key || 'no key'}`,
-        copy: c => {
-          const x = structuredClone(c);
-          x.key = (c.key || 'curse') + '_copy';
-          x.name = (c.name || 'Curse') + ' (copy)';
-          return x;
+        title: curse => `${curse.name || 'New curse'} · ${curse.key || 'no key'}`,
+        copy: curse => {
+          const duplicate = structuredClone(curse);
+          duplicate.key = (curse.key || 'curse') + '_copy';
+          duplicate.name = (curse.name || 'Curse') + ' (copy)';
+          return duplicate;
         }
       },
       {
@@ -3463,24 +3562,24 @@ export const EDITORS = [
         icon: 'rule',
         type: 'map',
         keyLabel: 'Curse',
-        keyOptions: () => game.curses.map(c => [c.key, c.name]),
+        keyOptions: () => game.curses.map(curse => [curse.key, curse.name]),
         addLabel: 'Change a game curse',
         title: () => '',
         rowClass: () => 'kind-curse',
-        fields: k => {
-          const base = game.curses.find(c => c.key === k);
+        fields: curseKey => {
+          const base = game.curses.find(curse => curse.key === curseKey);
           return [
             { key: 'name', label: 'Name', type: 'text', placeholder: base?.name || '' },
             { key: 'description', label: 'Text', type: 'textarea', placeholder: base?.description || '' },
-            ...curseIcon(`${base?.name || k}'s own icon`),
+            ...curseIcon(`${base?.name || curseKey}'s own icon`),
             { type: 'section', label: 'Added effect', icon: 'event' },
             curseBlocks("No added blocks. They run in the duel beside the curse's own effect."),
             {
               key: '_lua',
               label: 'Lua script (code)',
               type: 'code',
-              path: () => `curses/${k}.lua`,
-              template: () => CURSE_LUA(base?.name || k),
+              path: () => `curses/${curseKey}.lua`,
+              template: () => CURSE_LUA(base?.name || curseKey),
               hint: "Runs beside the curse's own effect. Players are asked to trust the mod."
             }
           ];
@@ -3490,16 +3589,16 @@ export const EDITORS = [
         key: 'remove',
         label: 'Never given',
         type: 'custom',
-        render: o => {
+        render: cursesFile => {
           const chips = () =>
             el(
               'div',
               { class: 'chips-edit' },
-              ...(o.remove || []).map(k =>
+              ...(cursesFile.remove || []).map(curseKey =>
                 el(
                   'span',
                   { class: 'chip kind-curse' },
-                  el('span', { text: game.curses.find(c => c.key === k)?.name || k }),
+                  el('span', { text: game.curses.find(curse => curse.key === curseKey)?.name || curseKey }),
                   el(
                     'button',
                     {
@@ -3507,8 +3606,8 @@ export const EDITORS = [
                       class: 'icon-button',
                       title: 'Give it again',
                       onclick: () => {
-                        o.remove = o.remove.filter(x => x !== k);
-                        if (!o.remove.length) delete o.remove;
+                        cursesFile.remove = cursesFile.remove.filter(removed => removed !== curseKey);
+                        if (!cursesFile.remove.length) delete cursesFile.remove;
                         changed();
                         draw();
                       }
@@ -3517,7 +3616,7 @@ export const EDITORS = [
                   )
                 )
               ),
-              o.remove?.length ? null : el('span', { class: 'muted', text: 'None' })
+              cursesFile.remove?.length ? null : el('span', { class: 'muted', text: 'None' })
             );
           const box = el('div', { class: 'field wide' });
           const draw = () => {
@@ -3526,12 +3625,12 @@ export const EDITORS = [
               { class: 'add-select', 'aria-label': 'Never give a curse' },
               el('option', { value: '', text: '+ Never give a curse…' }),
               ...game.curses
-                .filter(c => !(o.remove || []).includes(c.key))
-                .map(c => el('option', { value: c.key, text: c.name }))
+                .filter(curse => !(cursesFile.remove || []).includes(curse.key))
+                .map(curse => el('option', { value: curse.key, text: curse.name }))
             );
             pick.onchange = () => {
               if (!pick.value) return;
-              (o.remove ??= []).push(pick.value);
+              (cursesFile.remove ??= []).push(pick.value);
               changed();
               draw();
             };
@@ -3587,7 +3686,7 @@ export const EDITORS = [
             label: 'Relic',
             type: 'select',
             empty: '—',
-            options: () => relicList().map(r => [r.key, r.name])
+            options: () => relicList().map(relic => [relic.key, relic.name])
           },
           {
             key: 'card_category',
@@ -3611,7 +3710,7 @@ export const EDITORS = [
             type: 'select',
             empty: 'Any',
             numeric: true,
-            options: r => loadoutOptions(r.character)
+            options: rule => loadoutOptions(rule.character)
           },
           { key: 'card', label: 'Only when the card pool has', type: 'text', list: 'dl-cards', numeric: true },
           { key: 'per_copy', label: 'More copies, more weight', type: 'bool' },
@@ -3632,16 +3731,16 @@ export const EDITORS = [
           {
             key: '_relics',
             type: 'custom',
-            render: c =>
+            render: relicGroup =>
               el(
                 'div',
                 { class: 'field wide' },
                 el('label', { text: 'Relics' }),
                 relicChips(
-                  () => c.relics || [],
-                  l => {
-                    if (l.length) c.relics = l;
-                    else delete c.relics;
+                  () => relicGroup.relics || [],
+                  keys => {
+                    if (keys.length) relicGroup.relics = keys;
+                    else delete relicGroup.relics;
                     changed();
                   }
                 )
@@ -3668,7 +3767,7 @@ export const EDITORS = [
         addLabel: 'Add a rule',
         make: () => ({ when: 'duel_start', if: {}, do: {} }),
         fields: RULE,
-        title: r => WHEN.find(w => w[0] === r.when)?.[1] || 'Rule',
+        title: rule => WHEN.find(moment => moment[0] === rule.when)?.[1] || 'Rule',
         itemIcon: 'rule'
       },
       {
@@ -3676,7 +3775,10 @@ export const EDITORS = [
         label: 'Who comes in which duel',
         type: 'map',
         keyLabel: 'Duel',
-        keyOptions: () => [...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [String(n), `Duel ${n}`]), ['boss', 'Boss duel']],
+        keyOptions: () => [
+          ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(duel => [String(duel), `Duel ${duel}`]),
+          ['boss', 'Boss duel']
+        ],
         addLabel: 'Pick a duel',
         fields: [
           {
@@ -3717,9 +3819,10 @@ export const EDITORS = [
         { key: 'only_boss', label: 'Only when they are the boss', type: 'bool', wide: true },
         ...['duel_start', 'duel_won', 'duel_lost', 'boss_won'].map(when => ({
           key: when,
-          label: WHEN.find(w => w[0] === when)[1],
+          label: WHEN.find(moment => moment[0] === when)[1],
           type: 'custom',
-          render: (obj, rerender) => group(WHEN.find(w => w[0] === when)[1], () => doFields(when))(obj, rerender, when)
+          render: (obj, rerender) =>
+            group(WHEN.find(moment => moment[0] === when)[1], () => doFields(when))(obj, rerender, when)
         })),
         ...PLUS.bossFields
       ]
@@ -3740,7 +3843,7 @@ export const EDITORS = [
         keyLabel: 'Level',
         keyOptions: levelOptions,
         addLabel: 'Change or add a level',
-        title: k => (Number(k) > 6 ? 'New level' : ''),
+        title: level => (Number(level) > LAST_GAME_LEVEL ? 'New level' : ''),
         fields: [
           { key: 'description', label: 'Text (what the level adds)', type: 'text', wide: true },
           levelBlocks(
@@ -3762,7 +3865,7 @@ export const EDITORS = [
             addLabel: 'Add a rule',
             make: () => ({ when: 'duel_start', if: {}, do: {} }),
             fields: RULE,
-            title: r => WHEN.find(w => w[0] === r.when)?.[1] || 'Rule'
+            title: rule => WHEN.find(moment => moment[0] === rule.when)?.[1] || 'Rule'
           }
         ]
       }
@@ -3786,16 +3889,16 @@ export const EDITORS = [
         itemLabel: 'Achievement',
         addLabel: 'Add an achievement',
         itemIcon: 'trophy',
-        thumb: a => (a.image ? thumbOf('assets/' + a.image) : null),
+        thumb: achievement => (achievement.image ? thumbOf('assets/' + achievement.image) : null),
         fields: [
           { key: 'name', label: 'Name', type: 'text' },
           {
             key: 'id',
             label: 'ID',
             type: 'text',
-            after: (a, old) => {
-              if (a.id) {
-                followed(followKey(old || a.name, a.id, { skip: a }));
+            after: (achievement, old) => {
+              if (achievement.id) {
+                followed(followKey(old || achievement.name, achievement.id, { skip: achievement }));
                 changed();
               }
             }
@@ -3817,11 +3920,12 @@ export const EDITORS = [
             kind: 'image',
             ...underAssets,
             placeholder: 'achievements/storm.png',
-            suggest: (a, f, ext) => `assets/achievements/${a.id ? slug(a.id) + '.' + ext : f.name}`
+            suggest: (achievement, upload, ext) =>
+              `assets/achievements/${achievement.id ? slug(achievement.id) + '.' + ext : upload.name}`
           },
           achievementUnlocksField
         ],
-        title: a => a.name || 'Achievement'
+        title: achievement => achievement.name || 'Achievement'
       }
     ]
   },
@@ -3861,7 +3965,7 @@ export const EDITORS = [
             key: 'do',
             label: 'Do',
             type: 'custom',
-            render: (e, rerender) =>
+            render: (event, rerender) =>
               formOf(
                 [
                   {
@@ -3870,17 +3974,17 @@ export const EDITORS = [
                     type: 'list',
                     itemLabel: 'Action',
                     addLabel: 'Add an action',
-                    fields: ACTION(PLUS.isDuelOn(e.on) ? 'duel' : 'event'),
+                    fields: ACTION(PLUS.isDuelOn(event.on) ? 'duel' : 'event'),
                     title: actionTitle,
                     itemIcon: actionIcon
                   }
                 ],
-                e,
+                event,
                 rerender
               )
           }
         ],
-        title: e => EVENT_NAMES[e.on] || 'Event'
+        title: event => EVENT_NAMES[event.on] || 'Event'
       },
       {
         key: 'emotes',
@@ -3890,8 +3994,8 @@ export const EDITORS = [
         itemLabel: 'Emote',
         addLabel: 'Add an emote',
         itemIcon: 'emote',
-        thumb: e => (e.image ? thumbOf(e.image) : null),
-        title: e => e.text || (e.image ? 'Picture emote' : 'Emote'),
+        thumb: emote => (emote.image ? thumbOf(emote.image) : null),
+        title: emote => emote.text || (emote.image ? 'Picture emote' : 'Emote'),
         fields: [
           { key: 'text', label: 'Text', type: 'text' },
           picture('image', 'Or a picture', 'assets/emotes/'),
@@ -3914,8 +4018,8 @@ export const EDITORS = [
         type: 'map',
         keyLabel: 'Menu ID',
         newKey: 'menu',
-        title: (k, m) => m?.title || '',
-        fields: k => [
+        title: (k, menu) => menu?.title || '',
+        fields: menuId => [
           { key: 'title', label: 'Title', type: 'text', wide: true },
           {
             key: 'items',
@@ -3924,7 +4028,7 @@ export const EDITORS = [
             itemLabel: 'Item',
             addLabel: 'Add an item',
             title: menuItemTitle,
-            itemIcon: i => (i.image ? 'image' : i.button ? 'play' : i.title ? 'text' : 'menu'),
+            itemIcon: item => (item.image ? 'image' : item.button ? 'play' : item.title ? 'text' : 'menu'),
             fields: [
               { key: 'title', label: 'Heading', type: 'text' },
               { key: 'button', label: 'Button label', type: 'text' },
@@ -3933,10 +4037,10 @@ export const EDITORS = [
               checkbox(
                 'close',
                 'The button keeps the window open',
-                o => o.close === false,
-                (o, on) => {
-                  if (on) o.close = false;
-                  else delete o.close;
+                item => item.close === false,
+                (item, keepOpen) => {
+                  if (keepOpen) item.close = false;
+                  else delete item.close;
                 }
               ),
               {
@@ -3957,7 +4061,7 @@ export const EDITORS = [
             type: 'code',
             pathKey: 'code',
             ext: '.js',
-            newPath: () => `menus/${String(k).replace(/[^\w-]/g, '-') || 'menu'}.js`,
+            newPath: () => `menus/${String(menuId).replace(/[^\w-]/g, '-') || 'menu'}.js`,
             template: MENU_JS,
             placeholder: 'menus/my-menu.js',
             hint: 'Runs each time the menu opens, after its items. It can add its own buttons, texts and pictures, so a menu can be made entirely in code (leave Items empty). Players are asked to trust the mod.'
@@ -3971,8 +4075,8 @@ export const EDITORS = [
         type: 'list',
         itemLabel: 'Card',
         addLabel: 'Add a main menu card',
-        thumb: c => (c.art ? thumbOf(`assets/menu/${c.art}.jpg`) : null),
-        title: c => c.label || 'Card',
+        thumb: menuCard => (menuCard.art ? thumbOf(`assets/menu/${menuCard.art}.jpg`) : null),
+        title: menuCard => menuCard.label || 'Card',
         fields: [
           { key: 'label', label: 'Title', type: 'text' },
           { key: 'subtitle', label: 'Subtitle', type: 'text' },
@@ -3983,9 +4087,9 @@ export const EDITORS = [
             type: 'asset',
             kind: 'image',
             own: true,
-            toPath: v => `assets/menu/${v}.jpg`,
-            toValue: p => p.replace(/^assets\/menu\//, '').replace(/\.jpg$/, ''),
-            suggest: c => `assets/menu/${slug(c.label || c.menu || 'card')}.jpg`,
+            toPath: name => `assets/menu/${name}.jpg`,
+            toValue: path => path.replace(/^assets\/menu\//, '').replace(/\.jpg$/, ''),
+            suggest: menuCard => `assets/menu/${slug(menuCard.label || menuCard.menu || 'card')}.jpg`,
             placeholder: 'storm-tips',
             hint: 'Saved as assets/menu/<name>.jpg.'
           }
@@ -4002,7 +4106,7 @@ export const EDITORS = [
     rootList: {
       itemLabel: 'Edit',
       addLabel: 'Add a screen edit',
-      title: e => `${e.screen || 'Every screen'} · ${e.selector || '?'}${e.hide ? ' · hidden' : ''}`,
+      title: edit => `${edit.screen || 'Every screen'} · ${edit.selector || '?'}${edit.hide ? ' · hidden' : ''}`,
       itemIcon: 'screen',
       fields: [
         { key: 'screen', label: 'Screen', type: 'select', empty: 'Every screen', options: SCREENS },
@@ -4074,40 +4178,50 @@ function ACTION(where) {
   ];
 }
 // One-line summary of an action for the list.
-function actionTitle(a) {
+function actionTitle(action) {
   return (
-    PLUS.actionTitle(a) ||
-    (a.text
-      ? `Banner: ${a.text}`
-      : a.toast
-        ? `Message: ${a.toast}`
-        : a.bubble
-          ? `Bubble: ${a.bubble}`
-          : a.menu
-            ? `Open menu ${a.menu}`
-            : a.go
-              ? `Go to ${a.go}`
-              : a.image
-                ? `Picture ${a.image}`
-                : a.sound
-                  ? `Sound ${a.sound}`
+    PLUS.actionTitle(action) ||
+    (action.text
+      ? `Banner: ${action.text}`
+      : action.toast
+        ? `Message: ${action.toast}`
+        : action.bubble
+          ? `Bubble: ${action.bubble}`
+          : action.menu
+            ? `Open menu ${action.menu}`
+            : action.go
+              ? `Go to ${action.go}`
+              : action.image
+                ? `Picture ${action.image}`
+                : action.sound
+                  ? `Sound ${action.sound}`
                   : 'Action')
   );
 }
 // Icon for an action row.
-function actionIcon(a) {
-  return a.bubble ? 'emote' : a.image ? 'image' : a.sound ? 'sound' : a.menu ? 'menu' : a.go ? 'play' : 'text';
+function actionIcon(action) {
+  return action.bubble
+    ? 'emote'
+    : action.image
+      ? 'image'
+      : action.sound
+        ? 'sound'
+        : action.menu
+          ? 'menu'
+          : action.go
+            ? 'play'
+            : 'text';
 }
 // One-line summary of a menu item.
-function menuItemTitle(i) {
-  return i.title
-    ? `Heading: ${i.title}`
-    : i.button
-      ? `Button: ${i.button}`
-      : i.image
-        ? `Picture ${i.image}`
-        : i.text
-          ? `Text: ${String(i.text).slice(0, 40)}`
+function menuItemTitle(item) {
+  return item.title
+    ? `Heading: ${item.title}`
+    : item.button
+      ? `Button: ${item.button}`
+      : item.image
+        ? `Picture ${item.image}`
+        : item.text
+          ? `Text: ${String(item.text).slice(0, MENU_TEXT_PREVIEW)}`
           : 'Item';
 }
 
@@ -4118,7 +4232,7 @@ export const CATEGORIES = [
   { title: 'Duelists', pages: ['duelists', 'opponents', { id: 'decks', title: 'Deck builder', icon: 'deck' }] },
   { title: 'Relics', pages: ['relics', 'curses', 'weights'] },
   { title: 'Runs & rules', pages: ['run', 'modes', 'bosses', 'levels', 'achievements', 'feats'] },
-  { title: 'Randomizer', pages: RANDOMIZER_PAGES.map(p => p.id) },
+  { title: 'Randomizer', pages: RANDOMIZER_PAGES.map(randomizerPage => randomizerPage.id) },
   { title: 'Screens & events', pages: ['events', 'menus', 'layout'] },
   { title: 'Looks & sound', pages: COSMETIC_PAGES },
   {
@@ -4130,4 +4244,7 @@ export const CATEGORIES = [
     ]
   },
   { title: 'Finish', pages: [{ id: 'check', title: 'Test & export', icon: 'export' }] }
-].map(c => ({ ...c, pages: c.pages.map(p => (typeof p === 'string' ? EDITORS.find(e => e.id === p) : p)) }));
+].map(category => ({
+  ...category,
+  pages: category.pages.map(page => (typeof page === 'string' ? EDITORS.find(editor => editor.id === page) : page))
+}));

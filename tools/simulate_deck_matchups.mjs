@@ -14,6 +14,17 @@ import { replayVersion } from '../android/web/replay-version.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_OUT_ROOT = path.join(ROOT, 'simulations', 'deck-matchups');
 const MAX_DECISIONS_DEFAULT = 3000;
+const GAMES_DEFAULT = 10;
+// Most copies of one card a deck-list entry may ask for, and most duels per matchup.
+const MAX_COPIES = 1000;
+const MAX_GAMES = 1000;
+// EDOPro TYPE_FUSION: such cards belong in the Extra Deck.
+const TYPE_FUSION = 64;
+// Every duel's rules: no run relics or curses change them.
+const STARTING_LP = 8000;
+const STARTING_HAND = 5;
+// 2^32 / golden ratio: spreads consecutive duel numbers over the whole 32-bit seed range.
+const SEED_SPREAD = 0x9e3779b9;
 // The Lua every duel starts with, as in Watch CPU Duel (cpu-viewer.js): the "SHADOW_RUN_RNG 2" marker makes engine.js
 // use the full expanded seed, and the anti-streak helper is switched on when the core has it; no relics or curses.
 const NEUTRAL_PASSIVES = '-- SHADOW_RUN_RNG 2\nif Duel.EnableRogueAntiStreak then Duel.EnableRogueAntiStreak() end';
@@ -184,7 +195,8 @@ function parseEntry(raw, zone, lookup, sourceLine) {
   if (raw && typeof raw === 'object') {
     const count = Number(raw.count ?? raw.quantity ?? 1);
     const value = raw.id ?? raw.code ?? raw.name;
-    if (!Number.isInteger(count) || count < 1 || count > 1000) throw new Error(`Invalid card count in ${sourceLine}`);
+    if (!Number.isInteger(count) || count < 1 || count > MAX_COPIES)
+      throw new Error(`Invalid card count in ${sourceLine}`);
     return Array.from({ length: count }, () => resolveCard(value, lookup, sourceLine));
   }
   if (typeof raw !== 'string') throw new Error(`Invalid card entry in ${sourceLine}`);
@@ -195,7 +207,8 @@ function parseEntry(raw, zone, lookup, sourceLine) {
     count = Number(prefix[1]);
     text = text.slice(prefix[0].length).trim();
   }
-  if (!Number.isInteger(count) || count < 1 || count > 1000) throw new Error(`Invalid card count in ${sourceLine}`);
+  if (!Number.isInteger(count) || count < 1 || count > MAX_COPIES)
+    throw new Error(`Invalid card count in ${sourceLine}`);
   const id = resolveCard(text, lookup, sourceLine);
   return Array.from({ length: count }, () => id);
 }
@@ -266,7 +279,7 @@ function validateDeck(deck, lookup) {
     for (const id of deck[zone]) {
       const card = lookup.byId.get(id);
       if (!card) throw new Error(`Unknown card ID ${id}.`);
-      const isExtra = !!(Number(card.data?.type) & 64);
+      const isExtra = !!(Number(card.data?.type) & TYPE_FUSION);
       if (isExtra !== (zone === 'extra')) {
         throw new Error(
           `${card.name} (${id}) belongs in the ${isExtra ? 'Extra' : 'Main'} Deck, but is listed in ${zone}.`
@@ -486,9 +499,9 @@ async function main() {
   const inputPath = path.resolve(args.deck);
   if (!fs.existsSync(inputPath) || !fs.statSync(inputPath).isFile())
     throw new Error(`Deck file not found: ${inputPath}`);
-  const games = Number(args.games ?? 10);
+  const games = Number(args.games ?? GAMES_DEFAULT);
   const maxDecisions = Number(args.max_decisions ?? MAX_DECISIONS_DEFAULT);
-  if (!Number.isInteger(games) || games < 1 || games > 1000)
+  if (!Number.isInteger(games) || games < 1 || games > MAX_GAMES)
     throw new Error('--games must be an integer from 1 to 1000.');
   if (!Number.isInteger(maxDecisions) || maxDecisions < 1)
     throw new Error('--max-decisions must be a positive integer.');
@@ -541,8 +554,8 @@ async function main() {
     seed,
     gameBuild: replayVersion,
     rules: {
-      startingLP: 8000,
-      startingHand: 5,
+      startingLP: STARTING_LP,
+      startingHand: STARTING_HAND,
       campaignModifiers: 'none',
       rng: 'seeded Shadow Run RNG with anti-streak enabled'
     },
@@ -578,7 +591,7 @@ async function main() {
       for (let gameNumber = 1; gameNumber <= games; gameNumber++) {
         const globalIndex = (matchupIndex - 1) * games + (gameNumber - 1);
         // Each duel's seed spreads the base seed by the golden-ratio constant; the input deck alternates first and second seat.
-        const gameSeed = (seed + Math.imul(globalIndex + 1, 0x9e3779b9)) >>> 0;
+        const gameSeed = (seed + Math.imul(globalIndex + 1, SEED_SPREAD)) >>> 0;
         const inputSeat = (gameNumber - 1) % 2;
         const opponent = { main: matchup.main, extra: matchup.extra };
         const seats = inputSeat === 0 ? [deck, opponent] : [opponent, deck];
@@ -614,9 +627,9 @@ async function main() {
           state = engine.start(
             main0,
             main1,
-            8000,
-            8000,
-            5,
+            STARTING_LP,
+            STARTING_LP,
+            STARTING_HAND,
             gameSeed,
             seats[0].extra || [],
             seats[1].extra || [],

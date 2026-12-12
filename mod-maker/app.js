@@ -61,15 +61,23 @@ import { INTROS, SEARCH_EXTRA, helpFor } from './help.js';
 import { watch, withTerms, openGuide } from './explain.js';
 import { setArchetypeRows } from './archetypes.js';
 
+// Most search hits the sidebar lists, and most settings (found by what they do) among them.
+const MAX_SEARCH_HITS = 40;
+const MAX_SETTING_HITS = 15;
+// Shortest search text matched against page intros, and against the help of settings.
+const MIN_INTRO_SEARCH_LENGTH = 4;
+const MIN_HELP_SEARCH_LENGTH = 3;
+// How long a field found by the search stays highlighted.
+const FOUND_HIGHLIGHT_MS = 1600;
 // Fixed elements of index.html: #main is where the current page is drawn, #nav the sidebar.
 const main = document.querySelector('#main'),
   nav = document.querySelector('#nav');
 watch(main);
 // The open page id (from schemas.js CATEGORIES, or home / assets / texts / code / check); it is also kept in the URL hash.
 let page = 'home';
-const PAGES = CATEGORIES.flatMap(c => c.pages.map(p => ({ ...p, category: c.title })));
+const PAGES = CATEGORIES.flatMap(category => category.pages.map(pageDef => ({ ...pageDef, category: category.title })));
 // The page definition (schemas.js CATEGORIES) with this id, or undefined.
-const pageOf = id => PAGES.find(p => p.id === id);
+const pageOf = id => PAGES.find(pageDef => pageDef.id === id);
 // Called after every edit: schedules the save to the browser's storage and refreshes the header.
 function changed() {
   saveSoon();
@@ -83,12 +91,12 @@ setDeckToast(toast);
 
 // ---- Header: the mod, "Saved", and the main buttons ------------------------------------------------------------------
 function header() {
-  const m = project.files['mod.json'] || {},
+  const mod = project.files['mod.json'] || {},
     chip = document.querySelector('#mod-chip'),
-    url = m.icon ? assetURL(m.icon) : null;
+    url = mod.icon ? assetURL(mod.icon) : null;
   chip.replaceChildren(
     url ? el('img', { src: url, alt: '' }) : el('span', { class: 'mod-chip-icon' }, icon('plus')),
-    el('span', {}, el('strong', { text: m.name || 'Unnamed mod' }), el('small', { text: ` v${m.version || '?'}` }))
+    el('span', {}, el('strong', { text: mod.name || 'Unnamed mod' }), el('small', { text: ` v${mod.version || '?'}` }))
   );
 }
 // The project is saved in the browser (IndexedDB, store.js) after each edit; this shows "Saving…", "Saved on this device" or the error.
@@ -114,25 +122,35 @@ document.querySelector('#mod-chip').onclick = () => go('mod');
 const countOf = id => {
   if (id === 'assets') return Object.keys(project.assets).length;
   if (id === 'code')
-    return Object.keys(project.text).filter(p => project.text[p]?.trim() && !p.endsWith('.ydk')).length;
-  if (id === 'texts') return allLanguages().filter(l => prune(project.files[`i18n/${l}.json`])).length;
-  const ch = project.files['characters.json'] || {};
+    return Object.keys(project.text).filter(path => project.text[path]?.trim() && !path.endsWith('.ydk')).length;
+  if (id === 'texts')
+    return allLanguages().filter(languageCode => prune(project.files[`i18n/${languageCode}.json`])).length;
+  const characters = project.files['characters.json'] || {};
   if (id === 'duelists')
-    return (ch.add || []).filter(c => c.playable !== false).length + Object.keys(ch.change || {}).length;
+    return (
+      (characters.add || []).filter(character => character.playable !== false).length +
+      Object.keys(characters.change || {}).length
+    );
   if (id === 'opponents')
     return (
-      (ch.add || []).filter(c => c.playable === false).length +
-      Object.keys(project.text).filter(p => p.endsWith('.ydk')).length
+      (characters.add || []).filter(character => character.playable === false).length +
+      Object.keys(project.text).filter(path => path.endsWith('.ydk')).length
     );
-  const e = EDITORS.find(x => x.id === id);
-  if (!e || id === 'mod') return 0;
-  const f = prune(project.files[e.file]);
-  if (!f) return 0;
-  if (Array.isArray(f)) return f.length;
-  return Object.entries(f).reduce(
-    (n, [k, v]) =>
-      n +
-      (k.startsWith('_') ? 0 : Array.isArray(v) ? v.length : v && typeof v === 'object' ? Object.keys(v).length : 1),
+  const editor = EDITORS.find(candidate => candidate.id === id);
+  if (!editor || id === 'mod') return 0;
+  const fileData = prune(project.files[editor.file]);
+  if (!fileData) return 0;
+  if (Array.isArray(fileData)) return fileData.length;
+  return Object.entries(fileData).reduce(
+    (total, [key, value]) =>
+      total +
+      (key.startsWith('_')
+        ? 0
+        : Array.isArray(value)
+          ? value.length
+          : value && typeof value === 'object'
+            ? Object.keys(value).length
+            : 1),
     0
   );
 };
@@ -141,7 +159,7 @@ let searchText = '';
 // Draws the sidebar: search box, the check (errors/warnings) badge, and the page groups.
 function renderNav() {
   const results = check(game),
-    errors = results.filter(r => r.level === 'error').length;
+    errors = results.filter(result => result.level === 'error').length;
   const search = el('input', {
     type: 'search',
     id: 'nav-search',
@@ -162,11 +180,11 @@ function renderNav() {
 // The sidebar below the search box: up to 40 search hits while the box has text, else every page group with its count
 // and, on Test & export, the number of errors.
 function navBody(errors) {
-  const t = searchText.trim().toLowerCase();
-  if (t) {
-    const hits = find(t);
+  const needle = searchText.trim().toLowerCase();
+  if (needle) {
+    const hits = find(needle);
     return hits.length
-      ? hits.slice(0, 40).map(h =>
+      ? hits.slice(0, MAX_SEARCH_HITS).map(hit =>
           el(
             'button',
             {
@@ -174,111 +192,125 @@ function navBody(errors) {
               class: 'nav-hit',
               onclick: () => {
                 searchText = '';
-                h.open();
+                hit.open();
               }
             },
-            icon(h.icon),
-            el('span', {}, el('strong', { text: h.title }), el('small', { text: h.where }))
+            icon(hit.icon),
+            el('span', {}, el('strong', { text: hit.title }), el('small', { text: hit.where }))
           )
         )
       : [el('p', { class: 'muted pad', text: 'Nothing found.' })];
   }
-  return CATEGORIES.map(c =>
+  return CATEGORIES.map(category =>
     el(
       'div',
       { class: 'nav-group' },
-      el('div', { class: 'nav-title', text: c.title }),
-      ...c.pages.map(p => {
-        const n = countOf(p.id),
-          bad = p.id === 'check' && errors;
+      el('div', { class: 'nav-title', text: category.title }),
+      ...category.pages.map(pageDef => {
+        const count = countOf(pageDef.id),
+          bad = pageDef.id === 'check' && errors;
         return el(
           'button',
           {
             type: 'button',
-            class: 'nav-page' + (p.id === page ? ' active' : ''),
-            'aria-current': p.id === page ? 'page' : null,
-            onclick: () => go(p.id)
+            class: 'nav-page' + (pageDef.id === page ? ' active' : ''),
+            'aria-current': pageDef.id === page ? 'page' : null,
+            onclick: () => go(pageDef.id)
           },
-          icon(p.icon),
-          el('span', { class: 'grow', text: p.title }),
+          icon(pageDef.icon),
+          el('span', { class: 'grow', text: pageDef.title }),
           bad
             ? el('span', { class: 'badge error', title: `${errors} error(s)`, text: String(errors) })
-            : n
-              ? el('span', { class: 'count', text: String(n) })
+            : count
+              ? el('span', { class: 'count', text: String(count) })
               : null
         );
       })
     )
   );
 }
-// Everything the maker can look for: pages, and the named things of the mod.
 // Search results for the box: pages and the named things in the mod (cards, relics, duelists...), each with the function that opens it.
-function find(t) {
+function find(needle) {
   const out = [],
     add = (title, where, iconName, open) => {
-      if (String(title).toLowerCase().includes(t) || where.toLowerCase().includes(t))
+      if (String(title).toLowerCase().includes(needle) || where.toLowerCase().includes(needle))
         out.push({ title, where, icon: iconName, open });
     };
-  for (const p of PAGES) {
+  for (const pageDef of PAGES) {
     const before = out.length;
-    add(p.title, p.category, p.icon, () => go(p.id));
-    if (out.length === before && t.length >= 4 && (INTROS[p.id] || '').toLowerCase().includes(t))
-      out.push({ title: p.title, where: p.category, icon: p.icon, open: () => go(p.id) });
+    add(pageDef.title, pageDef.category, pageDef.icon, () => go(pageDef.id));
+    if (
+      out.length === before &&
+      needle.length >= MIN_INTRO_SEARCH_LENGTH &&
+      (INTROS[pageDef.id] || '').toLowerCase().includes(needle)
+    )
+      out.push({ title: pageDef.title, where: pageDef.category, icon: pageDef.icon, open: () => go(pageDef.id) });
   }
   const files = project.files;
-  (files['cards/cards.json']?.add || []).forEach((c, i) =>
-    add(c.name || 'New card', `Card ${c.id || ''}`, 'card', () => {
+  (files['cards/cards.json']?.add || []).forEach((card, i) =>
+    add(card.name || 'New card', `Card ${card.id || ''}`, 'card', () => {
       selectCard({ kind: 'add', index: i });
       go('cards');
     })
   );
   for (const id of Object.keys(files['cards/cards.json']?.change || {}))
-    add(game.cards.find(c => c[0] === Number(id))?.[1] || id, `Changed card ${id}`, 'card', () => {
+    add(game.cards.find(row => row[0] === Number(id))?.[1] || id, `Changed card ${id}`, 'card', () => {
       selectCard({ kind: 'change', id });
       go('cards');
     });
   // A hit for every row of files[path][key]; opening one reveals that row on its page.
   const item = (path, key, pageId, iconName, label, name) =>
-    (files[path]?.[key] || []).forEach(x =>
-      add(name(x), label, iconName, () => {
-        reveal(x);
+    (files[path]?.[key] || []).forEach(row =>
+      add(name(row), label, iconName, () => {
+        reveal(row);
         go(pageId);
       })
     );
-  item('packs.json', 'add', 'packs', 'pack', 'Pack', p => p.name || p.id || 'Pack');
-  item('characters.json', 'add', 'duelists', 'duelist', 'Duelist', c => c.name || c.key || 'Duelist');
-  item('relics.json', 'add', 'relics', 'relic', 'Relic', r => r.name || r.key || 'Relic');
-  item('curses.json', 'add', 'curses', 'curse', 'Curse', c => c.name || c.key || 'Curse');
-  item('achievements.json', 'add', 'achievements', 'trophy', 'Achievement', a => a.name || 'Achievement');
-  item('events.json', 'events', 'events', 'event', 'Event', e => e.on || 'Event');
-  for (const p of Object.keys(project.text))
-    add(p, 'Code file', 'code', () => {
-      codePath = p;
+  item('packs.json', 'add', 'packs', 'pack', 'Pack', pack => pack.name || pack.id || 'Pack');
+  item('characters.json', 'add', 'duelists', 'duelist', 'Duelist', duelist => duelist.name || duelist.key || 'Duelist');
+  item('relics.json', 'add', 'relics', 'relic', 'Relic', relic => relic.name || relic.key || 'Relic');
+  item('curses.json', 'add', 'curses', 'curse', 'Curse', curse => curse.name || curse.key || 'Curse');
+  item(
+    'achievements.json',
+    'add',
+    'achievements',
+    'trophy',
+    'Achievement',
+    achievement => achievement.name || 'Achievement'
+  );
+  item('events.json', 'events', 'events', 'event', 'Event', event => event.on || 'Event');
+  for (const path of Object.keys(project.text))
+    add(path, 'Code file', 'code', () => {
+      codePath = path;
       go('code');
     });
-  for (const p of Object.keys(project.assets))
-    add(p.split('/').pop(), p, isAudio(p) ? 'sound' : 'image', () => go('assets'));
+  for (const path of Object.keys(project.assets))
+    add(path.split('/').pop(), path, isAudio(path) ? 'sound' : 'image', () => go('assets'));
   // Settings found by what they do ("heal", "banner", "cpu"...), after the pages and the mod's own things.
-  const seen = new Set(out.map(h => h.title + '|' + h.where));
-  let n = 0;
-  for (const f of fieldIndex()) {
-    if (n >= 15) break;
-    if (!(f.label.toLowerCase().includes(t) || (t.length >= 3 && f.words.includes(t)))) continue;
-    const pg = pageOf(f.page);
-    if (!pg) continue;
-    const title = f.label === pg.title ? pg.title : f.label,
-      where = f.label === pg.title ? pg.category : `${pg.title} · setting`,
+  const seen = new Set(out.map(hit => hit.title + '|' + hit.where));
+  let settingHits = 0;
+  for (const field of fieldIndex()) {
+    if (settingHits >= MAX_SETTING_HITS) break;
+    if (!(
+      field.label.toLowerCase().includes(needle) ||
+      (needle.length >= MIN_HELP_SEARCH_LENGTH && field.words.includes(needle))
+    ))
+      continue;
+    const pageDef = pageOf(field.page);
+    if (!pageDef) continue;
+    const title = field.label === pageDef.title ? pageDef.title : field.label,
+      where = field.label === pageDef.title ? pageDef.category : `${pageDef.title} · setting`,
       key = title + '|' + where;
     if (seen.has(key)) continue;
     seen.add(key);
-    n++;
+    settingHits++;
     out.push({
       title,
       where,
-      icon: pg.icon,
+      icon: pageDef.icon,
       open: () => {
-        go(f.page);
-        focusField(f.label);
+        go(field.page);
+        focusField(field.label);
       }
     });
   }
@@ -296,27 +328,27 @@ function fieldIndex() {
       } catch {
         return;
       }
-    for (const f of list || []) {
-      if (!f || typeof f !== 'object') continue;
-      if (f.label && f.type !== 'section')
+    for (const field of list || []) {
+      if (!field || typeof field !== 'object') continue;
+      if (field.label && field.type !== 'section')
         fields.push({
-          label: String(f.label),
+          label: String(field.label),
           page,
           words: (
-            String(f.label) +
+            String(field.label) +
             ' ' +
-            helpFor(f.label, page) +
+            helpFor(field.label, page) +
             ' ' +
-            (typeof f.hint === 'string' ? f.hint : '')
+            (typeof field.hint === 'string' ? field.hint : '')
           ).toLowerCase()
         });
-      if (f.fields) walk(f.fields, page);
+      if (field.fields) walk(field.fields, page);
     }
   };
-  for (const e of EDITORS) {
-    walk(e.fields, e.id);
-    if (e.rootMap) walk(e.rootMap.fields, e.id);
-    if (e.rootList) walk(e.rootList.fields, e.id);
+  for (const editor of EDITORS) {
+    walk(editor.fields, editor.id);
+    if (editor.rootMap) walk(editor.rootMap.fields, editor.id);
+    if (editor.rootList) walk(editor.rootList.fields, editor.id);
   }
   for (const [words, page, label] of SEARCH_EXTRA)
     fields.push({ label, page, words: words + ' ' + label.toLowerCase() });
@@ -325,16 +357,17 @@ function fieldIndex() {
 // After a jump from the search: the field, opened and in view.
 function focusField(label) {
   requestAnimationFrame(() => {
-    const l = [...main.querySelectorAll('label,.list-head > strong')].find(
-      x => (x.dataset.text ?? x.textContent.trim()) === label
+    const labelElement = [...main.querySelectorAll('label,.list-head > strong')].find(
+      candidate => (candidate.dataset.text ?? candidate.textContent.trim()) === label
     );
-    if (!l) return;
-    for (let d = l.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true;
-    const f = l.closest('.field') || l.closest('fieldset') || l;
-    f.scrollIntoView({ block: 'center' });
-    f.classList.add('found');
-    setTimeout(() => f.classList.remove('found'), 1600);
-    f.querySelector('input,select,textarea')?.focus({ preventScroll: true });
+    if (!labelElement) return;
+    for (let details = labelElement.closest('details'); details; details = details.parentElement?.closest('details'))
+      details.open = true;
+    const field = labelElement.closest('.field') || labelElement.closest('fieldset') || labelElement;
+    field.scrollIntoView({ block: 'center' });
+    field.classList.add('found');
+    setTimeout(() => field.classList.remove('found'), FOUND_HIGHLIGHT_MS);
+    field.querySelector('input,select,textarea')?.focus({ preventScroll: true });
   });
 }
 // Each page is a browser history entry (#cards, #relics...), so Back and Forward move between pages (Discord feedback,
@@ -386,7 +419,7 @@ function render() {
     render();
     scrollTo(0, y);
   };
-  const p = pageOf(page) || pageOf('home');
+  const pageDef = pageOf(page) || pageOf('home');
   main.replaceChildren();
   main.className = page === 'cards' ? 'wide' : '';
   if (page !== 'home')
@@ -394,12 +427,12 @@ function render() {
       el(
         'div',
         { class: 'page-head' },
-        el('div', { class: 'crumbs' }, el('span', { text: p.category })),
+        el('div', { class: 'crumbs' }, el('span', { text: pageDef.category })),
         el(
           'h2',
           {},
-          icon(p.icon),
-          el('span', { text: p.title }),
+          icon(pageDef.icon),
+          el('span', { text: pageDef.title }),
           el(
             'button',
             {
@@ -412,7 +445,7 @@ function render() {
             el('span', { text: 'Guide' })
           )
         ),
-        el('p', { class: 'intro' }, ...withTerms(INTROS[page] || p.intro || '', p.title)),
+        el('p', { class: 'intro' }, ...withTerms(INTROS[page] || pageDef.intro || '', pageDef.title)),
         SEE_ALSO[page]
           ? el(
               'div',
@@ -431,7 +464,7 @@ function render() {
       )
     );
   onChange(changed);
-  const editor = EDITORS.find(e => e.id === page);
+  const editor = EDITORS.find(candidate => candidate.id === page);
   if (editor?.studio) {
     renderCards(main, rerender);
     return;
@@ -444,9 +477,9 @@ function render() {
         get root() {
           return project.files[editor.file] ?? (editor.rootList ? [] : {});
         },
-        set root(v) {
-          if (v === undefined) delete project.files[editor.file];
-          else project.files[editor.file] = v;
+        set root(value) {
+          if (value === undefined) delete project.files[editor.file];
+          else project.files[editor.file] = value;
         }
       };
       project.files[editor.file] ??= editor.rootList ? [] : {};
@@ -464,33 +497,36 @@ function render() {
     texts: renderTexts,
     code: renderCode,
     check: renderCheck,
-    decks: r => renderDeckBuilder(main, r)
+    decks: redraw => renderDeckBuilder(main, redraw)
   })[page](rerender);
 }
 
 // Fills the <datalist>s (#lists) that text boxes point to with list="dl-cards", "dl-packs", "dl-relics"...: names and ids of the game's and the mod's cards, packs, relics and so on.
 function datalists() {
   const box = document.querySelector('#lists'),
-    mine = (project.files['cards/cards.json']?.add || []).filter(c => c.id && c.name);
-  const list = (id, values) => el('datalist', { id }, ...values.map(v => el('option', { value: v })));
+    modCards = (project.files['cards/cards.json']?.add || []).filter(card => card.id && card.name);
+  const list = (id, values) => el('datalist', { id }, ...values.map(value => el('option', { value })));
   box.replaceChildren(
-    list('dl-cards', [...game.cards.map(c => `${c[1]} (${c[0]})`), ...mine.map(c => `${c.name} (${c.id})`)]),
+    list('dl-cards', [
+      ...game.cards.map(row => `${row[1]} (${row[0]})`),
+      ...modCards.map(card => `${card.name} (${card.id})`)
+    ]),
     list(
       'dl-card-ids',
-      game.cards.map(c => String(c[0]))
+      game.cards.map(row => String(row[0]))
     ),
-    list('dl-card-names', [...game.cards.map(c => c[1]), ...mine.map(c => c.name)]),
+    list('dl-card-names', [...game.cards.map(row => row[1]), ...modCards.map(card => card.name)]),
     list('dl-packs', [
-      ...game.packs.map(p => p.id),
-      ...(project.files['packs.json']?.add || []).map(p => p.id).filter(Boolean)
+      ...game.packs.map(pack => pack.id),
+      ...(project.files['packs.json']?.add || []).map(pack => pack.id).filter(Boolean)
     ]),
     list('dl-relics', [
-      ...game.relics.map(r => r.key),
-      ...(project.files['relics.json']?.add || []).map(r => r.key).filter(Boolean)
+      ...game.relics.map(relic => relic.key),
+      ...(project.files['relics.json']?.add || []).map(relic => relic.key).filter(Boolean)
     ]),
     list(
       'dl-shop',
-      (game.shop?.categories || []).map(c => c.key)
+      (game.shop?.categories || []).map(category => category.key)
     ),
     list('dl-metrics', [...game.metrics, 'won_as:0', 'mod:']),
     list('dl-filters', [
@@ -531,38 +567,40 @@ function quickAdd(pageId, listKey) {
     addCard(() => render());
     return;
   }
-  const e = EDITORS.find(x => x.id === pageId),
-    spec = e.fields.find(f => f.key === listKey),
-    data = file(e.file),
+  const editor = EDITORS.find(candidate => candidate.id === pageId),
+    spec = editor.fields.find(field => field.key === listKey),
+    data = file(editor.file),
     item = typeof spec.make === 'function' ? spec.make() : {};
   (data[listKey] ??= []).push(item);
   reveal(item);
   changed();
   go(pageId);
 }
+// How many of the mod's cards the Overview shows.
+const OVERVIEW_SHELF_CARDS = 8;
 // The Overview page.
 function renderHome() {
-  const m = project.files['mod.json'] || {},
+  const mod = project.files['mod.json'] || {},
     results = check(game),
-    errors = results.filter(r => r.level === 'error'),
-    warnings = results.filter(r => r.level === 'warning');
+    errors = results.filter(result => result.level === 'error'),
+    warnings = results.filter(result => result.level === 'warning');
   const cards = project.files['cards/cards.json']?.add || [];
   main.append(
     el(
       'section',
       { class: 'hero' },
-      m.icon && assetURL(m.icon)
-        ? el('img', { class: 'hero-icon', src: assetURL(m.icon), alt: '' })
+      mod.icon && assetURL(mod.icon)
+        ? el('img', { class: 'hero-icon', src: assetURL(mod.icon), alt: '' })
         : el('span', { class: 'hero-icon none' }, icon('plus')),
       el(
         'div',
         { class: 'grow' },
-        el('h2', { text: m.name || 'Unnamed mod' }),
+        el('h2', { text: mod.name || 'Unnamed mod' }),
         el('p', {
           class: 'muted',
-          text: `${m.id || 'no ID'} · v${m.version || '?'}${m.author ? ' · by ' + m.author : ''}`
+          text: `${mod.id || 'no ID'} · v${mod.version || '?'}${mod.author ? ' · by ' + mod.author : ''}`
         }),
-        m.description ? el('p', { text: m.description }) : el('p', { class: 'muted', text: 'No description yet.' })
+        mod.description ? el('p', { text: mod.description }) : el('p', { class: 'muted', text: 'No description yet.' })
       ),
       el(
         'div',
@@ -611,21 +649,21 @@ function renderHome() {
         el(
           'div',
           { class: 'shelf-cards' },
-          ...cards.slice(0, 8).map((c, i) =>
+          ...cards.slice(0, OVERVIEW_SHELF_CARDS).map((card, i) =>
             el(
               'button',
               {
                 type: 'button',
                 class: 'shelf-card',
-                title: c.name || '',
+                title: card.name || '',
                 onclick: () => {
                   selectCard({ kind: 'add', index: i });
                   go('cards');
                 }
               },
-              project.assets[`cards/art/${c.id}.jpg`]
-                ? el('img', { class: 'card-canvas', src: assetURL(`cards/art/${c.id}.jpg`), alt: c.name || '' })
-                : cardCanvas(c, { text: c.desc || cardText(c) })
+              project.assets[`cards/art/${card.id}.jpg`]
+                ? el('img', { class: 'card-canvas', src: assetURL(`cards/art/${card.id}.jpg`), alt: card.name || '' })
+                : cardCanvas(card, { text: card.desc || cardText(card) })
             )
           )
         )
@@ -635,9 +673,9 @@ function renderHome() {
   // said "Nothing yet" and pushed the real ones apart).
   const empty = [];
   const tile = (pageId, lines, actions) => {
-    const p = pageOf(pageId);
+    const pageDef = pageOf(pageId);
     if (!lines.some(Boolean)) {
-      empty.push([p, actions]);
+      empty.push([pageDef, actions]);
       return null;
     }
     return el(
@@ -646,11 +684,11 @@ function renderHome() {
       el(
         'button',
         { type: 'button', class: 'tile-head', onclick: () => go(pageId) },
-        icon(p.icon, 'tile-icon'),
+        icon(pageDef.icon, 'tile-icon'),
         el(
           'span',
           {},
-          el('strong', { text: p.title }),
+          el('strong', { text: pageDef.title }),
           el('small', { text: lines.filter(Boolean).join(' · ') || 'Nothing yet' })
         )
       ),
@@ -666,11 +704,11 @@ function renderHome() {
     );
   };
   // How many entries files[path][key] has (array or object); say() turns it into "3 new cards", '' for none.
-  const n = (path, key) => {
-      const v = project.files[path]?.[key];
-      return Array.isArray(v) ? v.length : v ? Object.keys(v).length : 0;
+  const countIn = (path, key) => {
+      const entries = project.files[path]?.[key];
+      return Array.isArray(entries) ? entries.length : entries ? Object.keys(entries).length : 0;
     },
-    say = (k, one, many) => (k ? `${k} ${k === 1 ? one : many}` : '');
+    say = (count, one, many) => (count ? `${count} ${count === 1 ? one : many}` : '');
   main.append(
     el('h3', { text: 'What the mod has' }),
     el(
@@ -679,16 +717,16 @@ function renderHome() {
       tile(
         'cards',
         [
-          say(n('cards/cards.json', 'add'), 'new card', 'new cards'),
-          say(n('cards/cards.json', 'change'), 'changed card', 'changed cards')
+          say(countIn('cards/cards.json', 'add'), 'new card', 'new cards'),
+          say(countIn('cards/cards.json', 'change'), 'changed card', 'changed cards')
         ],
         [['New card', () => quickAdd('cards')]]
       ),
       tile(
         'packs',
         [
-          say(n('packs.json', 'add'), 'new pack', 'new packs'),
-          say(n('packs.json', 'change'), 'changed pack', 'changed packs')
+          say(countIn('packs.json', 'add'), 'new pack', 'new packs'),
+          say(countIn('packs.json', 'change'), 'changed pack', 'changed packs')
         ],
         [['New pack', () => quickAdd('packs', 'add')]]
       ),
@@ -701,7 +739,7 @@ function renderHome() {
         'opponents',
         [
           say(
-            (project.files['characters.json']?.add || []).filter(c => c.playable === false).length,
+            (project.files['characters.json']?.add || []).filter(character => character.playable === false).length,
             'opponent',
             'opponents'
           ),
@@ -713,51 +751,54 @@ function renderHome() {
       tile(
         'relics',
         [
-          say(n('relics.json', 'add'), 'new relic', 'new relics'),
-          say(n('relics.json', 'change'), 'changed relic', 'changed relics')
+          say(countIn('relics.json', 'add'), 'new relic', 'new relics'),
+          say(countIn('relics.json', 'change'), 'changed relic', 'changed relics')
         ],
         [['New relic', () => quickAdd('relics', 'add')]]
       ),
       tile(
         'curses',
         [
-          say(n('curses.json', 'add'), 'new curse', 'new curses'),
-          say(n('curses.json', 'change'), 'changed curse', 'changed curses')
+          say(countIn('curses.json', 'add'), 'new curse', 'new curses'),
+          say(countIn('curses.json', 'change'), 'changed curse', 'changed curses')
         ],
         [['New curse', () => quickAdd('curses', 'add')]]
       ),
-      tile('run', [say(n('run.json', 'rules'), 'rule', 'rules')], [['New rule', () => quickAdd('run', 'rules')]]),
+      tile('run', [say(countIn('run.json', 'rules'), 'rule', 'rules')], [['New rule', () => quickAdd('run', 'rules')]]),
       tile(
         'achievements',
-        [say(n('achievements.json', 'add'), 'achievement', 'achievements')],
+        [say(countIn('achievements.json', 'add'), 'achievement', 'achievements')],
         [['New achievement', () => quickAdd('achievements', 'add')]]
       ),
       tile(
         'events',
-        [say(n('events.json', 'events'), 'event', 'events'), say(n('events.json', 'emotes'), 'emote', 'emotes')],
+        [
+          say(countIn('events.json', 'events'), 'event', 'events'),
+          say(countIn('events.json', 'emotes'), 'emote', 'emotes')
+        ],
         [['New event', () => quickAdd('events', 'events')]]
       ),
       tile('menus', [
-        say(n('menus.json', 'menus'), 'menu', 'menus'),
-        say(n('menus.json', 'main'), 'main menu card', 'main menu cards')
+        say(countIn('menus.json', 'menus'), 'menu', 'menus'),
+        say(countIn('menus.json', 'main'), 'main menu card', 'main menu cards')
       ]),
       tile('assets', [
         say(Object.keys(project.assets).filter(isImage).length, 'picture', 'pictures'),
         say(Object.keys(project.assets).filter(isAudio).length, 'sound', 'sounds')
       ]),
-      tile('code', [say(Object.keys(project.text).filter(p => project.text[p]?.trim()).length, 'file', 'files')])
+      tile('code', [say(Object.keys(project.text).filter(path => project.text[path]?.trim()).length, 'file', 'files')])
     ),
     empty.length
       ? el(
           'div',
           { class: 'tile-more' },
           el('small', { class: 'muted', text: 'Add more:' }),
-          ...empty.map(([p, actions]) => {
-            const [label, run] = actions?.[0] || [p.title, () => go(p.id)];
+          ...empty.map(([pageDef, actions]) => {
+            const [label, run] = actions?.[0] || [pageDef.title, () => go(pageDef.id)];
             return el(
               'button',
               { type: 'button', class: 'add', onclick: run },
-              icon(p.icon),
+              icon(pageDef.icon),
               el('span', { text: label })
             );
           })
@@ -813,141 +854,152 @@ function renderHome() {
 let folder = 'assets/sfx/';
 // What uses a file of the mod: the names shown on the Pictures & sounds page.
 function usedByList(path) {
-  const f = project.files,
+  const files = project.files,
     out = [],
     under = path.replace(/^assets\//, ''),
-    cardsJ = f['cards/cards.json'] || {};
+    cardsFile = files['cards/cards.json'] || {};
   const art = /^cards\/art\/(\d+)\./.exec(path);
   if (art) {
-    const c = (cardsJ.add || []).find(c => String(c.id) === art[1]);
+    const card = (cardsFile.add || []).find(candidate => String(candidate.id) === art[1]);
     out.push(
-      c
-        ? `Card picture: ${c.name || art[1]}`
-        : cardsJ.change?.[art[1]]
+      card
+        ? `Card picture: ${card.name || art[1]}`
+        : cardsFile.change?.[art[1]]
           ? `Picture of game card ${art[1]}`
           : `Picture of card ${art[1]}`
     );
   }
-  if (f['mod.json']?.icon === path) out.push('Mod icon');
-  for (const p of f['packs.json']?.add || [])
-    if (path === `assets/packs/${p.id}.jpg`) out.push(`Pack picture: ${p.name || p.id}`);
-  for (const r of f['relics.json']?.add || [])
-    if (r.art && path === `assets/relics/${r.art}`) out.push(`Relic picture: ${r.name || r.key}`);
-  for (const c of f['characters.json']?.add || []) {
-    if (c.sprite === under) out.push(`Portrait: ${c.name || c.key}`);
-    if (c.background === under) out.push(`Background: ${c.name || c.key}`);
+  if (files['mod.json']?.icon === path) out.push('Mod icon');
+  for (const pack of files['packs.json']?.add || [])
+    if (path === `assets/packs/${pack.id}.jpg`) out.push(`Pack picture: ${pack.name || pack.id}`);
+  for (const relic of files['relics.json']?.add || [])
+    if (relic.art && path === `assets/relics/${relic.art}`) out.push(`Relic picture: ${relic.name || relic.key}`);
+  for (const character of files['characters.json']?.add || []) {
+    if (character.sprite === under) out.push(`Portrait: ${character.name || character.key}`);
+    if (character.background === under) out.push(`Background: ${character.name || character.key}`);
   }
-  for (const a of f['achievements.json']?.add || []) if (a.image === under) out.push(`Achievement: ${a.name || a.id}`);
-  for (const e of f['events.json']?.emotes || [])
-    if (e.image === path || e.sound === path) out.push(`Emote${e.text ? ': ' + e.text : ''}`);
-  for (const e of f['events.json']?.events || [])
-    for (const a of e.do || []) if (a.image === path || a.sound === path) out.push(`Event: ${e.on || '?'}`);
-  for (const c of f['menus.json']?.main || [])
-    if (path === `assets/menu/${c.art}.jpg`) out.push(`Main menu card: ${c.label || c.art}`);
-  for (const m of Object.values(f['menus.json']?.menus || {}))
-    for (const i of m.items || []) if (i.image === path) out.push(`Menu: ${m.title || '?'}`);
+  for (const achievement of files['achievements.json']?.add || [])
+    if (achievement.image === under) out.push(`Achievement: ${achievement.name || achievement.id}`);
+  for (const emote of files['events.json']?.emotes || [])
+    if (emote.image === path || emote.sound === path) out.push(`Emote${emote.text ? ': ' + emote.text : ''}`);
+  for (const event of files['events.json']?.events || [])
+    for (const action of event.do || [])
+      if (action.image === path || action.sound === path) out.push(`Event: ${event.on || '?'}`);
+  for (const menuCard of files['menus.json']?.main || [])
+    if (path === `assets/menu/${menuCard.art}.jpg`) out.push(`Main menu card: ${menuCard.label || menuCard.art}`);
+  for (const menu of Object.values(files['menus.json']?.menus || {}))
+    for (const item of menu.items || []) if (item.image === path) out.push(`Menu: ${menu.title || '?'}`);
   if (!out.length) {
-    const all = JSON.stringify(f) + Object.values(project.text).join('\n');
-    if (all.includes(path) || all.includes(under)) out.push("Named in the mod's files or code");
+    const allText = JSON.stringify(files) + Object.values(project.text).join('\n');
+    if (allText.includes(path) || allText.includes(under)) out.push("Named in the mod's files or code");
   }
   return out;
 }
-// Where a file of the mod can be used, as [group, label, apply()]. Pictures that belong to one thing are copied to its
-// path (a relic picture is cropped to a square); the rest point at the file.
-// What an uploaded file can be used for: [group, label, action]. Each action copies the file to the path the game looks for it at and writes the field that names it: cards/art/<id>.jpg|png (card pictures), assets/relics/<key>.png and relics.json add[].art, characters.json add[].sprite / background, assets/packs/<id>.jpg, achievements.json add[].image, events.json emotes[] and events[] (sounds), mod.json icon (icon.png).
+// Sizes in px of the square the mod icon and a relic picture are cropped to.
+const MOD_ICON_SIZE = 256;
+const RELIC_PICTURE_SIZE = 512;
+// What an uploaded file can be used for: [group, label, action]. A picture that belongs to one thing is copied to the
+// path the game looks for it at (the mod icon and a relic picture cropped to a square) and the field that names it is
+// written: cards/art/<id>.jpg|png (card pictures), assets/relics/<key>.png and relics.json add[].art, characters.json
+// add[].sprite / background, assets/packs/<id>.jpg, achievements.json add[].image, mod.json icon (icon.png). Emotes and
+// events (sounds) point at the file.
 function linkTargets(path) {
-  const f = project.files,
+  const files = project.files,
     out = [],
-    a = project.assets[path],
-    img = isImage(path),
+    asset = project.assets[path],
+    isPicture = isImage(path),
     under = path.replace(/^assets\//, '');
   // The uploaded file as a File; copy() writes it to `to` (cropped to a square of at most `square` px when given) and
   // returns the path.
-  const asFile = () => new File([a.bytes], path.split('/').pop(), { type: a.type });
+  const asFile = () => new File([asset.bytes], path.split('/').pop(), { type: asset.type });
   const copy = async (to, square) => {
-    let x = asFile();
-    if (square) x = (await squareImage(x, square)).file;
-    if (to !== path) await addAsset(to, x);
+    let upload = asFile();
+    if (square) upload = (await squareImage(upload, square)).file;
+    if (to !== path) await addAsset(to, upload);
     return to;
   };
   const ext = /png$/i.test(path) ? 'png' : 'jpg';
-  if (img) {
+  if (isPicture) {
     out.push([
       'Mod',
       'Mod icon (cropped to a square)',
       async () => {
-        const m = file('mod.json');
-        if (m.icon && m.icon !== 'icon.png') removeAsset(m.icon);
-        m.icon = await copy('icon.png', 256);
+        const mod = file('mod.json');
+        if (mod.icon && mod.icon !== 'icon.png') removeAsset(mod.icon);
+        mod.icon = await copy('icon.png', MOD_ICON_SIZE);
       }
     ]);
-    for (const c of f['cards/cards.json']?.add || [])
-      if (c.id)
+    for (const card of files['cards/cards.json']?.add || [])
+      if (card.id)
         out.push([
           'Card pictures',
-          c.name || String(c.id),
+          card.name || String(card.id),
           async () => {
-            for (const x of ['jpg', 'png'])
-              if (`cards/art/${c.id}.${x}` !== path) removeAsset(`cards/art/${c.id}.${x}`);
-            await copy(`cards/art/${c.id}.${ext}`);
+            for (const extension of ['jpg', 'png'])
+              if (`cards/art/${card.id}.${extension}` !== path) removeAsset(`cards/art/${card.id}.${extension}`);
+            await copy(`cards/art/${card.id}.${ext}`);
           }
         ]);
-    for (const id of Object.keys(f['cards/cards.json']?.change || {}))
+    for (const id of Object.keys(files['cards/cards.json']?.change || {}))
       out.push([
         'Card pictures',
-        `Game card ${game.cards.find(c => c[0] === Number(id))?.[1] || id}`,
+        `Game card ${game.cards.find(row => row[0] === Number(id))?.[1] || id}`,
         async () => {
           await copy(`cards/art/${id}.${ext}`);
         }
       ]);
-    for (const r of f['relics.json']?.add || [])
-      if (r.key)
+    for (const relic of files['relics.json']?.add || [])
+      if (relic.key)
         out.push([
           'Relic pictures (cropped to a square)',
-          r.name || r.key,
+          relic.name || relic.key,
           async () => {
-            await copy(`assets/relics/${r.key}.png`, 512);
-            r.art = `${r.key}.png`;
+            await copy(`assets/relics/${relic.key}.png`, RELIC_PICTURE_SIZE);
+            relic.art = `${relic.key}.png`;
           }
         ]);
-    for (const c of f['characters.json']?.add || []) {
+    for (const character of files['characters.json']?.add || []) {
       out.push([
         'Duelist portraits',
-        c.name || c.key || '?',
+        character.name || character.key || '?',
         async () => {
-          if (path.startsWith('assets/')) c.sprite = under;
-          else c.sprite = (await copy(`assets/characters/${c.key || 'duelist'}.${ext}`)).replace(/^assets\//, '');
-        }
-      ]);
-      out.push([
-        'Duelist backgrounds',
-        c.name || c.key || '?',
-        async () => {
-          if (path.startsWith('assets/')) c.background = under;
+          if (path.startsWith('assets/')) character.sprite = under;
           else
-            c.background = (await copy(`assets/characters/${c.key || 'duelist'}-background.${ext}`)).replace(
+            character.sprite = (await copy(`assets/characters/${character.key || 'duelist'}.${ext}`)).replace(
               /^assets\//,
               ''
             );
         }
       ]);
+      out.push([
+        'Duelist backgrounds',
+        character.name || character.key || '?',
+        async () => {
+          if (path.startsWith('assets/')) character.background = under;
+          else
+            character.background = (
+              await copy(`assets/characters/${character.key || 'duelist'}-background.${ext}`)
+            ).replace(/^assets\//, '');
+        }
+      ]);
     }
-    for (const p of f['packs.json']?.add || [])
-      if (p.id)
+    for (const pack of files['packs.json']?.add || [])
+      if (pack.id)
         out.push([
           'Pack pictures',
-          p.name || p.id,
+          pack.name || pack.id,
           async () => {
-            await copy(`assets/packs/${p.id}.jpg`);
+            await copy(`assets/packs/${pack.id}.jpg`);
           }
         ]);
-    for (const ach of f['achievements.json']?.add || [])
+    for (const achievement of files['achievements.json']?.add || [])
       out.push([
         'Achievement pictures',
-        ach.name || ach.id || '?',
+        achievement.name || achievement.id || '?',
         async () => {
-          if (path.startsWith('assets/')) ach.image = under;
-          else ach.image = (await copy(`assets/achievements/${path.split('/').pop()}`)).replace(/^assets\//, '');
+          if (path.startsWith('assets/')) achievement.image = under;
+          else
+            achievement.image = (await copy(`assets/achievements/${path.split('/').pop()}`)).replace(/^assets\//, '');
         }
       ]);
     out.push([
@@ -987,12 +1039,12 @@ async function useFor(path, rerender) {
   const targets = linkTargets(path),
     select = el('select', { 'aria-label': 'Use it for' });
   const groups = new Map();
-  targets.forEach(([g, label], i) => {
-    if (!groups.has(g)) groups.set(g, el('optgroup', { label: g }));
-    groups.get(g).append(el('option', { value: String(i), text: label }));
+  targets.forEach(([group, label], i) => {
+    if (!groups.has(group)) groups.set(group, el('optgroup', { label: group }));
+    groups.get(group).append(el('option', { value: String(i), text: label }));
   });
   select.append(...groups.values());
-  const v = await ask({
+  const choice = await ask({
     title: `Use ${path.split('/').pop()} for…`,
     icon: isImage(path) ? 'image' : 'sound',
     text: [
@@ -1008,20 +1060,22 @@ async function useFor(path, rerender) {
       { label: 'Cancel', value: null }
     ]
   });
-  if (v !== 'ok') return;
-  const t = targets[Number(select.value)];
-  if (!t) return;
-  await t[2]();
+  if (choice !== 'ok') return;
+  const target = targets[Number(select.value)];
+  if (!target) return;
+  await target[2]();
   changed();
   rerender();
-  toast(`Used for ${t[0].toLowerCase()}: ${t[1]}.`, { level: 'ok' });
+  toast(`Used for ${target[0].toLowerCase()}: ${target[1]}.`, { level: 'ok' });
 }
+// How many of a file's uses its tile names.
+const USES_SHOWN = 3;
 // The Pictures & sounds page: upload, folders, previews, where each file is used, and "use it for".
 function renderAssets(rerender) {
   const select = el(
     'select',
     { 'aria-label': 'Folder' },
-    ...FOLDERS.map(([v, l]) => el('option', { value: v, text: `${l} (${v})` }))
+    ...FOLDERS.map(([folderPath, label]) => el('option', { value: folderPath, text: `${label} (${folderPath})` }))
   );
   select.value = folder;
   select.onchange = () => {
@@ -1029,20 +1083,20 @@ function renderAssets(rerender) {
   };
   const pick = el('input', { type: 'file', multiple: true, hidden: true });
   const addFiles = async list => {
-    let n = 0;
-    for (const f of list) {
-      const p = (folder + f.name).replace(/^\/+/, '');
-      if (TEXT_FILE.test(p)) {
-        toast(`${f.name}: code and text files go under "All code files".`, { level: 'error' });
+    let added = 0;
+    for (const upload of list) {
+      const path = (folder + upload.name).replace(/^\/+/, '');
+      if (TEXT_FILE.test(path)) {
+        toast(`${upload.name}: code and text files go under "All code files".`, { level: 'error' });
         continue;
       }
-      await addAsset(p, f);
-      n++;
+      await addAsset(path, upload);
+      added++;
     }
-    if (n) {
+    if (added) {
       changed();
       rerender();
-      toast(`Added ${n} file${n > 1 ? 's' : ''}.`, { level: 'ok' });
+      toast(`Added ${added} file${added > 1 ? 's' : ''}.`, { level: 'ok' });
     }
   };
   pick.onchange = () => {
@@ -1081,35 +1135,35 @@ function renderAssets(rerender) {
   };
   main.append(el('div', { class: 'field' }, el('label', { text: 'Put new files in' }), select), drop);
   const groups = new Map();
-  for (const p of Object.keys(project.assets).sort()) {
-    const g = p.slice(0, p.lastIndexOf('/') + 1) || '/';
-    if (!groups.has(g)) groups.set(g, []);
-    groups.get(g).push(p);
+  for (const path of Object.keys(project.assets).sort()) {
+    const folderName = path.slice(0, path.lastIndexOf('/') + 1) || '/';
+    if (!groups.has(folderName)) groups.set(folderName, []);
+    groups.get(folderName).push(path);
   }
   if (!groups.size) main.append(el('p', { class: 'muted', text: 'No pictures or sounds yet.' }));
-  for (const [g, paths] of groups)
+  for (const [folderName, paths] of groups)
     main.append(
       el(
         'h3',
         { class: 'folder-title' },
         icon('folder'),
-        el('span', { text: g }),
+        el('span', { text: folderName }),
         el('small', { class: 'muted', text: ` ${paths.length}` })
       ),
       el(
         'div',
         { class: 'assets' },
-        ...paths.map(p => {
-          const a = project.assets[p],
-            url = assetURL(p),
-            uses = usedByList(p),
+        ...paths.map(path => {
+          const asset = project.assets[path],
+            url = assetURL(path),
+            uses = usedByList(path),
             used = uses.length;
           return el(
             'div',
             { class: 'asset' + (used ? '' : ' unused') },
-            isImage(p)
+            isImage(path)
               ? el('img', { src: url, alt: '' })
-              : isAudio(p)
+              : isAudio(path)
                 ? el(
                     'div',
                     { class: 'asset-audio' },
@@ -1117,10 +1171,10 @@ function renderAssets(rerender) {
                     el('audio', { src: url, controls: true, preload: 'none' })
                   )
                 : el('div', { class: 'asset-audio' }, icon('file', 'big')),
-            el('span', { class: 'asset-name', text: p.split('/').pop(), title: p }),
-            el('small', { class: 'muted', text: `${Math.max(1, Math.round(a.bytes.length / 1024))} KB` }),
+            el('span', { class: 'asset-name', text: path.split('/').pop(), title: path }),
+            el('small', { class: 'muted', text: `${Math.max(1, Math.round(asset.bytes.length / 1024))} KB` }),
             used
-              ? el('small', { class: 'uses' }, ...uses.slice(0, 3).map(u => el('span', { text: u })))
+              ? el('small', { class: 'uses' }, ...uses.slice(0, USES_SHOWN).map(use => el('span', { text: use })))
               : el('small', { class: 'warn-text', text: 'Not used yet' }),
             el(
               'div',
@@ -1131,7 +1185,7 @@ function renderAssets(rerender) {
                   type: 'button',
                   class: 'primary',
                   title: 'Use this file for a card, relic, duelist, emote…',
-                  onclick: () => useFor(p, rerender)
+                  onclick: () => useFor(path, rerender)
                 },
                 icon('plus'),
                 el('span', { text: 'Use for…' })
@@ -1143,10 +1197,10 @@ function renderAssets(rerender) {
                   title: 'Copy the path',
                   onclick: async () => {
                     try {
-                      await navigator.clipboard.writeText(p);
+                      await navigator.clipboard.writeText(path);
                       toast('Path copied.', { level: 'ok' });
                     } catch {
-                      toast(p);
+                      toast(path);
                     }
                   }
                 },
@@ -1159,15 +1213,15 @@ function renderAssets(rerender) {
                   class: 'danger',
                   title: 'Remove',
                   onclick: () => {
-                    const old = removeAsset(p);
+                    const old = removeAsset(path);
                     changed();
                     rerender();
-                    toast(`Removed ${p}.`, {
+                    toast(`Removed ${path}.`, {
                       action: {
                         label: 'Undo',
                         icon: 'undo',
                         run: () => {
-                          project.assets[p] = old;
+                          project.assets[path] = old;
                           changed();
                           rerender();
                         }
@@ -1185,8 +1239,10 @@ function renderAssets(rerender) {
 }
 
 // ---- Translations -----------------------------------------------------------------------------------------------------
+// The language tab the Translations page opens at.
+const DEFAULT_TEXTS_LANGUAGE = 'fr';
 // The language tab open on the Translations page.
-let lang = 'fr';
+let lang = DEFAULT_TEXTS_LANGUAGE;
 // Names of the game's languages; a mod's own language takes its name from i18n/<code>.json language.name.
 const LANG_NAMES = {
   de: 'Deutsch',
@@ -1200,26 +1256,27 @@ const LANG_NAMES = {
 };
 // The Translations page: texts of the mod per language, written to i18n/<lang>.json.
 function renderTexts(rerender) {
-  if (!allLanguages().includes(lang)) lang = 'fr';
-  const name = l => LANG_NAMES[l] || project.files[`i18n/${l}.json`]?.language?.name || l;
+  if (!allLanguages().includes(lang)) lang = DEFAULT_TEXTS_LANGUAGE;
+  const languageName = languageCode =>
+    LANG_NAMES[languageCode] || project.files[`i18n/${languageCode}.json`]?.language?.name || languageCode;
   const tabs = el(
     'div',
     { class: 'segmented langs', role: 'tablist' },
-    ...allLanguages().map(l =>
+    ...allLanguages().map(languageCode =>
       el(
         'button',
         {
           type: 'button',
           role: 'tab',
-          'aria-selected': String(l === lang),
-          class: l === lang ? 'on' : '',
+          'aria-selected': String(languageCode === lang),
+          class: languageCode === lang ? 'on' : '',
           onclick: () => {
-            lang = l;
+            lang = languageCode;
             rerender();
           }
         },
-        el('strong', { text: l.toUpperCase() }),
-        el('small', { text: name(l) })
+        el('strong', { text: languageCode.toUpperCase() }),
+        el('small', { text: languageName(languageCode) })
       )
     ),
     el(
@@ -1229,7 +1286,7 @@ function renderTexts(rerender) {
         title: 'Add a language the game does not have',
         onclick: () => {
           adding.hidden = !adding.hidden;
-          if (!adding.hidden) code.focus();
+          if (!adding.hidden) codeInput.focus();
         }
       },
       icon('plus'),
@@ -1238,39 +1295,42 @@ function renderTexts(rerender) {
   );
   // A new language (user 2026-12-07): the game lists it in its language picker while the mod is on. It has no official
   // card texts, so cards stay English unless translated below.
-  const code = el('input', { type: 'text', placeholder: 'nl', 'aria-label': 'Language code', maxlength: 12 }),
-    lname = el('input', { type: 'text', placeholder: 'Nederlands', 'aria-label': 'Language name' }),
-    locale = el('input', { type: 'text', placeholder: 'nl-NL', 'aria-label': 'Locale (dates and numbers)' });
+  const codeInput = el('input', { type: 'text', placeholder: 'nl', 'aria-label': 'Language code', maxlength: 12 }),
+    nameInput = el('input', { type: 'text', placeholder: 'Nederlands', 'aria-label': 'Language name' }),
+    localeInput = el('input', { type: 'text', placeholder: 'nl-NL', 'aria-label': 'Locale (dates and numbers)' });
   const adding = el(
     'div',
     { class: 'add-language', hidden: true },
-    el('label', {}, el('span', { text: 'Code' }), code),
-    el('label', {}, el('span', { text: 'Name, in that language' }), lname),
-    el('label', {}, el('span', { text: 'Locale' }), locale),
+    el('label', {}, el('span', { text: 'Code' }), codeInput),
+    el('label', {}, el('span', { text: 'Name, in that language' }), nameInput),
+    el('label', {}, el('span', { text: 'Locale' }), localeInput),
     el(
       'button',
       {
         type: 'button',
         class: 'primary',
         onclick: () => {
-          const c = code.value.trim().toLowerCase();
-          if (!/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/.test(c)) {
+          const newCode = codeInput.value.trim().toLowerCase();
+          if (!/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/.test(newCode)) {
             toast('A language code is 2 or 3 letters, like nl or tr (a region may follow: pt-pt).', { level: 'error' });
             return;
           }
-          if (['en', ...LANGUAGES].includes(c)) {
-            toast(`The game already has ${c.toUpperCase()}: translate it in its tab.`, { level: 'error' });
+          if (['en', ...LANGUAGES].includes(newCode)) {
+            toast(`The game already has ${newCode.toUpperCase()}: translate it in its tab.`, { level: 'error' });
             return;
           }
-          if (project.files[`i18n/${c}.json`]?.language) {
-            toast(`This mod already adds ${c.toUpperCase()}.`, { level: 'error' });
+          if (project.files[`i18n/${newCode}.json`]?.language) {
+            toast(`This mod already adds ${newCode.toUpperCase()}.`, { level: 'error' });
             return;
           }
-          project.files[`i18n/${c}.json`] = {
-            ...(project.files[`i18n/${c}.json`] || {}),
-            language: { name: lname.value.trim() || c.toUpperCase(), locale: locale.value.trim() || c }
+          project.files[`i18n/${newCode}.json`] = {
+            ...(project.files[`i18n/${newCode}.json`] || {}),
+            language: {
+              name: nameInput.value.trim() || newCode.toUpperCase(),
+              locale: localeInput.value.trim() || newCode
+            }
           };
-          lang = c;
+          lang = newCode;
           changed();
           rerender();
         }
@@ -1312,7 +1372,7 @@ function renderTexts(rerender) {
             onclick: () => {
               const old = project.files[path];
               delete project.files[path];
-              lang = 'fr';
+              lang = DEFAULT_TEXTS_LANGUAGE;
               changed();
               rerender();
               toast(`Removed ${info.name || path}.`, {
@@ -1321,7 +1381,7 @@ function renderTexts(rerender) {
                   icon: 'undo',
                   run: () => {
                     project.files[path] = old;
-                    lang = path.slice(5, -5);
+                    lang = path.slice(5, -5); // i18n/<lang>.json -> <lang>
                     changed();
                     rerender();
                   }
@@ -1360,12 +1420,12 @@ function renderTexts(rerender) {
   // The mod's own cards, as a table: name and text per card.
   const cards = [
     ...(project.files['cards/cards.json']?.add || [])
-      .filter(c => c.id)
-      .map(c => [String(c.id), c.name, c.desc || cardText(c)]),
-    ...Object.entries(project.files['cards/cards.json']?.change || {}).map(([id, c]) => [
+      .filter(card => card.id)
+      .map(card => [String(card.id), card.name, card.desc || cardText(card)]),
+    ...Object.entries(project.files['cards/cards.json']?.change || {}).map(([id, change]) => [
       id,
-      c.name || game.cards.find(x => x[0] === Number(id))?.[1],
-      c.desc || ''
+      change.name || game.cards.find(row => row[0] === Number(id))?.[1],
+      change.desc || ''
     ])
   ];
   const box = el(
@@ -1381,31 +1441,37 @@ function renderTexts(rerender) {
   );
   if (!cards.length) box.append(el('p', { class: 'muted', text: 'The mod has no cards yet.' }));
   for (const [id, name, text] of cards) {
-    const cur = data.cards?.[id] || [],
-      set = (i, v) => {
-        const c = (data.cards ??= {}),
-          row = [...(c[id] || ['', ''])];
-        row[i] = v;
-        if (row.every(x => !x)) delete c[id];
-        else c[id] = row;
+    const saved = data.cards?.[id] || [],
+      set = (i, value) => {
+        const cardTexts = (data.cards ??= {}),
+          row = [...(cardTexts[id] || ['', ''])];
+        row[i] = value;
+        if (row.every(part => !part)) delete cardTexts[id];
+        else cardTexts[id] = row;
         changed();
       };
-    const n = el('input', {
+    const nameInput = el('input', {
         type: 'text',
-        value: cur[0] || '',
+        value: saved[0] || '',
         placeholder: name || '',
         'aria-label': `${name} name in ${lang}`
       }),
-      t = el('textarea', { rows: 2, placeholder: text || '', 'aria-label': `${name} text in ${lang}` });
-    t.value = cur[1] || '';
-    n.oninput = () => set(0, n.value);
-    t.oninput = () => set(1, t.value);
+      textInput = el('textarea', { rows: 2, placeholder: text || '', 'aria-label': `${name} text in ${lang}` });
+    textInput.value = saved[1] || '';
+    nameInput.oninput = () => set(0, nameInput.value);
+    textInput.oninput = () => set(1, textInput.value);
     box.append(
       el(
         'div',
         { class: 'tr-card' },
         el('img', { class: 'thumb', src: cardArtURL(id) || '', alt: '' }),
-        el('div', { class: 'grow' }, el('small', { class: 'muted', text: `${name || 'Card'} · ${id}` }), n, t)
+        el(
+          'div',
+          { class: 'grow' },
+          el('small', { class: 'muted', text: `${name || 'Card'} · ${id}` }),
+          nameInput,
+          textInput
+        )
       )
     );
   }
@@ -1438,81 +1504,83 @@ const KINDS = [
   ['cards/scripts/c201000001.lua', 'Lua: a card script']
 ];
 // What a code file belongs to (a card, relic, curse or rule), for its label.
-function usedOf(p) {
-  let m = /^cards\/scripts\/c(\d+)\.lua$/.exec(p);
-  if (m) {
-    const c = (project.files['cards/cards.json']?.add || []).find(c => String(c.id) === m[1]);
-    return c
-      ? `Card ${c.name || m[1]}`
-      : project.files['cards/cards.json']?.change?.[m[1]]
-        ? `Changed card ${m[1]}`
+function usedOf(path) {
+  let match = /^cards\/scripts\/c(\d+)\.lua$/.exec(path);
+  if (match) {
+    const card = (project.files['cards/cards.json']?.add || []).find(candidate => String(candidate.id) === match[1]);
+    return card
+      ? `Card ${card.name || match[1]}`
+      : project.files['cards/cards.json']?.change?.[match[1]]
+        ? `Changed card ${match[1]}`
         : 'No card with this ID';
   }
-  m = /^relics\/(.+)\.(lua|py)$/.exec(p);
-  if (m)
-    return (project.files['relics.json']?.add || []).some(r => r.key === m[1])
-      ? `Relic ${m[1]}`
-      : project.files['relics.json']?.change?.[m[1]]
-        ? `Changed relic ${m[1]}`
+  match = /^relics\/(.+)\.(lua|py)$/.exec(path);
+  if (match)
+    return (project.files['relics.json']?.add || []).some(relic => relic.key === match[1])
+      ? `Relic ${match[1]}`
+      : project.files['relics.json']?.change?.[match[1]]
+        ? `Changed relic ${match[1]}`
         : 'No relic with this key';
-  m = /^curses\/(.+)\.lua$/.exec(p);
-  if (m)
-    return (project.files['curses.json']?.add || []).some(c => c.key === m[1])
-      ? `Curse ${m[1]}`
-      : project.files['curses.json']?.change?.[m[1]]
-        ? `Changed curse ${m[1]}`
+  match = /^curses\/(.+)\.lua$/.exec(path);
+  if (match)
+    return (project.files['curses.json']?.add || []).some(curse => curse.key === match[1])
+      ? `Curse ${match[1]}`
+      : project.files['curses.json']?.change?.[match[1]]
+        ? `Changed curse ${match[1]}`
         : 'No curse with this key';
-  if (/^rules\//.test(p))
-    return JSON.stringify(project.files).includes(p) ? 'A duel_start rule' : 'No rule names this file';
+  if (/^rules\//.test(path))
+    return JSON.stringify(project.files).includes(path) ? 'A duel_start rule' : 'No rule names this file';
   return '';
 }
 // The Code page: all code files of the mod (players are asked to trust a mod that has code).
 function renderCode(rerender) {
   const paths = Object.keys(project.text)
-    .filter(p => !p.endsWith('.ydk'))
+    .filter(path => !path.endsWith('.ydk'))
     .sort();
   codePath = paths.includes(codePath) ? codePath : paths[0] || null;
   const list = el('aside', { class: 'code-list' });
-  for (const [re, title, iconName] of CODE_GROUPS) {
-    const mine = paths.filter(p => re.test(p) && CODE_GROUPS.find(g => g[0].test(p))[1] === title);
+  for (const [pattern, title, iconName] of CODE_GROUPS) {
+    const mine = paths.filter(
+      path => pattern.test(path) && CODE_GROUPS.find(group => group[0].test(path))[1] === title
+    );
     if (!mine.length) continue;
     list.append(
       el('div', { class: 'nav-title', text: title }),
-      ...mine.map(p =>
+      ...mine.map(path =>
         el(
           'button',
           {
             type: 'button',
-            class: 'nav-page' + (p === codePath ? ' active' : ''),
+            class: 'nav-page' + (path === codePath ? ' active' : ''),
             onclick: () => {
-              codePath = p;
+              codePath = path;
               rerender();
             }
           },
           icon(iconName),
-          el('span', { class: 'grow', text: p.split('/').pop() }),
-          project.text[p]?.trim() ? null : el('small', { class: 'muted', text: 'empty' })
+          el('span', { class: 'grow', text: path.split('/').pop() }),
+          project.text[path]?.trim() ? null : el('small', { class: 'muted', text: 'empty' })
         )
       )
     );
   }
-  const kind = el(
+  const kindSelect = el(
       'select',
       { 'aria-label': 'Kind of file' },
-      ...KINDS.map(([v, l]) => el('option', { value: v, text: l }))
+      ...KINDS.map(([path, label]) => el('option', { value: path, text: label }))
     ),
-    name = el('input', { type: 'text', value: KINDS[0][0], 'aria-label': 'File path' });
-  kind.onchange = () => {
-    name.value = kind.value;
+    pathInput = el('input', { type: 'text', value: KINDS[0][0], 'aria-label': 'File path' });
+  kindSelect.onchange = () => {
+    pathInput.value = kindSelect.value;
   };
   const add = () => {
-    const p = name.value.trim().replace(/^\/+/, '');
-    if (!p || !TEXT_FILE.test(p)) {
+    const path = pathInput.value.trim().replace(/^\/+/, '');
+    if (!path || !TEXT_FILE.test(path)) {
       toast('A .js, .py, .lua or .css path, e.g. code/main.js', { level: 'error' });
       return;
     }
-    project.text[p] ??= TEMPLATES[p] || (p.endsWith('.lua') ? '-- ' + p + '\n' : '');
-    codePath = p;
+    project.text[path] ??= TEMPLATES[path] || (path.endsWith('.lua') ? '-- ' + path + '\n' : '');
+    codePath = path;
     changed();
     rerender();
   };
@@ -1521,8 +1589,8 @@ function renderCode(rerender) {
       'div',
       { class: 'new-file' },
       el('div', { class: 'nav-title', text: 'New file' }),
-      kind,
-      name,
+      kindSelect,
+      pathInput,
       el('button', { type: 'button', class: 'add', onclick: add }, icon('plus'), el('span', { text: 'Add the file' }))
     )
   );
@@ -1588,8 +1656,8 @@ const GUESS = [
 // The Test & export page: errors and warnings from the export checks (store.js check, CHECKS from the pages), each with a "Go there" button.
 function renderCheck(rerender) {
   const results = check(game),
-    level = l => results.filter(r => r.level === l);
-  const LV = {
+    byLevel = wantedLevel => results.filter(result => result.level === wantedLevel);
+  const LEVEL_DISPLAY = {
     error: ['error', 'Errors'],
     warning: ['warn', 'Warnings'],
     note: ['info', 'Notes'],
@@ -1608,22 +1676,27 @@ function renderCheck(rerender) {
       )
     )
   );
-  for (const l of ['error', 'warning', 'note', 'ok']) {
-    const list = level(l);
+  for (const checkLevel of ['error', 'warning', 'note', 'ok']) {
+    const list = byLevel(checkLevel);
     if (!list.length) continue;
     main.append(
-      el('h3', { class: 'check-title ' + l }, icon(LV[l][0]), el('span', { text: `${LV[l][1]} (${list.length})` })),
+      el(
+        'h3',
+        { class: 'check-title ' + checkLevel },
+        icon(LEVEL_DISPLAY[checkLevel][0]),
+        el('span', { text: `${LEVEL_DISPLAY[checkLevel][1]} (${list.length})` })
+      ),
       el(
         'ul',
         { class: 'checks' },
-        ...list.map(r => {
-          const target = GUESS.find(([re]) => re.test(r.text))?.[1];
+        ...list.map(result => {
+          const target = GUESS.find(([pattern]) => pattern.test(result.text))?.[1];
           return el(
             'li',
-            { class: r.level },
-            icon(LV[l][0]),
-            el('span', { class: 'grow', text: r.text }),
-            target && l !== 'ok'
+            { class: result.level },
+            icon(LEVEL_DISPLAY[checkLevel][0]),
+            el('span', { class: 'grow', text: result.text }),
+            target && checkLevel !== 'ok'
               ? el(
                   'button',
                   { type: 'button', class: 'chip-link', onclick: () => go(target) },
@@ -1665,22 +1738,26 @@ function renderCheck(rerender) {
       ? el(
           'ul',
           { class: 'checks' },
-          ...testState.log.map(r => el('li', { class: r.level }, el('span', { text: `${r.at} · ${r.text}` })))
+          ...testState.log.map(entry =>
+            el('li', { class: entry.level }, el('span', { text: `${entry.at} · ${entry.text}` }))
+          )
         )
       : ''
   );
 }
+// How many errors the "errors found" window lists.
+const ERRORS_LISTED = 5;
 // Asks before testing or exporting a mod that has errors. True to go on.
 async function errorsOK(what) {
-  const problems = check(game).filter(r => r.level === 'error');
+  const problems = check(game).filter(result => result.level === 'error');
   if (!problems.length) return true;
-  const v = await ask({
+  const choice = await ask({
     title: `${problems.length} error${problems.length > 1 ? 's' : ''} found`,
     icon: 'error',
     text: [
       problems
-        .slice(0, 5)
-        .map(p => '• ' + p.text)
+        .slice(0, ERRORS_LISTED)
+        .map(problem => '• ' + problem.text)
         .join('\n'),
       `${what} anyway?`
     ],
@@ -1690,8 +1767,8 @@ async function errorsOK(what) {
       { label: 'Cancel', value: null }
     ]
   });
-  if (v === 'see') go('check');
-  return v === 'go';
+  if (choice === 'see') go('check');
+  return choice === 'go';
 }
 // Stores the card pictures and drawn deck boxes, then exports a ZIP and opens the game with it (test-in-game.js). `scenario` is a prepared test duel.
 async function test(scenario = null) {
@@ -1724,19 +1801,19 @@ async function download() {
   await drawMissingBoxes();
   await save();
   const blob = await exportZip(),
-    m = project.files['mod.json'] || {},
-    name = `${m.id || 'mod'}-${m.version || '1.0.0'}.zip`;
-  const a = el('a', { href: URL.createObjectURL(blob), download: name });
-  document.body.append(a);
-  a.click();
-  a.remove();
+    mod = project.files['mod.json'] || {},
+    name = `${mod.id || 'mod'}-${mod.version || '1.0.0'}.zip`;
+  const link = el('a', { href: URL.createObjectURL(blob), download: name });
+  document.body.append(link);
+  link.click();
+  link.remove();
   toast(`Exported ${name}.`, { level: 'ok' });
 }
 // A new mod starts blank or from the sample mod (user 2026-12-09: "ask the player to start from blank or from the
-// sample mod"); the sample is the full example, one thing on every page.
-// Starts a blank mod or the sample mod (examples/everything-sample.zip), replacing the current one.
+// sample mod"); the sample is the full example (examples/everything-sample.zip), one thing on every page. Either one
+// replaces the current mod.
 async function newMod() {
-  const v = await ask({
+  const choice = await ask({
     title: 'Start a new mod',
     icon: 'new',
     text: 'Start from a blank mod, or from the sample mod: one thing on every page of the Mod Maker (a card, a pack, a duelist, a relic, a rule, a sleeve…) to see how each tool works and change it into yours. The current mod is replaced; export it first to keep a copy.',
@@ -1747,15 +1824,15 @@ async function newMod() {
       { label: 'Cancel', value: null }
     ]
   });
-  if (v === 'export') {
+  if (choice === 'export') {
     await download();
     return;
   }
-  if (v === 'sample') {
+  if (choice === 'sample') {
     await loadExample(SAMPLE);
     return;
   }
-  if (v !== 'new') return;
+  if (choice !== 'new') return;
   blank();
   forgetURLs();
   selectCard(null);
@@ -1784,14 +1861,14 @@ document.querySelector('#new').onclick = newMod;
 async function openExample(only) {
   let list = [];
   try {
-    list = await fetch('examples/index.json').then(r => r.json());
+    list = await fetch('examples/index.json').then(response => response.json());
   } catch {}
   if (!list.length) {
     toast('The example mods could not be loaded.', { level: 'error' });
     return;
   }
   const id = only
-    ? list.some(e => e.id === only) &&
+    ? list.some(example => example.id === only) &&
       (await ask({
         title: 'Use the full example as the base?',
         icon: 'open',
@@ -1802,7 +1879,7 @@ async function openExample(only) {
         ]
       }))
       ? only
-      : list.some(e => e.id === only)
+      : list.some(example => example.id === only)
         ? null
         : (toast('The full example could not be loaded.', { level: 'error' }), null)
     : await ask({
@@ -1810,29 +1887,34 @@ async function openExample(only) {
         icon: 'open',
         text: [
           'Each example is a small finished mod: open one, look through its pages, change it and try it in the game. It replaces the mod you are making, so export that one first to keep a copy.',
-          el('ul', {}, ...list.map(x => el('li', {}, el('b', { text: x.name }), ' — ' + x.what)))
+          el('ul', {}, ...list.map(example => el('li', {}, el('b', { text: example.name }), ' — ' + example.what)))
         ],
-        buttons: [...list.map(x => ({ label: x.name, value: x.id })), { label: 'Cancel', value: null }]
+        buttons: [
+          ...list.map(example => ({ label: example.name, value: example.id })),
+          { label: 'Cancel', value: null }
+        ]
       });
-  const x = list.find(e => e.id === id);
-  if (!x) return;
-  await loadExample(x.id, x.name);
+  const chosen = list.find(example => example.id === id);
+  if (!chosen) return;
+  await loadExample(chosen.id, chosen.name);
 }
 // Replaces the mod with examples/<id>.zip.
 async function loadExample(id, name) {
   if (!name)
     try {
-      name = (await fetch('examples/index.json').then(r => r.json())).find(e => e.id === id)?.name;
+      name = (await fetch('examples/index.json').then(response => response.json())).find(
+        example => example.id === id
+      )?.name;
     } catch {}
-  const x = { id, name: name || id };
+  const example = { id, name: name || id };
   try {
-    const blob = await fetch(`examples/${x.id}.zip`).then(r => {
-      if (!r.ok) throw Error('The example could not be loaded.');
-      return r.blob();
+    const blob = await fetch(`examples/${example.id}.zip`).then(response => {
+      if (!response.ok) throw Error('The example could not be loaded.');
+      return response.blob();
     });
     // Its cards come with their art only (cards/art-source): the pictures are drawn here, as for a card made in the Maker
     // (user, 2026-12-09: "the images should be generated on the spot to show players how it usually works").
-    await importZip(new File([blob], x.id + '.zip'));
+    await importZip(new File([blob], example.id + '.zip'));
     migrateStartingPacks();
     await storeAllCardImages();
     forgetURLs();
@@ -1840,17 +1922,17 @@ async function loadExample(id, name) {
     changed();
     go('home');
     fetchRealPicturesSoon(render);
-    toast(`Opened the example ${x.name}.`, { level: 'ok' });
+    toast(`Opened the example ${example.name}.`, { level: 'ok' });
   } catch (error) {
     toast(error.message, { level: 'error' });
   }
 }
 document.querySelector('#import-file').onchange = async e => {
-  const f = e.target.files[0];
+  const zipFile = e.target.files[0];
   e.target.value = '';
-  if (!f) return;
-  const v = await ask({
-    title: `Open ${f.name}?`,
+  if (!zipFile) return;
+  const confirmed = await ask({
+    title: `Open ${zipFile.name}?`,
     icon: 'open',
     text: 'It replaces the mod you are making. Export that one first to keep a copy.',
     buttons: [
@@ -1858,9 +1940,9 @@ document.querySelector('#import-file').onchange = async e => {
       { label: 'Cancel', value: null }
     ]
   });
-  if (!v) return;
+  if (!confirmed) return;
   try {
-    await importZip(f);
+    await importZip(zipFile);
     const moved = migrateStartingPacks();
     await storeAllCardImages();
     fetchRealPicturesSoon(render);
@@ -1875,8 +1957,8 @@ document.querySelector('#import-file').onchange = async e => {
     go('home');
     toast(
       renumbered.length
-        ? `Opened ${f.name}. Card IDs moved to 201,000,000 and up: ${renumbered.map(([a, b]) => a + ' → ' + b).join(', ')}. Export it again for the game.`
-        : `Opened ${f.name}.`,
+        ? `Opened ${zipFile.name}. Card IDs moved to 201,000,000 and up: ${renumbered.map(([oldId, newId]) => oldId + ' → ' + newId).join(', ')}. Export it again for the game.`
+        : `Opened ${zipFile.name}.`,
       { level: 'ok', seconds: renumbered.length ? 12 : 3.5 }
     );
   } catch (error) {
@@ -1898,14 +1980,14 @@ addEventListener('keydown', e => {
 
 // ---- Start -------------------------------------------------------------------------------------------------------------
 // Start: the game's data (cards, relics, packs, duelists, block lists...; written by the game's tools/export_mod_maker_data.py) is loaded and handed to the schemas and the block editor before anything is drawn.
-const data = await (await fetch('data/game-data.json')).json();
+const gameData = await (await fetch('data/game-data.json')).json();
 // EDOPro's archetype names and set codes for a card's "Archetypes" (tools/export_mod_maker_data.py archetype_names).
-data.archetypes = await fetch('data/archetypes.json')
-  .then(r => (r.ok ? r.json() : []))
+gameData.archetypes = await fetch('data/archetypes.json')
+  .then(response => (response.ok ? response.json() : []))
   .catch(() => []);
-setArchetypeRows(data.archetypes);
-setGame(data);
-setupBlocks(data);
+setArchetypeRows(gameData.archetypes);
+setGame(gameData);
+setupBlocks(gameData);
 setBlockEditor(openBlockEditor, relicText);
 await load();
 if (migrateStartingPacks()) saveSoon();
@@ -1916,10 +1998,10 @@ history.replaceState({ page }, '', page === 'home' ? location.pathname + locatio
 render();
 if (renumbered.length)
   toast(
-    `Card IDs moved to 201,000,000 and up (the old ones belong to the game's randomized cards): ${renumbered.map(([a, b]) => a + ' → ' + b).join(', ')}.`,
+    `Card IDs moved to 201,000,000 and up (the old ones belong to the game's randomized cards): ${renumbered.map(([oldId, newId]) => oldId + ' → ' + newId).join(', ')}.`,
     { seconds: 12 }
   );
 saveState.replaceChildren(icon('check'), el('span', { text: 'Saved on this device' }));
 saveState.className = 'save-state saved';
-// Handy for the browser console .
+// Handy for the browser console.
 globalThis.modMaker = { project, game: () => game, render, cardId, go };

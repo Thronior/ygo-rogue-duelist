@@ -15,6 +15,14 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import randomizer as R
 
+# Seeds shell() tries before giving up on a slot.
+SHELL_SEEDS = 400
+# Dealt card ids: FIRST_ID + DEALT_ID_OFFSET + deal entry * IDS_PER_DEAL_ENTRY + seed * IDS_PER_SEED, so no two
+# deal entries or seeds share an id.
+DEALT_ID_OFFSET = 500000
+IDS_PER_DEAL_ENTRY = 100000
+IDS_PER_SEED = 100
+
 # Card slot -> (kind, shape) asked of R.make_cards to deal a card of that slot.
 SHAPES = {
     'm_main': ('monster', 'effect'),
@@ -33,10 +41,10 @@ ids = iter(range(R.FIRST_ID + 970000, R.FIRST_ID + 979999))
 def shell(slot):
     """A copy of the first dealt card of this slot (a valid card to put other effects into)."""
     kind, shape = SHAPES[slot]
-    for seed in range(400):
-        for c in R.make_cards(seed, [(kind, shape)] * 4):
-            if c.get('slot') == slot and c.get('effects') is not None:
-                return json.loads(json.dumps(c))
+    for seed in range(SHELL_SEEDS):
+        for card in R.make_cards(seed, [(kind, shape)] * 4):
+            if card.get('slot') == slot and card.get('effects') is not None:
+                return json.loads(json.dumps(card))
     raise SystemExit(f'no {slot} shell')
 
 
@@ -44,11 +52,11 @@ def made(spec):
     """A hand-made card: a shell of spec's slot with spec's stats and effects, its text written by the randomizer."""
     card = shell(spec['slot'])
     card['id'] = next(ids)
-    for k in ('name', 'atk', 'defense', 'level', 'race', 'attribute'):
-        if k in spec:
-            card[k] = spec[k]
+    for field in ('name', 'atk', 'defense', 'level', 'race', 'attribute'):
+        if field in spec:
+            card[field] = spec[field]
     card['effects'] = spec['effects']
-    card['parts'] = {c: spec['effects'][0].get(c, []) for c in R.CATEGORIES}
+    card['parts'] = {category: spec['effects'][0].get(category, []) for category in R.CATEGORIES}
     card['desc'] = R._deal_text(card)
     card['strings'] = R._strings(card)
     return R.as_game_card(card)
@@ -60,19 +68,21 @@ def dealt(entry, block):
     out = []
     kind, shape = entry['shape']
     for seed in range(*entry['seeds']):
-        for c in R.make_cards(
-            seed, [(kind, shape)] * entry.get('per_seed', 6), first_id=R.FIRST_ID + 500000 + block * 100000 + seed * 100
+        for card in R.make_cards(
+            seed,
+            [(kind, shape)] * entry.get('per_seed', 6),
+            first_id=R.FIRST_ID + DEALT_ID_OFFSET + block * IDS_PER_DEAL_ENTRY + seed * IDS_PER_SEED,
         ):
-            if re.search(entry['match'], c.get('desc', '')):
+            if re.search(entry['match'], card.get('desc', '')):
                 out.append(
                     {
-                        **R.as_game_card(c),
-                        'effects': c.get('effects'),
-                        'parts': c.get('parts'),
+                        **R.as_game_card(card),
+                        'effects': card.get('effects'),
+                        'parts': card.get('parts'),
                         'cond_kinds': {
-                            p['k']: R.CONDS.get(p['k'], {}).get('kind')
-                            for e in (c.get('effects') or [c.get('parts') or {}])
-                            for p in e.get('conds', [])
+                            condition['k']: R.CONDS.get(condition['k'], {}).get('kind')
+                            for effect in (card.get('effects') or [card.get('parts') or {}])
+                            for condition in effect.get('conds', [])
                         },
                     }
                 )

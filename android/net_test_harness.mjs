@@ -69,8 +69,8 @@ export class FakeStorage {
   }
   async put(key, value) {
     if (typeof key === 'object') {
-      for (const [k, v] of Object.entries(key)) {
-        this.data.set(k, structuredClone(v));
+      for (const [rowKey, rowValue] of Object.entries(key)) {
+        this.data.set(rowKey, structuredClone(rowValue));
         this.writes++;
       }
     } else {
@@ -97,13 +97,13 @@ export class FakeStorage {
   async list({ prefix = '', limit = Infinity, start = '' } = {}) {
     return new Map(
       [...this.data]
-        .filter(([k]) => k.startsWith(prefix) && k >= start)
+        .filter(([key]) => key.startsWith(prefix) && key >= start)
         .sort(([a], [b]) => (a < b ? -1 : 1))
         .slice(0, limit)
     );
   }
   async transaction(job) {
-    await job({ put: (k, v) => this.put(k, v), delete: k => this.delete(k) });
+    await job({ put: (key, value) => this.put(key, value), delete: keys => this.delete(keys) });
   }
 }
 // The Durable Object `ctx`: storage, accepted hibernatable sockets with their tags, and the auto ping/pong timestamp
@@ -134,7 +134,8 @@ export class FakeNet {
   clients = new Map();
   requests = 0;
   hubMessages = 0;
-  // handler(url,protocols) returns the object that accepts the upgrade plus the Request-like headers it should see.
+  // upgrade(url, protocols, clientName) answers a connect: {status: 101, webSocket, hub} accepts it (hub = the object whose
+  // webSocketMessage/webSocketClose get the server end), anything else fails the connect.
   constructor(upgrade) {
     this.upgrade = upgrade;
     const net = this;
@@ -145,13 +146,13 @@ export class FakeNet {
     };
   }
   client(name) {
-    let c = this.clients.get(name);
-    if (!c) this.clients.set(name, (c = { latency: 0, jitter: 0, up: true, sockets: new Set() }));
-    return c;
+    let link = this.clients.get(name);
+    if (!link) this.clients.set(name, (link = { latency: 0, jitter: 0, up: true, sockets: new Set() }));
+    return link;
   }
   // One-way delay of a packet: half the round trip plus random jitter.
-  delay(c) {
-    return c.latency / 2 + Math.random() * c.jitter;
+  delay(link) {
+    return link.latency / 2 + Math.random() * link.jitter;
   }
   // Packets vanish with no close event: the half-open case phones hit when they change network.
   cut(name) {
@@ -166,9 +167,9 @@ export class FakeNet {
   }
   // The transport reports its failure, as when airplane mode is toggled.
   kill(name) {
-    const c = this.client(name);
-    c.up = false;
-    for (const socket of [...c.sockets]) socket.fail();
+    const link = this.client(name);
+    link.up = false;
+    for (const socket of [...link.sockets]) socket.fail();
   }
 }
 // Name of the client being built by asClient: sockets opened inside `job` belong to that client's link (otherwise the
@@ -183,8 +184,9 @@ export const asClient = (name, job) => {
     naming = previous;
   }
 };
-// A browser-like WebSocket on the client side of a FakeNet link. readyState 0 connecting, 1 open, 2/3 closed. Every
-// connect counts as one Worker request; `tail` keeps the time of the last scheduled packet so packets stay in order.
+// A browser-like WebSocket on the client side of a FakeNet link (`c`, from FakeNet.client). readyState 0 connecting,
+// 1 open, 2/3 closed. Every connect counts as one Worker request; `tail` keeps the time of the last scheduled packet so
+// packets stay in order.
 class ClientSocket {
   readyState = 0;
   onopen = null;
@@ -198,7 +200,7 @@ class ClientSocket {
       naming ??
       []
         .concat(protocols)
-        .find(p => /^(name|id)\./.test(p))
+        .find(protocol => /^(name|id)\./.test(protocol))
         ?.split('.')[1] ??
       'client';
     this.c = net.client(this.name);

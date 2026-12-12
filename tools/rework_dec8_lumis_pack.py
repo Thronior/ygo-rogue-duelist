@@ -148,40 +148,42 @@ ADD_RARE = [
 def main():
     """Applies REMOVE, ADD_COMMON and ADD_RARE to the pack in data/packs.json (a card moves between slots when needed)
     and drops Ritual Weapon from a loadout's pack additions; writes only what changed."""
-    by_name = {c['name']: c['id'] for c in json.loads((ROOT / 'data/era-cards.json').read_text(encoding='utf8'))}
+    by_name = {
+        card['name']: card['id'] for card in json.loads((ROOT / 'data/era-cards.json').read_text(encoding='utf8'))
+    }
     path = ROOT / 'data/packs.json'
     packs = json.loads(path.read_text(encoding='utf8'))
-    pack = next(p for p in packs if p['id'] == PACK)
+    pack = next(entry for entry in packs if entry['id'] == PACK)
     before = json.dumps(pack, sort_keys=True)
     for name in REMOVE:
-        cid = by_name[name]
+        card_id = by_name[name]
         for key in ('common', 'rare', 'rare_display'):
-            if cid in pack.get(key, []):
-                pack[key] = [x for x in pack[key] if x != cid]
-        pack.get('rarities', {}).pop(str(cid), None)
+            if card_id in pack.get(key, []):
+                pack[key] = [held_id for held_id in pack[key] if held_id != card_id]
+        pack.get('rarities', {}).pop(str(card_id), None)
     for names, key, rarity in ((ADD_COMMON, 'common', 'Common'), (ADD_RARE, 'rare', 'Rare')):
         for name in names:
-            cid = by_name[name]
+            card_id = by_name[name]
             other = 'rare' if key == 'common' else 'common'
-            if cid in pack[other]:
-                pack[other] = [x for x in pack[other] if x != cid]
-            if key == 'common' and cid in pack.get('rare_display', []):
-                pack['rare_display'] = [x for x in pack['rare_display'] if x != cid]
-            if cid not in pack[key]:
-                pack[key].append(cid)
-            if key == 'rare' and cid not in pack['rare_display']:
-                pack['rare_display'].append(cid)
-            pack['rarities'][str(cid)] = [rarity]
+            if card_id in pack[other]:
+                pack[other] = [held_id for held_id in pack[other] if held_id != card_id]
+            if key == 'common' and card_id in pack.get('rare_display', []):
+                pack['rare_display'] = [held_id for held_id in pack['rare_display'] if held_id != card_id]
+            if card_id not in pack[key]:
+                pack[key].append(card_id)
+            if key == 'rare' and card_id not in pack['rare_display']:
+                pack['rare_display'].append(card_id)
+            pack['rarities'][str(card_id)] = [rarity]
     changed = json.dumps(pack, sort_keys=True) != before
     if changed:
         path.write_text(json.dumps(packs, ensure_ascii=False, indent=2) + '\n', encoding='utf8')
     # The Masked Ritual loadout no longer adds Ritual Weapon to this pack.
-    vpath = ROOT / 'data/character-variants.json'
-    variants = json.loads(vpath.read_text(encoding='utf8'))
+    variants_path = ROOT / 'data/character-variants.json'
+    variants = json.loads(variants_path.read_text(encoding='utf8'))
     row = variants['variants']['5']
     if 'Ritual Weapon' in row.get('pack_additions', []):
-        row['pack_additions'] = [n for n in row['pack_additions'] if n != 'Ritual Weapon']
-        vpath.write_text(json.dumps(variants, ensure_ascii=False, indent=2) + '\n', encoding='utf8')
+        row['pack_additions'] = [addition for addition in row['pack_additions'] if addition != 'Ritual Weapon']
+        variants_path.write_text(json.dumps(variants, ensure_ascii=False, indent=2) + '\n', encoding='utf8')
         changed = True
     print(f"{PACK}: {len(pack['common'])} commons, {len(pack['rare'])} rares" if changed else 'unchanged')
 

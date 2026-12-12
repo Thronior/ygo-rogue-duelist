@@ -26,6 +26,7 @@ cols, tw, th, pad, label = 9, 150, 219, 12, 48
 cellw, cellh = tw + 2 * pad, th + label + 2 * pad
 rows = (len(order) + cols - 1) // cols
 margin, header = 22, 84
+NAME_LINE_HEIGHT = 19  # px between the lines of a card name under its picture
 W, H = margin * 2 + cols * cellw, header + margin * 2 + rows * cellh
 img = Image.new('RGB', (W, H), (20, 22, 26))
 d = ImageDraw.Draw(img)
@@ -44,39 +45,39 @@ d.text(
 
 def wrap(name, fnt, maxw, maxlines=2):
     """Splits a card name into at most maxlines lines of maxw pixels; the last line ends in '...' when cut."""
-    words, lines, cur = name.split(), [], ''
-    for w in words:
-        t = w if not cur else cur + ' ' + w
-        if d.textlength(t, font=fnt) <= maxw:
-            cur = t
+    words, lines, current = name.split(), [], ''
+    for word in words:
+        candidate = word if not current else current + ' ' + word
+        if d.textlength(candidate, font=fnt) <= maxw:
+            current = candidate
         else:
-            lines.append(cur)
-            cur = w
+            lines.append(current)
+            current = word
             if len(lines) == maxlines - 1:
                 break
-    if cur:
+    if current:
         if len(lines) < maxlines:
-            lines.append(cur)
+            lines.append(current)
         else:
-            lines[-1] = lines[-1] + ' ' + cur
-    out = []
-    for i, l in enumerate(lines):
-        if i == maxlines - 1 and d.textlength(l, font=fnt) > maxw:
-            while l and d.textlength(l + '...', font=fnt) > maxw:
-                l = l[:-1]
-            l = l + '...'
-        out.append(l)
-    return out
+            lines[-1] = lines[-1] + ' ' + current
+    wrapped = []
+    for i, line in enumerate(lines):
+        if i == maxlines - 1 and d.textlength(line, font=fnt) > maxw:
+            while line and d.textlength(line + '...', font=fnt) > maxw:
+                line = line[:-1]
+            line = line + '...'
+        wrapped.append(line)
+    return wrapped
 
 
 def art(cid):
     """The card's picture scaled to fit the cell, or None when there is none."""
-    for e in ('jpg', 'jpeg', 'png'):
-        fp = ROOT / 'assets/cards' / ('%s.%s' % (cid, e))
-        if fp.exists():
-            im = Image.open(fp).convert('RGB')
-            s = min(tw / im.width, th / im.height)
-            return im.resize((max(1, int(im.width * s)), max(1, int(im.height * s))), Image.LANCZOS)
+    for extension in ('jpg', 'jpeg', 'png'):
+        file_path = ROOT / 'assets/cards' / ('%s.%s' % (cid, extension))
+        if file_path.exists():
+            image = Image.open(file_path).convert('RGB')
+            scale = min(tw / image.width, th / image.height)
+            return image.resize((max(1, int(image.width * scale)), max(1, int(image.height * scale))), Image.LANCZOS)
     return None
 
 
@@ -97,7 +98,7 @@ for i, (cid, rar) in enumerate(order):
     ty = iy + th + 7
     for l in wrap(g.BY_ID[cid]['name'], f_name, tw, 2):
         d.text((ix + (tw - d.textlength(l, font=f_name)) / 2, ty), l, font=f_name, fill=(232, 230, 225))
-        ty += 19
+        ty += NAME_LINE_HEIGHT
 
 outdir = ROOT / 'exports'
 outdir.mkdir(exist_ok=True)

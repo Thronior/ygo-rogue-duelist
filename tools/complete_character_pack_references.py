@@ -15,10 +15,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import campaign as g
 
+# TYPE_FUSION (0x40) | TYPE_RITUAL (0x80): these monsters always go in the Rare slot.
+FUSION_OR_RITUAL = 0xC0
+
 
 def references(card):
     """Ids of the cards a card's text names in quotes (a plural "...s" also matches the singular name)."""
-    by_name = {c['name'].casefold(): c['id'] for c in g.CARDS}
+    by_name = {known['name'].casefold(): known['id'] for known in g.CARDS}
     result = set()
     for name in re.findall(r'"([^"\r\n]+)"', card['desc']):
         key = name.casefold()
@@ -37,26 +40,28 @@ def complete(packs):
     returns the additions. A card goes in the slot it usually has across packs; Fusion and Ritual monsters
     (type & 0xC0) are always Rare."""
     preference = {}
-    for c in g.CARDS:
-        counts = Counter(pool for p in packs for pool in ('common', 'rare') if c['id'] in p[pool])
-        preference[c['id']] = 'rare' if counts['rare'] >= counts['common'] or c['data']['type'] & 0xC0 else 'common'
+    for card in g.CARDS:
+        counts = Counter(pool for pack in packs for pool in ('common', 'rare') if card['id'] in pack[pool])
+        preference[card['id']] = (
+            'rare' if counts['rare'] >= counts['common'] or card['data']['type'] & FUSION_OR_RITUAL else 'common'
+        )
     changes = []
-    for p in packs:
-        if not p['id'].startswith('DRAFT-') or not p.get('draft_only'):
+    for pack in packs:
+        if not pack['id'].startswith('DRAFT-') or not pack.get('draft_only'):
             continue
-        present = set(p['common'] + p['rare'] + p.get('starter_support', []))
+        present = set(pack['common'] + pack['rare'] + pack.get('starter_support', []))
         queue = list(sorted(present))
         while queue:
-            cid = queue.pop(0)
-            for ref in sorted(references(g.BY_ID[cid])):
+            card_id = queue.pop(0)
+            for ref in sorted(references(g.BY_ID[card_id])):
                 if ref in present:
                     continue
                 pool = preference[ref]
-                p[pool].append(ref)
+                pack[pool].append(ref)
                 present.add(ref)
                 queue.append(ref)
                 changes.append(
-                    dict(pack=p['name'], card=g.BY_ID[ref]['name'], pool=pool, requiredBy=g.BY_ID[cid]['name'])
+                    dict(pack=pack['name'], card=g.BY_ID[ref]['name'], pool=pool, requiredBy=g.BY_ID[card_id]['name'])
                 )
     return changes
 

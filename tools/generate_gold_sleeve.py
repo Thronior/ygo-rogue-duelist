@@ -22,22 +22,25 @@ STOPS = [
 
 def colour(t):
     """The gradient colour at t (0 = top-left corner, 1 = bottom-right), blended linearly between the stops."""
-    for (a, ca), (b, cb) in zip(STOPS, STOPS[1:]):
-        if t <= b:
-            k = (t - a) / (b - a)
-            return tuple(round(x + (y - x) * k) for x, y in zip(ca, cb))
+    for (start, start_colour), (end, end_colour) in zip(STOPS, STOPS[1:]):
+        if t <= end:
+            fraction = (t - start) / (end - start)
+            return tuple(
+                round(from_channel + (to_channel - from_channel) * fraction)
+                for from_channel, to_channel in zip(start_colour, end_colour)
+            )
     return STOPS[-1][1]
 
 
 def render():
     """The sleeve picture: each pixel coloured by its place along the diagonal."""
-    im = Image.new('RGB', (W, H))
-    px = im.load()
+    image = Image.new('RGB', (W, H))
+    pixels = image.load()
     span = W + H
     for y in range(H):
         for x in range(W):
-            px[x, y] = colour((x + y) / span)
-    return im
+            pixels[x, y] = colour((x + y) / span)
+    return image
 
 
 if __name__ == '__main__':

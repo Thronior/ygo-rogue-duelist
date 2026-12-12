@@ -6,11 +6,16 @@
 //
 // Bounded markup cache: reuse scenery without retaining live DOM or animations.
 const artworkCache = new Map();
+const ARTWORK_CACHE_SIZE = 14; // scene drawings kept (scene and width)
+const SCENE_HEIGHT = 500; // SVG units: every scene is 500 high (the viewBox height) and as wide as its stage
+const STRIKE_FLASH_MS = 430; // how long one lightning bolt shows
+const STRIKE_EVERY_MS = 1000; // lightning strikes once a second in the embers scene
+const HEX_FADE_START = 21; // seconds into the exported title clip when the hex cells start to fade out
 // SVG points of a regular n-sided polygon of radius r around (x, y).
-const polygon = (x, y, r, n = 6, offset = 0) =>
-  Array.from({ length: n }, (_, i) => {
-    const a = (i / n) * Math.PI * 2 + offset;
-    return `${(x + Math.cos(a) * r).toFixed(1)},${(y + Math.sin(a) * r).toFixed(1)}`;
+const polygon = (x, y, radius, sides = 6, offset = 0) =>
+  Array.from({ length: sides }, (_, i) => {
+    const angle = (i / sides) * Math.PI * 2 + offset;
+    return `${(x + Math.cos(angle) * radius).toFixed(1)},${(y + Math.sin(angle) * radius).toFixed(1)}`;
   }).join(' ');
 
 // Builds one scene's SVG into its stage, sized to the stage (500 units high, as wide as the stage's aspect ratio).
@@ -54,9 +59,9 @@ function draw(stage) {
   }
   const bounds = stage.getBoundingClientRect();
   if (!bounds.width || !bounds.height) return;
-  const W = (500 * bounds.width) / bounds.height,
-    compact = W < 500;
-  const key = Math.round(W);
+  const viewWidth = (SCENE_HEIGHT * bounds.width) / bounds.height,
+    compact = viewWidth < SCENE_HEIGHT;
+  const key = Math.round(viewWidth);
   if (stage.dataset.size === String(key)) return;
   stage.dataset.size = String(key);
   const scene = stage.dataset.scene,
@@ -69,94 +74,94 @@ function draw(stage) {
   if (scene === 'hex') {
     const radius = 40,
       spacing = Math.sqrt(3) * radius;
-    for (let col = -1; col < W / (radius * 1.5) + 1; col++)
-      for (let row = -1; row < 500 / spacing + 1; row++) {
+    for (let col = -1; col < viewWidth / (radius * 1.5) + 1; col++)
+      for (let row = -1; row < SCENE_HEIGHT / spacing + 1; row++) {
         const x = col * radius * 1.5,
           y = row * spacing + ((Math.abs(col) % 2) * spacing) / 2,
-          pts = polygon(x, y, radius),
+          points = polygon(x, y, radius),
           enter = Math.max(0, (col + row) * 0.07),
           shade = 11 + Math.random() * 5;
-        art += `<g class="hex-cell" style="--enter:${enter}s"><polygon class="hex-shade" style="--shade-a:hsl(200 45% ${shade}%);--shade-b:hsl(195 45% ${shade + 12}%);--duration:16s;animation-delay:${2 + row * 0.65 + col * 0.25}s" points="${pts}" fill="hsl(200 45% ${shade}%)" fill-opacity="1" stroke="#a4d9e7" stroke-opacity=".16" stroke-width="1"/></g>`;
+        art += `<g class="hex-cell" style="--enter:${enter}s"><polygon class="hex-shade" style="--shade-a:hsl(200 45% ${shade}%);--shade-b:hsl(195 45% ${shade + 12}%);--duration:16s;animation-delay:${2 + row * 0.65 + col * 0.25}s" points="${points}" fill="hsl(200 45% ${shade}%)" fill-opacity="1" stroke="#a4d9e7" stroke-opacity=".16" stroke-width="1"/></g>`;
       }
   }
   if (scene === 'rings') {
-    for (const [x, y, r, rev] of [
-      [W * 0.12, compact ? 135 : 255, compact ? 130 : 210, false],
-      [W * 0.88, compact ? 375 : 180, compact ? 115 : 170, true]
+    for (const [x, y, ringRadius, reverse] of [
+      [viewWidth * 0.12, compact ? 135 : 255, compact ? 130 : 210, false],
+      [viewWidth * 0.88, compact ? 375 : 180, compact ? 115 : 170, true]
     ]) {
       let marks = '';
       for (let i = 0; i < 12; i++) {
-        const a = (i * Math.PI) / 6;
-        marks += `<path d="M${x + Math.cos(a) * (r - 18)} ${y + Math.sin(a) * (r - 18)}L${x + Math.cos(a) * (r - 7)} ${y + Math.sin(a) * (r - 7)}"/>`;
+        const angle = (i * Math.PI) / 6;
+        marks += `<path d="M${x + Math.cos(angle) * (ringRadius - 18)} ${y + Math.sin(angle) * (ringRadius - 18)}L${x + Math.cos(angle) * (ringRadius - 7)} ${y + Math.sin(angle) * (ringRadius - 7)}"/>`;
       }
-      art += `<g class="turn ${rev ? 'reverse' : ''}" fill="none" stroke="currentColor" stroke-opacity=".38"><circle cx="${x}" cy="${y}" r="${r}"/><circle cx="${x}" cy="${y}" r="${r - 30}" stroke-dasharray="2 11"/><polygon points="${polygon(x, y, r - 42, 6)}"/><polygon points="${polygon(x, y, r - 42, 3, Math.PI / 2)}"/>${marks}</g>`;
+      art += `<g class="turn ${reverse ? 'reverse' : ''}" fill="none" stroke="currentColor" stroke-opacity=".38"><circle cx="${x}" cy="${y}" r="${ringRadius}"/><circle cx="${x}" cy="${y}" r="${ringRadius - 30}" stroke-dasharray="2 11"/><polygon points="${polygon(x, y, ringRadius - 42, 6)}"/><polygon points="${polygon(x, y, ringRadius - 42, 3, Math.PI / 2)}"/>${marks}</g>`;
     }
     art +=
       '<path class="wave" d="M-100 450 Q100 90 250 360 T900 220" stroke="currentColor" stroke-width="32" stroke-opacity=".06" fill="none"/><path class="wave" style="--delay:-7s" d="M-100 70 Q200 480 400 160 T900 320" stroke="currentColor" stroke-width="18" stroke-opacity=".08" fill="none"/>';
-    art += `<defs><radialGradient id="realm-light"><stop stop-color="#e3b4ff" stop-opacity=".3"/><stop offset="1" stop-color="#ad48ff" stop-opacity="0"/></radialGradient></defs><circle class="pulse" cx="${W * 0.2}" cy="170" r="180" fill="url(#realm-light)"/><circle class="pulse" style="--delay:-3s" cx="${W * 0.85}" cy="380" r="180" fill="url(#realm-light)"/>`;
+    art += `<defs><radialGradient id="realm-light"><stop stop-color="#e3b4ff" stop-opacity=".3"/><stop offset="1" stop-color="#ad48ff" stop-opacity="0"/></radialGradient></defs><circle class="pulse" cx="${viewWidth * 0.2}" cy="170" r="180" fill="url(#realm-light)"/><circle class="pulse" style="--delay:-3s" cx="${viewWidth * 0.85}" cy="380" r="180" fill="url(#realm-light)"/>`;
     for (let i = 0; i < 32; i++)
-      art += `<circle class="spark" style="--delay:-${i * 0.29}s;animation-duration:${6 + (i % 6)}s" cx="${(i * 137) % W}" cy="${400 + (i % 7) * 20}" r="${0.8 + (i % 3) * 0.7}" fill="${i % 3 ? '#d8a7ff' : '#fff1bd'}"/>`;
+      art += `<circle class="spark" style="--delay:-${i * 0.29}s;animation-duration:${6 + (i % 6)}s" cx="${(i * 137) % viewWidth}" cy="${400 + (i % 7) * 20}" r="${0.8 + (i % 3) * 0.7}" fill="${i % 3 ? '#d8a7ff' : '#fff1bd'}"/>`;
   }
   if (scene === 'crystals') {
-    art = `<g class="rays" fill="currentColor" fill-opacity=".08"><path d="M${W * 0.1} 550L15 0H70Z"/><path d="M${W * 0.9} 550L${W - 90} 0H${W - 20}Z"/></g>`;
+    art = `<g class="rays" fill="currentColor" fill-opacity=".08"><path d="M${viewWidth * 0.1} 550L15 0H70Z"/><path d="M${viewWidth * 0.9} 550L${viewWidth - 90} 0H${viewWidth - 20}Z"/></g>`;
     for (let i = 0; i < 12; i++) {
-      const band = Math.min(140, W * 0.18),
-        x = i % 2 ? W - 20 - ((i * 19) % band) : 20 + ((i * 23) % band),
+      const band = Math.min(140, viewWidth * 0.18),
+        x = i % 2 ? viewWidth - 20 - ((i * 19) % band) : 20 + ((i * 23) % band),
         y = (i * 89) % 480,
-        r = (compact ? 6 : 8) + (i % 4) * 3;
-      art += `<g class="float" style="--delay:-${i * 0.9}s"><path d="M${x} ${y - r * 2}l${r} ${r * 2}-${r} ${r * 2}-${r}-${r * 2}Z" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".6"/><path d="M${x - r} ${y}h${r * 2}M${x} ${y - r * 2}v${r * 4}" stroke="currentColor" stroke-opacity=".2"/></g>`;
+        size = (compact ? 6 : 8) + (i % 4) * 3;
+      art += `<g class="float" style="--delay:-${i * 0.9}s"><path d="M${x} ${y - size * 2}l${size} ${size * 2}-${size} ${size * 2}-${size}-${size * 2}Z" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".6"/><path d="M${x - size} ${y}h${size * 2}M${x} ${y - size * 2}v${size * 4}" stroke="currentColor" stroke-opacity=".2"/></g>`;
     }
   }
   if (scene === 'gold') {
     art = '<g class="rays" fill="currentColor" fill-opacity=".17">';
     for (let i = 0; i < 9; i++)
-      art += `<path d="M${W / 2} 520L${W / 2 - 850 + i * 200} -100H${W / 2 - 795 + i * 200}Z"/>`;
+      art += `<path d="M${viewWidth / 2} 520L${viewWidth / 2 - 850 + i * 200} -100H${viewWidth / 2 - 795 + i * 200}Z"/>`;
     art += '</g>';
     for (let i = 0; i < 16; i++) {
-      const x = (i * 137) % W,
+      const x = (i * 137) % viewWidth,
         y = (i * 83) % 490,
-        r = (i % 3) + 2;
-      art += `<g class="float" style="--delay:-${i * 0.6}s"><path class="pulse" style="--delay:-${i * 0.6}s" d="M${x - r * 2} ${y}q${r * 2} 0 ${r * 2}-${r * 2}q0 ${r * 2} ${r * 2} ${r * 2}q-${r * 2} 0-${r * 2} ${r * 2}q0-${r * 2}-${r * 2}-${r * 2}" fill="currentColor"/></g>`;
+        size = (i % 3) + 2;
+      art += `<g class="float" style="--delay:-${i * 0.6}s"><path class="pulse" style="--delay:-${i * 0.6}s" d="M${x - size * 2} ${y}q${size * 2} 0 ${size * 2}-${size * 2}q0 ${size * 2} ${size * 2} ${size * 2}q-${size * 2} 0-${size * 2} ${size * 2}q0-${size * 2}-${size * 2}-${size * 2}" fill="currentColor"/></g>`;
     }
   }
   if (scene === 'jade') {
     art +=
       '<defs><radialGradient id="collection-mote"><stop stop-color="#bcffe7" stop-opacity=".6"/><stop offset=".4" stop-color="#87e5cc" stop-opacity=".24"/><stop offset="1" stop-color="#87e5cc" stop-opacity="0"/></radialGradient></defs>';
     for (let i = 0; i < 9; i++)
-      art += `<circle class="collection-mote" style="--duration:${18 + Math.random() * 10}s;--delay:-${i * 3.7}s;animation-timing-function:linear" cx="${(i * 139 + 40) % W}" cy="${(i * 113 + 60) % 500}" r="${12 + Math.random() * 18}" fill="url(#collection-mote)"/>`;
+      art += `<circle class="collection-mote" style="--duration:${18 + Math.random() * 10}s;--delay:-${i * 3.7}s;animation-timing-function:linear" cx="${(i * 139 + 40) % viewWidth}" cy="${(i * 113 + 60) % SCENE_HEIGHT}" r="${12 + Math.random() * 18}" fill="url(#collection-mote)"/>`;
     for (let side = 0; side < 3; side++) {
       let lines = '';
       for (let i = 0; i < 8; i++)
-        lines += `<path d="M-80 ${310 + i * 20}C${W * 0.13} ${60 + i * 20},${W * 0.22} ${440 + i * 12},${W * 0.49} ${370 + i * 12}S${W * 0.85} ${90 + i * 18},${W + 80} ${170 + i * 16}"/>`;
+        lines += `<path d="M-80 ${310 + i * 20}C${viewWidth * 0.13} ${60 + i * 20},${viewWidth * 0.22} ${440 + i * 12},${viewWidth * 0.49} ${370 + i * 12}S${viewWidth * 0.85} ${90 + i * 18},${viewWidth + 80} ${170 + i * 16}"/>`;
       const color = () => `hsl(${140 + Math.random() * 150} 65% 70%)`;
-      art += `<g transform="${side ? `rotate(${side * 90} ${W / 2} 250)` : ''}"><g class="wave" style="--delay:-${side * 3}s" fill="none" stroke-width="${side ? 0.8 : 1.2}"><g class="wave-colors" style="--wave-a:${color()};--wave-b:${color()};--wave-c:${color()};--duration:${22 + Math.random() * 16}s">${lines}</g></g></g>`;
+      art += `<g transform="${side ? `rotate(${side * 90} ${viewWidth / 2} 250)` : ''}"><g class="wave" style="--delay:-${side * 3}s" fill="none" stroke-width="${side ? 0.8 : 1.2}"><g class="wave-colors" style="--wave-a:${color()};--wave-b:${color()};--wave-c:${color()};--duration:${22 + Math.random() * 16}s">${lines}</g></g></g>`;
     }
   }
   if (scene === 'embers') {
     art +=
       '<defs><linearGradient id="fire-fill" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#f9a42b" stop-opacity=".7"/><stop offset=".38" stop-color="#e35313" stop-opacity=".65"/><stop offset="1" stop-color="#9d2610" stop-opacity=".12"/></linearGradient><linearGradient id="fire-core" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#ffe487" stop-opacity=".75"/><stop offset="1" stop-color="#ff9d28" stop-opacity=".1"/></linearGradient></defs>';
-    for (let i = 0; i < Math.ceil(W / 60) + 2; i++) {
+    for (let i = 0; i < Math.ceil(viewWidth / 60) + 2; i++) {
       const x = i * 60 - 20,
-        h = 95 + Math.random() * 105;
-      art += `<g transform="translate(${x} 520) scale(${0.6 + Math.random() * 0.5} ${h / 180})"><g class="flame" style="--duration:${1.4 + Math.random() * 1.8}s;--delay:-${i * 0.37}s"><path d="M-30 0C-54-30-18-48-25-90C-10-78-13-59-3-54C22-91-25-123 13-180C-1-141 39-130 27-100C61-121 45-145 43-150C77-108 24-74 36-47C45-65 53-61 55-78C67-38 39-16 31 0Z" fill="url(#fire-fill)"/><path d="M-12 0C-32-25-4-40-8-72C7-63 1-46 12-39C25-58 11-71 24-94C22-62 41-44 27-22L17 0Z" fill="url(#fire-core)"/></g></g>`;
+        height = 95 + Math.random() * 105;
+      art += `<g transform="translate(${x} 520) scale(${0.6 + Math.random() * 0.5} ${height / 180})"><g class="flame" style="--duration:${1.4 + Math.random() * 1.8}s;--delay:-${i * 0.37}s"><path d="M-30 0C-54-30-18-48-25-90C-10-78-13-59-3-54C22-91-25-123 13-180C-1-141 39-130 27-100C61-121 45-145 43-150C77-108 24-74 36-47C45-65 53-61 55-78C67-38 39-16 31 0Z" fill="url(#fire-fill)"/><path d="M-12 0C-32-25-4-40-8-72C7-63 1-46 12-39C25-58 11-71 24-94C22-62 41-44 27-22L17 0Z" fill="url(#fire-core)"/></g></g>`;
     }
     for (let i = 0; i < 18; i++)
-      art += `<path class="spark" style="--delay:-${i * 0.53}s;animation-duration:${4 + (i % 4)}s" d="M${(i * 179) % W} ${410 + ((i * 61) % 120)}l3 -9" stroke="${i % 3 ? 'currentColor' : '#ffdc9a'}" stroke-width="${(i % 3) + 1}"/>`;
+      art += `<path class="spark" style="--delay:-${i * 0.53}s;animation-duration:${4 + (i % 4)}s" d="M${(i * 179) % viewWidth} ${410 + ((i * 61) % 120)}l3 -9" stroke="${i % 3 ? 'currentColor' : '#ffdc9a'}" stroke-width="${(i % 3) + 1}"/>`;
   }
   if (scene === 'vortex-victory' || scene === 'vortex-defeat') {
     // Shared geometry and motion; only the palette changes with the outcome.
-    const radius = Math.hypot(W / 2, 250) * 1.2;
-    art += `<g transform="translate(${W / 2} 250)"><g class="outcome-orbit">`;
+    const radius = Math.hypot(viewWidth / 2, 250) * 1.2;
+    art += `<g transform="translate(${viewWidth / 2} 250)"><g class="outcome-orbit">`;
     for (let i = 0; i < 26; i++)
       art += `<g transform="rotate(${i * 137.5})"><g class="outcome-card ${i % 3 === 0 ? 'accent' : ''}" style="--reach:${radius}px;--delay:-${(i * 28) / 26}s"><rect x="-16" y="-23" width="32" height="46" rx="2"/><rect x="-12" y="-19" width="24" height="38" rx="1"/></g></g>`;
     art += '</g></g>';
   }
-  stage.innerHTML = `<svg class="art" viewBox="0 0 ${W} 500" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${art}</svg><div class="veil"></div>`;
+  stage.innerHTML = `<svg class="art" viewBox="0 0 ${viewWidth} 500" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${art}</svg><div class="veil"></div>`;
   if (scene === 'crystals') {
     const dots = [[5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6, 7, 9]];
     stage.insertAdjacentHTML(
       'beforeend',
-      `<div class="dice-space" aria-label="Rotating crystal die"><div class="dice">${dots.map(face => `<div class="dice-face">${face.map(n => `<span class="pip" style="grid-area:${Math.ceil(n / 3)}/${((n - 1) % 3) + 1}"></span>`).join('')}</div>`).join('')}</div></div>`
+      `<div class="dice-space" aria-label="Rotating crystal die"><div class="dice">${dots.map(face => `<div class="dice-face">${face.map(pip => `<span class="pip" style="grid-area:${Math.ceil(pip / 3)}/${((pip - 1) % 3) + 1}"></span>`).join('')}</div>`).join('')}</div></div>`
     );
   }
   if (scene === 'embers')
@@ -164,9 +169,9 @@ function draw(stage) {
       .querySelector('.veil')
       .insertAdjacentHTML(
         'beforebegin',
-        `<svg class="lightning-layer" viewBox="0 0 ${W} 500" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><g class="lightning" fill="none" stroke-linejoin="round"><path stroke="#ff421f" stroke-width="14" opacity=".13"/><path stroke="#ff9a53" stroke-width="5" opacity=".45"/><path stroke="#ffe4ab" stroke-width="1.6"/></g></svg>`
+        `<svg class="lightning-layer" viewBox="0 0 ${viewWidth} 500" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><g class="lightning" fill="none" stroke-linejoin="round"><path stroke="#ff421f" stroke-width="14" opacity=".13"/><path stroke="#ff9a53" stroke-width="5" opacity=".45"/><path stroke="#ffe4ab" stroke-width="1.6"/></g></svg>`
       );
-  if (artworkCache.size >= 14) artworkCache.delete(artworkCache.keys().next().value);
+  if (artworkCache.size >= ARTWORK_CACHE_SIZE) artworkCache.delete(artworkCache.keys().next().value);
   artworkCache.set(cacheKey, stage.innerHTML);
 }
 
@@ -177,31 +182,31 @@ function strike() {
   if (!stage) return;
   const bolt = stage.querySelector('.lightning');
   if (!bolt) return;
-  const W = stage.querySelector('svg').viewBox.baseVal.width;
-  let x = W * (0.12 + Math.random() * 0.76),
+  const viewWidth = stage.querySelector('svg').viewBox.baseVal.width;
+  let x = viewWidth * (0.12 + Math.random() * 0.76),
     y = -10,
-    d = `M${x} ${y}`;
+    pathData = `M${x} ${y}`;
   for (let i = 0; i < 13; i++) {
-    const px = x,
-      py = y;
-    x = Math.max(8, Math.min(W - 8, x + (Math.random() - 0.5) * W * 0.24));
+    const previousX = x,
+      previousY = y;
+    x = Math.max(8, Math.min(viewWidth - 8, x + (Math.random() - 0.5) * viewWidth * 0.24));
     y += 32 + Math.random() * 18;
-    d += `L${x} ${y}`;
+    pathData += `L${x} ${y}`;
     if (i > 1 && i < 10 && Math.random() < 0.65) {
-      let bx = px,
-        by = py;
-      d += `M${bx} ${by}`;
+      let forkX = previousX,
+        forkY = previousY;
+      pathData += `M${forkX} ${forkY}`;
       const direction = Math.random() < 0.5 ? -1 : 1;
-      for (let k = 0; k < 4; k++) {
-        bx += direction * (10 + Math.random() * 25);
-        by += 8 + Math.random() * 18;
-        d += `L${bx} ${by}`;
+      for (let step = 0; step < 4; step++) {
+        forkX += direction * (10 + Math.random() * 25);
+        forkY += 8 + Math.random() * 18;
+        pathData += `L${forkX} ${forkY}`;
       }
-      d += `M${x} ${y}`;
+      pathData += `M${x} ${y}`;
     }
   }
   lightningAnimation?.cancel();
-  for (const path of bolt.children) path.setAttribute('d', d);
+  for (const path of bolt.children) path.setAttribute('d', pathData);
   lightningAnimation = bolt.animate(
     [
       { opacity: 0 },
@@ -210,7 +215,7 @@ function strike() {
       { opacity: 0.85, offset: 0.3 },
       { opacity: 0 }
     ],
-    { duration: 430, fill: 'forwards' }
+    { duration: STRIKE_FLASH_MS, fill: 'forwards' }
   );
 }
 
@@ -318,7 +323,7 @@ function syncPause() {
     strikeTimer = null;
   } else {
     lightningAnimation?.play();
-    if (!simpleMode && scene === 'embers' && !strikeTimer) strikeTimer = setInterval(strike, 1000);
+    if (!simpleMode && scene === 'embers' && !strikeTimer) strikeTimer = setInterval(strike, STRIKE_EVERY_MS);
   }
 }
 // Watches the screen (app's first child and open dialogs) and picks the background that fits it; returns an uninstall
@@ -337,7 +342,7 @@ export function installVectorBackgrounds(app, modal, settings = () => ({})) {
     const simple = !!settings().simpleBackgrounds;
     document.documentElement.classList.toggle('simple-backgrounds', simple);
     const reward = [...document.querySelectorAll('dialog[open]')].find(
-      d => d.matches('.pack-theatre') || d.querySelector('.reward-screen,.reward-tally')
+      dialog => dialog.matches('.pack-theatre') || dialog.querySelector('.reward-screen,.reward-tally')
     );
     const page = app.firstElementChild;
     let target = reward || page,
@@ -367,8 +372,11 @@ export function installVectorBackgrounds(app, modal, settings = () => ({})) {
   const changes = new MutationObserver(records => {
     if (
       records.some(
-        r =>
-          r.target === app || r.target === document.body || r.target === modal || r.target instanceof HTMLDialogElement
+        record =>
+          record.target === app ||
+          record.target === document.body ||
+          record.target === modal ||
+          record.target instanceof HTMLDialogElement
       )
     )
       queue();
@@ -422,34 +430,40 @@ export function prepareExportScene(element, kind) {
   if (kind === 'hex') stage.querySelector('.veil').style.animationDuration = '12s';
   stage.getBoundingClientRect();
   const animations = root.getAnimations({ subtree: true });
-  for (const a of animations) a.pause();
+  for (const animation of animations) animation.pause();
   let lastStrike = -1;
   const hexCells =
     kind === 'hex'
       ? [...stage.querySelectorAll('.hex-cell')].map(cell => {
-          const b = cell.querySelector('polygon').getBBox(),
-            W = stage.querySelector('svg').viewBox.baseVal.width;
-          return { cell, delay: Math.max(0, ((b.x + b.width / 2) / W + (500 - b.y - b.height / 2) / 500) * 0.65) };
+          const box = cell.querySelector('polygon').getBBox(),
+            viewWidth = stage.querySelector('svg').viewBox.baseVal.width;
+          return {
+            cell,
+            delay: Math.max(
+              0,
+              ((box.x + box.width / 2) / viewWidth + (SCENE_HEIGHT - box.y - box.height / 2) / SCENE_HEIGHT) * 0.65
+            )
+          };
         })
       : [];
-  return t => {
-    for (const a of animations) a.currentTime = t * 1000;
-    if (kind === 'hex' && t >= 21) {
+  return time => {
+    for (const animation of animations) animation.currentTime = time * 1000;
+    if (kind === 'hex' && time >= HEX_FADE_START) {
       for (const { cell, delay } of hexCells) {
-        const q = Math.min(1, Math.max(0, (t - 21 - delay) / 0.35));
+        const progress = Math.min(1, Math.max(0, (time - HEX_FADE_START - delay) / 0.35));
         cell.style.setProperty('animation', 'none', 'important');
-        cell.style.opacity = 1 - q;
-        cell.style.transform = `scale(${1 - 0.8 * q})`;
+        cell.style.opacity = 1 - progress;
+        cell.style.transform = `scale(${1 - 0.8 * progress})`;
       }
     }
     if (kind === 'embers') {
-      const second = Math.floor(t);
+      const second = Math.floor(time);
       if (second !== lastStrike) {
         lastStrike = second;
         strike();
         lightningAnimation?.pause();
       }
-      if (lightningAnimation) lightningAnimation.currentTime = (t - second) * 1000;
+      if (lightningAnimation) lightningAnimation.currentTime = (time - second) * 1000;
     }
   };
 }

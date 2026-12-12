@@ -22,6 +22,14 @@ import campaign as g  # noqa: E402
 import content, relic_fusions, randomizer, challenge_levels  # noqa: E402
 from artifact_text import description  # noqa: E402
 
+MACHINE_CLONE_TOKEN = 190000059  # the relics' Machine Clone Token (see tokens())
+TYPE_MONSTER = 1  # EDOPro TYPE_MONSTER bit of a card's type
+ARCHETYPE_BITS = 0xFFF  # the low 12 bits of a set code are the base archetype
+SET_CODE_MASK = 0xFFFF  # one 16-bit set code; EDOPro's setcode packs up to four
+OT_RUSH = 0x200  # EDOPro's "ot" (scope) bit of Rush Duel cards
+TYPE_TAG_PREFIX_LENGTH = 5  # len('race:') == len('attr:') in a card category tag
+SET_TAG_PREFIX_LENGTH = 4  # len('set:')
+
 # Relic effect kinds that work from data alone (passives.py, campaign_expansion.amount): a mod relic may use these.
 EFFECT_KINDS = [
     'atk',
@@ -68,17 +76,17 @@ def cards():
     """Every game card as [id, name, type, race, attribute, level, atk, defense, text]."""
     return [
         [
-            c['id'],
-            c['name'],
-            c['type'],
-            c.get('race', ''),
-            c.get('attribute', ''),
-            c.get('level', 0),
-            c.get('atk', 0),
-            c.get('defense', 0),
-            c.get('desc', ''),
+            card['id'],
+            card['name'],
+            card['type'],
+            card.get('race', ''),
+            card.get('attribute', ''),
+            card.get('level', 0),
+            card.get('atk', 0),
+            card.get('defense', 0),
+            card.get('desc', ''),
         ]
-        for c in g.CARDS
+        for card in g.CARDS
     ]
 
 
@@ -92,27 +100,33 @@ def tokens():
     rows = json.loads((root / 'data/tokens.json').read_text(encoding='utf8')) + json.loads(
         (root / 'data/custom-tokens.json').read_text(encoding='utf8')
     )
-    name_of = lambda bits, table: next((k for k, v in table.items() if v == bits), '')
-    out, seen = [], set()
-    for t in rows:
-        e = engine.get(str(t['id']))
+    name_of = lambda bits, table: next((name for name, value in table.items() if value == bits), '')
+    offered, seen = [], set()
+    for token in rows:
+        stats = engine.get(str(token['id']))
         # Tokens that copy a monster's stats (Clone Token...) have none of their own: not offered. The relics' Machine
         # Clone Token (190000059, user Dec 12) has 0/0 placeholders for the same reason.
-        if not e or t['id'] in seen or e['level'] <= 0 or e['attack'] < 0 or t['id'] == 190000059:
+        if (
+            not stats
+            or token['id'] in seen
+            or stats['level'] <= 0
+            or stats['attack'] < 0
+            or token['id'] == MACHINE_CLONE_TOKEN
+        ):
             continue
-        seen.add(t['id'])
-        out.append(
+        seen.add(token['id'])
+        offered.append(
             dict(
-                id=t['id'],
-                name=t['name'],
-                race=name_of(int(e['race']), randomizer.RACES),
-                attr=name_of(int(e['attribute']), randomizer.ATTRIBUTES),
-                level=e['level'],
-                atk=e['attack'],
-                defense=e['defense'],
+                id=token['id'],
+                name=token['name'],
+                race=name_of(int(stats['race']), randomizer.RACES),
+                attr=name_of(int(stats['attribute']), randomizer.ATTRIBUTES),
+                level=stats['level'],
+                atk=stats['attack'],
+                defense=stats['defense'],
             )
         )
-    return sorted(out, key=lambda t: t['name'])
+    return sorted(offered, key=lambda t: t['name'])
 
 
 def token_blocks():
@@ -120,52 +134,54 @@ def token_blocks():
     import randomizer
 
     return {
-        k: dict(keys=v['keys'], **({'filter': v['filter']} if 'filter' in v else {'text': v['text']}))
-        for k, v in randomizer.TOKEN_BLOCKS.items()
+        key: dict(keys=block['keys'], **({'filter': block['filter']} if 'filter' in block else {'text': block['text']}))
+        for key, block in randomizer.TOKEN_BLOCKS.items()
     }
 
 
 def characters():
     """The playable duelists: sprite, pack, and each loadout's cards, starting relic and starting packs."""
-    out = []
+    duelists = []
     for i in content.PLAYABLE_IDS:
-        c = content.CHARACTERS[i]
-        loadouts = [c.get('loadout_name', 'Standard')] + ([c['alternate']['name']] if c.get('alternate') else [])
+        character = content.CHARACTERS[i]
+        loadouts = [character.get('loadout_name', 'Standard')] + (
+            [character['alternate']['name']] if character.get('alternate') else []
+        )
         rows = [
             dict(
                 name=loadouts[0],
-                cards=list(c.get('cards') or []),
-                starting_relic=c.get('starting_relic'),
-                starting_packs=list(c.get('starting_packs') or []),
+                cards=list(character.get('cards') or []),
+                starting_relic=character.get('starting_relic'),
+                starting_packs=list(character.get('starting_packs') or []),
             )
         ]
-        if c.get('alternate'):
-            a = c['alternate']
+        if character.get('alternate'):
+            alternate = character['alternate']
             rows.append(
                 dict(
-                    name=a.get('name'),
-                    cards=list(a.get('cards') or []),
-                    starting_relic=a.get('starting_relic'),
-                    starting_packs=list(a.get('starting_packs') or []),
+                    name=alternate.get('name'),
+                    cards=list(alternate.get('cards') or []),
+                    starting_relic=alternate.get('starting_relic'),
+                    starting_packs=list(alternate.get('starting_packs') or []),
                 )
             )
-        out.append(
+        duelists.append(
             dict(
                 id=i,
-                name=c['name'],
-                sprite=c['sprite'],
-                pack=c['pack'],
-                starting_relic=c['starting_relic'],
+                name=character['name'],
+                sprite=character['sprite'],
+                pack=character['pack'],
+                starting_relic=character['starting_relic'],
                 loadouts=loadouts,
                 loadoutInfo=rows,
             )
         )
-    return out
+    return duelists
 
 
 def relics():
     # Nothing is hidden from mod makers (user 2026-12-07): fused relics are listed too, marked "fused".
-    out = []
+    rows = []
     for key, (name, price, desc) in content.ARTIFACTS.items():
         if key in content.RETIRED_ARTIFACTS:
             continue
@@ -182,7 +198,7 @@ def relics():
         if info['effect'] in AMOUNT_KINDS:
             # The game reads its amount outside duels: amount(run, effect) in a relic's Python can stand in for it.
             extra['amountKind'] = True
-        out.append(
+        rows.append(
             dict(
                 key=key,
                 name=name,
@@ -194,7 +210,7 @@ def relics():
                 **extra,
             )
         )
-    return out
+    return rows
 
 
 # Relics with effects outside duels (user 2026-12-07: their code can be changed too): run-wide totals the game reads with
@@ -231,27 +247,27 @@ def relic_code():
 
     base = dict(artifacts=[], curses=[], challenge_level=0, round=2, loop=0, lp=8000, character=0)
     plain = set(passives.script(base).splitlines())
-    out = {}
+    code = {}
     for key in content.ARTIFACTS:
         if key in content.RETIRED_ARTIFACTS:
             continue
         try:
             # The first line is the duel's metadata for the client (-- SHADOW_RUN_AI {...}), not the relic's code.
             lines = [
-                l
-                for l in passives.script(dict(base, artifacts=[key])).splitlines()
-                if l not in plain and not l.startswith('-- SHADOW_RUN_AI')
+                line
+                for line in passives.script(dict(base, artifacts=[key])).splitlines()
+                if line not in plain and not line.startswith('-- SHADOW_RUN_AI')
             ]
         except Exception:
             continue
         if lines:
-            out[key] = chr(10).join(lines)
-    return out
+            code[key] = chr(10).join(lines)
+    return code
 
 
 def curses():
     """The boss curses (key, name, description)."""
-    return [dict(key=k, name=v[0], description=v[1]) for k, v in content.CURSES.items()]
+    return [dict(key=key, name=curse[0], description=curse[1]) for key, curse in content.CURSES.items()]
 
 
 def shop_categories():
@@ -260,20 +276,22 @@ def shop_categories():
     the whole boost, medium and light take tier_shares of its gain (x5 / x3 / x2 at the default)."""
     import shop_rewards
 
-    out = []
+    categories = []
     for key in sorted(shop_rewards.LABELS):
-        out.append(
+        categories.append(
             dict(
                 key=key,
                 name=shop_rewards.LABELS[key],
                 offered=key in shop_rewards.reward_keys(),
                 relics=sorted(shop_rewards.category_relics(key)),
                 tiers=shop_rewards.category_tiers(key),
-                cards=[c['id'] for c in g.CARDS if shop_rewards.matches(c, key)],
+                cards=[card['id'] for card in g.CARDS if shop_rewards.matches(card, key)],
             )
         )
     return dict(
-        boost=shop_rewards.CATEGORY_RELIC_BOOST, tier_shares=dict(shop_rewards.CATEGORY_TIERS_SHARE), categories=out
+        boost=shop_rewards.CATEGORY_RELIC_BOOST,
+        tier_shares=dict(shop_rewards.CATEGORY_TIERS_SHARE),
+        categories=categories,
     )
 
 
@@ -361,7 +379,7 @@ def _set_name(ids, code):
     """A readable name for a set code data/archetypes.json does not name: the words its cards' names start with, else two
     of its cards."""
     cards = sorted(g.BY_ID[i]['name'] for i in ids if i in g.BY_ID)
-    words = [n.split() for n in cards]
+    words = [name.split() for name in cards]
     common = []
     for parts in zip(*words):
         if len(set(parts)) != 1:
@@ -380,51 +398,55 @@ def weights():
     from content import ARTIFACTS, RETIRED_ARTIFACTS
 
     tags, sets = {}, {}
-    for c in g.CARDS:
-        for t in ra.card_tags(c):
-            tags.setdefault(t, []).append(c['id'])
-        for t in ra.card_weight_tags(c, raw=True):
-            if t.startswith('set:'):
-                sets.setdefault(t, []).append(c['id'])
+    for card in g.CARDS:
+        for tag in ra.card_tags(card):
+            tags.setdefault(tag, []).append(card['id'])
+        for tag in ra.card_weight_tags(card, raw=True):
+            if tag.startswith('set:'):
+                sets.setdefault(tag, []).append(card['id'])
     try:
         names = {
-            int(a['setcode']) & 0xFFF: a['name']
-            for a in json.loads((ROOT / 'data/archetypes.json').read_text(encoding='utf8'))['archetypes']
+            int(archetype['setcode']) & ARCHETYPE_BITS: archetype['name']
+            for archetype in json.loads((ROOT / 'data/archetypes.json').read_text(encoding='utf8'))['archetypes']
         }
     except (OSError, ValueError, KeyError):
         names = {}
     ceilings = ra.compute_card_ceilings()
     kinds = {ra.BROAD: 'broad', ra.COMMON: 'common', ra.NARROW: 'narrow'}
-    cats = {}
+    categories = {}
 
     def default_kind(t):
         return 'narrow' if t.startswith('set:') else 'broad' if t.startswith(('race:', 'attr:')) else 'narrow'
 
-    for t, ids in sorted(tags.items()):
-        if not t.split(':')[-1]:
+    for tag, ids in sorted(tags.items()):
+        if not tag.split(':')[-1]:
             continue
-        name = TAG_NAMES.get(t) or (
-            t[5:] + ' monsters' if t.startswith('race:') else t[5:] + ' monsters' if t.startswith('attr:') else t
+        name = TAG_NAMES.get(tag) or (
+            tag[TYPE_TAG_PREFIX_LENGTH:] + ' monsters'
+            if tag.startswith('race:')
+            else tag[TYPE_TAG_PREFIX_LENGTH:] + ' monsters'
+            if tag.startswith('attr:')
+            else tag
         )
-        cats[t] = dict(
+        categories[tag] = dict(
             name=name,
-            group='type' if t.startswith('race:') else 'attribute' if t.startswith('attr:') else 'feature',
-            kind=default_kind(t),
-            ceiling=ceilings.get(t),
-            boostCards=not t.startswith(ra.CARD_TAG_SKIP),
+            group='type' if tag.startswith('race:') else 'attribute' if tag.startswith('attr:') else 'feature',
+            kind=default_kind(tag),
+            ceiling=ceilings.get(tag),
+            boostCards=not tag.startswith(ra.CARD_TAG_SKIP),
             cards=ids,
         )
-    for t, ids in sorted(sets.items(), key=lambda x: int(x[0][4:])):
-        code = int(t[4:])
+    for tag, ids in sorted(sets.items(), key=lambda x: int(x[0][SET_TAG_PREFIX_LENGTH:])):
+        code = int(tag[SET_TAG_PREFIX_LENGTH:])
         # Archetypes with only 1 monster (and one-card ones) are left out of the Maker (user, 2026-12-07); a mod may
         # still name "set:<code>" in weights.json. Spell/Trap groups (Spirit Message, Trap Hole) stay.
-        if len(ids) <= 1 or sum(1 for i in ids if g.BY_ID[i]['data']['type'] & 1) == 1:
+        if len(ids) <= 1 or sum(1 for card_id in ids if g.BY_ID[card_id]['data']['type'] & TYPE_MONSTER) == 1:
             continue
-        cats[t] = dict(
+        categories[tag] = dict(
             name=names.get(code) or _set_name(ids, code),
             group='archetype',
             kind='narrow',
-            ceiling=ceilings.get(t, ra.ARCHETYPE_CEILING),
+            ceiling=ceilings.get(tag, ra.ARCHETYPE_CEILING),
             boostCards=True,
             cards=ids,
         )
@@ -433,55 +455,57 @@ def weights():
     lists, families = ra.theme_card_lists(), ra.relic_families()
     family_of = {}
     for key, ids in sorted(lists.items()):
-        fam = [k for k in families.get(key, (key,)) if k in ARTIFACTS and k not in RETIRED_ARTIFACTS] or [key]
-        family_of[key] = fam[0]
-        if key == fam[0] and key in ARTIFACTS:
-            cats['relic:' + key] = dict(
-                name=' / '.join(ARTIFACTS[k][0] for k in fam) + ' cards',
+        family = [
+            member for member in families.get(key, (key,)) if member in ARTIFACTS and member not in RETIRED_ARTIFACTS
+        ] or [key]
+        family_of[key] = family[0]
+        if key == family[0] and key in ARTIFACTS:
+            categories['relic:' + key] = dict(
+                name=' / '.join(ARTIFACTS[member][0] for member in family) + ' cards',
                 group='relic',
                 kind='set',
                 ceiling=None,
                 boostCards=False,
                 cards=sorted(ids),
-                relics=fam,
+                relics=family,
             )
     themes = {}
     for key in ARTIFACTS:
         if key in RETIRED_ARTIFACTS:
             continue
-        out = [dict(categories=['relic:' + family_of[key]], kind='set')] if key in lists else []
+        rules = [dict(categories=['relic:' + family_of[key]], kind='set')] if key in lists else []
         for wanted, full in ([ra.RULES[key]] if key in ra.RULES else []) + list(ra.EXTRA_RULES.get(key, ())):
-            out.append(dict(categories=list(wanted), kind=kinds.get(full, 'narrow')))
-        if out:
-            themes[key] = out
+            rules.append(dict(categories=list(wanted), kind=kinds.get(full, 'narrow')))
+        if rules:
+            themes[key] = rules
     try:
         loadouts = {
-            k: sorted(v)
-            for k, v in json.loads((ROOT / 'data/loadout-relics.json').read_text(encoding='utf8')).items()
-            if not k.startswith('_')
+            loadout: sorted(keys)
+            for loadout, keys in json.loads((ROOT / 'data/loadout-relics.json').read_text(encoding='utf8')).items()
+            if not loadout.startswith('_')
         }
     except (OSError, ValueError):
         loadouts = {}
     named = {
-        k: dict(cards=[g.BY_NAME[n]['id'] for n in names_ if n in g.BY_NAME], need=need)
-        for k, (names_, need) in ar.SPECIFIC_CARDS.items()
+        key: dict(cards=[g.BY_NAME[name]['id'] for name in card_names if name in g.BY_NAME], need=need)
+        for key, (card_names, need) in ar.SPECIFIC_CARDS.items()
     }
     modules = dict(relic_affinity=ra, archetype_relics=ar, shop_rewards=shop_rewards, card_rarity=card_rarity)
     tuning = [
         dict(
-            name=n,
-            module=m,
-            value=getattr(modules[m], n),
-            help=TUNING_HELP.get(n, ''),
-            integer=n in mod_weights.INTEGERS,
+            name=setting,
+            module=module_name,
+            value=getattr(modules[module_name], setting),
+            help=TUNING_HELP.get(setting, ''),
+            integer=setting in mod_weights.INTEGERS,
         )
-        for m, ns in mod_weights.TUNING.items()
-        for n in ns
+        for module_name, settings in mod_weights.TUNING.items()
+        for setting in settings
     ]
-    groups = {k: sorted(getattr(ar, v)) for k, v in mod_weights.GROUPS.items()}
+    groups = {group: sorted(getattr(ar, group_list)) for group, group_list in mod_weights.GROUPS.items()}
     ultra = sorted(card_rarity.ULTRA)
     return dict(
-        categories=cats,
+        categories=categories,
         relicThemes=themes,
         loadoutRelics=loadouts,
         namedCards=named,
@@ -494,15 +518,15 @@ def weights():
 
 def effect_kinds():
     """EFFECT_KINDS, each with a sample description of the game's relic text (its amount shown as N)."""
-    out = []
+    kinds = []
     for kind in EFFECT_KINDS:
         sample = dict(effect=kind, amount=300, filter='', parameters={})
         try:
             text = description('sample', sample, '')
         except Exception:
             text = ''
-        out.append(dict(kind=kind, sample=text.replace('300', 'N')))
-    return out
+        kinds.append(dict(kind=kind, sample=text.replace('300', 'N')))
+    return kinds
 
 
 SELECTORS = set()
@@ -511,23 +535,23 @@ SELECTORS = set()
 def blocks():
     """The randomizer's effect blocks per category, as the Maker's block editor shows them: key, label, text, the slots
     they fit, settings and an example from a real card."""
-    out = {}
+    categories = {}
     SELECTORS.update(selector_blocks())
     for cat, table in randomizer.CATEGORIES.items():
         rows = []
         for key, spec in sorted(table.items()):
             example = next(
                 (
-                    t[1]
-                    for t in spec.get('templates', [])
-                    if isinstance(t, (list, tuple)) and len(t) > 1 and isinstance(t[1], dict)
+                    template[1]
+                    for template in spec.get('templates', [])
+                    if isinstance(template, (list, tuple)) and len(template) > 1 and isinstance(template[1], dict)
                 ),
                 None,
             )
             params = {
-                k: list(v) if isinstance(v, tuple) else v
-                for k, v in spec.items()
-                if k in ('n', 'side', 'zone', 'kind', 'to') and isinstance(v, (int, str, tuple, list))
+                setting: list(value) if isinstance(value, tuple) else value
+                for setting, value in spec.items()
+                if setting in ('n', 'side', 'zone', 'kind', 'to') and isinstance(value, (int, str, tuple, list))
             }
             # A condition's "kind" (event or state) is how the game sorts it, not a setting (Deds' screenshot, 2026-12-07).
             if cat == 'conds' and params.get('kind') in ('event', 'state'):
@@ -568,8 +592,8 @@ def blocks():
                     rows[-1]['forced'] = True
             if cat == 'limits' and key in LIMIT_LABEL and not rows[-1]['label']:
                 rows[-1]['label'] = LIMIT_LABEL[key]
-        out[cat] = rows
-    return out
+        categories[cat] = rows
+    return categories
 
 
 # Extra block settings, labels and texts only the Maker needs (blocks() adds them; see the comments there).
@@ -622,47 +646,58 @@ def split_effects(card, splits):
     """A real card's effects with its whole-card blocks replaced by their small pieces (data/randomizer-splits.json,
     user Dec 7: break up the big "do" blocks), the same way tools/build_randomizer_templates.apply_splits builds the
     deal: a split is used only when every piece is a known block of its category that fits the card's slot."""
-    cat_of = {k: c for c, t in randomizer.CATEGORIES.items() for k in t}
-    out = []
-    for e in card['effects']:
-        big = next((p['k'] for p in e.get('acts', []) if p.get('k') in splits and card['name'] in splits[p['k']]), None)
+    category_of = {key: category for category, table in randomizer.CATEGORIES.items() for key in table}
+    effects = []
+    for effect in card['effects']:
+        big = next(
+            (
+                piece['k']
+                for piece in effect.get('acts', [])
+                if piece.get('k') in splits and card['name'] in splits[piece['k']]
+            ),
+            None,
+        )
         if big is None:
-            out.append(e)
+            effects.append(effect)
             continue
-        repl = [{**x, **{cat: e.get(cat, []) for cat in x.get('keep', ())}} for x in splits[big][card['name']]]
-        if not repl or any(
-            cat_of.get(p.get('k')) != cat or card['slot'] not in randomizer.CATEGORIES[cat][p['k']].get('fits', ())
-            for x in repl
-            for cat in SPLIT_CATS
-            for p in x.get(cat, [])
-        ):
-            out.append(e)
-            continue
-        out += [
-            {
-                'kind': x.get('kind', 'activated'),
-                **{cat: [dict(p) for p in x.get(cat, [])] for cat in SPLIT_CATS if x.get(cat)},
-            }
-            for x in repl
+        replacement = [
+            {**split, **{cat: effect.get(cat, []) for cat in split.get('keep', ())}}
+            for split in splits[big][card['name']]
         ]
-    return out
+        if not replacement or any(
+            category_of.get(piece.get('k')) != cat
+            or card['slot'] not in randomizer.CATEGORIES[cat][piece['k']].get('fits', ())
+            for split in replacement
+            for cat in SPLIT_CATS
+            for piece in split.get(cat, [])
+        ):
+            effects.append(effect)
+            continue
+        effects += [
+            {
+                'kind': split.get('kind', 'activated'),
+                **{cat: [dict(piece) for piece in split.get(cat, [])] for cat in SPLIT_CATS if split.get(cat)},
+            }
+            for split in replacement
+        ]
+    return effects
 
 
 def recreations():
     """Each real card's effects as blocks (fully covered ones), keyed by card id: a mod card can start from them.
     Whole-card blocks come split into their pieces (conditions, costs, actions...), as the randomizer deals them."""
     splits = json.loads((ROOT / 'data/randomizer-splits.json').read_text(encoding='utf8')).get('splits', {})
-    out = {}
+    rows = {}
     for path in sorted(glob.glob(str(ROOT / 'temp/recreate/cards/batch-*.json'))):
-        for c in json.loads(Path(path).read_text(encoding='utf-8-sig')):
-            if c.get('coverage') == 'full' and c.get('effects') and c['id'] in g.BY_ID:
-                out[str(c['id'])] = dict(
-                    slot=c['slot'],
-                    frame=c.get('frame', ''),
-                    frame_tags=c.get('frame_tags', []),
-                    effects=split_effects(c, splits),
+        for card in json.loads(Path(path).read_text(encoding='utf-8-sig')):
+            if card.get('coverage') == 'full' and card.get('effects') and card['id'] in g.BY_ID:
+                rows[str(card['id'])] = dict(
+                    slot=card['slot'],
+                    frame=card.get('frame', ''),
+                    frame_tags=card.get('frame_tags', []),
+                    effects=split_effects(card, splits),
                 )
-    return out
+    return rows
 
 
 def game_decks(index):
@@ -674,7 +709,7 @@ def game_decks(index):
         """Adds one deck file (once) with its cards read from the .ydk."""
         file = index.get(name, name)
         path = ROOT / 'data/decks' / (file + '.ydk')
-        if not path.exists() or any(r['file'] == file for r in rows):
+        if not path.exists() or any(entry['file'] == file for entry in rows):
             return
         deck = dict(main=[], extra=[])
         part = 'main'
@@ -730,7 +765,7 @@ def edopro_cards():
     own ID; with script 1 it needs no script of its own (a mod's card script would ask players to trust it)."""
     import sqlite3
 
-    have = {c['id'] for c in g.CARDS}
+    have = {card['id'] for card in g.CARDS}
     scripts = json.loads((ROOT / 'android/web/scripts.json').read_text(encoding='utf8'))
     # EDOPro's newer cards come in its delta database, which wins over the base one, as in EDOPro (KooriJoufu on Discord,
     # Dec 11: "Add cards" found nothing for 70405001, Black Luster Soldier - Soldier of Light and Darkness).
@@ -738,23 +773,41 @@ def edopro_cards():
     for path in (ROOT / 'runtime/expansions/cards.cdb', ROOT / 'runtime/repositories/delta-bagooska/cards.delta.cdb'):
         if path.exists():
             db = sqlite3.connect(path)
-            datas.update((r[0], r) for r in db.execute('select * from datas'))
-            texts.update((r[0], r) for r in db.execute('select * from texts'))
+            datas.update((row[0], row) for row in db.execute('select * from datas'))
+            texts.update((row[0], row) for row in db.execute('select * from texts'))
             db.close()
     rows = []
     for cid in sorted(datas):
-        d, t = datas[cid], texts.get(cid)
-        cid, ot, alias, setcode, typ, atk, defense, level, race, attr, cat = d
+        data_row, text_row = datas[cid], texts.get(cid)
+        cid, ot, alias, setcode, card_type, atk, defense, level, race, attribute, cat = data_row
         # Alternate arts of the game's cards stay in the list: a .ydk often names them, and the Maker reads them as
         # the game's card (edopro.js).
-        if not t or cid in have or typ & _NOT_PLAYABLE or ot & 0x200:
+        if not text_row or cid in have or card_type & _NOT_PLAYABLE or ot & OT_RUSH:
             continue
-        strings = list(t[3:19])
+        strings = list(text_row[3:19])
         while strings and not strings[-1]:
             strings.pop()
-        setcodes = [(setcode >> (16 * i)) & 0xFFFF for i in range(4) if (setcode >> (16 * i)) & 0xFFFF]
+        setcodes = [(setcode >> (16 * i)) & SET_CODE_MASK for i in range(4) if (setcode >> (16 * i)) & SET_CODE_MASK]
         script = int(f'c{cid}.lua' in scripts or bool(alias) and f'c{alias}.lua' in scripts)
-        rows.append([cid, t[1], t[2], typ, race, attr, level, atk, defense, setcodes, alias, ot, cat, strings, script])
+        rows.append(
+            [
+                cid,
+                text_row[1],
+                text_row[2],
+                card_type,
+                race,
+                attribute,
+                level,
+                atk,
+                defense,
+                setcodes,
+                alias,
+                ot,
+                cat,
+                strings,
+                script,
+            ]
+        )
     return rows
 
 
@@ -777,36 +830,39 @@ def selector_blocks():
 
     src = (ROOT / 'data/randomizer/randomizer.lua').read_text(encoding='utf8')
     starts = [
-        m.start() for m in re.finditer(r'^(?:local function |function |R\.|local \w+\s*=\s*function)', src, re.M)
+        match.start()
+        for match in re.finditer(r'^(?:local function |function |R\.|local \w+\s*=\s*function)', src, re.M)
     ] + [len(src)]
-    chunks = [src[a:b] for a, b in zip(starts, starts[1:])]
+    chunks = [src[start:end] for start, end in zip(starts, starts[1:])]
 
     def name(chunk):
-        m = re.match(r'(?:local function |function )([\w.]+)', chunk) or re.match(r'local (\w+)\s*=\s*function', chunk)
-        return m.group(1) if m else None
+        match = re.match(r'(?:local function |function )([\w.]+)', chunk) or re.match(
+            r'local (\w+)\s*=\s*function', chunk
+        )
+        return match.group(1) if match else None
 
     marked, grown = {'real_sel'}, True
     while grown:
         grown = False
         for chunk in chunks:
-            n = name(chunk)
+            function_name = name(chunk)
             if (
-                n
-                and n not in marked
+                function_name
+                and function_name not in marked
                 and any(
-                    re.search(r'\b' + re.escape(f) + r'\([^()]*\bp\b', chunk)
-                    or re.search(r'\b' + re.escape(f) + r'\b[^\n]*,\s*p\)', chunk)
-                    for f in marked
+                    re.search(r'\b' + re.escape(marked_name) + r'\([^()]*\bp\b', chunk)
+                    or re.search(r'\b' + re.escape(marked_name) + r'\b[^\n]*,\s*p\)', chunk)
+                    for marked_name in marked
                 )
             ):
-                marked.add(n)
+                marked.add(function_name)
                 grown = True
-    out = set()
+    keys = set()
     for chunk in chunks:
-        m = re.match(r'R\.\w+\.(\w+)\s*=', chunk)
-        if m and any(re.search(r'\b' + re.escape(f) + r'\b', chunk) for f in marked):
-            out.add(m.group(1))
-    return out
+        match = re.match(r'R\.\w+\.(\w+)\s*=', chunk)
+        if match and any(re.search(r'\b' + re.escape(marked_name) + r'\b', chunk) for marked_name in marked):
+            keys.add(match.group(1))
+    return keys
 
 
 def main(target):
@@ -819,26 +875,26 @@ def main(target):
         cards=cards(),
         packs=[
             dict(
-                id=p['id'],
-                name=p['name'],
-                draft_only=bool(p.get('draft_only')),
-                cards=len(p['common']) + len(p['rare']),
-                common=list(p['common']),
-                rare=list(p['rare']),
+                id=pack['id'],
+                name=pack['name'],
+                draft_only=bool(pack.get('draft_only')),
+                cards=len(pack['common']) + len(pack['rare']),
+                common=list(pack['common']),
+                rare=list(pack['rare']),
             )
-            for p in content.PACKS
+            for pack in content.PACKS
         ],
         characters=characters(),
         opponents=[dict(id=i, name=content.CHARACTERS[i]['name']) for i in sorted(content.GAME_DECKS)],
         # Every deck a card can be put in: the index's names and the deck files the game reads by file name (Opening
         # Duel decks 8-14, Tier 4, the WCT 2004 decks...). MAGIKYLE on Discord, 2026-12-07: a card put in "all the
         # tutorial decks" never showed up, because the Opening Duel picks from 14 decks and only 7 could be chosen.
-        decks=sorted(set(index) | {f.stem for f in (ROOT / 'data/decks').glob('*.ydk')} - set(index.values())),
+        decks=sorted(set(index) | {path.stem for path in (ROOT / 'data/decks').glob('*.ydk')} - set(index.values())),
         gameDecks=game_decks(index),
         # The shop's Starter and Structure Decks (starter-decks.json in a mod, 2026-12-09).
         starterDecks=[
-            dict(id=d['id'], name=d['name'], art=d.get('art', d['id']), cards=list(d['cards']))
-            for d in json.loads((ROOT / 'data/preconstructed.json').read_text(encoding='utf8'))['decks']
+            dict(id=deck['id'], name=deck['name'], art=deck.get('art', deck['id']), cards=list(deck['cards']))
+            for deck in json.loads((ROOT / 'data/preconstructed.json').read_text(encoding='utf8'))['decks']
         ],
         relics=relics(),
         curses=curses(),
@@ -851,8 +907,8 @@ def main(target):
         tokens=tokens(),
         tokenBlocks=token_blocks(),
         curseIcons=sorted(
-            f.stem[len('genres-') :]
-            for f in (Path(__file__).resolve().parents[1] / 'assets/icons/yugipedia').glob('genres-*.png')
+            path.stem[len('genres-') :]
+            for path in (Path(__file__).resolve().parents[1] / 'assets/icons/yugipedia').glob('genres-*.png')
         ),
         levels=list(challenge_levels.DESCRIPTIONS),
         metrics=PROFILE_METRICS,
@@ -894,19 +950,19 @@ def main(target):
     import zipfile
 
     for key, what in EXAMPLES:
-        src = ROOT / 'docs/modding/examples' / key
-        manifest = json.loads((src / 'mod.json').read_text(encoding='utf8'))
-        with zipfile.ZipFile(examples / (key + '.zip'), 'w', zipfile.ZIP_DEFLATED) as z:
-            for f in sorted(src.rglob('*')):
-                if f.is_file():
-                    z.write(f, f.relative_to(src).as_posix())
+        folder = ROOT / 'docs/modding/examples' / key
+        manifest = json.loads((folder / 'mod.json').read_text(encoding='utf8'))
+        with zipfile.ZipFile(examples / (key + '.zip'), 'w', zipfile.ZIP_DEFLATED) as archive:
+            for path in sorted(folder.rglob('*')):
+                if path.is_file():
+                    archive.write(path, path.relative_to(folder).as_posix())
         rows.append(dict(id=key, name=manifest['name'], what=what))
     (examples / 'index.json').write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding='utf8')
     # The game's curse icons (assets/icons/yugipedia/genres-*.png, 36 KB): the Maker's curse icon picker shows them.
     icons = Path(target).with_name('curse-icons')
     icons.mkdir(exist_ok=True)
-    for f in sorted((Path(__file__).resolve().parents[1] / 'assets/icons/yugipedia').glob('genres-*.png')):
-        (icons / f.name[len('genres-') :]).write_bytes(f.read_bytes())
+    for path in sorted((Path(__file__).resolve().parents[1] / 'assets/icons/yugipedia').glob('genres-*.png')):
+        (icons / path.name[len('genres-') :]).write_bytes(path.read_bytes())
     # The modding guide, which the Maker's Guide panel shows (mod-maker/explain.js).
     Path(target).with_name('guide.md').write_bytes((ROOT / 'docs/modding/MODDING.md').read_bytes())
     print(

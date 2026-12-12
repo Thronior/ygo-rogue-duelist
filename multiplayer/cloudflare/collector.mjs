@@ -40,31 +40,78 @@ import {
 import cards from './collector-cards.json' with { type: 'json' };
 import { isDuelAdmin, isShowAdmin } from '../../android/web/room-admin.js';
 import { cleanRoomName, LIST_LIMIT, parsePlace, estimatePing, ROOM_AWAY_HIDE } from './registry.mjs';
+// Number of distinct 32-bit random words (2^32): uniform draws and the rejection limit of the deck shuffle.
+const UINT32_RANGE = 4294967296;
+// Times in ms. Polling rooms (no hub): DISCONNECT_ALLOWANCE per seat for a whole match, TURN_CLOCK per turn, and
+// SILENCE_GRACE of silence before either is charged. HOUR for the Draft cleanup ages (prune).
+const DISCONNECT_ALLOWANCE = 300000,
+  TURN_CLOCK = 180000,
+  SILENCE_GRACE = 15000,
+  HOUR = 3600000;
+// A polling room's clock alarm runs this long after a save that left such a room in play (ms).
+const POLL_ALARM_DELAY = 10000;
+// Stored rows hold JSON text in chunks of ROW_CHUNK_CHARS characters (the 'collector:<kind>:<id>:<n>' rows).
+const ROW_CHUNK_CHARS = 30000;
+// Largest request body accepted (bytes).
+const MAX_BODY_BYTES = 1000000;
+// A full Main Deck: the minimum for the fallen list and leaderboard, and for Draft rooms outside the draft loop.
+const FULL_DECK = 40;
+// Duel wins that take a best-of-three match.
+const MATCH_WINS = 2;
+// Draft loop: the first win target, and how much each "continue" vote raises it.
+const TARGET_STEP = 3;
+// Draft client protocol levels (draftProtocol; see the comment there).
+const PROTOCOL_LOOP = 2,
+  PROTOCOL_NO_RELICS = 3,
+  PROTOCOL_RANDOM_PACK = 4,
+  PROTOCOL_2V2 = 5,
+  PROTOCOL_STARTER_RELICS = 6;
+// The `net` value of clients that use the room hub (older ones poll).
+const HUB_NET = 3;
+// Highest challenge level; reaching it with a duelist unlocks that duelist's card sleeve.
+const MAX_CHALLENGE_LEVEL = 6;
+// Registering player: at most MAX_POOL_CARDS pool cards and MAX_NAME_LENGTH name characters; the secret token has at
+// least MIN_TOKEN_LENGTH characters.
+const MAX_POOL_CARDS = 30000,
+  MAX_NAME_LENGTH = 32,
+  MIN_TOKEN_LENGTH = 40;
+// Characters in a room code; random bytes in a spectator watch key (shown as twice as many hex characters).
+const ROOM_CODE_LENGTH = 5,
+  WATCH_KEY_BYTES = 32;
+// Shortest time between two emotes of one seat (ms); longest duel response accepted (characters of JSON).
+const EMOTE_SPACING = 1500,
+  MAX_RESPONSE_CHARS = 16384;
+// Copies the Collector match winner takes from the loser's start deck.
+const PRIZE_COPIES = 5;
+// Draft player history: newest matches kept, and games kept per match.
+const HISTORY_MATCHES = 20,
+  HISTORY_GAMES = 12;
 const DRAFT_RELIC_KEYS = new Set(DRAFT_RELICS);
 // Draft relics whose "When acquired, add ... to your card pool" happens at the Draft Screen pick (draftOp 'pick').
-const RELIC_POOL_CARDS = { final_hour: cards.filter(c => c.name === 'Final Countdown').map(c => c.id) };
+const RELIC_POOL_CARDS = { final_hour: cards.filter(card => card.name === 'Final Countdown').map(card => card.id) };
 // Room tool support: true for game versions 0.2.37 and later, which understand admin events (see room-admin.js).
 const adminClients = version => {
-  const [a, b, c] = String(version || '0')
+  const [major, minor, patch] = String(version || '0')
     .split('.')
-    .map(n => parseInt(n, 10) || 0);
-  return a > 0 || b > 2 || (b === 2 && c >= 37);
+    .map(part => parseInt(part, 10) || 0);
+  return major > 0 || minor > 2 || (minor === 2 && patch >= 37);
 };
 const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
 // Both clients run the duel engine themselves, so a room only pairs players on the same game version.
 // Clients before 0.2.4 send none and still pair with each other.
-const gameVersion = v => (typeof v.version === 'string' && /^\d[\w.+-]{0,23}$/.test(v.version) ? v.version : null);
+const gameVersion = body =>
+  typeof body.version === 'string' && /^\d[\w.+-]{0,23}$/.test(body.version) ? body.version : null;
 // Draft client protocol: 2 = draft loop (2026-11-13), 3 = also knows "No relics" rooms (2026-11-15), 4 = builds Random
 // Pack boosters from seeds and plays second loadouts (2026-11-16), 5 = also 2v2 rooms of four players (room.size 4,
 // 2026-11-26), 6 = also "Starter relics" rooms (room.starterRelics, 2026-12-01). Older clients send none.
-const draftProtocol = v => (Number.isInteger(v.draft) ? v.draft : 0);
+const draftProtocol = body => (Number.isInteger(body.draft) ? body.draft : 0);
 // Shuffle once on the server at each game boundary. Both clients and reconnects
 // receive the same persisted order; editor order and prize snapshots stay intact.
 export function shuffleCollectorDeck(deck, randomWord = () => crypto.getRandomValues(new Uint32Array(1))[0]) {
   const result = structuredClone(deck);
   for (let i = result.main.length - 1; i > 0; i--) {
     const range = i + 1,
-      limit = 4294967296 - (4294967296 % range);
+      limit = UINT32_RANGE - (UINT32_RANGE % range);
     let word;
     do {
       word = randomWord();
@@ -77,13 +124,16 @@ export function shuffleCollectorDeck(deck, randomWord = () => crypto.getRandomVa
 // Card sleeve (android/web/sleeves.js, 2026-11-12): a cosmetic the opponent's client draws on this player's face-down
 // cards. Kept to its key and the one unlock that proves it (the client checks it like a Tag partner's); never trusted
 // for anything else. Older clients send none and keep the standard back.
-export function sleeveOf(s) {
-  if (!s || typeof s !== 'object') return null;
-  const key = s.key;
+export function sleeveOf(sleeve) {
+  if (!sleeve || typeof sleeve !== 'object') return null;
+  const key = sleeve.key;
+  // A number key is a duelist id (below 1000): that duelist's sleeve, proven by a cleared top challenge level.
   if (Number.isInteger(key) && key >= 0 && key < 1000)
-    return Number(s.proof?.character_levels?.[key]) >= 6 ? { key, proof: { character_levels: { [key]: 6 } } } : null;
+    return Number(sleeve.proof?.character_levels?.[key]) >= MAX_CHALLENGE_LEVEL
+      ? { key, proof: { character_levels: { [key]: MAX_CHALLENGE_LEVEL } } }
+      : null;
   if (typeof key === 'string' && /^[a-z0-9-]{1,64}$/.test(key))
-    return Array.isArray(s.proof?.sleeves_earned) && s.proof.sleeves_earned.includes(key)
+    return Array.isArray(sleeve.proof?.sleeves_earned) && sleeve.proof.sleeves_earned.includes(key)
       ? { key, proof: { sleeves_earned: [key] } }
       : null;
   return null;
@@ -96,7 +146,7 @@ const PRUNE_KEY = 'draftprune:budget',
 // watch ticket: the room's watch key, made once and kept with the room, and the public room (watchRoom) that lets a
 // spectator's client replay the duel like a player's. The key lets the spectator onto the match hub (hub.mjs), which
 // never lets it act. Rooms from before the hub (no room.hub) cannot be watched. Older clients send no watch flag.
-const watchable = r => !!r && r.phase !== 'complete' && !r.cancelled && !!r.hub;
+const watchable = room => !!room && room.phase !== 'complete' && !room.cancelled && !!room.hub;
 // Dead rooms (user, 2026-12-10: "inactive rooms where the players are disconnected don't show on the room list"). A hub
 // room carries `away` (when its last player socket closed; the match hub reports it, hub.mjs MatchHub.drop) from the
 // moment it is made until a player's first hub connect, and again whenever every seat has left. The list skips rooms
@@ -105,7 +155,7 @@ const watchable = r => !!r && r.phase !== 'complete' && !r.cancelled && !!r.hub;
 // Room fields that change every few seconds; saved in their own small row 'collector:timing:<code>' instead of rewriting the whole room.
 const TIMING = ['seen', 'charged', 'disconnectLeft', 'turnLeft', 'clockAt', 'away'];
 // A hub room every player has been away from for ROOM_AWAY_HIDE: left off the room list (see Dead rooms above).
-const deadRoom = (r, now) => !!r.hub && !!r.away && now - r.away >= ROOM_AWAY_HIDE;
+const deadRoom = (room, now) => !!room.hub && !!room.away && now - room.away >= ROOM_AWAY_HIDE;
 // The only room fields a spectator is shown (watchRoom); no tokens, pools or other private data.
 const WATCH_FIELDS = [
   'code',
@@ -176,16 +226,15 @@ export class CollectorRegistry {
   // (persistent collectors, leaderboard) is never pruned.
   prune(now = Date.now()) {
     if (!this.draftMode) return;
-    const H = 3600000;
     for (const [code, room] of Object.entries(this.data.rooms)) {
-      const last = Math.max(0, ...(room.seen || []), ...(room.games || []).map(g => g.at || 0));
-      if (now - last >= (room.phase === 'complete' ? 2 : 48) * H) delete this.data.rooms[code];
+      const last = Math.max(0, ...(room.seen || []), ...(room.games || []).map(game => game.at || 0));
+      if (now - last >= (room.phase === 'complete' ? 2 : 48) * HOUR) delete this.data.rooms[code];
     }
-    for (const [id, p] of Object.entries(this.data.players)) {
-      if (p.room && this.data.rooms[p.room]) continue;
+    for (const [id, player] of Object.entries(this.data.players)) {
+      if (player.room && this.data.rooms[player.room]) continue;
       // A player whose room was cleaned up is done. One with no room yet waits a day; players saved before this change carry no
       // creation time and go only once they have played (history), never while waiting in a lobby.
-      if (!p.room && (p.created ? now - p.created < 24 * H : !p.history?.length)) continue;
+      if (!player.room && (player.created ? now - player.created < 24 * HOUR : !player.history?.length)) continue;
       delete this.data.players[id];
     }
   }
@@ -198,14 +247,16 @@ export class CollectorRegistry {
       for (const [id, value] of Object.entries(this.data[kind])) {
         const base = `collector:${kind}:${id}`,
           text = JSON.stringify(
-            kind === 'rooms' ? Object.fromEntries(Object.entries(value).filter(([k]) => !TIMING.includes(k))) : value
+            kind === 'rooms'
+              ? Object.fromEntries(Object.entries(value).filter(([field]) => !TIMING.includes(field)))
+              : value
           ),
           previous = this.cache.get(base);
         if (previous?.text === text) continue;
-        changes.push({ base, text, count: Math.ceil(text.length / 30000), oldCount: previous?.count || 0 });
+        changes.push({ base, text, count: Math.ceil(text.length / ROW_CHUNK_CHARS), oldCount: previous?.count || 0 });
       }
     for (const [id, room] of Object.entries(this.data.rooms)) {
-      const timing = Object.fromEntries(TIMING.filter(k => k in room).map(k => [k, room[k]])),
+      const timing = Object.fromEntries(TIMING.filter(field => field in room).map(field => [field, room[field]])),
         text = JSON.stringify(timing);
       if (this.timingCache.get(id) !== text) timingChanges.push({ id, timing, text });
     }
@@ -225,23 +276,23 @@ export class CollectorRegistry {
     if (gone.length) this.pruneBudget.rows = PRUNE_DAILY - budget;
     if (gone.length)
       await this.ctx.storage.transaction(async tx => {
-        for (const g of gone) {
-          for (let i = 0; i < g.count; i++) await tx.delete(g.base + ':' + i);
-          await tx.delete(g.base + ':meta');
-          if (g.kind === 'rooms' && this.timingCache.has(g.id)) await tx.delete('collector:timing:' + g.id);
+        for (const entry of gone) {
+          for (let i = 0; i < entry.count; i++) await tx.delete(entry.base + ':' + i);
+          await tx.delete(entry.base + ':meta');
+          if (entry.kind === 'rooms' && this.timingCache.has(entry.id)) await tx.delete('collector:timing:' + entry.id);
         }
         await tx.put(PRUNE_KEY, this.pruneBudget);
       });
-    for (const g of gone) {
-      this.cache.delete(g.base);
-      if (g.kind === 'rooms') this.timingCache.delete(g.id);
+    for (const entry of gone) {
+      this.cache.delete(entry.base);
+      if (entry.kind === 'rooms') this.timingCache.delete(entry.id);
     }
     if (changes.length || timingChanges.length)
       await this.ctx.storage.transaction(async tx => {
         for (const row of timingChanges) await tx.put('collector:timing:' + row.id, row.timing);
         for (const row of changes) {
           for (let i = 0; i < row.count; i++)
-            await tx.put(row.base + ':' + i, row.text.slice(i * 30000, (i + 1) * 30000));
+            await tx.put(row.base + ':' + i, row.text.slice(i * ROW_CHUNK_CHARS, (i + 1) * ROW_CHUNK_CHARS));
           await tx.put(row.base + ':meta', { count: row.count });
           for (let i = row.count; i < row.oldCount; i++) await tx.delete(row.base + ':' + i);
         }
@@ -249,10 +300,12 @@ export class CollectorRegistry {
     for (const row of changes) this.cache.set(row.base, row);
     for (const row of timingChanges) this.timingCache.set(row.id, row.text);
     if (
-      Object.values(this.data.rooms).some(r => !r.hub && r.phase !== 'complete' && r.players.length === 2) &&
+      Object.values(this.data.rooms).some(
+        room => !room.hub && room.phase !== 'complete' && room.players.length === 2
+      ) &&
       !this.alarmAt
     ) {
-      const at = Date.now() + 10000;
+      const at = Date.now() + POLL_ALARM_DELAY;
       await this.ctx.storage.setAlarm(at);
       this.alarmAt = at;
     }
@@ -263,33 +316,34 @@ export class CollectorRegistry {
     room.phase = 'complete';
     room.winner = 1 - loser;
     room.reason = reason;
-    const win = this.data.players[room.players[room.winner]],
-      loss = this.data.players[room.players[loser]];
-    loss.defeatedDeck = structuredClone(room.decks?.[loser] || room.startDecks[loser]);
-    loss.defeatedAt = Date.now();
-    loss.defeatReason = reason;
-    loss.status = 'eliminated';
-    loss.pool = [];
-    loss.deck = { main: [], side: [], extra: [] };
-    win.wins++;
+    const winnerRecord = this.data.players[room.players[room.winner]],
+      loserRecord = this.data.players[room.players[loser]];
+    loserRecord.defeatedDeck = structuredClone(room.decks?.[loser] || room.startDecks[loser]);
+    loserRecord.defeatedAt = Date.now();
+    loserRecord.defeatReason = reason;
+    loserRecord.status = 'eliminated';
+    loserRecord.pool = [];
+    loserRecord.deck = { main: [], side: [], extra: [] };
+    winnerRecord.wins++;
     room.prizes = deckCards(room.startDecks[loser]);
     const entry = { room: room.code, at: Date.now(), score: room.score, reason, cards: [] };
-    win.history.push({
+    // A game's winner 2 is a draw.
+    winnerRecord.history.push({
       ...entry,
       won: true,
-      opponent: loss.name,
-      games: (room.games || []).map(g => ({
-        ...g,
-        result: g.winner === 2 ? 'Draw' : g.winner === room.winner ? 'Won' : 'Lost'
+      opponent: loserRecord.name,
+      games: (room.games || []).map(game => ({
+        ...game,
+        result: game.winner === 2 ? 'Draw' : game.winner === room.winner ? 'Won' : 'Lost'
       }))
     });
-    loss.history.push({
+    loserRecord.history.push({
       ...entry,
       won: false,
-      opponent: win.name,
-      games: (room.games || []).map(g => ({
-        ...g,
-        result: g.winner === 2 ? 'Draw' : g.winner === loser ? 'Won' : 'Lost'
+      opponent: winnerRecord.name,
+      games: (room.games || []).map(game => ({
+        ...game,
+        result: game.winner === 2 ? 'Draw' : game.winner === loser ? 'Won' : 'Lost'
       }))
     });
   }
@@ -299,7 +353,7 @@ export class CollectorRegistry {
     room.games ??= [];
     room.games.push({ game: room.game, winner, turns: room.turn, at: Date.now(), ...(reason ? { reason } : {}) });
     if (winner !== 2) room.score[winner]++;
-    if (winner !== 2 && room.score[winner] >= 2) this.finish(room, 1 - winner, 'Match defeat');
+    if (winner !== 2 && room.score[winner] >= MATCH_WINS) this.finish(room, 1 - winner, 'Match defeat');
     else {
       room.phase = 'siding';
       room.chooser = winner === 2 ? room.first : 1 - winner;
@@ -308,30 +362,31 @@ export class CollectorRegistry {
     }
     room.votes = {};
   }
-  // Polling rooms (no hub): charges the disconnect allowance (300000 ms) and the turn clock (180000 ms) from how long each seat has been silent. 15 s of silence is the grace.
+  // Polling rooms (no hub): charges the disconnect allowance (DISCONNECT_ALLOWANCE) and the turn clock (TURN_CLOCK) from how
+  // long each seat has been silent. SILENCE_GRACE of silence is free.
   tick(room, now = Date.now()) {
     if (room.hub || room.phase === 'complete' || room.players.length !== 2) return;
-    room.disconnectLeft ??= [300000, 300000];
+    room.disconnectLeft ??= [DISCONNECT_ALLOWANCE, DISCONNECT_ALLOWANCE];
     room.charged ??= [0, 0];
     for (let seat = 0; seat < 2; seat++) {
       const gap = now - room.seen[seat];
-      if (gap >= 15000) {
+      if (gap >= SILENCE_GRACE) {
         room.disconnectLeft[seat] -= Math.max(0, gap - room.charged[seat]);
         room.charged[seat] = gap;
       }
     }
     if (room.phase === 'duel' && room.actor !== null && room.actor !== undefined) {
-      const until = Math.min(now, ...room.seen.map(t => t + 15000));
+      const until = Math.min(now, ...room.seen.map(seenAt => seenAt + SILENCE_GRACE));
       const elapsed = Math.max(0, until - (room.clockAt || now));
-      room.turnLeft ??= [180000, 180000];
+      room.turnLeft ??= [TURN_CLOCK, TURN_CLOCK];
       room.turnLeft[room.actor] -= elapsed;
     }
     room.clockAt = now;
-    const expired = room.disconnectLeft.map(t => t <= 0);
+    const expired = room.disconnectLeft.map(left => left <= 0);
     if (expired.every(Boolean)) this.expireBoth(room, now);
     else if (expired.some(Boolean)) this.finish(room, expired[0] ? 0 : 1, 'Disconnect allowance exhausted');
     // A Collector timeout loses that duel only (user, 2026-11-24); Draft keeps the forfeit.
-    else if (room.phase === 'duel' && room.turnLeft?.some(t => t <= 0)) {
+    else if (room.phase === 'duel' && room.turnLeft?.some(left => left <= 0)) {
       const seat = room.turnLeft[0] <= 0 ? 0 : 1;
       if (this.draftMode) this.finish(room, seat, 'Turn timer expired');
       else this.finishDuel(room, 1 - seat, 'Turn timer expired');
@@ -343,15 +398,15 @@ export class CollectorRegistry {
     room.winner = null;
     room.reason = 'Both disconnect allowances expired';
     for (const id of room.players) {
-      const p = this.data.players[id],
+      const player = this.data.players[id],
         seat = room.players.indexOf(id);
-      p.defeatedDeck = structuredClone(room.decks?.[seat] || room.startDecks?.[seat] || p.deck);
-      p.defeatedAt = now;
-      p.defeatReason = room.reason;
-      p.status = 'eliminated';
-      p.pool = [];
-      p.deck = { main: [], side: [], extra: [] };
-      p.history.push({ room: room.code, at: now, won: false, reason: room.reason, cards: [] });
+      player.defeatedDeck = structuredClone(room.decks?.[seat] || room.startDecks?.[seat] || player.deck);
+      player.defeatedAt = now;
+      player.defeatReason = room.reason;
+      player.status = 'eliminated';
+      player.pool = [];
+      player.deck = { main: [], side: [], extra: [] };
+      player.history.push({ room: room.code, at: now, won: false, reason: room.reason, cards: [] });
     }
   }
   // Runs the clocks of every room (tick), ending duels whose turn timer or disconnect allowance ran out.
@@ -386,8 +441,8 @@ export class CollectorRegistry {
     return job;
   }
   // Problems with a deck the player submitted, checked against their pool (DraftRegistry adds Draft's limits).
-  deckErrors(deck, p) {
-    return this.validate(deck, p.pool, cards);
+  deckErrors(deck, player) {
+    return this.validate(deck, player.pool, cards);
   }
   // 'draft' or 'collector': the MatchHub object name prefix and the spectator ticket's kind.
   hubKind() {
@@ -434,25 +489,26 @@ export class CollectorRegistry {
   // WebSocket subprotocols: "id.<player id>", "auth.<token>" (player) or "room.<CODE>", "watch.<watch key>" (spectator). The checked seat travels to the hub in X-Seat
   // and the room summary in X-Hub-Summary; client-supplied copies of those headers are deleted first.
   async connectHub(request) {
-    const parts = (request.headers.get('Sec-WebSocket-Protocol') || '').split(',').map(x => x.trim()),
-      id = parts.find(x => x.startsWith('id.'))?.slice(3),
-      token = parts.find(x => x.startsWith('auth.'))?.slice(5),
-      watch = parts.find(x => x.startsWith('watch.'))?.slice(6),
+    // Each value is '<prefix>.<value>'; slice() drops the prefix and its dot.
+    const parts = (request.headers.get('Sec-WebSocket-Protocol') || '').split(',').map(part => part.trim()),
+      id = parts.find(part => part.startsWith('id.'))?.slice(3),
+      token = parts.find(part => part.startsWith('auth.'))?.slice(5),
+      watch = parts.find(part => part.startsWith('watch.'))?.slice(6),
       headers = new Headers(request.headers);
     for (const name of ['X-Seat', 'X-Watch', 'X-Hub-Summary', 'X-Hub-Sync', 'X-Hub-Report']) headers.delete(name);
     // A spectator: the room code and its watch key (watchTicket).
     if (watch && !token) {
-      const room = this.data.rooms[String(parts.find(x => x.startsWith('room.'))?.slice(5) || '').toUpperCase()];
+      const room = this.data.rooms[String(parts.find(part => part.startsWith('room.'))?.slice(5) || '').toUpperCase()];
       if (!watchable(room) || !room.watch || room.watch !== watch)
         return this.reply({ error: 'Invalid hub session.' }, 403);
       headers.set('X-Watch', '1');
       headers.set('X-Hub-Summary', JSON.stringify(this.hubSummary(room)));
       return this.hubStub(room.code).fetch(new Request(request, { headers }));
     }
-    const p = this.data.players[id],
-      room = p?.room ? this.data.rooms[p.room] : null,
-      seat = room?.players.indexOf(p.id);
-    if (!token || !p || p.token !== token || !room?.hub || room.phase === 'complete' || seat < 0)
+    const player = this.data.players[id],
+      room = player?.room ? this.data.rooms[player.room] : null,
+      seat = room?.players.indexOf(player.id);
+    if (!token || !player || player.token !== token || !room?.hub || room.phase === 'complete' || seat < 0)
       return this.reply({ error: 'Invalid hub session.' }, 403);
     headers.set('X-Seat', String(seat));
     headers.set('X-Hub-Summary', JSON.stringify(this.hubSummary(room)));
@@ -466,31 +522,36 @@ export class CollectorRegistry {
   }
   // Only hub objects can reach this: the Worker refuses the path from outside.
   async hubReport(request) {
-    const v = await request.json(),
-      room = this.data.rooms[v.code];
+    const report = await request.json(),
+      room = this.data.rooms[report.code];
     if (!room?.hub || room.phase === 'complete') return this.reply({ ok: true });
-    // Every seat left the match hub at v.at. A report older than a player's latest connect is late and ignored.
-    if (v.type === 'away') {
-      if (!room.away && Number.isFinite(v.at) && (this.liveAt.get(room.code) || 0) < v.at) {
+    // Every seat left the match hub at report.at. A report older than a player's latest connect is late and ignored.
+    if (report.type === 'away') {
+      if (!room.away && Number.isFinite(report.at) && (this.liveAt.get(room.code) || 0) < report.at) {
         room.away = Date.now();
         await this.persist();
       }
       return this.reply({ ok: true });
     }
-    if (v.type === 'game') {
-      if (room.phase === 'duel' && v.game === room.game) {
-        room.turn = v.turns;
-        this.finishDuel(room, v.winner);
+    if (report.type === 'game') {
+      if (room.phase === 'duel' && report.game === room.game) {
+        room.turn = report.turns;
+        this.finishDuel(room, report.winner);
       }
-    } else if (v.type === 'forfeit') this.finish(room, teamOf(room, v.seat), v.reason);
+    } else if (report.type === 'forfeit') this.finish(room, teamOf(room, report.seat), report.reason);
     // A Collector player out of turn time loses that duel; the match goes on (hub.mjs enforce, 2026-11-24).
-    else if (v.type === 'timeout' && Number.isInteger(v.seat) && v.seat >= 0 && v.seat < roomSize(room)) {
-      if (this.draftMode) this.finish(room, teamOf(room, v.seat), 'Turn timer expired');
-      else if (room.phase === 'duel' && v.game === room.game) {
-        room.turn = v.turns;
-        this.finishDuel(room, 1 - v.seat, 'Turn timer expired');
+    else if (
+      report.type === 'timeout' &&
+      Number.isInteger(report.seat) &&
+      report.seat >= 0 &&
+      report.seat < roomSize(room)
+    ) {
+      if (this.draftMode) this.finish(room, teamOf(room, report.seat), 'Turn timer expired');
+      else if (room.phase === 'duel' && report.game === room.game) {
+        room.turn = report.turns;
+        this.finishDuel(room, 1 - report.seat, 'Turn timer expired');
       }
-    } else if (v.type === 'both') this.expireBoth(room);
+    } else if (report.type === 'both') this.expireBoth(room);
     await this.persist();
     this.notifyHub(room);
     return this.reply({ ok: true });
@@ -507,114 +568,130 @@ export class CollectorRegistry {
         const { done, value } = await reader.read();
         if (done) break;
         size += value.byteLength;
-        if (size > 1000000) {
+        if (size > MAX_BODY_BYTES) {
           await reader.cancel();
           throw Error('Request too large.');
         }
         raw += decoder.decode(value, { stream: true });
       }
       raw += decoder.decode();
-      const v = JSON.parse(raw),
+      const body = JSON.parse(raw),
         op = new URL(request.url).pathname.split('/').pop();
       this.expire();
-      let p = this.data.players[v.id];
+      let player = this.data.players[body.id];
       // Room list (user, 2026-11-26; built 2026-11-27): listed rooms still waiting for players, on the asker's version and
       // connection type only. Answered from memory with no player check and nothing stored.
       if (op === 'rooms') {
         const here = parsePlace(request.headers.get('X-Place')),
-          version = gameVersion(v),
-          hub = v.net === 3,
-          loop = !!this.draftMode && draftProtocol(v) >= 2;
-        const open = r => r.phase === 'waiting' && r.players.length < roomSize(r),
-          watching = v.watch === true && hub;
+          version = gameVersion(body),
+          hub = body.net === HUB_NET,
+          loop = !!this.draftMode && draftProtocol(body) >= PROTOCOL_LOOP;
+        const open = room => room.phase === 'waiting' && room.players.length < roomSize(room),
+          watching = body.watch === true && hub;
         // A client that can spectate (watch:true) also gets listed rooms that are full or playing, marked watch, after the open ones.
-        // `loop` is a boolean (Dec 10): it was undefined in Ultimate Collector, so no UC room ever matched !!r.loop and the UC
+        // `loop` is a boolean (Dec 10): it was undefined in Ultimate Collector, so no UC room ever matched !!room.loop and the UC
         // list was always empty.
         const now = Date.now(),
           rooms = Object.values(this.data.rooms)
             .filter(
-              r =>
-                r.listed &&
-                !deadRoom(r, now) &&
-                (open(r) ? !!r.hub === hub : watching && watchable(r)) &&
-                (r.version ?? null) === version &&
-                !!r.loop === loop &&
-                (r.size !== 4 || draftProtocol(v) >= 5)
+              room =>
+                room.listed &&
+                !deadRoom(room, now) &&
+                (open(room) ? !!room.hub === hub : watching && watchable(room)) &&
+                (room.version ?? null) === version &&
+                !!room.loop === loop &&
+                (room.size !== 4 || draftProtocol(body) >= PROTOCOL_2V2)
             )
             .sort((a, b) => (open(a) ? 0 : 1) - (open(b) ? 0 : 1) || (b.listedAt || 0) - (a.listedAt || 0))
             .slice(0, LIST_LIMIT)
-            .map(r => {
-              const h = this.data.players[r.players[0]];
+            .map(room => {
+              const hostPlayer = this.data.players[room.players[0]];
               return {
-                code: r.code,
-                name: r.name,
-                host: h?.name || '',
-                character: h?.character ?? null,
-                players: r.players.length,
-                size: roomSize(r),
-                ...(open(r) ? {} : { watch: true }),
-                ...(r.noRelics ? { noRelics: true } : {}),
-                ...(r.starterRelics ? { starterRelics: true } : {}),
-                ...(r.randomPack ? { randomPack: true } : {}),
-                ping: estimatePing(here, parsePlace(r.place))
+                code: room.code,
+                name: room.name,
+                host: hostPlayer?.name || '',
+                character: hostPlayer?.character ?? null,
+                players: room.players.length,
+                size: roomSize(room),
+                ...(open(room) ? {} : { watch: true }),
+                ...(room.noRelics ? { noRelics: true } : {}),
+                ...(room.starterRelics ? { starterRelics: true } : {}),
+                ...(room.randomPack ? { randomPack: true } : {}),
+                ping: estimatePing(here, parsePlace(room.place))
               };
             });
         return this.reply({ rooms });
       }
       if (op === 'watch')
-        return this.reply(await this.watchTicket(this.data.rooms[String(v.code || '').toUpperCase()], v));
-      // Eliminated Collectors whose last deck had at least 40 main cards, newest first (200 max).
+        return this.reply(await this.watchTicket(this.data.rooms[String(body.code || '').toUpperCase()], body));
+      // Eliminated Collectors whose last deck had at least FULL_DECK main cards, newest first (200 max).
       if (op === 'fallen') {
         const fallen = Object.values(this.data.players)
-          .filter(x => x.status === 'eliminated' && x.defeatedDeck?.main?.length >= 40)
+          .filter(collector => collector.status === 'eliminated' && collector.defeatedDeck?.main?.length >= FULL_DECK)
           .sort((a, b) => (b.defeatedAt || 0) - (a.defeatedAt || 0))
           .slice(0, 200)
-          .map(x => ({ id: x.id, name: x.name, character: x.character, deck: x.defeatedDeck }));
+          .map(collector => ({
+            id: collector.id,
+            name: collector.name,
+            character: collector.character,
+            deck: collector.defeatedDeck
+          }));
         return this.reply({ fallen });
       }
       if (this.draftMode && op === 'prizes') throw Error('Draft matches do not award Collector prizes.');
-      // Top 10 living Collectors by wins (Collector only), with at least 40 main-deck cards.
+      // Top 10 living Collectors by wins (Collector only), with at least FULL_DECK main-deck cards.
       if (op === 'leaderboard') {
         const list = Object.values(this.data.players)
-          .filter(x => x.status === 'alive' && x.deck.main.length >= 40)
+          .filter(collector => collector.status === 'alive' && collector.deck.main.length >= FULL_DECK)
           .sort((a, b) => b.wins - a.wins || a.name.localeCompare(b.name))
           .slice(0, 10)
-          .map(x => ({ name: x.name, wins: x.wins, rank: rankFor(x.wins), deck: x.deck, character: x.character }));
+          .map(collector => ({
+            name: collector.name,
+            wins: collector.wins,
+            rank: rankFor(collector.wins),
+            deck: collector.deck,
+            character: collector.character
+          }));
         await this.persist();
         return this.reply({ leaderboard: list });
       }
       // First contact: creates the player. Draft players get a pool dealt by the server (draftPool) instead of one sent by the client; Collector pools come from the client, limited to known card ids.
       if (op === 'register') {
-        if (!p) {
-          let q = v.duelist;
+        if (!player) {
+          let duelist = body.duelist;
           if (this.draftMode) {
-            const modern = draftProtocol(v) >= 4,
-              generated = draftPool(q?.character, undefined, draftProtocol(v) >= 2, modern && q?.variant === 1 ? 1 : 0);
-            q = { ...q, ...generated };
-            v.duelist = q;
+            const modern = draftProtocol(body) >= PROTOCOL_RANDOM_PACK,
+              generated = draftPool(
+                duelist?.character,
+                undefined,
+                draftProtocol(body) >= PROTOCOL_LOOP,
+                modern && duelist?.variant === 1 ? 1 : 0
+              );
+            duelist = { ...duelist, ...generated };
+            body.duelist = duelist;
           }
           if (
-            !q ||
-            typeof v.id !== 'string' ||
-            !/^[A-Za-z0-9_-]{1,64}$/.test(v.id) ||
-            (!this.draftMode && [37].includes(q.character)) ||
-            q.id !== v.id ||
-            !Array.isArray(q.pool) ||
-            q.pool.length > 30000 ||
-            q.pool.some(id => !cards.some(c => c.id === id)) ||
-            typeof q.name !== 'string' ||
-            !q.name.trim() ||
-            q.name.length > 32 ||
-            typeof v.token !== 'string' ||
-            v.token.length < 40
+            !duelist ||
+            typeof body.id !== 'string' ||
+            !/^[A-Za-z0-9_-]{1,64}$/.test(body.id) ||
+            (!this.draftMode && [37].includes(duelist.character)) ||
+            duelist.id !== body.id ||
+            !Array.isArray(duelist.pool) ||
+            duelist.pool.length > MAX_POOL_CARDS ||
+            duelist.pool.some(id => !cards.some(card => card.id === id)) ||
+            typeof duelist.name !== 'string' ||
+            !duelist.name.trim() ||
+            duelist.name.length > MAX_NAME_LENGTH ||
+            typeof body.token !== 'string' ||
+            body.token.length < MIN_TOKEN_LENGTH
           )
             throw Error('Invalid Collector.');
-          p = this.data.players[v.id] = {
-            id: v.id,
-            token: v.token,
-            name: q.name,
-            character: q.character,
-            pool: q.pool,
+          player = this.data.players[body.id] = {
+            id: body.id,
+            token: body.token,
+            name: duelist.name,
+            character: duelist.character,
+            pool: duelist.pool,
             deck: { main: [], side: [], extra: [] },
             wins: 0,
             status: 'alive',
@@ -623,53 +700,53 @@ export class CollectorRegistry {
             ...(this.draftMode
               ? {
                   created: Date.now(),
-                  packs: q.packs,
-                  packIds: q.packIds,
-                  ...(draftProtocol(v) >= 2 ? { loop: true } : {}),
-                  ...(q.randomBoosters?.length ? { randomBoosters: q.randomBoosters } : {}),
-                  ...(q.variant === 1 ? { variant: 1 } : {})
+                  packs: duelist.packs,
+                  packIds: duelist.packIds,
+                  ...(draftProtocol(body) >= PROTOCOL_LOOP ? { loop: true } : {}),
+                  ...(duelist.randomBoosters?.length ? { randomBoosters: duelist.randomBoosters } : {}),
+                  ...(duelist.variant === 1 ? { variant: 1 } : {})
                 }
               : {})
           };
         }
       }
-      if (!p || p.token !== v.token) throw Error('Invalid Collector credentials.');
-      if ('sleeve' in v) {
-        const s = sleeveOf(v.sleeve);
-        if (JSON.stringify(s) !== JSON.stringify(p.sleeve ?? null)) {
-          if (s) p.sleeve = s;
-          else delete p.sleeve;
+      if (!player || player.token !== body.token) throw Error('Invalid Collector credentials.');
+      if ('sleeve' in body) {
+        const sleeve = sleeveOf(body.sleeve);
+        if (JSON.stringify(sleeve) !== JSON.stringify(player.sleeve ?? null)) {
+          if (sleeve) player.sleeve = sleeve;
+          else delete player.sleeve;
         }
       }
-      let room = p.room ? this.data.rooms[p.room] : null,
-        seat = room?.players.indexOf(p.id);
+      let room = player.room ? this.data.rooms[player.room] : null,
+        seat = room?.players.indexOf(player.id);
       // Snapshot of what the hub is told, so it is nudged only when this request changed it.
       const hubBefore = this.hubState(room);
-      if (op === 'join' && v.watch === true && !(room && room.phase !== 'complete')) {
-        const target = this.data.rooms[String(v.code || '').toUpperCase()];
+      if (op === 'join' && body.watch === true && !(room && room.phase !== 'complete')) {
+        const target = this.data.rooms[String(body.code || '').toUpperCase()];
         if (
           watchable(target) &&
-          !target.players.includes(p.id) &&
+          !target.players.includes(player.id) &&
           (target.phase !== 'waiting' || target.players.length >= roomSize(target))
         )
-          return this.reply(await this.watchTicket(target, v));
+          return this.reply(await this.watchTicket(target, body));
       }
       if (op === 'delete') {
         if (this.draftMode) throw Error('Not available in Draft Duels.');
         if (room && room.phase !== 'complete')
           throw Error('Finish or cancel your room before deleting this Collector.');
-        p.status = 'deleted';
-        p.pool = [];
-        p.deck = { main: [], side: [], extra: [] };
-        p.room = null;
+        player.status = 'deleted';
+        player.pool = [];
+        player.deck = { main: [], side: [], extra: [] };
+        player.room = null;
         await this.persist();
-        const { token, ...record } = p;
+        const { token, ...record } = player;
         return this.reply({ record, room: null, now: Date.now() });
       }
-      if (p.status === 'eliminated' && !p.defeatedDeck && room?.startDecks?.[seat]) {
-        p.defeatedDeck = structuredClone(room.decks?.[seat] || room.startDecks[seat]);
-        p.defeatedAt = p.history?.at(-1)?.at || Date.now();
-        p.defeatReason = room.reason;
+      if (player.status === 'eliminated' && !player.defeatedDeck && room?.startDecks?.[seat]) {
+        player.defeatedDeck = structuredClone(room.decks?.[seat] || room.startDecks[seat]);
+        player.defeatedAt = player.history?.at(-1)?.at || Date.now();
+        player.defeatReason = room.reason;
       }
       if (
         this.draftMode &&
@@ -691,13 +768,15 @@ export class CollectorRegistry {
           !room ||
           room.phase === 'complete' ||
           room.players.length !== roomSize(room) ||
-          (op !== 'deck' && !room.hub && room.seen.some((t, i) => i !== seat && Date.now() - t >= 15000))
+          (op !== 'deck' &&
+            !room.hub &&
+            room.seen.some((seenAt, i) => i !== seat && Date.now() - seenAt >= SILENCE_GRACE))
         )
           throw Error('Waiting for both players to connect.');
         if (op === 'deck' && (room.phase !== 'drafting' || room.ready?.[seat]))
           throw Error('Deck editing is only available during the draft.');
       }
-      if (p.status === 'alive') {
+      if (player.status === 'alive') {
         if (op === 'deck') {
           if (
             room &&
@@ -705,86 +784,98 @@ export class CollectorRegistry {
             !(this.draftMode && room.phase === 'drafting' && !room.ready?.[seat])
           )
             throw Error('Finish your active match first.');
-          const errors = this.deckErrors(v.deck, p, room);
+          const errors = this.deckErrors(body.deck, player, room);
           if (errors.length) throw Error(errors.join(' '));
-          p.deck = v.deck;
+          player.deck = body.deck;
         }
         if (op === 'host' || op === 'join') {
           if (room && room.phase !== 'complete') throw Error('Reconnect to your existing room.');
           if (!this.draftMode) {
-            const errors = this.validate(p.deck, p.pool, cards);
+            const errors = this.validate(player.deck, player.pool, cards);
             if (errors.length) throw Error(errors.join(' '));
           }
           if (op === 'host') {
             let code;
             do {
               code = Array.from(
-                crypto.getRandomValues(new Uint8Array(5)),
-                x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 31]
+                crypto.getRandomValues(new Uint8Array(ROOM_CODE_LENGTH)),
+                byte => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[byte % 31]
               ).join('');
             } while (this.data.rooms[code]);
             room = {
               code,
-              players: [p.id],
+              players: [player.id],
               phase: 'waiting',
               score: [0, 0],
               seen: [Date.now()],
               events: [],
               game: 0,
-              version: gameVersion(v),
-              ...(v.net === 3 ? { hub: true, away: Date.now() } : {}),
-              ...(v.listed === true && cleanRoomName(v.name)
+              version: gameVersion(body),
+              ...(body.net === HUB_NET ? { hub: true, away: Date.now() } : {}),
+              ...(body.listed === true && cleanRoomName(body.name)
                 ? {
                     listed: true,
-                    name: cleanRoomName(v.name),
+                    name: cleanRoomName(body.name),
                     listedAt: Date.now(),
                     ...(parsePlace(request.headers.get('X-Place')) ? { place: request.headers.get('X-Place') } : {})
                   }
                 : {}),
-              ...(this.draftMode && p.loop ? { loop: true } : {}),
-              ...(this.draftMode && p.loop && v.noRelics === true && draftProtocol(v) >= 3 ? { noRelics: true } : {}),
-              ...(this.draftMode && p.loop && v.starterRelics === true && v.noRelics !== true && draftProtocol(v) >= 6
+              ...(this.draftMode && player.loop ? { loop: true } : {}),
+              ...(this.draftMode && player.loop && body.noRelics === true && draftProtocol(body) >= PROTOCOL_NO_RELICS
+                ? { noRelics: true }
+                : {}),
+              ...(this.draftMode &&
+              player.loop &&
+              body.starterRelics === true &&
+              body.noRelics !== true &&
+              draftProtocol(body) >= PROTOCOL_STARTER_RELICS
                 ? { starterRelics: true }
                 : {}),
-              ...(this.draftMode && p.loop && draftProtocol(v) >= 4 ? { randomPack: true } : {}),
-              ...(this.draftMode && p.loop && v.size === 4 && v.net === 3 && draftProtocol(v) >= 5
+              ...(this.draftMode && player.loop && draftProtocol(body) >= PROTOCOL_RANDOM_PACK
+                ? { randomPack: true }
+                : {}),
+              ...(this.draftMode &&
+              player.loop &&
+              body.size === 4 &&
+              body.net === HUB_NET &&
+              draftProtocol(body) >= PROTOCOL_2V2
                 ? { size: 4, slots: [0, null, null, null], teams: teamsFromSlots([0, null, null, null]) }
                 : {})
             };
             this.data.rooms[code] = room;
-            p.room = code;
+            player.room = code;
             seat = 0;
           } else {
-            room = this.data.rooms[String(v.code).toUpperCase()];
+            room = this.data.rooms[String(body.code).toUpperCase()];
             if (
               !room ||
               room.phase !== 'waiting' ||
               room.players.length >= roomSize(room) ||
-              room.players.includes(p.id)
+              room.players.includes(player.id)
             )
               throw Error(
                 room?.size === 4 && room.phase === 'waiting' && room.players.length >= 4
                   ? 'This 2v2 room already has four players.'
                   : 'Room unavailable.'
               );
-            if (room.size === 4 && draftProtocol(v) < 5)
+            if (room.size === 4 && draftProtocol(body) < PROTOCOL_2V2)
               throw Error('This is a 2v2 room. Update or refresh the game to join it.');
             if (
-              !!room.hub !== (v.net === 3) ||
-              (room.version ?? null) !== gameVersion(v) ||
-              !!room.loop !== !!(this.draftMode && p.loop)
+              !!room.hub !== (body.net === HUB_NET) ||
+              (room.version ?? null) !== gameVersion(body) ||
+              !!room.loop !== !!(this.draftMode && player.loop)
             )
               throw Error(
                 `This room is on ${room.version ? 'version ' + room.version : 'an older version'} of the game. Both players need the same version: update or refresh the game.`
               );
-            if (room.noRelics && draftProtocol(v) < 3)
+            if (room.noRelics && draftProtocol(body) < PROTOCOL_NO_RELICS)
               throw Error('This room is played without relics. Update or refresh the game to join it.');
-            if (room.randomPack && draftProtocol(v) < 4)
+            if (room.randomPack && draftProtocol(body) < PROTOCOL_RANDOM_PACK)
               throw Error('This room offers Random Packs. Update or refresh the game to join it.');
-            if (room.starterRelics && draftProtocol(v) < 6)
+            if (room.starterRelics && draftProtocol(body) < PROTOCOL_STARTER_RELICS)
               throw Error('This room gives starter relics. Update or refresh the game to join it.');
-            room.players.push(p.id);
-            p.room = room.code;
+            room.players.push(player.id);
+            player.room = room.code;
             seat = room.players.length - 1;
             if (room.size === 4) {
               room.seen = room.players.map((_, i) => (i === seat ? Date.now() : (room.seen?.[i] ?? Date.now())));
@@ -801,9 +892,9 @@ export class CollectorRegistry {
               room.phase = 'duel';
               room.game = 1;
               room.votes = {};
-              room.disconnectLeft = [300000, 300000];
+              room.disconnectLeft = [DISCONNECT_ALLOWANCE, DISCONNECT_ALLOWANCE];
               room.charged = [0, 0];
-              room.turnLeft = [180000, 180000];
+              room.turnLeft = [TURN_CLOCK, TURN_CLOCK];
               room.clockAt = Date.now();
               room.actor = room.first;
               room.turn = 1;
@@ -822,18 +913,18 @@ export class CollectorRegistry {
           room.charged ??= [0, 0];
           room.charged[seat] = 0;
           if (this.draftMode && op === 'open-ready' && room.phase === 'waiting') {
-            const n = roomSize(room);
-            room.ready ??= Array(n).fill(false);
+            const seats = roomSize(room);
+            room.ready ??= Array(seats).fill(false);
             room.ready[seat] = true;
-            if (room.players.length === n && room.ready.every(Boolean)) {
+            if (room.players.length === seats && room.ready.every(Boolean)) {
               room.phase = 'drafting';
-              room.ready = Array(n).fill(false);
+              room.ready = Array(seats).fill(false);
               if (room.loop) {
                 Object.assign(room, {
                   round: 0,
                   minDeck: minDeckFor(0),
-                  target: 3,
-                  relics: Array.from({ length: n }, () => [])
+                  target: TARGET_STEP,
+                  relics: Array.from({ length: seats }, () => [])
                 });
                 if (room.starterRelics) this.dealStarters(room);
               }
@@ -846,13 +937,13 @@ export class CollectorRegistry {
               throw Error('Only the host can change teams, before the draft starts.');
             const slots = room.slots || [0, 1, 2, 3];
             if (
-              ![0, 1, 2, 3].includes(v.from) ||
-              ![0, 1, 2, 3].includes(v.to) ||
-              v.from === v.to ||
-              slots[v.from] == null
+              ![0, 1, 2, 3].includes(body.from) ||
+              ![0, 1, 2, 3].includes(body.to) ||
+              body.from === body.to ||
+              slots[body.from] == null
             )
               throw Error('Drag a player to another slot.');
-            room.slots = moveSlot(slots, v.from, v.to);
+            room.slots = moveSlot(slots, body.from, body.to);
             const teams = teamsFromSlots(room.slots);
             if (JSON.stringify(teams) !== JSON.stringify(room.teams)) {
               room.teams = teams;
@@ -860,12 +951,12 @@ export class CollectorRegistry {
             }
           }
           if (this.draftMode && op === 'ready' && room.phase === 'drafting') {
-            const errors = this.deckErrors(p.deck, p, room);
+            const errors = this.deckErrors(player.deck, player, room);
             if (errors.length) throw Error(errors.join(' '));
-            const n = roomSize(room);
-            room.ready ??= Array(n).fill(false);
+            const seats = roomSize(room);
+            room.ready ??= Array(seats).fill(false);
             room.ready[seat] = true;
-            if (room.players.length === n && room.ready.every(Boolean)) {
+            if (room.players.length === seats && room.ready.every(Boolean)) {
               room.startDecks = room.players.map(id => structuredClone(this.data.players[id].deck));
               room.decks = room.startDecks.map(deck => shuffleCollectorDeck(deck));
               room.first =
@@ -876,14 +967,15 @@ export class CollectorRegistry {
               room.game = (room.game || 0) + 1;
               room.events = [];
               room.votes = {};
-              room.turnLeft = Array(n).fill(180000);
+              room.turnLeft = Array(seats).fill(TURN_CLOCK);
               room.actor = room.size === 4 ? duelOrder(room)[0][0] : room.first;
               room.turn = 1;
               room.clockAt = Date.now();
               room.clockVotes = {};
             }
           }
-          if (this.draftMode && room.loop && room.game > 0 && room.phase !== 'duel') this.draftOp(op, v, room, seat, p);
+          if (this.draftMode && room.loop && room.game > 0 && room.phase !== 'duel')
+            this.draftOp(op, body, room, seat, player);
           else if (op === 'leave' && (room.phase === 'waiting' || (this.draftMode && room.phase === 'drafting'))) {
             room.phase = 'complete';
             room.winner = null;
@@ -891,72 +983,79 @@ export class CollectorRegistry {
               room.cancelled = true;
               room.reason = 'Room cancelled';
               for (const id of room.players) this.data.players[id].room = null;
-            } else p.room = null;
+            } else player.room = null;
           }
           if (op === 'surrender' && room.players.length === roomSize(room) && room.phase === 'duel') {
-            if (v.game !== undefined && v.game !== room.game) throw Error('That surrender is for a previous duel.');
-            if (room.hub && Number.isInteger(v.turn)) room.turn = v.turn;
+            if (body.game !== undefined && body.game !== room.game)
+              throw Error('That surrender is for a previous duel.');
+            if (room.hub && Number.isInteger(body.turn)) room.turn = body.turn;
             this.finishDuel(room, 1 - teamOf(room, seat), 'Surrender');
           }
           if (op === 'emote') {
-            if (room.phase !== 'duel' || v.game !== room.game || !['❤️', '😜', '🍆'].includes(v.emoji))
+            if (room.phase !== 'duel' || body.game !== room.game || !['❤️', '😜', '🍆'].includes(body.emoji))
               throw Error('Invalid emote.');
             room.emotes ??= {};
-            if (Date.now() - (room.emotes[seat]?.at || 0) >= 1500)
-              room.emotes[seat] = { id: crypto.randomUUID(), emoji: v.emoji, game: room.game, at: Date.now() };
+            if (Date.now() - (room.emotes[seat]?.at || 0) >= EMOTE_SPACING)
+              room.emotes[seat] = { id: crypto.randomUUID(), emoji: body.emoji, game: room.game, at: Date.now() };
           }
           if (op === 'clock') {
             if (
               room.phase !== 'duel' ||
-              v.number !== room.events.length ||
-              !Number.isInteger(v.turn) ||
-              v.turn < 1 ||
-              ![0, 1, null].includes(v.actor)
+              body.number !== room.events.length ||
+              !Number.isInteger(body.turn) ||
+              body.turn < 1 ||
+              ![0, 1, null].includes(body.actor)
             )
               throw Error('Invalid timer state.');
             room.clockVotes ??= {};
-            room.clockVotes[seat] = { number: v.number, turn: v.turn, actor: v.actor };
-            const a = room.clockVotes[0],
-              b = room.clockVotes[1];
-            if (a && b && a.number === b.number && a.turn === b.turn && a.actor === b.actor) {
-              if (room.turn !== a.turn) {
-                room.turn = a.turn;
-                room.turnLeft = [180000, 180000];
+            room.clockVotes[seat] = { number: body.number, turn: body.turn, actor: body.actor };
+            const firstVote = room.clockVotes[0],
+              secondVote = room.clockVotes[1];
+            if (
+              firstVote &&
+              secondVote &&
+              firstVote.number === secondVote.number &&
+              firstVote.turn === secondVote.turn &&
+              firstVote.actor === secondVote.actor
+            ) {
+              if (room.turn !== firstVote.turn) {
+                room.turn = firstVote.turn;
+                room.turnLeft = [TURN_CLOCK, TURN_CLOCK];
               }
-              room.actor = a.actor;
+              room.actor = firstVote.actor;
               room.clockAt = Date.now();
             }
           }
           if (op === 'response') {
-            if (room.phase !== 'duel' || v.number !== room.events.length)
+            if (room.phase !== 'duel' || body.number !== room.events.length)
               throw Error('That choice is stale. Refresh the duel.');
             if (
-              v.seat !== seat ||
+              body.seat !== seat ||
               room.actor !== seat ||
-              ![0, 1, null].includes(v.nextActor) ||
-              !Number.isInteger(v.turn) ||
-              v.turn < room.turn ||
-              v.turn > room.turn + 1 ||
-              !v.response ||
-              JSON.stringify(v.response).length > 16384
+              ![0, 1, null].includes(body.nextActor) ||
+              !Number.isInteger(body.turn) ||
+              body.turn < room.turn ||
+              body.turn > room.turn + 1 ||
+              !body.response ||
+              JSON.stringify(body.response).length > MAX_RESPONSE_CHARS
             )
               throw Error('Invalid response.');
-            room.events.push({ seat, response: v.response });
-            if (room.turn !== v.turn) {
-              room.turn = v.turn;
-              room.turnLeft = [180000, 180000];
+            room.events.push({ seat, response: body.response });
+            if (room.turn !== body.turn) {
+              room.turn = body.turn;
+              room.turnLeft = [TURN_CLOCK, TURN_CLOCK];
             }
-            room.actor = v.nextActor;
+            room.actor = body.nextActor;
             room.clockAt = Date.now();
           }
           if (op === 'result') {
-            if (room.phase !== 'duel' || ![0, 1, 2].includes(v.winner) || v.number !== room.events.length)
+            if (room.phase !== 'duel' || ![0, 1, 2].includes(body.winner) || body.number !== room.events.length)
               throw Error('Invalid duel receipt.');
-            room.votes[seat] = v.winner;
+            room.votes[seat] = body.winner;
             if (Object.keys(room.votes).length === 2) {
               if (room.votes[0] !== room.votes[1])
                 throw Error('Duel verification mismatch; match remains recoverable.');
-              this.finishDuel(room, v.winner);
+              this.finishDuel(room, body.winner);
             }
           }
           if (this.draftMode && op === 'side') throw Error('Draft duels do not allow siding.');
@@ -966,9 +1065,9 @@ export class CollectorRegistry {
           }
           if (op === 'side') {
             if (room.phase !== 'siding') throw Error('Not between duels.');
-            const errors = this.validate(v.deck, deckCards(room.startDecks[seat]), cards, room.startDecks[seat]);
+            const errors = this.validate(body.deck, deckCards(room.startDecks[seat]), cards, room.startDecks[seat]);
             if (errors.length) throw Error(errors.join(' '));
-            room.decks[seat] = v.deck;
+            room.decks[seat] = body.deck;
             room.ready[seat] = true;
           }
           // Unready while siding, to change the deck again (CITYDRIVER, 2026-11-26: edits made after Ready were never sent).
@@ -978,9 +1077,9 @@ export class CollectorRegistry {
             room.nextFirst = null;
           }
           if (op === 'first') {
-            if (room.phase !== 'siding' || seat !== room.chooser || ![0, 1].includes(v.first))
+            if (room.phase !== 'siding' || seat !== room.chooser || ![0, 1].includes(body.first))
               throw Error('The previous loser chooses who starts.');
-            room.nextFirst = v.first;
+            room.nextFirst = body.first;
           }
           if (room.phase === 'siding' && room.ready.every(Boolean) && room.nextFirst !== null) {
             room.first = room.nextFirst;
@@ -991,33 +1090,33 @@ export class CollectorRegistry {
             room.events = [];
             room.votes = {};
             room.turn = 1;
-            room.turnLeft = [180000, 180000];
+            room.turnLeft = [TURN_CLOCK, TURN_CLOCK];
             room.actor = room.first;
             room.clockVotes = {};
             room.clockAt = Date.now();
           }
         }
-        // Winner picks five copies (indices into room.prizes) from the loser's start deck; claimed once.
+        // Winner picks PRIZE_COPIES copies (indices into room.prizes) from the loser's start deck; claimed once.
         if (op === 'prizes') {
           if (!room || room.phase !== 'complete' || room.winner !== seat) throw Error('No prizes available.');
           if (!room.claimed) {
             if (
-              !Array.isArray(v.indices) ||
-              v.indices.length !== Math.min(5, room.prizes.length) ||
-              new Set(v.indices).size !== v.indices.length ||
-              v.indices.some(i => !Number.isInteger(i) || i < 0 || i >= room.prizes.length)
+              !Array.isArray(body.indices) ||
+              body.indices.length !== Math.min(PRIZE_COPIES, room.prizes.length) ||
+              new Set(body.indices).size !== body.indices.length ||
+              body.indices.some(i => !Number.isInteger(i) || i < 0 || i >= room.prizes.length)
             )
               throw Error('Choose five prize copies.');
-            const earned = v.indices.map(i => room.prizes[i]);
-            p.pool.push(...earned);
-            p.history.find(h => h.room === room.code).cards = earned;
+            const earned = body.indices.map(i => room.prizes[i]);
+            player.pool.push(...earned);
+            player.history.find(entry => entry.room === room.code).cards = earned;
             room.claimed = true;
           }
         }
       }
       await this.persist();
       if (room?.hub && this.hubState(room) !== hubBefore) this.notifyHub(room);
-      const { token, ...record } = p;
+      const { token, ...record } = player;
       return this.reply({
         record,
         seat,
@@ -1025,23 +1124,23 @@ export class CollectorRegistry {
           ? {
               ...room,
               players: room.players.map(id => {
-                const x = this.data.players[id];
+                const member = this.data.players[id];
                 return {
-                  id: x.id,
-                  name: x.name,
-                  character: x.character,
-                  ...(x.sleeve ? { sleeve: x.sleeve } : {}),
-                  ...(x.variant ? { variant: x.variant } : {}),
-                  ...(x.randomBoosters?.length ? { random: x.randomBoosters } : {})
+                  id: member.id,
+                  name: member.name,
+                  character: member.character,
+                  ...(member.sleeve ? { sleeve: member.sleeve } : {}),
+                  ...(member.variant ? { variant: member.variant } : {}),
+                  ...(member.randomBoosters?.length ? { random: member.randomBoosters } : {})
                 };
               })
             }
           : null,
         now: Date.now()
       });
-    } catch (e) {
+    } catch (error) {
       await this.persist();
-      return this.reply({ error: e.message }, 400);
+      return this.reply({ error: error.message }, 400);
     }
   }
   // JSON answer with the registry's CORS headers.
@@ -1051,28 +1150,28 @@ export class CollectorRegistry {
   // What a spectator's client needs to replay the duel as the players' clients do: the room's public fields, each player's
   // name, duelist, sleeve and Random Pack seeds, and during a duel the decks the room shuffled. Never a token or a pool.
   watchRoom(room) {
-    const out = Object.fromEntries(
-      WATCH_FIELDS.filter(k => room[k] !== undefined).map(k => [k, structuredClone(room[k])])
+    const publicRoom = Object.fromEntries(
+      WATCH_FIELDS.filter(field => room[field] !== undefined).map(field => [field, structuredClone(room[field])])
     );
-    out.hub = true;
-    out.players = room.players.map(id => {
-      const x = this.data.players[id];
-      return x
+    publicRoom.hub = true;
+    publicRoom.players = room.players.map(id => {
+      const player = this.data.players[id];
+      return player
         ? {
-            name: x.name,
-            character: x.character,
-            ...(x.sleeve ? { sleeve: x.sleeve } : {}),
-            ...(x.variant ? { variant: x.variant } : {}),
-            ...(x.randomBoosters?.length ? { random: x.randomBoosters } : {})
+            name: player.name,
+            character: player.character,
+            ...(player.sleeve ? { sleeve: player.sleeve } : {}),
+            ...(player.variant ? { variant: player.variant } : {}),
+            ...(player.randomBoosters?.length ? { random: player.randomBoosters } : {})
           }
         : { name: '', character: null };
     });
-    if (room.phase === 'duel' && room.decks) out.decks = structuredClone(room.decks);
-    return out;
+    if (room.phase === 'duel' && room.decks) publicRoom.decks = structuredClone(room.decks);
+    return publicRoom;
   }
   // Spectator ticket: only for a watchable room on the asker's game version and hub protocol (net 3). The room's watch
   // key is made on first use; the hub checks it when the spectator connects.
-  async watchTicket(room, v) {
+  async watchTicket(room, body) {
     if (!watchable(room))
       throw Error(
         room?.phase === 'complete' || room?.cancelled
@@ -1081,14 +1180,14 @@ export class CollectorRegistry {
             ? 'This match started on an older version and cannot be watched.'
             : 'Room unavailable.'
       );
-    if ((room.version ?? null) !== gameVersion(v) || v.net !== 3)
+    if ((room.version ?? null) !== gameVersion(body) || body.net !== HUB_NET)
       throw Error(
         `This room is on ${room.version ? 'version ' + room.version : 'an older version'} of the game. Spectators need the same version: update or refresh the game.`
       );
     if (!room.watch) {
-      room.watch = Array.from(crypto.getRandomValues(new Uint8Array(32)), x => x.toString(16).padStart(2, '0')).join(
-        ''
-      );
+      room.watch = Array.from(crypto.getRandomValues(new Uint8Array(WATCH_KEY_BYTES)), byte =>
+        byte.toString(16).padStart(2, '0')
+      ).join('');
       await this.persist();
     }
     return {
@@ -1109,14 +1208,14 @@ export class DraftRegistry extends CollectorRegistry {
     this.validate = validateDraftDeck;
   }
   // Random Pack cards are checked against the seat's booster blocks (collector-rules.js randomAllowance).
-  deckErrors(deck, p, room) {
-    const seat = room ? room.players.indexOf(p.id) : -1;
+  deckErrors(deck, player, room) {
+    const seat = room ? room.players.indexOf(player.id) : -1;
     return validateDraftDeck(
       deck,
-      p.pool,
+      player.pool,
       cards,
-      room?.loop ? room.minDeck : 40,
-      seat >= 0 ? randomAllowance(seat, (p.randomBoosters || []).length) : null
+      room?.loop ? room.minDeck : FULL_DECK,
+      seat >= 0 ? randomAllowance(seat, (player.randomBoosters || []).length) : null
     );
   }
   // Adds the Draft loop's own lobby fields (round, picks, continue votes, target, 2v2 slots) to the nudge check.
@@ -1137,15 +1236,16 @@ export class DraftRegistry extends CollectorRegistry {
   // 2v2 (room.size 4): the teams take turns, losing team first, and partners take turns leading their team's picks.
   startPicking(room, winner) {
     const first = winner === 2 ? (room.pickOrder ? teamOf(room, room.pickOrder[1]) : room.first) : 1 - winner,
-      n = roomSize(room),
+      size = roomSize(room),
       round = (room.round || 0) + 1;
     let pickOrder = [first, 1 - first];
-    if (n === 4) {
-      const [a, b] = [first, 1 - first].map(t => {
-        const s = teamSeats(room, t);
-        return round % 2 ? s : s.reverse();
+    if (size === 4) {
+      // Partners lead their team's picks in turn: odd rounds in seat order, even rounds reversed.
+      const [firstTeam, secondTeam] = [first, 1 - first].map(team => {
+        const members = teamSeats(room, team);
+        return round % 2 ? members : members.reverse();
       });
-      pickOrder = [a[0], b[0], a[1], b[1]];
+      pickOrder = [firstTeam[0], secondTeam[0], firstTeam[1], secondTeam[1]];
     }
     Object.assign(room, {
       phase: 'picking',
@@ -1154,15 +1254,15 @@ export class DraftRegistry extends CollectorRegistry {
         version: room.version ?? null,
         relics: !room.noRelics,
         randomPack: !!room.randomPack,
-        count: n === 4 ? 5 : 3,
+        count: size === 4 ? 5 : 3,
         allRandom: room.players.every(id => {
-          const x = this.data.players[id];
-          return !!x && randomizedLoadout(x.character, x.variant);
+          const player = this.data.players[id];
+          return !!player && randomizedLoadout(player.character, player.variant);
         })
       }),
       pickOrder,
-      picks: Array(n).fill(null),
-      ready: Array(n).fill(false),
+      picks: Array(size).fill(null),
+      ready: Array(size).fill(false),
       nextFirst: winner === 2 ? room.first : 1 - winner,
       votes: {}
     });
@@ -1170,17 +1270,17 @@ export class DraftRegistry extends CollectorRegistry {
   // "Starter relics" rooms (user, 2026-12-01): when the draft starts, each player's loadout brings its starter relic, or the
   // duel relic that replaces a starter acting outside duels (android/web/draft-starters.js). Drawn once here (Ryou Bakura's
   // random one too), so every client reads the same relics from room.relics; room.starters keeps them apart from picks.
-  dealStarters(room, random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) {
+  dealStarters(room, random = () => crypto.getRandomValues(new Uint32Array(1))[0] / UINT32_RANGE) {
     room.starters = room.players.map(id => {
-      const x = this.data.players[id];
-      if (!x) return null;
-      let c;
+      const player = this.data.players[id];
+      if (!player) return null;
+      let record;
       try {
-        c = loadout(x.character, x.variant === 1 ? 1 : 0);
+        record = loadout(player.character, player.variant === 1 ? 1 : 0);
       } catch {
         return null;
       }
-      const key = draftStarter(x.character, x.variant === 1 ? 1 : 0, loadoutStarter(c, 0));
+      const key = draftStarter(player.character, player.variant === 1 ? 1 : 0, loadoutStarter(record, 0));
       return key ? dealStarter(key, random) : null;
     });
     room.starters.forEach((key, seat) => {
@@ -1209,70 +1309,71 @@ export class DraftRegistry extends CollectorRegistry {
       this.record(room);
     } else this.startPicking(room, winner);
   }
-  // Adds the decided match to each player's history (newest 20 matches kept, last 12 games each).
+  // Adds the decided match to each player's history (newest HISTORY_MATCHES matches kept, last HISTORY_GAMES games each).
   record(room) {
     for (let seat = 0; seat < room.players.length; seat++) {
-      const p = this.data.players[room.players[seat]];
-      p.history.push({
+      const player = this.data.players[room.players[seat]];
+      player.history.push({
         room: room.code,
         won: teamOf(room, seat) === room.winner,
         reason: room.reason,
         at: Date.now(),
         score: [...room.score],
         target: room.target,
-        games: (room.games || []).slice(-12)
+        games: (room.games || []).slice(-HISTORY_GAMES)
       });
-      if (p.history.length > 20) p.history.splice(0, p.history.length - 20);
+      if (player.history.length > HISTORY_MATCHES) player.history.splice(0, player.history.length - HISTORY_MATCHES);
     }
   }
   // Draft-only room operations: 'leave', 'pick' (a Draft Screen choice) and 'continue' (the vote after a decided match).
-  draftOp(op, v, room, seat, p) {
+  draftOp(op, body, room, seat, player) {
     if (op === 'leave') {
       this.finish(room, teamOf(room, seat), 'Left the match');
       return;
     }
     if (op === 'pick') {
       if (room.phase !== 'picking') throw Error('The Draft Screen is not open.');
-      const turn = room.pickOrder.find(s => !room.picks[s]);
+      const turn = room.pickOrder.find(pickSeat => !room.picks[pickSeat]);
       if (turn !== seat)
         throw Error(room.size === 4 ? 'Wait for your turn to pick.' : 'Wait for your opponent to pick.');
-      const others = room.picks.filter((x, s) => x && s !== seat);
+      const others = room.picks.filter((pick, pickSeat) => pick && pickSeat !== seat);
       // A "No relics" room (room.noRelics, 2026-11-15) picks a pack only; any relic index sent is ignored.
-      const ok = (i, list) => Number.isInteger(i) && i >= 0 && i < list.length;
+      const validIndex = (index, list) => Number.isInteger(index) && index >= 0 && index < list.length;
       if (room.noRelics) {
-        if (!ok(v.pack, room.offer.packs) || others.some(o => o.pack === v.pack))
+        if (!validIndex(body.pack, room.offer.packs) || others.some(pick => pick.pack === body.pack))
           throw Error('Choose a pack that is still available.');
-        room.picks[seat] = { pack: v.pack };
+        room.picks[seat] = { pack: body.pack };
       } else {
         if (
-          !ok(v.relic, room.offer.relics) ||
-          !ok(v.pack, room.offer.packs) ||
-          others.some(o => o.relic === v.relic || o.pack === v.pack)
+          !validIndex(body.relic, room.offer.relics) ||
+          !validIndex(body.pack, room.offer.packs) ||
+          others.some(pick => pick.relic === body.relic || pick.pack === body.pack)
         )
           throw Error('Choose one relic and one pack that are still available.');
-        room.picks[seat] = { relic: v.relic, pack: v.pack };
+        room.picks[seat] = { relic: body.relic, pack: body.pack };
       }
       if (room.picks.every(Boolean)) {
-        for (let s = 0; s < room.players.length; s++) {
-          const x = this.data.players[room.players[s]],
-            id = room.offer.packs[room.picks[s].pack];
+        for (let pickSeat = 0; pickSeat < room.players.length; pickSeat++) {
+          const picker = this.data.players[room.players[pickSeat]],
+            packId = room.offer.packs[room.picks[pickSeat].pack];
           // A relic that adds cards to the card pool when acquired (Final Hour, as in solo runs: campaign_expansion.acquire_relic;
           // TRUANT, Discord 2026-11-27: Draft only put it in the opening hand). Added before the boosters, so the boosters stay
           // the pool's last cards (draft-ui.js new_cards_from).
-          if (!room.noRelics) x.pool.push(...(RELIC_POOL_CARDS[room.offer.relics[room.picks[s].relic]] || []));
+          if (!room.noRelics)
+            picker.pool.push(...(RELIC_POOL_CARDS[room.offer.relics[room.picks[pickSeat].relic]] || []));
           // Three boosters of the picked pack (Discord 2026-11-23: two per Draft Screen was too few; was 2). A Random Pack is
           // three seeds; the clients build the cards (empty booster lists here).
-          if (id === RANDOM_PACK) {
-            x.randomBoosters = [...(x.randomBoosters || []), randomSeed(), randomSeed(), randomSeed()];
-            x.packs = [[], [], []];
-            x.packIds = [id, id, id];
+          if (packId === RANDOM_PACK) {
+            picker.randomBoosters = [...(picker.randomBoosters || []), randomSeed(), randomSeed(), randomSeed()];
+            picker.packs = [[], [], []];
+            picker.packIds = [packId, packId, packId];
           } else {
-            const boosters = [openBooster(id), openBooster(id), openBooster(id)];
-            x.packs = boosters;
-            x.packIds = [id, id, id];
-            x.pool.push(...boosters.flat());
+            const boosters = [openBooster(packId), openBooster(packId), openBooster(packId)];
+            picker.packs = boosters;
+            picker.packIds = [packId, packId, packId];
+            picker.pool.push(...boosters.flat());
           }
-          if (!room.noRelics) room.relics[s].push(room.offer.relics[room.picks[s].relic]);
+          if (!room.noRelics) room.relics[pickSeat].push(room.offer.relics[room.picks[pickSeat].relic]);
         }
         Object.assign(room, {
           phase: 'drafting',
@@ -1283,16 +1384,16 @@ export class DraftRegistry extends CollectorRegistry {
       return;
     }
     if (op === 'continue') {
-      if (room.phase !== 'decided' || typeof v.value !== 'boolean')
+      if (room.phase !== 'decided' || typeof body.value !== 'boolean')
         throw Error('The match is not waiting for that choice.');
-      if (!v.value) {
+      if (!body.value) {
         this.finish(room, teamOf(room, seat), 'Match ended');
         return;
       }
       room.continueVotes[seat] = true;
       if (room.continueVotes.every(Boolean)) {
         const last = room.games.at(-1)?.winner ?? room.winner;
-        room.target += 3;
+        room.target += TARGET_STEP;
         room.winner = null;
         room.reason = null;
         room.continueVotes = null;
@@ -1324,9 +1425,15 @@ export class DraftRegistry extends CollectorRegistry {
     room.reason = reason;
     room.claimed = true;
     for (let seat = 0; seat < 2; seat++) {
-      const p = this.data.players[room.players[seat]];
-      if (seat === room.winner) p.wins++;
-      p.history.push({ room: room.code, won: seat === room.winner, reason, at: Date.now(), games: room.games || [] });
+      const player = this.data.players[room.players[seat]];
+      if (seat === room.winner) player.wins++;
+      player.history.push({
+        room: room.code,
+        won: seat === room.winner,
+        reason,
+        at: Date.now(),
+        games: room.games || []
+      });
     }
   }
   // Room tool (admin.mjs; only adminRoute builds /v3/admin). Duel changes, text and emotes go to the match hub, which
@@ -1342,14 +1449,14 @@ export class DraftRegistry extends CollectorRegistry {
       round: room.round ?? 0,
       loop: !!room.loop,
       players: room.players.map((id, seat) => {
-        const p = this.data.players[id];
+        const player = this.data.players[id];
         return {
           seat,
-          name: p.name,
-          character: p.character,
-          pool: p.pool.length,
+          name: player.name,
+          character: player.character,
+          pool: player.pool.length,
           relics: [...(room.relics?.[seat] || [])],
-          status: p.status
+          status: player.status
         };
       })
     };
@@ -1372,12 +1479,12 @@ export class DraftRegistry extends CollectorRegistry {
     }
     if (!['pool', 'relic-add', 'relic-remove'].includes(action.kind))
       return this.reply({ error: 'Not available in Draft Duels.' }, 400);
-    const p = this.data.players[room.players[action.side]];
-    if (!p) return this.reply({ error: 'No player in that seat.' }, 409);
+    const player = this.data.players[room.players[action.side]];
+    if (!player) return this.reply({ error: 'No player in that seat.' }, 409);
     if (action.kind === 'pool') {
-      if (!cards.some(c => c.id === action.code))
+      if (!cards.some(card => card.id === action.code))
         return this.reply({ error: 'That card is not in the Draft card list.' }, 400);
-      for (let i = 0; i < action.count; i++) p.pool.push(action.code);
+      for (let i = 0; i < action.count; i++) player.pool.push(action.code);
     } else if (action.kind === 'relic-add' || action.kind === 'relic-remove') {
       if (!room.loop || room.noRelics) return this.reply({ error: 'This room has no relics.' }, 409);
       if (!DRAFT_RELIC_KEYS.has(action.key) && !(action.kind === 'relic-remove' && room.starters?.includes(action.key)))

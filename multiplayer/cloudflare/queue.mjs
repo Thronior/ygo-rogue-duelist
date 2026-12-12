@@ -37,59 +37,91 @@ export const QUEUE_MAX = 600000,
 // CODE: a room code, 5 characters from an alphabet without the look-alikes I, O, 0 and 1.
 const NAME_MAX = 24,
   CODE = /^[A-HJ-NP-Z2-9]{5}$/;
+// Close codes sent to queue sockets (see the MatchQueue comment).
+const CLOSE_BUSY = 4001;
+const CLOSE_SILENT = 4003;
+const CLOSE_TIME_UP = 4004;
+const CLOSE_HOST_FAILED = 4005;
+// Longest ?q= ticket text accepted (characters).
+const TICKET_MAX = 1024;
+// Duelist ids run below this; anything else is sent as no character.
+const CHARACTER_LIMIT = 1000;
+// Highest Tag LVL a ticket may ask for (-1 is the relicless LVL).
+const MAX_TAG_LEVEL = 6;
+// Longest signed build ID kept in a ticket (characters).
+const BUILD_MAX = 80;
+// Random bytes in a match id (24 hex characters).
+const MATCH_ID_BYTES = 12;
+// Shortest gap before the next alarm (ms).
+const MIN_ALARM_DELAY = 1000;
 // Strips control characters and angle brackets from a player name, collapses spaces, cuts it to NAME_MAX.
-const cleanName = x =>
-  typeof x === 'string'
-    ? x
+const cleanName = value =>
+  typeof value === 'string'
+    ? value
         .replace(/[\u0000-\u001f\u007f<>]/g, '')
         .replace(/\s+/g, ' ')
         .trim()
         .slice(0, NAME_MAX)
     : '';
 // Room version text like '0.2.56' (digits first, max 24 characters) or null.
-const roomVersion = x => (typeof x === 'string' && /^\d[\w.+-]{0,23}$/.test(x) ? x : null);
+const roomVersion = value => (typeof value === 'string' && /^\d[\w.+-]{0,23}$/.test(value) ? value : null);
 // Random 24-hex-character id shared by the sockets of one match (kept in their attachments).
 const matchId = () =>
-  Array.from(crypto.getRandomValues(new Uint8Array(12)), v => v.toString(16).padStart(2, '0')).join('');
+  Array.from(crypto.getRandomValues(new Uint8Array(MATCH_ID_BYTES)), byte => byte.toString(16).padStart(2, '0')).join(
+    ''
+  );
 
 // A player's ticket from the URL (?q=, JSON), or null. `build` is the signed build ID the Worker checked.
 export function readTicket(mode, raw, build = '') {
-  if (!QUEUE_MODES.includes(mode) || typeof raw !== 'string' || raw.length > 1024) return null;
-  let v;
+  if (!QUEUE_MODES.includes(mode) || typeof raw !== 'string' || raw.length > TICKET_MAX) return null;
+  let fields;
   try {
-    v = JSON.parse(raw);
+    fields = JSON.parse(raw);
   } catch {
     return null;
   }
-  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
-  const version = roomVersion(v.version),
-    id = typeof v.id === 'string' && /^[\w-]{8,64}$/.test(v.id) ? v.id : null;
+  if (!fields || typeof fields !== 'object' || Array.isArray(fields)) return null;
+  const version = roomVersion(fields.version),
+    id = typeof fields.id === 'string' && /^[\w-]{8,64}$/.test(fields.id) ? fields.id : null;
   if (!version || !id) return null;
-  const character = Number.isInteger(v.character) && v.character >= 0 && v.character < 1000 ? v.character : null;
-  const base = { id, name: cleanName(v.name), character, version, build: String(build || '').slice(0, 80) };
+  const character =
+    Number.isInteger(fields.character) && fields.character >= 0 && fields.character < CHARACTER_LIMIT
+      ? fields.character
+      : null;
+  const base = { id, name: cleanName(fields.name), character, version, build: String(build || '').slice(0, BUILD_MAX) };
   if (mode === 'tag') {
-    const easy = v.easy === true,
-      tagMode = !easy && typeof v.mode === 'string' && /^[\w.:-]{1,40}$/.test(v.mode) ? v.mode : '',
-      level = Number.isInteger(v.level) && v.level >= -1 && v.level <= 6 ? v.level : 0;
+    const easy = fields.easy === true,
+      tagMode = !easy && typeof fields.mode === 'string' && /^[\w.:-]{1,40}$/.test(fields.mode) ? fields.mode : '',
+      level = Number.isInteger(fields.level) && fields.level >= -1 && fields.level <= MAX_TAG_LEVEL ? fields.level : 0;
     const group = easy ? 'easy' : tagMode ? 'mode:' + tagMode : level === -1 ? 'relicless' : 'normal';
     return { ...base, size: 2, group, level: easy ? 0 : level, easy, mode: tagMode };
   }
   if (mode === 'draft') {
-    const size = v.size === 4 ? 4 : 2,
-      noRelics = v.noRelics === true;
-    return { ...base, size, group: 'draft' + size, noRelics, starterRelics: !noRelics && v.starterRelics === true };
+    const size = fields.size === 4 ? 4 : 2,
+      noRelics = fields.noRelics === true;
+    return {
+      ...base,
+      size,
+      group: 'draft' + size,
+      noRelics,
+      starterRelics: !noRelics && fields.starterRelics === true
+    };
   }
   return { ...base, size: 2, group: 'collector' };
 }
 // Tickets only match when this key is equal: mode, signed build, room version and group (see readTicket).
-export const ticketKey = (mode, t) => [mode, t.build, t.version, t.group].join('|');
+export const ticketKey = (mode, ticket) => [mode, ticket.build, ticket.version, ticket.group].join('|');
 // The room the host makes for a matched group (tickets in queue order).
 export function matchSettings(mode, tickets) {
   if (mode === 'tag')
-    return { level: Math.min(...tickets.map(t => t.level)), easy: tickets[0].easy, mode: tickets[0].mode };
+    return { level: Math.min(...tickets.map(ticket => ticket.level)), easy: tickets[0].easy, mode: tickets[0].mode };
   if (mode === 'draft') {
-    const noRelics = tickets.every(t => t.noRelics);
-    return { size: tickets[0].size, noRelics, starterRelics: !noRelics && tickets.every(t => t.starterRelics) };
+    const noRelics = tickets.every(ticket => ticket.noRelics);
+    return {
+      size: tickets[0].size,
+      noRelics,
+      starterRelics: !noRelics && tickets.every(ticket => ticket.starterRelics)
+    };
   }
   return {};
 }
@@ -120,29 +152,30 @@ export class MatchQueue {
   }
   // Takes a socket out of the queue for good, then closes it.
   drop(ws, code, reason) {
-    const a = this.info(ws);
-    ws.serializeAttachment({ ...a, gone: true });
+    const attachment = this.info(ws);
+    ws.serializeAttachment({ ...attachment, gone: true });
     try {
       ws.close(code, reason);
     } catch {}
   }
   // A socket that stopped pinging (half-open: a phone changed network) is never matched; it is closed instead.
   silent(ws, now) {
-    const last = this.ctx.getWebSocketAutoResponseTimestamp?.(ws)?.getTime() || this.info(ws).at || now;
-    if (now - Math.max(last, this.info(ws).at || 0) < SILENT) return false;
-    this.drop(ws, 4003, 'Connection went silent');
+    const lastPing = this.ctx.getWebSocketAutoResponseTimestamp?.(ws)?.getTime() || this.info(ws).at || now;
+    if (now - Math.max(lastPing, this.info(ws).at || 0) < SILENT) return false;
+    this.drop(ws, CLOSE_SILENT, 'Connection went silent');
     return true;
   }
   async fetch(request) {
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket')
       return reply(426, { error: 'Quick Match needs a WebSocket.' });
     const mode = request.headers.get('X-Queue-Mode') || '',
-      t = readTicket(mode, new URL(request.url).searchParams.get('q') || '', request.headers.get('X-Build') || '');
-    if (!t) return reply(400, { error: 'Invalid Quick Match request.' });
+      ticket = readTicket(mode, new URL(request.url).searchParams.get('q') || '', request.headers.get('X-Build') || '');
+    if (!ticket) return reply(400, { error: 'Invalid Quick Match request.' });
     const now = Date.now();
     for (const ws of this.live()) {
-      const a = this.info(ws);
-      if (a.state === 'waiting' && now - a.at >= QUEUE_MAX) this.drop(ws, 4004, 'Queue time is up');
+      const attachment = this.info(ws);
+      if (attachment.state === 'waiting' && now - attachment.at >= QUEUE_MAX)
+        this.drop(ws, CLOSE_TIME_UP, 'Queue time is up');
     }
     const [client, server] = Object.values(new WebSocketPair());
     if (this.live().length >= QUEUE_LIMIT) {
@@ -150,16 +183,17 @@ export class MatchQueue {
       server.serializeAttachment({ gone: true });
       this.send(server, { t: 'busy' });
       try {
-        server.close(4001, 'Quick Match is busy');
+        server.close(CLOSE_BUSY, 'Quick Match is busy');
       } catch {}
       return new Response(null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': 'shadowrun' } });
     }
     // The same player again (a second tab, a reconnect): the older ticket leaves the queue first.
-    for (const ws of this.live()) if (this.info(ws).id === t.id) this.leave(ws, 4001, 'Replaced connection', now);
-    const key = ticketKey(mode, t);
+    for (const ws of this.live())
+      if (this.info(ws).id === ticket.id) this.leave(ws, CLOSE_BUSY, 'Replaced connection', now);
+    const key = ticketKey(mode, ticket);
     this.ctx.acceptWebSocket(server, ['q']);
-    server.serializeAttachment({ ...t, kind: mode, key, at: now, state: 'waiting' });
-    this.send(server, { t: 'queued', size: t.size });
+    server.serializeAttachment({ ...ticket, kind: mode, key, at: now, state: 'waiting' });
+    this.send(server, { t: 'queued', size: ticket.size });
     await this.match(key, now);
     return new Response(null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': 'shadowrun' } });
   }
@@ -167,8 +201,8 @@ export class MatchQueue {
   waiting(key, now) {
     return this.live()
       .filter(ws => {
-        const a = this.info(ws);
-        return a.state === 'waiting' && a.key === key;
+        const attachment = this.info(ws);
+        return attachment.state === 'waiting' && attachment.key === key;
       })
       .filter(ws => !this.silent(ws, now))
       .sort((x, y) => this.info(x).at - this.info(y).at || (this.info(x).id < this.info(y).id ? -1 : 1));
@@ -182,9 +216,9 @@ export class MatchQueue {
       const group = queue.splice(0, this.info(queue[0]).size),
         tickets = group.map(ws => this.info(ws)),
         match = matchId();
-      const players = tickets.map((a, i) => ({
-        name: a.name,
-        character: a.character,
+      const players = tickets.map((ticket, i) => ({
+        name: ticket.name,
+        character: ticket.character,
         ...(i === 0 ? { host: true } : {})
       }));
       group.forEach((ws, i) => {
@@ -208,44 +242,51 @@ export class MatchQueue {
   // A matched player is gone before the code went out: everyone else in that match goes back in the queue in their old
   // place. Anyone else just leaves.
   async leave(ws, code, reason, now = Date.now()) {
-    const a = this.info(ws);
+    const attachment = this.info(ws);
     this.drop(ws, code, reason);
-    if (a.state !== 'matched') return;
-    const others = this.live().filter(x => {
-      const b = this.info(x);
-      return b.state === 'matched' && b.match === a.match;
+    if (attachment.state !== 'matched') return;
+    const others = this.live().filter(other => {
+      const otherAttachment = this.info(other);
+      return otherAttachment.state === 'matched' && otherAttachment.match === attachment.match;
     });
-    for (const x of others) {
-      const { match, role, matchedAt, ...b } = this.info(x);
-      x.serializeAttachment({ ...b, state: 'waiting' });
-      this.send(x, { t: 'requeue' });
+    for (const other of others) {
+      const { match, role, matchedAt, ...ticket } = this.info(other);
+      other.serializeAttachment({ ...ticket, state: 'waiting' });
+      this.send(other, { t: 'requeue' });
     }
-    if (others.length) await this.match(a.key, now);
+    if (others.length) await this.match(attachment.key, now);
   }
   // Only a matched host's frames count: {t:'fail'} or {t:'room', code}. The code goes to the other players and the
   // whole match's sockets close with 1000.
   async webSocketMessage(ws, message) {
     if (typeof message !== 'string' || message.length > FRAME_MAX) return;
-    let v;
+    let frame;
     try {
-      v = JSON.parse(message);
+      frame = JSON.parse(message);
     } catch {
       return;
     }
-    const a = this.info(ws);
-    if (a.gone || a.state !== 'matched' || a.role !== 'host' || !v || typeof v !== 'object') return;
-    if (v.t === 'fail') {
-      await this.leave(ws, 4005, 'Could not host');
+    const attachment = this.info(ws);
+    if (
+      attachment.gone ||
+      attachment.state !== 'matched' ||
+      attachment.role !== 'host' ||
+      !frame ||
+      typeof frame !== 'object'
+    )
+      return;
+    if (frame.t === 'fail') {
+      await this.leave(ws, CLOSE_HOST_FAILED, 'Could not host');
       return;
     }
-    if (v.t !== 'room' || !CODE.test(String(v.code || ''))) return;
-    const group = this.live().filter(x => {
-      const b = this.info(x);
-      return b.state === 'matched' && b.match === a.match;
+    if (frame.t !== 'room' || !CODE.test(String(frame.code || ''))) return;
+    const group = this.live().filter(other => {
+      const otherAttachment = this.info(other);
+      return otherAttachment.state === 'matched' && otherAttachment.match === attachment.match;
     });
-    for (const x of group) {
-      if (x !== ws) this.send(x, { t: 'room', code: v.code });
-      this.drop(x, 1000, 'Matched');
+    for (const other of group) {
+      if (other !== ws) this.send(other, { t: 'room', code: frame.code });
+      this.drop(other, 1000, 'Matched');
     }
   }
   async webSocketClose(ws) {
@@ -259,15 +300,15 @@ export class MatchQueue {
     const now = Date.now();
     let next = Infinity;
     for (const ws of this.live()) {
-      const a = this.info(ws);
-      if (a.state !== 'matched' || a.role !== 'host') continue;
-      if (now - a.matchedAt >= HOST_WAIT) await this.leave(ws, 4005, 'Could not host', now);
-      else next = Math.min(next, a.matchedAt + HOST_WAIT);
+      const attachment = this.info(ws);
+      if (attachment.state !== 'matched' || attachment.role !== 'host') continue;
+      if (now - attachment.matchedAt >= HOST_WAIT) await this.leave(ws, CLOSE_HOST_FAILED, 'Could not host', now);
+      else next = Math.min(next, attachment.matchedAt + HOST_WAIT);
     }
     for (const ws of this.live()) {
-      const a = this.info(ws);
-      if (a.state === 'matched') next = Math.min(next, a.matchedAt + HOST_WAIT);
+      const attachment = this.info(ws);
+      if (attachment.state === 'matched') next = Math.min(next, attachment.matchedAt + HOST_WAIT);
     }
-    if (next < Infinity) await this.ctx.storage?.setAlarm?.(Math.max(next, now + 1000));
+    if (next < Infinity) await this.ctx.storage?.setAlarm?.(Math.max(next, now + MIN_ALARM_DELAY));
   }
 }

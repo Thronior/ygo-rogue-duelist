@@ -19,6 +19,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 STRINGS = (ROOT / 'runtime/config/strings.conf', ROOT / 'runtime/repositories/delta-bagooska/strings.conf')
 DATABASES = (ROOT / 'runtime/expansions/cards.cdb', ROOT / 'runtime/repositories/delta-bagooska/cards.delta.cdb')
+# An EDOPro set code is 16 bits; a card's setcode column packs up to 4 of them.
+SETCODE_MASK = 0xFFFF
+SETCODE_BITS = 16
+SETCODES_PER_CARD = 4
+# The low 12 bits of a set code name the base archetype; the high bits a sub-archetype.
+BASE_ARCHETYPE_BITS = 0xFFF
+# A name says its archetype when at least this many real cards hold it and this share of them carry the set code.
+MIN_NAMED_CARDS = 2
+MIN_MEMBER_SHARE = 0.6
 
 
 def edopro_names():
@@ -35,7 +44,7 @@ def edopro_names():
                 except ValueError:
                     continue
                 name = parts[2].split('|')[0].strip()
-                if 0 < code <= 0xFFFF and name:
+                if 0 < code <= SETCODE_MASK and name:
                     names[code] = name
     return names
 
@@ -43,21 +52,21 @@ def edopro_names():
 def name_has(card_name, arch):
     """True when the card name holds the archetype name as whole words: "Red-Eyes" is in "Red-Eyes Black Dragon" and
     "Harpie" in "Harpie's Brother", "Cat" is not in "Catapult Turtle". Same rule as mod-merge.js nameHas."""
-    i = card_name.find(arch)
-    while i >= 0:
-        before = card_name[i - 1] if i > 0 else ''
-        after = card_name[i + len(arch)] if i + len(arch) < len(card_name) else ''
+    position = card_name.find(arch)
+    while position >= 0:
+        before = card_name[position - 1] if position > 0 else ''
+        after = card_name[position + len(arch)] if position + len(arch) < len(card_name) else ''
         if (not before or not before.isalnum() or not arch[0].isalnum()) and (
             not after or not after.isalnum() or not arch[-1].isalnum()
         ):
             return True
-        i = card_name.find(arch, i + 1)
+        position = card_name.find(arch, position + 1)
     return False
 
 
 def in_set(code, setcode):
     """EDOPro's IsSetCard: setcode belongs to archetype code (a sub-archetype belongs to its base)."""
-    return (setcode & 0xFFF) == (code & 0xFFF) and (setcode & code) == code
+    return (setcode & BASE_ARCHETYPE_BITS) == (code & BASE_ARCHETYPE_BITS) and (setcode & code) == code
 
 
 def real_cards():
@@ -68,10 +77,17 @@ def real_cards():
             continue
         db = sqlite3.connect(path)
         try:
-            for cid, name, setcode in db.execute(
+            for card_id, name, setcode in db.execute(
                 'select d.id,t.name,d.setcode from datas d join texts t on t.id=d.id where d.alias=0 and d.type&0x4000=0'
             ):
-                out[cid] = (name, [(setcode >> (16 * i)) & 0xFFFF for i in range(4) if (setcode >> (16 * i)) & 0xFFFF])
+                out[card_id] = (
+                    name,
+                    [
+                        (setcode >> (SETCODE_BITS * slot)) & SETCODE_MASK
+                        for slot in range(SETCODES_PER_CARD)
+                        if (setcode >> (SETCODE_BITS * slot)) & SETCODE_MASK
+                    ],
+                )
         finally:
             db.close()
     return list(out.values())
@@ -83,8 +99,8 @@ def rows():
     out = []
     for code, name in names.items():
         named = [sets for card_name, sets in cards if name_has(card_name, name)]
-        members = sum(1 for sets in named if any(in_set(code, s) for s in sets))
-        out.append([code, name, int(len(named) >= 2 and members / len(named) >= 0.6)])
+        members = sum(1 for sets in named if any(in_set(code, setcode) for setcode in sets))
+        out.append([code, name, int(len(named) >= MIN_NAMED_CARDS and members / len(named) >= MIN_MEMBER_SHARE)])
     return sorted(out, key=lambda r: (r[1].lower(), r[0]))
 
 
@@ -97,7 +113,7 @@ def main():
         f'export const ARCHETYPES={text};\n',
         encoding='utf8',
     )
-    print(f'{len(data)} archetypes, {sum(r[2] for r in data)} by name')
+    print(f'{len(data)} archetypes, {sum(row[2] for row in data)} by name')
 
 
 if __name__ == '__main__':

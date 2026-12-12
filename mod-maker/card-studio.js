@@ -55,11 +55,12 @@ const cards = () => file('cards/cards.json');
 // A card's Lua script in the mod.
 const scriptPath = id => `cards/scripts/c${id}.lua`;
 // The whole-card picture the maker uploaded for a card id (jpg or png), if any.
-const artPath = id => ['jpg', 'png'].map(x => `cards/art/${id}.${x}`).find(p => project.assets[p]);
+const artPath = id =>
+  ['jpg', 'png'].map(extension => `cards/art/${id}.${extension}`).find(candidate => project.assets[candidate]);
 // Preview URL of the card's art (the art source if there is one, else its card picture).
 export const cardArtURL = id => {
-  const p = artSourcePath(id) || artPath(id);
-  return p ? assetURL(p) : null;
+  const picturePath = artSourcePath(id) || artPath(id);
+  return picturePath ? assetURL(picturePath) : null;
 };
 // The card picture the game shows (cards/art/<id>.jpg), made from the card and its art like a randomized card. A
 // whole picture uploaded before this existed (no art source, not made here) is kept as it is.
@@ -82,26 +83,26 @@ export async function storeCardImage(card) {
 }
 // Called before export and before a test in the game, so every new card has its picture.
 export async function storeAllCardImages() {
-  for (const c of cards().add || []) await storeCardImage(c);
+  for (const card of cards().add || []) await storeCardImage(card);
 }
 // A card drawn on a canvas, for the preview and the Overview.
-export function cardCanvas(c, { art = null, text = '', whole = null, fromCard = false } = {}) {
+export function cardCanvas(card, { art = null, text = '', whole = null, fromCard = false } = {}) {
   const canvas = el('canvas', {
     class: 'card-canvas',
     role: 'img',
-    'aria-label': `${c.name || 'New card'}, card picture`
+    'aria-label': `${card.name || 'New card'}, card picture`
   });
   if (whole) {
-    const img = el('img', { class: 'card-canvas', src: whole, alt: `${c.name || 'Card'}, card picture` });
+    const img = el('img', { class: 'card-canvas', src: whole, alt: `${card.name || 'Card'}, card picture` });
     return img;
   }
-  renderCard(c, { art, text, canvas, fromCard }).catch(e =>
-    canvas.replaceWith(el('p', { class: 'error', text: e.message }))
+  renderCard(card, { art, text, canvas, fromCard }).catch(error =>
+    canvas.replaceWith(el('p', { class: 'error', text: error.message }))
   );
   return canvas;
 }
 // The game's row for a card id: [id, name, type, race, attribute, level, atk, def, desc].
-const gameCard = id => game.cards.find(c => c[0] === Number(id));
+const gameCard = id => game.cards.find(row => row[0] === Number(id));
 // Help for a card's Lua box (sandmars on Discord, Dec 11: "hard to look for good information on how to make my own card
 // using Lua ... the example code that pop up by default isn't terribly useful"): where real scripts are, and a real card's
 // script copied in to start from. Scripts start with GetID(), so a copied one works under the new card's ID as it is.
@@ -116,13 +117,13 @@ function luaHelp(script, id, name, rerender, lead) {
     'aria-label': 'Card to copy the script of'
   });
   const copy = async () => {
-    const t = input.value.trim();
-    if (!t) return;
-    const hit = /^\d+$/.test(t)
-      ? gameCard(t) || [Number(t), t]
-      : game.cards.find(c => String(c[1]).toLowerCase() === t.toLowerCase());
+    const typed = input.value.trim();
+    if (!typed) return;
+    const hit = /^\d+$/.test(typed)
+      ? gameCard(typed) || [Number(typed), typed]
+      : game.cards.find(row => String(row[1]).toLowerCase() === typed.toLowerCase());
     if (!hit) {
-      toast(`No card is named "${t}". Use its exact name or its ID.`, { level: 'error' });
+      toast(`No card is named "${typed}". Use its exact name or its ID.`, { level: 'error' });
       return;
     }
     const old = project.text[script];
@@ -219,84 +220,91 @@ const TO_DEST = {
   decktop: ' on top of the Deck'
 };
 // True when the card moves from the GY, Deck or banished pile to the hand: the text says "add" instead of "return".
-const FROM_PILE = p => p.to === 'hand' && ['gy', 'deck', 'banished'].includes(p.zone); // a card from the GY is added, not returned
+const FROM_PILE = block => block.to === 'hand' && ['gy', 'deck', 'banished'].includes(block.zone); // a card from the GY is added, not returned
 // [a, b, c] -> "a, b or c" for card text.
-const orList = a => (a.length > 1 ? a.slice(0, -1).join(', ') + ' or ' + a[a.length - 1] : a[0] || '');
+const orList = items =>
+  items.length > 1 ? items.slice(0, -1).join(', ') + ' or ' + items[items.length - 1] : items[0] || '';
 // 1 -> 1st, 2 -> 2nd, 11 -> 11th (the 11-13 teens take th).
 const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 // A chosen (not targeted) move, as randomizer._move_select_text writes it ("destroy 1 monster your opponent controls").
-function moveSelectText(p) {
-  const n = p.n || 1;
-  let f = String(p.filter || 'monster')
+function moveSelectText(block) {
+  const count = block.n || 1;
+  let filter = String(block.filter || 'monster')
     .trim()
     .replace(
       /\s+(?:to (?:your|the|its owner's) hand|to the GY|into (?:your|the) Deck(?: and shuffle)?|to the top of (?:your|the) Deck|on top of (?:your|the) Deck)$/,
       ''
     )
     .replace(/\bGraveyard\b/gi, 'GY');
-  if (!/^(up to |any number of |all |\d|"[^"]+"$)/i.test(f)) f = (p.up_to ? `up to ${n} ` : `${n} `) + f;
-  else if (/^"[^"]+"$/.test(f)) f = `${n} ${f}`;
-  const oppHand = p.zone === 'hand' && p.side === 'opp';
-  if (oppHand) f = f.replace(/ in your opponent's hand$/, ' from it');
+  if (!/^(up to |any number of |all |\d|"[^"]+"$)/i.test(filter))
+    filter = (block.up_to ? `up to ${count} ` : `${count} `) + filter;
+  else if (/^"[^"]+"$/.test(filter)) filter = `${count} ${filter}`;
+  const oppHand = block.zone === 'hand' && block.side === 'opp';
+  if (oppHand) filter = filter.replace(/ in your opponent's hand$/, ' from it');
   const body =
     {
-      hand: ['gy', 'deck', 'banished'].includes(p.zone) ? `add ${f} to your hand` : `return ${f} to the hand`,
-      grave: `send ${f} to the GY`,
-      banish: `banish ${f}`,
-      deck: `shuffle ${f} into the Deck`,
-      decktop: `place ${f} on top of the Deck`,
-      destroy: `destroy ${f}`,
-      facedown: `change ${f} to face-down Defense Position`,
-      defense: `change ${f} to Defense Position`,
-      attack: `change ${f} to Attack Position`,
-      toggle: `change the battle position of ${f}`
-    }[p.to || 'destroy'] || `destroy ${f}`;
+      hand: ['gy', 'deck', 'banished'].includes(block.zone)
+        ? `add ${filter} to your hand`
+        : `return ${filter} to the hand`,
+      grave: `send ${filter} to the GY`,
+      banish: `banish ${filter}`,
+      deck: `shuffle ${filter} into the Deck`,
+      decktop: `place ${filter} on top of the Deck`,
+      destroy: `destroy ${filter}`,
+      facedown: `change ${filter} to face-down Defense Position`,
+      defense: `change ${filter} to Defense Position`,
+      attack: `change ${filter} to Attack Position`,
+      toggle: `change the battle position of ${filter}`
+    }[block.to || 'destroy'] || `destroy ${filter}`;
   return oppHand ? "look at your opponent's hand and " + body : body;
 }
 // Fills a block's text template with its parameters, as the game's randomizer._fmt does (the preview only; the game writes the real text).
-function fillBlock(text, p) {
-  if (p.k === 'move_select') return moveSelectText(p);
+function fillBlock(text, block) {
+  if (block.k === 'move_select') return moveSelectText(block);
   text = String(text || '').replace(
     '{position}',
-    { attack: ' in face-up Attack Position', defense: ' in Defense Position' }[p.position] || ''
+    { attack: ' in face-up Attack Position', defense: ' in Defense Position' }[block.position] || ''
   );
-  const n = p.n ?? 1,
-    v = {
-      n,
-      s: n === 1 ? '' : 's',
-      def_n: p.def_n ?? n,
-      race: p.race || '',
-      attr: p.attr || '',
-      level: p.level ?? 2,
-      six: n * 12,
-      nth: ordinal(n),
-      name: p.name || '',
-      names: orList((p.names || []).map(x => `"${x}"`)),
-      names_or: orList((p.names || []).map(x => `"${x}"`)),
-      races_or: orList(p.races || []),
+  const count = block.n ?? 1,
+    values = {
+      n: count,
+      s: count === 1 ? '' : 's',
+      def_n: block.def_n ?? count,
+      race: block.race || '',
+      attr: block.attr || '',
+      level: block.level ?? 2,
+      six: count * 12,
+      nth: ordinal(count),
+      name: block.name || '',
+      names: orList((block.names || []).map(cardName => `"${cardName}"`)),
+      names_or: orList((block.names || []).map(cardName => `"${cardName}"`)),
+      races_or: orList(block.races || []),
       side:
         {
           opp: 'monsters your opponent controls',
           you: 'monsters you control',
           all: 'monsters on the field',
           both: 'monsters on the field'
-        }[p.side] || 'monsters your opponent controls',
-      deck_owner: p.side === 'you' ? 'your' : "your opponent's",
+        }[block.side] || 'monsters your opponent controls',
+      deck_owner: block.side === 'you' ? 'your' : "your opponent's",
       summon_side:
-        { opp: 'your opponent', any: 'either player', both: 'either player', you: 'you' }[p.side] || 'your opponent',
-      methods: orList((p.methods || []).map(m => ({ normal: 'Normal', flip: 'Flip', special: 'Special' })[m] || m)),
-      stats: (p.stats || []).join(' and '),
+        { opp: 'your opponent', any: 'either player', both: 'either player', you: 'you' }[block.side] ||
+        'your opponent',
+      methods: orList(
+        (block.methods || []).map(method => ({ normal: 'Normal', flip: 'Flip', special: 'Special' })[method] || method)
+      ),
+      stats: (block.stats || []).join(' and '),
       filter:
-        p.filter ||
-        [p.attr, p.race].filter(Boolean).join(' ') +
-          (p.kind === 'st' ? 'Spell/Trap Cards' : ' monster' + (n > 1 ? 's' : '')),
-      verb: FROM_PILE(p) ? 'add' : TO_VERB[p.to] || 'destroy',
-      stat: p.stat || 'ATK',
-      extreme: { high: 'highest', low: 'lowest' }[p.extreme] || p.extreme || 'highest',
-      deck_dest: p.to === 'decktop' ? 'on top of your Deck' : 'into your Deck',
-      card_type_name: p.card_type || p.kind || 'Spell/Trap',
+        block.filter ||
+        [block.attr, block.race].filter(Boolean).join(' ') +
+          (block.kind === 'st' ? 'Spell/Trap Cards' : ' monster' + (count > 1 ? 's' : '')),
+      verb: FROM_PILE(block) ? 'add' : TO_VERB[block.to] || 'destroy',
+      stat: block.stat || 'ATK',
+      extreme: { high: 'highest', low: 'lowest' }[block.extreme] || block.extreme || 'highest',
+      deck_dest: block.to === 'decktop' ? 'on top of your Deck' : 'into your Deck',
+      card_type_name: block.card_type || block.kind || 'Spell/Trap',
       // The card named by "Must be Special Summoned by" (blocks-editor.js saves its code and name).
-      board: p.board_name || (typeof p.board === 'string' ? p.board : ''),
+      board: block.board_name || (typeof block.board === 'string' ? block.board : ''),
       // randomizer._fmt's zone names and "increase"/"gain" words ("from your GY", "Increase the ATK of ...").
       zone:
         {
@@ -307,35 +315,36 @@ function fillBlock(text, p) {
           deck_gy: 'Deck or GY',
           deck_hand: 'hand or Deck',
           deck_hand_gy: 'hand, Deck, or GY'
-        }[p.zone] || 'Deck',
-      change_verb: { minus: 'decrease', plus: 'increase' }[p.sign] || 'change',
-      attr_change_verb: { minus: 'lose', plus: 'gain' }[p.sign] || 'change',
+        }[block.zone] || 'Deck',
+      change_verb: { minus: 'decrease', plus: 'increase' }[block.sign] || 'change',
+      attr_change_verb: { minus: 'lose', plus: 'gain' }[block.sign] || 'change',
       // how long an ATK/DEF change lasts (randomizer.STAT_DURATIONS): the End Phase unless the block's duration says otherwise
-      duration_text: game.statDurations?.[p.duration] ?? game.statDurations?.end_phase ?? ' until the End Phase'
+      duration_text: game.statDurations?.[block.duration] ?? game.statDurations?.end_phase ?? ' until the End Phase'
     };
-  return String(text || '').replace(/\{(\w+)\}/g, (all, k) =>
-    k === 'duration_text'
-      ? v[k]
-      : v[k] !== undefined && (v[k] !== '' || k === 's')
-        ? String(v[k]).trim()
-        : p[k] !== undefined && typeof p[k] !== 'object'
-          ? String(p[k])
+  return String(text || '').replace(/\{(\w+)\}/g, (_match, key) =>
+    key === 'duration_text'
+      ? values[key]
+      : values[key] !== undefined && (values[key] !== '' || key === 's')
+        ? String(values[key]).trim()
+        : block[key] !== undefined && typeof block[key] !== 'object'
+          ? String(block[key])
           : '…'
   );
 }
 // An always-on block among an activated effect's actions becomes its own always-on effect, after it, as the game does
 // (mod_hooks.split_always_on): "This card's effects cannot be negated. When this card is Summoned: draw ...".
 // True for an action block that is always on (static, not an activated effect).
-const isAlways = b => game.blocks.acts?.find(x => x.key === b?.k)?.always;
+const isAlways = block => game.blocks.acts?.find(act => act.key === block?.k)?.always;
 // Returns the effects with an activated effect's always-on actions split off into a 'continuous' effect after it.
 // Effects that are not activated, or whose actions are all or none always-on, stay as they are.
 export function splitAlwaysOn(effects) {
-  return (effects || []).flatMap(e => {
-    const acts = e.acts || [],
+  return (effects || []).flatMap(effect => {
+    const acts = effect.acts || [],
       always = acts.filter(isAlways);
-    if ((e.kind || 'activated') !== 'activated' || !always.length || always.length === acts.length) return [e];
+    if ((effect.kind || 'activated') !== 'activated' || !always.length || always.length === acts.length)
+      return [effect];
     return [
-      { ...e, acts: acts.filter(b => !isAlways(b)) },
+      { ...effect, acts: acts.filter(block => !isAlways(block)) },
       { kind: 'continuous', acts: always }
     ];
   });
@@ -344,45 +353,49 @@ export function splitAlwaysOn(effects) {
 // Tails or a wrong call runs "tails_acts", and each range of a die ("bands") runs its own actions.
 // Blocks that hold other actions: coin, call, dice_mult, dice_branch.
 const WRAPS = ['coin', 'call', 'dice_mult', 'dice_branch'];
-// A die result's own costs and limits (randomizer._band_text): "1 (once per turn): Pay 500 LP, and if you do, draw 2 cards,
-// and you cannot conduct your Battle Phase this turn".
 // [a, b, c] -> "a, b and c".
-const joinAnd = l => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1]);
-// Text of one range of a die roll.
-function bandText(b, what, costsText) {
-  const dr = game.dieResults || { once: {}, locks: {} },
-    lim = (b.limits || []).map(p => p.k);
-  const locks = Object.entries(dr.locks)
-    .filter(([k]) => lim.includes(k))
-    .map(([, t]) => t);
+const joinAnd = items =>
+  items.length < 2 ? items.join('') : items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1];
+// Text of one range of a die roll, with its own costs and limits (randomizer._band_text): "1 (once per turn): Pay 500
+// LP, and if you do, draw 2 cards, and you cannot conduct your Battle Phase this turn".
+function bandText(band, what, costsText) {
+  const dieResults = game.dieResults || { once: {}, locks: {} },
+    limitKeys = (band.limits || []).map(limit => limit.k);
+  const locks = Object.entries(dieResults.locks)
+    .filter(([key]) => limitKeys.includes(key))
+    .map(([, text]) => text);
   if (locks.length) what += ', and ' + joinAnd(locks);
-  if (b.costs?.length) what = joinAnd(costsText(b.costs)) + ', and if you do, ' + what;
-  const once = Object.entries(dr.once).find(([k]) => lim.includes(k))?.[1];
+  if (band.costs?.length) what = joinAnd(costsText(band.costs)) + ', and if you do, ' + what;
+  const once = Object.entries(dieResults.once).find(([key]) => limitKeys.includes(key))?.[1];
   return [what, once ? ` (${once})` : ''];
 }
 // Text of a coin or die block wrapped round the effect's actions.
-function wrapText(w, acts, effects, actsText, costsText = () => []) {
-  const cap = t => (t ? t[0].toUpperCase() + t.slice(1) : t),
-    lose = w.tails_acts?.length ? actsText(w.tails_acts) : '';
-  const tails = lose || 'nothing happens';
-  if (w.k === 'coin' && (w.coins || 1) > 1) {
-    const c = w.coins,
-      need = w.heads || c,
+function wrapText(wrapper, acts, effects, actsText, costsText = () => []) {
+  const capitalize = text => (text ? text[0].toUpperCase() + text.slice(1) : text),
+    tailsActsText = wrapper.tails_acts?.length ? actsText(wrapper.tails_acts) : '';
+  const tails = tailsActsText || 'nothing happens';
+  if (wrapper.k === 'coin' && (wrapper.coins || 1) > 1) {
+    const coinCount = wrapper.coins,
+      need = wrapper.heads || coinCount,
       when =
-        c === 2 && need === 2 ? 'both are Heads' : need === c ? `all ${c} are Heads` : `at least ${need} are Heads`;
-    return `toss ${c} coins. If ${when}: ${cap(effects)}. Otherwise: ${cap(tails)}`;
+        coinCount === 2 && need === 2
+          ? 'both are Heads'
+          : need === coinCount
+            ? `all ${coinCount} are Heads`
+            : `at least ${need} are Heads`;
+    return `toss ${coinCount} coins. If ${when}: ${capitalize(effects)}. Otherwise: ${capitalize(tails)}`;
   }
-  if (w.k === 'coin') return `toss a coin. Heads: ${cap(effects)}. Tails: ${cap(tails)}`;
-  if (w.k === 'call')
-    return `toss a coin and call it. If you call it right, ${effects}${lose ? `. If you call it wrong, ${lose}` : ''}`;
-  if (w.k === 'dice_mult') {
-    let t = effects;
-    for (const a of acts) if (a.n != null) t = t.replace(String(a.n), `${a.n} × the result`);
-    return `roll a six-sided die and ${t}`;
+  if (wrapper.k === 'coin') return `toss a coin. Heads: ${capitalize(effects)}. Tails: ${capitalize(tails)}`;
+  if (wrapper.k === 'call')
+    return `toss a coin and call it. If you call it right, ${effects}${tailsActsText ? `. If you call it wrong, ${tailsActsText}` : ''}`;
+  if (wrapper.k === 'dice_mult') {
+    let text = effects;
+    for (const act of acts) if (act.n != null) text = text.replace(String(act.n), `${act.n} × the result`);
+    return `roll a six-sided die and ${text}`;
   }
-  if (w.k === 'dice_branch') {
-    const bands = w.bands?.length
-      ? w.bands
+  if (wrapper.k === 'dice_branch') {
+    const bands = wrapper.bands?.length
+      ? wrapper.bands
       : [
           { lo: 1, hi: 3, acts: acts.slice(0, 1) },
           { lo: 4, hi: 6, acts: acts.slice(1, 2) }
@@ -390,9 +403,9 @@ function wrapText(w, acts, effects, actsText, costsText = () => []) {
     return (
       'roll a six-sided die. ' +
       bands
-        .map(b => {
-          const [what, once] = bandText(b, actsText(b.acts) || 'nothing happens', costsText);
-          return `${b.lo}${b.lo === b.hi ? '' : '-' + b.hi}${once}: ${cap(what)}`;
+        .map(band => {
+          const [what, once] = bandText(band, actsText(band.acts) || 'nothing happens', costsText);
+          return `${band.lo}${band.lo === band.hi ? '' : '-' + band.hi}${once}: ${capitalize(what)}`;
         })
         .join('. ')
     );
@@ -433,12 +446,14 @@ const KEEP_CAPITAL = new Set([
   'Zombie'
 ]);
 // Lowercases a sentence's first letter unless it starts with one of KEEP_CAPITAL.
-const lowFirst = t => {
-  const w = t.split(' ')[0];
-  return KEEP_CAPITAL.has(w) || (w === w.toUpperCase() && /[A-Z]/.test(w)) ? t : t.charAt(0).toLowerCase() + t.slice(1);
+const lowFirst = text => {
+  const firstWord = text.split(' ')[0];
+  return KEEP_CAPITAL.has(firstWord) || (firstWord === firstWord.toUpperCase() && /[A-Z]/.test(firstWord))
+    ? text
+    : text.charAt(0).toLowerCase() + text.slice(1);
 };
-// Normal and Quick-Play Spells, Ritual Spells, Normal and Counter Traps: used once ("You can only activate 1 ... per turn").
-// True for card kinds that are used once and go to the GY (Normal and Quick-Play Spells, Ritual Spells, Normal and Counter Traps).
+// True for card kinds that are used once and go to the GY (Normal and Quick-Play Spells, Ritual Spells, Normal and
+// Counter Traps): their limit reads "You can only activate 1 ... per turn".
 const oneShot = card =>
   (/Spell/.test(card?.type || '') && /^(Normal|Quick-Play|Ritual)$/.test(card?.race || 'Normal')) ||
   (/Trap/.test(card?.type || '') && /^(Normal|Counter)$/.test(card?.race || 'Normal'));
@@ -446,80 +461,85 @@ const oneShot = card =>
 export const cardText = card => [summonText(card), effectText(card.effects, card)].filter(Boolean).join('\n');
 // The text the game would write for a card's effect blocks, as a preview.
 export function effectText(effects, card) {
-  const blk = (cat, k) => game.blocks[cat]?.find(x => x.key === k);
-  const fill = (cat, b, field = 'text') => {
-    const meta = blk(cat, b.k);
-    let t = fillBlock(meta?.[field] || (field === 'text' ? b.k : ''), b).replace(/\b(\d+) \1\b/g, '$1');
+  const blockDef = (category, key) => game.blocks[category]?.find(def => def.key === key);
+  const fill = (category, block, field = 'text') => {
+    const meta = blockDef(category, block.k);
+    let text = fillBlock(meta?.[field] || (field === 'text' ? block.k : ''), block).replace(/\b(\d+) \1\b/g, '$1');
     // Movement blocks name only the verb ("return it"): where the card goes comes from the block's own setting.
     // No "except" filter: the game destroys all other cards on the field (randomizer.lua; Puddin' on Discord, Dec 11: Demise).
-    if (cat === 'acts' && field === 'text' && b.k === 'destroy_all_except_sel' && !String(b.filter || '').trim())
-      t = 'destroy all other cards on the field';
     if (
-      cat === 'acts' &&
+      category === 'acts' &&
+      field === 'text' &&
+      block.k === 'destroy_all_except_sel' &&
+      !String(block.filter || '').trim()
+    )
+      text = 'destroy all other cards on the field';
+    if (
+      category === 'acts' &&
       field === 'text' &&
       meta?.example &&
-      b.to &&
-      !/ to (the|your|its owner's) (hand|GY)| into (the|your|its owner's) Deck| on top of/.test(t)
+      block.to &&
+      !/ to (the|your|its owner's) (hand|GY)| into (the|your|its owner's) Deck| on top of/.test(text)
     )
-      t += FROM_PILE(b) ? ' to your hand' : TO_DEST[b.to] || '';
-    return tokenText(t, b);
+      text += FROM_PILE(block) ? ' to your hand' : TO_DEST[block.to] || '';
+    return tokenText(text, block);
   };
-  const part = (cat, list) => (list || []).map(b => fill(cat, b)).filter(Boolean);
+  const part = (category, list) => (list || []).map(block => fill(category, block)).filter(Boolean);
   // As the game writes it (randomizer._deal_text): costs and the first action's target before the semicolon ("Target 1
   // monster on the field; return it to the hand"); a later targeting action keeps its own target ("..., then target 1
   // card; destroy it"). The Maker wrote "return to the hand it" without the target (example mod, 2026-12-08).
   const actText = list => {
-    const first = (list || []).find(b => blk('acts', b.k)?.tclause);
+    const first = (list || []).find(block => blockDef('acts', block.k)?.tclause);
     return {
       target: first ? fill('acts', first, 'tclause') : '',
       acts: (list || [])
-        .map(b =>
-          b !== first && blk('acts', b.k)?.tclause
-            ? fill('acts', b, 'tclause') + '; ' + fill('acts', b)
-            : fill('acts', b)
+        .map(block =>
+          block !== first && blockDef('acts', block.k)?.tclause
+            ? fill('acts', block, 'tclause') + '; ' + fill('acts', block)
+            : fill('acts', block)
         )
         .filter(Boolean)
     };
   };
   const order = { rule: 0, continuous: 1, activated: 2 };
   return splitAlwaysOn(effects)
-    .map((e, i) => [e, i])
+    .map((effect, i) => [effect, i])
     .sort(([a, i], [b, j]) => (order[a.kind || 'activated'] ?? 3) - (order[b.kind || 'activated'] ?? 3) || i - j)
-    .map(([e]) => e)
-    .map(e => {
+    .map(([effect]) => effect)
+    .map(effect => {
       // A coin toss or die roll (mod_hooks.WRAPS) wraps the actions; upkeep and curse damage are sentences of their own.
-      const wrap = (e.others || []).find(b => WRAPS.includes(b.k)),
-        standby = (e.others || []).filter(b => ['upkeep', 'curse_damage'].includes(b.k));
-      const rest = (e.others || []).filter(b => b !== wrap && !standby.includes(b));
+      const wrap = (effect.others || []).find(block => WRAPS.includes(block.k)),
+        standby = (effect.others || []).filter(block => ['upkeep', 'curse_damage'].includes(block.k));
+      const rest = (effect.others || []).filter(block => block !== wrap && !standby.includes(block));
       // A die with ranges and no actions of its own takes its target from the ranges' actions (mod_hooks.band_acts).
       const ownActs =
-        wrap?.k === 'dice_branch' && wrap.bands?.length && !e.acts?.length
-          ? wrap.bands.flatMap(b => b.acts || [])
-          : e.acts;
+        wrap?.k === 'dice_branch' && wrap.bands?.length && !effect.acts?.length
+          ? wrap.bands.flatMap(band => band.acts || [])
+          : effect.acts;
       // Limits as the game writes them (randomizer._deal_text): "Once per turn: ..." before the effect, the by-name limits
       // as a sentence with the card's name, and "the turn you activate this card/effect". They read "Opt." (Dec 8).
-      const lim = (e.limits || []).map(b => b.k),
+      const limitKeys = (effect.limits || []).map(limit => limit.k),
         what = oneShot(card) ? 'card' : 'effect',
         name = card?.name || 'this card';
-      const per = w =>
+      const per = period =>
         oneShot(card)
-          ? `You can only activate 1 "${name}" per ${w}`
-          : `You can only use this effect of "${name}" once per ${w}`;
-      const limits = (e.limits || [])
-        .filter(b => b.k !== 'opt')
-        .map(b =>
-          b.k === 'hopt'
+          ? `You can only activate 1 "${name}" per ${period}`
+          : `You can only use this effect of "${name}" once per ${period}`;
+      const limits = (effect.limits || [])
+        .filter(limit => limit.k !== 'opt')
+        .map(limit =>
+          limit.k === 'hopt'
             ? per('turn')
-            : b.k === 'once_duel'
+            : limit.k === 'once_duel'
               ? per('Duel')
-              : tokenText(fillBlock(String(blk('limits', b.k)?.text || '').replace('{what}', what), b), b).replace(
-                  /\.$/,
-                  ''
-                )
+              : tokenText(
+                  fillBlock(String(blockDef('limits', limit.k)?.text || '').replace('{what}', what), limit),
+                  limit
+                ).replace(/\.$/, '')
         )
         .filter(Boolean);
-      const conds = part('conds', e.conds),
-        costs = part('costs', e.costs),
+      const conds = part('conds', effect.conds),
+        costs = part('costs', effect.costs),
         { target, acts } = actText(ownActs),
         others = part('others', rest);
       const pre = costs.join(', ') + (costs.length && target ? ', then ' : '') + target;
@@ -527,11 +547,11 @@ export function effectText(effects, card) {
       if (wrap)
         effects = wrapText(
           wrap,
-          e.acts || [],
+          effect.acts || [],
           effects,
           list =>
             (list || [])
-              .map(b => fill('acts', b))
+              .map(block => fill('acts', block))
               .filter(Boolean)
               .join(', then '),
           list => part('costs', list)
@@ -540,13 +560,16 @@ export function effectText(effects, card) {
       // "You can ..." as the game writes it (randomizer._deal_text): every activated effect but a Normal/Quick-Play/Ritual
       // Spell's or Normal/Counter Trap's and a forced trigger's; "You can" needs a verb, so an effect starting "this card
       // gains ..." reads "You can activate this effect; this card gains ..."; "during the End Phase, ..." goes in front.
-      const leads = [...(lim.includes('opt') ? ['Once per turn'] : []), ...(conds.length ? [conds.join(', ')] : [])];
+      const leads = [
+        ...(limitKeys.includes('opt') ? ['Once per turn'] : []),
+        ...(conds.length ? [conds.join(', ')] : [])
+      ];
       let body = (pre ? pre + '; ' : '') + effects,
-        lead = leads.length ? leads.map((x, i) => (i ? lowFirst(x) : x)).join(', ') + ': ' : '';
-      if ((e.kind || 'activated') === 'activated' && body.trim()) {
+        lead = leads.length ? leads.map((leadText, i) => (i ? lowFirst(leadText) : leadText)).join(', ') + ': ' : '';
+      if ((effect.kind || 'activated') === 'activated' && body.trim()) {
         const once = oneShot(card),
-          ev = (e.conds || []).find(b => blk('conds', b.k)?.event),
-          forced = !!ev && !!(blk('conds', ev.k)?.forced || ev.mandatory);
+          trigger = (effect.conds || []).find(cond => blockDef('conds', cond.k)?.event),
+          forced = !!trigger && !!(blockDef('conds', trigger.k)?.forced || trigger.mandatory);
         const first = effects.split(' ')[0].toLowerCase();
         if (
           !once &&
@@ -566,13 +589,13 @@ export function effectText(effects, card) {
         }
         if (!once && !forced) body = 'You can ' + lowFirst(body);
       }
-      let t = lead + body.charAt(0).toUpperCase() + body.slice(1);
-      t = t.charAt(0).toUpperCase() + t.slice(1);
-      if (t && !/[.!]$/.test(t)) t += '.';
-      if (!body.trim()) t = '';
+      let text = lead + body.charAt(0).toUpperCase() + body.slice(1);
+      text = text.charAt(0).toUpperCase() + text.slice(1);
+      if (text && !/[.!]$/.test(text)) text += '.';
+      if (!body.trim()) text = '';
       return [
-        t + (limits.length ? ' ' + limits.join('. ').replace(/^./, c => c.toUpperCase()) + '.' : ''),
-        ...standby.map(b => fill('others', b))
+        text + (limits.length ? ' ' + limits.join('. ').replace(/^./, letter => letter.toUpperCase()) + '.' : ''),
+        ...standby.map(block => fill('others', block))
       ]
         .filter(Boolean)
         .join(' ');
@@ -583,37 +606,42 @@ export function effectText(effects, card) {
 
 // ---- What the card looks like ----------------------------------------------------------------------------------------
 // The frame name for a card's type, used to draw the preview.
-const FRAME = c =>
-  c.type === 'Spell Card'
+const FRAME = card =>
+  card.type === 'Spell Card'
     ? 'spell'
-    : c.type === 'Trap Card'
+    : card.type === 'Trap Card'
       ? 'trap'
-      : /Fusion/.test(c.type)
+      : /Fusion/.test(card.type)
         ? 'fusion'
-        : /Ritual/.test(c.type)
+        : /Ritual/.test(card.type)
           ? 'ritual'
-          : /Normal Monster|Token/.test(c.type)
+          : /Normal Monster|Token/.test(card.type)
             ? 'normal'
             : 'effect';
+// The most Level stars a card face shows.
+const MAX_LEVEL_STARS = 12;
 // Draws the card's face (a DOM element) for the list and the preview.
-export function cardFace(c, { art = null, text = '' } = {}) {
-  const monster = MONSTER_TYPES.includes(c.type),
-    frame = FRAME(c);
+export function cardFace(card, { art = null, text = '' } = {}) {
+  const monster = MONSTER_TYPES.includes(card.type),
+    frame = FRAME(card);
   const kind = monster
-    ? `[${[c.race || '?', ...(c.type === 'Normal Monster' ? [] : [c.type.replace(/ Monster$/, '').replace(/^Effect$/, 'Effect')])].join(' / ')}]`
-    : `[${c.type === 'Spell Card' ? 'Spell' : 'Trap'} Card${c.race && c.race !== 'Normal' ? ' · ' + c.race : ''}]`;
-  const attr = monster ? c.attribute || '?' : c.type === 'Spell Card' ? 'SPELL' : 'TRAP';
+    ? `[${[card.race || '?', ...(card.type === 'Normal Monster' ? [] : [card.type.replace(/ Monster$/, '').replace(/^Effect$/, 'Effect')])].join(' / ')}]`
+    : `[${card.type === 'Spell Card' ? 'Spell' : 'Trap'} Card${card.race && card.race !== 'Normal' ? ' · ' + card.race : ''}]`;
+  const attr = monster ? card.attribute || '?' : card.type === 'Spell Card' ? 'SPELL' : 'TRAP';
   return el(
     'div',
-    { class: 'card-face frame-' + frame, role: 'img', 'aria-label': `${c.name || 'New card'} card preview` },
+    { class: 'card-face frame-' + frame, role: 'img', 'aria-label': `${card.name || 'New card'} card preview` },
     el(
       'div',
       { class: 'cf-name' },
-      el('span', { text: c.name || 'New card' }),
+      el('span', { text: card.name || 'New card' }),
       el('span', { class: 'cf-attr attr-' + attr.toLowerCase(), text: attr.slice(0, 1) })
     ),
     monster
-      ? el('div', { class: 'cf-stars', text: '★'.repeat(Math.max(0, Math.min(12, Number(c.level) || 0))) })
+      ? el('div', {
+          class: 'cf-stars',
+          text: '★'.repeat(Math.max(0, Math.min(MAX_LEVEL_STARS, Number(card.level) || 0)))
+        })
       : el('div', { class: 'cf-stars' }),
     el(
       'div',
@@ -626,10 +654,10 @@ export function cardFace(c, { art = null, text = '' } = {}) {
       'div',
       { class: 'cf-text' },
       el('div', { class: 'cf-kind', text: kind }),
-      el('div', { class: 'cf-desc', text: text || c.desc || '' }),
-      monster ? el('div', { class: 'cf-stats', text: `ATK/${c.atk ?? '?'}  DEF/${c.defense ?? '?'}` }) : null
+      el('div', { class: 'cf-desc', text: text || card.desc || '' }),
+      monster ? el('div', { class: 'cf-stats', text: `ATK/${card.atk ?? '?'}  DEF/${card.defense ?? '?'}` }) : null
     ),
-    el('div', { class: 'cf-id', text: String(c.id || '') })
+    el('div', { class: 'cf-id', text: String(card.id || '') })
   );
 }
 
@@ -699,14 +727,14 @@ function cardList(data, rerender) {
   const search = el('input', { type: 'search', placeholder: 'Find a card…', 'aria-label': 'Find a card' });
   search.value = query.text;
   const items = [];
-  const row = (title, sub, art, sel, isOn, card) => {
-    const b = el(
+  const row = (title, sub, art, selection, isOn, card) => {
+    const button = el(
       'button',
       {
         type: 'button',
         class: 'card-row' + (isOn ? ' active' : ''),
         onclick: () => {
-          selected = sel;
+          selected = selection;
           rerender();
         }
       },
@@ -718,9 +746,9 @@ function cardList(data, rerender) {
       ),
       el('span', { class: 'card-row-text' }, el('strong', { text: title }), el('small', { text: sub }))
     );
-    b.dataset.find = (title + ' ' + sub).toLowerCase();
-    items.push(b);
-    return b;
+    button.dataset.find = (title + ' ' + sub).toLowerCase();
+    items.push(button);
+    return button;
   };
   const list = el(
     'div',
@@ -734,22 +762,22 @@ function cardList(data, rerender) {
     ),
     // Folders (folders.js): new cards grouped by their "folder".
     ...groupRows(
-      adds.map((c, i) => [
-        c,
+      adds.map((card, i) => [
+        card,
         row(
-          c.name || 'New card',
-          `${c.id || 'no ID'} · ${c.type || ''}`,
-          cardArtURL(c.id),
+          card.name || 'New card',
+          `${card.id || 'no ID'} · ${card.type || ''}`,
+          cardArtURL(card.id),
           { kind: 'add', index: i },
           selected?.kind === 'add' && selected.index === i,
-          c
+          card
         )
       ]),
       {
         scope: 'cards',
         addLabel: 'New card here',
         onRename: (old, name) => {
-          for (const c of adds) if (folderOf(c) === old) c.folder = name;
+          for (const card of adds) if (folderOf(card) === old) card.folder = name;
           changed();
           rerender();
         },
@@ -770,14 +798,14 @@ function cardList(data, rerender) {
       el('strong', { text: 'Changed game cards' }),
       el('span', { class: 'count', text: String(changes.length || '') })
     ),
-    ...changes.map(([id, c]) =>
+    ...changes.map(([id, change]) =>
       row(
-        c.name || gameCard(id)?.[1] || 'Card ' + id,
+        change.name || gameCard(id)?.[1] || 'Card ' + id,
         `${id} · changed`,
         cardArtURL(id),
         { kind: 'change', id },
         selected?.kind === 'change' && selected.id === id,
-        { type: c.type || gameCard(id)?.[2], race: c.race || gameCard(id)?.[3] }
+        { type: change.type || gameCard(id)?.[2], race: change.race || gameCard(id)?.[3] }
       )
     )
   );
@@ -811,8 +839,8 @@ function cardList(data, rerender) {
   );
   search.oninput = () => {
     query.text = search.value;
-    const t = search.value.trim().toLowerCase();
-    for (const r of items) r.hidden = !!t && !r.dataset.find.includes(t);
+    const needle = search.value.trim().toLowerCase();
+    for (const item of items) item.hidden = !!needle && !item.dataset.find.includes(needle);
     syncFolders(list);
   };
   queueMicrotask(() => search.oninput());
@@ -842,9 +870,9 @@ export const MATERIAL_KINDS = [
   ['high', 'Any Level 5 or higher monster']
 ];
 // Card kinds by the card's type text. A Ritual Spell is a 'Spell Card' whose race column holds its Spell kind 'Ritual'.
-const isFusion = c => /Fusion/.test(c?.type || '');
-const isRitualMonster = c => /Ritual/.test(c?.type || '') && c?.type !== 'Spell Card';
-const isRitualSpell = c => c?.type === 'Spell Card' && c?.race === 'Ritual';
+const isFusion = card => /Fusion/.test(card?.type || '');
+const isRitualMonster = card => /Ritual/.test(card?.type || '') && card?.type !== 'Spell Card';
+const isRitualSpell = card => card?.type === 'Spell Card' && card?.race === 'Ritual';
 // Every card by ID: the game's and the mod's own (the mod's win).
 function cardIndex() {
   const out = new Map(
@@ -853,53 +881,54 @@ function cardIndex() {
       { id: Number(id), name, type, race, attribute, level: Number(level) || 0 }
     ])
   );
-  for (const c of cards().add || [])
-    if (c.id)
-      out.set(Number(c.id), {
-        id: Number(c.id),
-        name: c.name || 'New card',
-        type: c.type || '',
-        race: c.race || '',
-        attribute: c.attribute || '',
-        level: Number(c.level) || 0,
-        mod: c
+  for (const card of cards().add || [])
+    if (card.id)
+      out.set(Number(card.id), {
+        id: Number(card.id),
+        name: card.name || 'New card',
+        type: card.type || '',
+        race: card.race || '',
+        attribute: card.attribute || '',
+        level: Number(card.level) || 0,
+        mod: card
       });
   return out;
 }
 // "Blue-Eyes White Dragon" + 1 Dragon monster, as the game writes it (randomizer._materials_text).
 export function materialsText(materials, index = cardIndex()) {
-  const one = m =>
-    m.k === 'code'
-      ? `"${index.get(Number(m.v))?.name || m.v}"`
-      : m.k === 'race'
-        ? `1 ${m.v} monster`
-        : m.k === 'attr'
-          ? `1 ${m.v} monster`
-          : m.k === 'mentions'
-            ? `"${index.get(Number(m.v))?.name || m.v}" (or 1 Fusion Monster that mentions it)`
-            : m.k === 'arch'
-              ? m.v
-                ? `1 "${m.v}" monster`
+  const describeMaterial = material =>
+    material.k === 'code'
+      ? `"${index.get(Number(material.v))?.name || material.v}"`
+      : material.k === 'race'
+        ? `1 ${material.v} monster`
+        : material.k === 'attr'
+          ? `1 ${material.v} monster`
+          : material.k === 'mentions'
+            ? `"${index.get(Number(material.v))?.name || material.v}" (or 1 Fusion Monster that mentions it)`
+            : material.k === 'arch'
+              ? material.v
+                ? `1 "${material.v}" monster`
                 : ''
-              : m.k === 'effect'
+              : material.k === 'effect'
                 ? '1 Effect Monster'
-                : m.k === 'normal'
+                : material.k === 'normal'
                   ? '1 Normal Monster'
-                  : m.k === 'low'
+                  : material.k === 'low'
                     ? '1 Level 4 or lower monster'
-                    : m.k === 'high'
+                    : material.k === 'high'
                       ? '1 Level 5 or higher monster'
                       : '';
-  const texts = (materials || []).map(one).filter(Boolean),
+  const texts = (materials || []).map(describeMaterial).filter(Boolean),
     counts = new Map();
-  for (const t of texts) counts.set(t, (counts.get(t) || 0) + 1);
+  for (const text of texts) counts.set(text, (counts.get(text) || 0) + 1);
   const out = [];
-  for (const t of texts) {
-    if (out.includes(t) || (t.startsWith('1 ') && out.some(o => o.endsWith(t.slice(2) + 's')))) continue;
-    const k = counts.get(t);
-    if (k > 1 && t.startsWith('1 ') && / monster$/i.test(t)) out.push(`${k} ${t.slice(2)}s`);
-    else if (k > 1 && t.startsWith('1 ')) out.push(`${k} ${t.slice(2)}`);
-    else for (let i = 0; i < k; i++) out.push(t);
+  for (const text of texts) {
+    if (out.includes(text) || (text.startsWith('1 ') && out.some(entry => entry.endsWith(text.slice(2) + 's'))))
+      continue;
+    const count = counts.get(text);
+    if (count > 1 && text.startsWith('1 ') && / monster$/i.test(text)) out.push(`${count} ${text.slice(2)}s`);
+    else if (count > 1 && text.startsWith('1 ')) out.push(`${count} ${text.slice(2)}`);
+    else for (let i = 0; i < count; i++) out.push(text);
   }
   return out.join(' + ');
 }
@@ -908,8 +937,8 @@ export function summonText(card, index = cardIndex()) {
   if (isRealCard(card.id) && !card.effects?.length) return ''; // its official script and text (officialSummonBox)
   if (isFusion(card) && card.materials?.length) return materialsText(card.materials, index);
   if (isRitualSpell(card) && card.ritual_for) {
-    const m = index.get(Number(card.ritual_for));
-    return `This card is used to Ritual Summon "${m?.name || card.ritual_for}". You must also Tribute monsters from your hand or field whose total Levels equal ${m?.level || 'its Level'} or more.`;
+    const ritualMonster = index.get(Number(card.ritual_for));
+    return `This card is used to Ritual Summon "${ritualMonster?.name || card.ritual_for}". You must also Tribute monsters from your hand or field whose total Levels equal ${ritualMonster?.level || 'its Level'} or more.`;
   }
   return '';
 }
@@ -917,63 +946,63 @@ export function summonText(card, index = cardIndex()) {
 function cardNameInput(value, choices, pick, placeholder) {
   const listId = 'cards-' + Math.random().toString(36).slice(2);
   const input = el('input', { type: 'text', list: listId, placeholder, value: value || '', 'aria-label': placeholder });
-  const byName = new Map(choices.map(c => [c.name.toLowerCase(), c]));
+  const byName = new Map(choices.map(card => [card.name.toLowerCase(), card]));
   const check = () => {
-    const c = byName.get(input.value.trim().toLowerCase());
-    input.classList.toggle('bad', !!input.value.trim() && !c);
-    return c;
+    const card = byName.get(input.value.trim().toLowerCase());
+    input.classList.toggle('bad', !!input.value.trim() && !card);
+    return card;
   };
   input.addEventListener('change', () => {
-    const c = check();
-    if (c || !input.value.trim()) pick(c ? c.id : null);
+    const card = check();
+    if (card || !input.value.trim()) pick(card ? card.id : null);
   });
   input.addEventListener('input', check);
   return el(
     'span',
     { class: 'card-name-input' },
     input,
-    el('datalist', { id: listId }, ...choices.map(c => el('option', { value: c.name })))
+    el('datalist', { id: listId }, ...choices.map(card => el('option', { value: card.name })))
   );
 }
 // A card's new ID or name follows it everywhere the mod uses it (user, Dec 10: "settings and selections inside the
 // modmaker should be synched with each other"): packs, decks and starter decks, Fusion Materials and Ritual Spells,
 // block settings, CPU hints, duelists' signature cards, test duels, .ydk decks and Lua scripts. Card IDs are 9-digit
-// numbers, so a value equal to the old ID is that card. Returns how many places changed.
-// When a card's id changes, every place in the mod that names it follows: JSON values and .ydk/.lua text. Returns how many places changed.
+// numbers, so a value equal to the old ID is that card: JSON values, and the ID as a word in .ydk/.lua text. Returns how
+// many places changed.
 export function followCardId(oldId, newId) {
   const from = Number(oldId),
     to = Number(newId);
-  let n = 0;
+  let changes = 0;
   if (!from || !to || from === to) return 0;
-  const walk = v => {
-    if (Array.isArray(v)) {
-      for (let i = 0; i < v.length; i++) {
-        if (v[i] === from) {
-          v[i] = to;
-          n++;
-        } else if (v[i] === String(from)) {
-          v[i] = String(to);
-          n++;
-        } else if (v[i] && typeof v[i] === 'object') walk(v[i]);
+  const walk = value => {
+    if (Array.isArray(value)) {
+      for (let i = 0; i < value.length; i++) {
+        if (value[i] === from) {
+          value[i] = to;
+          changes++;
+        } else if (value[i] === String(from)) {
+          value[i] = String(to);
+          changes++;
+        } else if (value[i] && typeof value[i] === 'object') walk(value[i]);
       }
       return;
     }
-    if (!v || typeof v !== 'object') return;
-    for (const k of Object.keys(v)) {
-      const x = v[k];
-      if (k === String(from) && !(String(to) in v)) {
-        v[String(to)] = x;
-        delete v[k];
-        n++;
+    if (!value || typeof value !== 'object') return;
+    for (const oldKey of Object.keys(value)) {
+      const child = value[oldKey];
+      if (oldKey === String(from) && !(String(to) in value)) {
+        value[String(to)] = child;
+        delete value[oldKey];
+        changes++;
       }
-      const key = k === String(from) ? String(to) : k;
-      if (x === from) {
-        v[key] = to;
-        n++;
-      } else if (x === String(from) && key !== 'id') {
-        v[key] = String(to);
-        n++;
-      } else if (x && typeof x === 'object') walk(x);
+      const newKey = oldKey === String(from) ? String(to) : oldKey;
+      if (child === from) {
+        value[newKey] = to;
+        changes++;
+      } else if (child === String(from) && newKey !== 'id') {
+        value[newKey] = String(to);
+        changes++;
+      } else if (child && typeof child === 'object') walk(child);
     }
   };
   for (const [path, data] of Object.entries(project.files)) if (path !== 'mod.json') walk(data);
@@ -981,96 +1010,99 @@ export function followCardId(oldId, newId) {
   for (const [path, text] of Object.entries(project.text))
     if (/\.(ydk|lua)$/i.test(path) && word.test(text)) {
       project.text[path] = text.replace(word, String(to));
-      n++;
+      changes++;
       word.lastIndex = 0;
     }
-  return n;
+  return changes;
 }
-// A card's new name: block settings that store the name beside the ID, and duelists' signature cards (by name).
 // How many places of the mod still name a card ID (JSON values and .ydk/.lua text).
 export function cardUses(id) {
   const word = new RegExp(`(^|[^0-9])${Number(id)}(?![0-9])`, 'g');
-  let n = 0;
+  let count = 0;
   for (const [path, data] of Object.entries(project.files))
-    if (path !== 'mod.json' && !path.startsWith('i18n/')) n += (JSON.stringify(data).match(word) || []).length;
+    if (path !== 'mod.json' && !path.startsWith('i18n/')) count += (JSON.stringify(data).match(word) || []).length;
   for (const [path, text] of Object.entries(project.text))
-    if (/\.(ydk|lua)$/i.test(path) && path !== scriptPath(id)) n += (text.match(word) || []).length;
-  return n;
+    if (/\.(ydk|lua)$/i.test(path) && path !== scriptPath(id)) count += (text.match(word) || []).length;
+  return count;
 }
-// When a card is renamed, text that names it by name follows (block card lists, recipes).
+// When a card is renamed, places that store its name follow: block settings that keep the name beside the ID (block
+// card lists, recipes), and duelists' signature cards (by name). Returns how many places changed.
 export function followCardName(id, oldName, newName) {
   const code = Number(id);
-  let n = 0;
+  let changes = 0;
   if (!oldName || !newName || oldName === newName) return 0;
-  const walk = v => {
-    if (Array.isArray(v)) {
-      v.forEach(walk);
+  const walk = value => {
+    if (Array.isArray(value)) {
+      value.forEach(walk);
       return;
     }
-    if (!v || typeof v !== 'object') return;
-    if (Number(v.code) === code && v.name === oldName) {
-      v.name = newName;
-      n++;
+    if (!value || typeof value !== 'object') return;
+    if (Number(value.code) === code && value.name === oldName) {
+      value.name = newName;
+      changes++;
     }
     for (const [codes, names] of [
       ['codes', 'names'],
       ['codes', 'names_or']
     ])
-      if (Array.isArray(v[codes]) && Array.isArray(v[names]))
-        v[codes].forEach((c, i) => {
-          if (Number(c) === code && v[names][i] === oldName) {
-            v[names][i] = newName;
-            n++;
+      if (Array.isArray(value[codes]) && Array.isArray(value[names]))
+        value[codes].forEach((listedCode, i) => {
+          if (Number(listedCode) === code && value[names][i] === oldName) {
+            value[names][i] = newName;
+            changes++;
           }
         });
-    for (const x of Object.values(v)) if (x && typeof x === 'object') walk(x);
+    for (const child of Object.values(value)) if (child && typeof child === 'object') walk(child);
   };
   for (const [path, data] of Object.entries(project.files)) if (path !== 'mod.json') walk(data);
   // Signature cards are names: only when no other card still has the old name.
   if (!cardIndexHasName(oldName, code)) {
-    const sig = v => {
-      if (Array.isArray(v)) {
-        for (let i = 0; i < v.length; i++) {
-          if (v[i] === oldName) {
-            v[i] = newName;
-            n++;
-          } else sig(v[i]);
+    const renameSignatures = value => {
+      if (Array.isArray(value)) {
+        for (let i = 0; i < value.length; i++) {
+          if (value[i] === oldName) {
+            value[i] = newName;
+            changes++;
+          } else renameSignatures(value[i]);
         }
-      } else if (v && typeof v === 'object') Object.values(v).forEach(sig);
+      } else if (value && typeof value === 'object') Object.values(value).forEach(renameSignatures);
     };
-    sig(project.files['characters.json']);
+    renameSignatures(project.files['characters.json']);
   }
-  return n;
+  return changes;
 }
 // True if another card already has this name.
-const cardIndexHasName = (name, except) => [...cardIndex().values()].some(c => c.id !== except && c.name === name);
+const cardIndexHasName = (name, except) =>
+  [...cardIndex().values()].some(card => card.id !== except && card.name === name);
 
 // An imported real card (EDOPro's ID) with no effect blocks runs its official script, which already summons it the
 // official way (mod-merge.js builtFromBlocks): the box says so instead of asking for materials (itch.io, Dec 11: imported
 // Elemental HERO Fusions "need manual fixing").
 function officialSummonBox(card, rerender, title, says) {
   const stale = (isFusion(card) && card.materials?.length) || (isRitualSpell(card) && card.ritual_for);
-  const first = String(card.desc || '')
+  const firstLine = String(card.desc || '')
       .split('\n')[0]
       .trim(),
-    own = !!project.text[scriptPath(card.id)];
+    hasOwnScript = !!project.text[scriptPath(card.id)];
   return el(
     'section',
     { class: 'panel summon-box' },
     el('h4', { class: 'section' }, icon('card'), el('span', { text: title })),
     el('p', { class: 'hint', text: says }),
-    isFusion(card) && first ? el('p', { class: 'hint', text: 'On the card: ' + first }) : null,
+    isFusion(card) && firstLine ? el('p', { class: 'hint', text: 'On the card: ' + firstLine }) : null,
     stale
       ? el('p', {
           class: 'warn-text',
           text: 'The choices made here before are not used: its official script has its own.'
         })
       : null,
-    own ? el('p', { class: 'hint', text: 'It runs the Lua script in the Effect box below: change them there.' }) : null,
+    hasOwnScript
+      ? el('p', { class: 'hint', text: 'It runs the Lua script in the Effect box below: change them there.' })
+      : null,
     el(
       'div',
       { class: 'row wrap' },
-      own
+      hasOwnScript
         ? null
         : el(
             'button',
@@ -1106,7 +1138,7 @@ function officialSummonBox(card, rerender, title, says) {
 function summonBox(card, rerender) {
   const index = cardIndex(),
     all = [...index.values()];
-  const monsters = all.filter(c => c.type && !/Spell|Trap|Token/.test(c.type));
+  const monsters = all.filter(card => card.type && !/Spell|Trap|Token/.test(card.type));
   const official = isRealCard(card.id) && !card.effects?.length;
   if (official && isFusion(card))
     return officialSummonBox(
@@ -1123,23 +1155,25 @@ function summonBox(card, rerender) {
       'Its official EDOPro script Ritual Summons the monster its text names.'
     );
   if (isFusion(card)) {
-    const mats = card.materials || [];
-    const set = list => {
+    const materials = card.materials || [];
+    const setMaterials = list => {
       if (list.length) card.materials = list;
       else delete card.materials;
       changed();
       rerender();
     };
-    const rows = mats.map((m, i) => {
+    const rows = materials.map((material, i) => {
       const update = next => {
-        const list = [...mats];
+        const list = [...materials];
         list[i] = next;
-        set(list);
+        setMaterials(list);
       };
       const kind = el(
         'select',
         { 'aria-label': 'Material' },
-        ...MATERIAL_KINDS.map(([k, label]) => el('option', { value: k, text: label, selected: m.k === k }))
+        ...MATERIAL_KINDS.map(([materialKind, label]) =>
+          el('option', { value: materialKind, text: label, selected: material.k === materialKind })
+        )
       );
       kind.onchange = () =>
         update(
@@ -1152,21 +1186,21 @@ function summonBox(card, rerender) {
                 : { k: kind.value }
         );
       let value = null;
-      if (m.k === 'code' || m.k === 'mentions')
+      if (material.k === 'code' || material.k === 'mentions')
         value = cardNameInput(
-          index.get(Number(m.v))?.name,
+          index.get(Number(material.v))?.name,
           monsters,
-          id => update(id ? { k: m.k, v: id } : { k: m.k }),
+          id => update(id ? { k: material.k, v: id } : { k: material.k }),
           'Card name'
         );
-      else if (m.k === 'arch') {
+      else if (material.k === 'arch') {
         const listId = 'arch-' + Math.random().toString(36).slice(2);
         const input = el('input', {
           type: 'text',
           list: listId,
           placeholder: 'Archetype, like Elemental HERO',
           'aria-label': 'Archetype',
-          value: m.v || ''
+          value: material.v || ''
         });
         input.onchange = () => update({ k: 'arch', v: input.value.trim() });
         value = el(
@@ -1176,17 +1210,19 @@ function summonBox(card, rerender) {
           el(
             'datalist',
             { id: listId },
-            ...[...new Set(allArchetypes().map(([, name]) => name))].map(n => el('option', { value: n }))
+            ...[...new Set(allArchetypes().map(([, name]) => name))].map(archetype =>
+              el('option', { value: archetype })
+            )
           )
         );
-      } else if (m.k === 'race' || m.k === 'attr') {
-        const options = m.k === 'race' ? RACES : ATTRIBUTES.filter(a => a !== 'DIVINE');
+      } else if (material.k === 'race' || material.k === 'attr') {
+        const options = material.k === 'race' ? RACES : ATTRIBUTES.filter(attribute => attribute !== 'DIVINE');
         value = el(
           'select',
-          { 'aria-label': m.k === 'race' ? 'Type' : 'Attribute' },
-          ...options.map(o => el('option', { value: o, text: o, selected: m.v === o }))
+          { 'aria-label': material.k === 'race' ? 'Type' : 'Attribute' },
+          ...options.map(option => el('option', { value: option, text: option, selected: material.v === option }))
         );
-        value.onchange = () => update({ k: m.k, v: value.value });
+        value.onchange = () => update({ k: material.k, v: value.value });
       }
       return el(
         'div',
@@ -1201,16 +1237,16 @@ function summonBox(card, rerender) {
             class: 'icon-button',
             title: 'Remove this material',
             'aria-label': 'Remove this material',
-            onclick: () => set(mats.filter((_, j) => j !== i))
+            onclick: () => setMaterials(materials.filter((_, j) => j !== i))
           },
           icon('trash')
         )
       );
     });
-    const missing = mats.filter(
-      m =>
-        ((m.k === 'code' || m.k === 'mentions') && !index.has(Number(m.v))) ||
-        (m.k === 'arch' && !String(m.v || '').trim())
+    const missing = materials.filter(
+      material =>
+        ((material.k === 'code' || material.k === 'mentions') && !index.has(Number(material.v))) ||
+        (material.k === 'arch' && !String(material.v || '').trim())
     ).length;
     return el(
       'section',
@@ -1226,21 +1262,25 @@ function summonBox(card, rerender) {
         { class: 'row' },
         el(
           'button',
-          { type: 'button', onclick: () => set([...mats, { k: 'code' }]) },
+          { type: 'button', onclick: () => setMaterials([...materials, { k: 'code' }]) },
           icon('plus'),
           el('span', { text: 'Add a material' })
         )
       ),
-      mats.length === 1 ? el('p', { class: 'warn-text', text: 'A Fusion Monster needs at least 2 materials.' }) : null,
-      !mats.length ? el('p', { class: 'warn-text', text: 'Without materials it cannot be Fusion Summoned.' }) : null,
+      materials.length === 1
+        ? el('p', { class: 'warn-text', text: 'A Fusion Monster needs at least 2 materials.' })
+        : null,
+      !materials.length
+        ? el('p', { class: 'warn-text', text: 'Without materials it cannot be Fusion Summoned.' })
+        : null,
       missing
         ? el('p', {
             class: 'error',
             text: 'Type a card name from the list for each card material, and an archetype for each archetype material.'
           })
         : null,
-      mats.length >= 2 && !missing
-        ? el('p', { class: 'hint', text: 'On the card: ' + materialsText(mats, index) })
+      materials.length >= 2 && !missing
+        ? el('p', { class: 'hint', text: 'On the card: ' + materialsText(materials, index) })
         : null
     );
   }
@@ -1276,9 +1316,9 @@ function summonBox(card, rerender) {
   }
   if (isRitualMonster(card)) {
     const spells = (cards().add || []).filter(isRitualSpell);
-    const mine = spells.filter(s => Number(s.ritual_for) === Number(card.id));
-    const open = s => {
-      selected = { kind: 'add', index: cards().add.indexOf(s) };
+    const mine = spells.filter(spell => Number(spell.ritual_for) === Number(card.id));
+    const open = spell => {
+      selected = { kind: 'add', index: cards().add.indexOf(spell) };
       rerender();
     };
     const use = el(
@@ -1286,23 +1326,23 @@ function summonBox(card, rerender) {
       { 'aria-label': 'Use one of your Ritual Spells' },
       el('option', { value: '', text: 'Use one of your Ritual Spells…' }),
       ...spells
-        .filter(s => !mine.includes(s))
-        .map((s, i) =>
+        .filter(spell => !mine.includes(spell))
+        .map((spell, i) =>
           el('option', {
-            value: String(spells.indexOf(s)),
+            value: String(spells.indexOf(spell)),
             text:
-              (s.name || 'New card') +
-              (s.ritual_for ? ` (now for ${index.get(Number(s.ritual_for))?.name || s.ritual_for})` : '')
+              (spell.name || 'New card') +
+              (spell.ritual_for ? ` (now for ${index.get(Number(spell.ritual_for))?.name || spell.ritual_for})` : '')
           })
         )
     );
     use.onchange = () => {
-      const s = spells[Number(use.value)];
-      if (!s) return;
-      s.ritual_for = Number(card.id);
+      const spell = spells[Number(use.value)];
+      if (!spell) return;
+      spell.ritual_for = Number(card.id);
       changed();
       rerender();
-      toast(`${s.name || 'The Spell'} now Ritual Summons ${card.name || 'this card'}.`);
+      toast(`${spell.name || 'The Spell'} now Ritual Summons ${card.name || 'this card'}.`);
     };
     const make = () => {
       if (!card.id) {
@@ -1337,12 +1377,12 @@ function summonBox(card, rerender) {
         ? el(
             'div',
             { class: 'row' },
-            ...mine.map(s =>
+            ...mine.map(spell =>
               el(
                 'button',
-                { type: 'button', class: 'chip', title: 'Open this Spell', onclick: () => open(s) },
+                { type: 'button', class: 'chip', title: 'Open this Spell', onclick: () => open(spell) },
                 icon('open'),
-                el('span', { text: s.name || 'New card' })
+                el('span', { text: spell.name || 'New card' })
               )
             )
           )
@@ -1450,7 +1490,7 @@ function effectBox(card, rerender) {
     changed();
     rerender();
   };
-  const seg = el(
+  const modeSwitch = el(
     'div',
     { class: 'segmented', role: 'radiogroup', 'aria-label': 'How the effect is made' },
     el(
@@ -1482,7 +1522,7 @@ function effectBox(card, rerender) {
     'section',
     { class: 'panel' },
     el('h4', { class: 'section' }, icon('event'), el('span', { text: 'Effect' })),
-    seg
+    modeSwitch
   );
   if (card.type === 'Normal Monster') {
     box.append(el('p', { class: 'hint', text: 'A Normal Monster has no effect: its text is flavour text.' }));
@@ -1597,13 +1637,13 @@ function startFrom(card, rerender) {
   });
   const go = () => {
     const id = cardId(input.value),
-      rec = id && game.recreations[String(id)];
-    if (!rec) {
+      recreation = id && game.recreations[String(id)];
+    if (!recreation) {
       toast('That card has no block version.', { level: 'error' });
       return;
     }
     const old = card.effects;
-    card.effects = structuredClone(rec.effects);
+    card.effects = structuredClone(recreation.effects);
     changed();
     rerender();
     toast(`Copied the effect of ${gameCard(id)?.[1] || id}.`, {
@@ -1659,20 +1699,20 @@ function translations(id, rerender) {
   let any = false;
   for (const lang of allLanguages()) {
     const data = project.files[`i18n/${lang}.json`],
-      cur = data?.cards?.[id] || [];
-    any ||= !!(cur[0] || cur[1]);
-    const set = (i, v) => {
-      const d = (project.files[`i18n/${lang}.json`] ??= {}),
-        c = (d.cards ??= {}),
-        row = [...(c[id] || ['', ''])];
-      row[i] = v;
-      if (row.every(x => !x)) delete c[id];
-      else c[id] = row;
+      saved = data?.cards?.[id] || [];
+    any ||= !!(saved[0] || saved[1]);
+    const set = (i, value) => {
+      const langFile = (project.files[`i18n/${lang}.json`] ??= {}),
+        cardTexts = (langFile.cards ??= {}),
+        row = [...(cardTexts[id] || ['', ''])];
+      row[i] = value;
+      if (row.every(part => !part)) delete cardTexts[id];
+      else cardTexts[id] = row;
       changed();
     };
-    const name = el('input', { type: 'text', value: cur[0] || '', 'aria-label': `Name in ${lang}` }),
+    const name = el('input', { type: 'text', value: saved[0] || '', 'aria-label': `Name in ${lang}` }),
       text = el('textarea', { rows: 2, 'aria-label': `Text in ${lang}` });
-    text.value = cur[1] || '';
+    text.value = saved[1] || '';
     name.oninput = () => set(0, name.value);
     text.oninput = () => set(1, text.value);
     grid.append(el('strong', { class: 'lang', text: lang.toUpperCase() }), name, text);
@@ -1683,9 +1723,9 @@ function translations(id, rerender) {
 }
 
 // Right column: the card picture and its text.
-function preview(c, art, text, whole = null, fromCard = false, extra = null) {
+function preview(card, art, text, whole = null, fromCard = false, extra = null) {
   const hint =
-    whole && project.assets[`cards/art/${c.id}.jpg`]?.artOnly
+    whole && project.assets[`cards/art/${card.id}.jpg`]?.artOnly
       ? 'The card’s own picture with your artwork.'
       : whole
         ? 'Your own whole card picture.'
@@ -1699,22 +1739,24 @@ function preview(c, art, text, whole = null, fromCard = false, extra = null) {
       'div',
       { class: 'preview-sticky' },
       el('small', { class: 'muted', text: 'The card picture' }),
-      cardCanvas(c, { art, text, whole, fromCard }),
+      cardCanvas(card, { art, text, whole, fromCard }),
       el('small', { class: 'hint', text: hint }),
       extra
     )
   );
 }
-// Redraws the preview a moment after the last change, and keeps the card picture of the mod up to date: the preview
-// 120 ms after the last edit, the stored picture (store, slower) 900 ms after it.
+// How long after the last edit the preview is redrawn, and (slower) the mod's card picture is stored again.
+const PREVIEW_REDRAW_DELAY_MS = 120;
+const PICTURE_STORE_DELAY_MS = 900;
+// Redraws the preview a moment after the last change, and keeps the card picture of the mod up to date.
 let liveTimer = null,
   storeTimer = null;
-function liveRedraw(c, art, text, store, fromCard = false) {
+function liveRedraw(getCard, art, text, store, fromCard = false) {
   clearTimeout(liveTimer);
   liveTimer = setTimeout(() => {
     const canvas = document.querySelector('.studio-preview canvas.card-canvas');
-    if (canvas) renderCard(c(), { art: art(), text: text(), canvas, fromCard }).catch(() => {});
-  }, 120);
+    if (canvas) renderCard(getCard(), { art: art(), text: text(), canvas, fromCard }).catch(() => {});
+  }, PREVIEW_REDRAW_DELAY_MS);
   if (store) {
     clearTimeout(storeTimer);
     storeTimer = setTimeout(
@@ -1722,14 +1764,14 @@ function liveRedraw(c, art, text, store, fromCard = false) {
         store()
           .then(() => changed())
           .catch(() => {}),
-      900
+      PICTURE_STORE_DELAY_MS
     );
   }
 }
 // The editor for a new card (cards/cards.json add[]).
 function editNew(card, rerender) {
-  if (card.packs?.some(p => typeof p === 'string'))
-    card.packs = card.packs.map(p => (typeof p === 'string' ? { pack: p } : p)); // "MOD-SKY" = {"pack": "MOD-SKY"}
+  if (card.packs?.some(pack => typeof pack === 'string'))
+    card.packs = card.packs.map(pack => (typeof pack === 'string' ? { pack } : pack)); // "MOD-SKY" = {"pack": "MOD-SKY"}
   const art = () => (artSourcePath(card.id) ? assetURL(artSourcePath(card.id)) : null),
     text = () => card.desc || cardText(card);
   const whole = !artSourcePath(card.id) && artPath(card.id) && !madeHere(card.id) ? assetURL(artPath(card.id)) : null;
@@ -1737,19 +1779,19 @@ function editNew(card, rerender) {
   const fields = CARD_FIELDS({
     renamed: old => {
       // Moving the ID moves its picture, script and translations with it.
-      for (const x of ['jpg', 'png']) {
-        moveAsset(`cards/art/${old}.${x}`, `cards/art/${card.id}.${x}`);
-        moveAsset(`cards/art-source/${old}.${x}`, `cards/art-source/${card.id}.${x}`);
+      for (const extension of ['jpg', 'png']) {
+        moveAsset(`cards/art/${old}.${extension}`, `cards/art/${card.id}.${extension}`);
+        moveAsset(`cards/art-source/${old}.${extension}`, `cards/art-source/${card.id}.${extension}`);
       }
       if (project.text[scriptPath(old)] != null) {
         project.text[scriptPath(card.id)] = project.text[scriptPath(old)];
         delete project.text[scriptPath(old)];
       }
-      for (const l of LANGUAGES) {
-        const c = project.files[`i18n/${l}.json`]?.cards;
-        if (c?.[old]) {
-          c[card.id] = c[old];
-          delete c[old];
+      for (const lang of LANGUAGES) {
+        const cardTexts = project.files[`i18n/${lang}.json`]?.cards;
+        if (cardTexts?.[old]) {
+          cardTexts[card.id] = cardTexts[old];
+          delete cardTexts[old];
         }
       }
       const moved = followCardId(old, card.id);
@@ -1762,9 +1804,9 @@ function editNew(card, rerender) {
       if (needsRealPicture(card)) getRealPicture(card, rerender);
     },
     retitled: old => {
-      const n = followCardName(card.id, old, card.name);
-      if (n) {
-        toast(`Renamed it in ${n} other place${n > 1 ? 's' : ''} too.`);
+      const count = followCardName(card.id, old, card.name);
+      if (count) {
+        toast(`Renamed it in ${count} other place${count > 1 ? 's' : ''} too.`);
         changed();
       }
     }
@@ -1874,11 +1916,11 @@ async function storeChangedArt(id, removed = false) {
     if (project.assets[`cards/art/${id}.jpg`]?.artOnly) drop();
     return;
   }
-  const src = artSourcePath(id);
-  if (!src) return;
+  const artSource = artSourcePath(id);
+  if (!artSource) return;
   let blob = null;
   for (const url of [edoproPictureURL(id), new URL(`assets/cards/${id}.jpg`, gameURL()).href])
-    if (!blob) blob = await swapCardArt(url, assetURL(src)).catch(() => null);
+    if (!blob) blob = await swapCardArt(url, assetURL(artSource)).catch(() => null);
   if (!blob)
     throw Error(
       "The card's own picture could not be loaded (no connection?). Try again, or upload a whole card picture."
@@ -1892,28 +1934,28 @@ async function storeChangedArt(id, removed = false) {
   };
 }
 // The editor for a changed game card (cards/cards.json change[<game card id>]); it starts from the game's values.
-function editChange(id, c, rerender) {
-  const g = gameCard(id),
+function editChange(id, change, rerender) {
+  const gameRow = gameCard(id),
     base = {
       id: Number(id),
-      name: g?.[1],
-      type: g?.[2],
-      race: g?.[3],
-      attribute: g?.[4],
-      level: g?.[5],
-      atk: g?.[6],
-      defense: g?.[7],
-      desc: g?.[8]
+      name: gameRow?.[1],
+      type: gameRow?.[2],
+      race: gameRow?.[3],
+      attribute: gameRow?.[4],
+      level: gameRow?.[5],
+      atk: gameRow?.[6],
+      defense: gameRow?.[7],
+      desc: gameRow?.[8]
     };
-  const merged = () => ({ ...base, ...Object.fromEntries(Object.entries(c).filter(([k]) => k !== 'data')) });
+  const merged = () => ({ ...base, ...Object.fromEntries(Object.entries(change).filter(([key]) => key !== 'data')) });
   const whole = () => (artPath(id) ? assetURL(artPath(id)) : null);
   // The preview of a changed card is drawn on the card's own art (EDOPro's picture of it), not an empty art box.
-  const own = edoproPictureURL(id);
+  const ownPicture = edoproPictureURL(id);
   const live = () => {
     if (whole()) return;
     liveRedraw(
       merged,
-      () => own,
+      () => ownPicture,
       () => merged().desc,
       null,
       true
@@ -1926,7 +1968,7 @@ function editChange(id, c, rerender) {
     el(
       'div',
       { class: 'studio-head' },
-      el('h3', { text: `${c.name || base.name || 'Card'} ` }),
+      el('h3', { text: `${change.name || base.name || 'Card'} ` }),
       el('span', { class: 'chip', text: 'game card ' + id }),
       el('span', { class: 'grow' }),
       el(
@@ -1955,7 +1997,7 @@ function editChange(id, c, rerender) {
                 label: 'Undo',
                 icon: 'undo',
                 run: () => {
-                  (data.change ??= {})[id] = c;
+                  (data.change ??= {})[id] = change;
                   selected = { kind: 'change', id };
                   changed();
                   rerender();
@@ -1980,10 +2022,10 @@ function editChange(id, c, rerender) {
               changed();
               rerender();
             },
-            e => toast(e.message, { level: 'error' })
+            error => toast(error.message, { level: 'error' })
           )
       }),
-      c,
+      change,
       rerender
     ),
     el(
@@ -2003,7 +2045,7 @@ function editChange(id, c, rerender) {
   );
   body.addEventListener('input', live);
   body.addEventListener('change', live);
-  return [body, preview(merged(), own, merged().desc, whole(), true)];
+  return [body, preview(merged(), ownPicture, merged().desc, whole(), true)];
 }
 // A card with a real card's ID (below the mods' own IDs) and no art of its own: its real picture can come from EDOPro.
 const needsRealPicture = card =>
@@ -2012,18 +2054,20 @@ const needsRealPicture = card =>
 // cards" (user, Dec 12: "make imported cards from the existing database also autoimport their card images as well, that
 // way you don't have to use placeholders"): cards from a card list, typed in by hand, in a mod opened from a ZIP, or whose
 // fetch failed before. Each card is tried once while the Maker is open; six at a time. Resolves to how many it got.
+// How many pictures are fetched from EDOPro at the same time.
+const PICTURE_FETCHES_AT_ONCE = 6;
 const triedPictures = new Set();
 let picturesRunning = null;
 export function fetchRealPictures() {
   if (picturesRunning) return picturesRunning;
   const queue = (cards().add || [])
-    .filter(c => needsRealPicture(c) && !triedPictures.has(Number(c.id)))
-    .map(c => Number(c.id));
+    .filter(card => needsRealPicture(card) && !triedPictures.has(Number(card.id)))
+    .map(card => Number(card.id));
   if (!queue.length) return Promise.resolve(0);
   for (const id of queue) triedPictures.add(id);
   let got = 0;
   picturesRunning = Promise.all(
-    Array.from({ length: 6 }, async () => {
+    Array.from({ length: PICTURE_FETCHES_AT_ONCE }, async () => {
       while (queue.length) {
         try {
           await fetchCardPicture(queue.shift());

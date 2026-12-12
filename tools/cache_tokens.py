@@ -10,6 +10,8 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
+# EDOPro TYPE_TOKEN (16384): every catalogued token must have this type bit in cards.cdb.
+TYPE_TOKEN = 0x4000
 # Variant ranges are the actual IDs in the bundled summoning scripts.
 # Token-making card id -> the token card ids its script creates.
 SUMMONERS = {
@@ -44,42 +46,41 @@ def audit(cards):
 def manifest():
     """Writes data/tokens.json (id, name, summoner, summoner_name, image per token, custom tokens included)."""
     cards = json.loads((ROOT / 'data/era-cards.json').read_text(encoding='utf8'))
-    byid = {c['id']: c for c in cards}
+    byid = {card['id']: card for card in cards}
     audit(cards)
     db = sqlite3.connect(ROOT / 'runtime/expansions/cards.cdb')
     entries = []
     for summoner, ids in SUMMONERS.items():
         assert summoner in byid
-        for cid in ids:
+        for token_id in ids:
             row = db.execute(
-                'SELECT t.name,d.type FROM texts t JOIN datas d ON d.id=t.id WHERE t.id=?', (cid,)
+                'SELECT t.name,d.type FROM texts t JOIN datas d ON d.id=t.id WHERE t.id=?', (token_id,)
             ).fetchone()
-            # 16384 = EDOPro TYPE_TOKEN.
-            assert row and row[1] & 16384, (cid, row)
+            assert row and row[1] & TYPE_TOKEN, (token_id, row)
             entries.append(
                 dict(
-                    id=cid,
+                    id=token_id,
                     name=row[0],
                     summoner=summoner,
                     summoner_name=byid[summoner]['name'],
-                    image=f'https://images.ygoprodeck.com/images/cards/{cid}.jpg',
+                    image=f'https://images.ygoprodeck.com/images/cards/{token_id}.jpg',
                 )
             )
     # Custom tokens (data/custom-tokens.json, Moth Token 2026-11-23) are not in cards.cdb: keep their entries; art is local.
-    for t in json.loads((ROOT / 'data/custom-tokens.json').read_text(encoding='utf8')):
+    for token in json.loads((ROOT / 'data/custom-tokens.json').read_text(encoding='utf8')):
         entries += [
             dict(
-                id=t['id'],
-                name=t['name'],
-                summoner=s,
+                id=token['id'],
+                name=token['name'],
+                summoner=summoner_id,
                 summoner_name=next(
-                    c['name']
-                    for c in json.loads((ROOT / 'data/custom-cards.json').read_text(encoding='utf8'))
-                    if c['id'] == s
+                    card['name']
+                    for card in json.loads((ROOT / 'data/custom-cards.json').read_text(encoding='utf8'))
+                    if card['id'] == summoner_id
                 ),
-                image=t['image'],
+                image=token['image'],
             )
-            for s in t['summoners']
+            for summoner_id in token['summoners']
         ]
     (ROOT / 'data/tokens.json').write_text(json.dumps(entries, indent=2), encoding='utf8')
     return entries

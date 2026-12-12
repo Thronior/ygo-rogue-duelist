@@ -18,22 +18,31 @@ import { execFileSync } from 'node:child_process';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
+const AI_LINE_PREFIX_LENGTH = 17; // '-- SHADOW_RUN_AI '.length
+// Indexes in the argument list of DuelEngine.start (record.start, see aiOf below).
+const START_MAIN_DECK = 1;
+const START_EXTRA_DECK = 7;
+const START_PASSIVE_LUA = 8;
+const START_TAG_TEAMS = 10;
+const MS_PER_DAY = 86400000; // 24 * 60 * 60 * 1000
+const MAX_WORKERS = 8; // worker threads at most (one core is left for the main thread)
+const PROGRESS_EVERY = 1000; // replays between progress messages from a worker
 // A replay file is gzipped JSON; BigInts are stored as {"$bigint": "<digits>"}.
 const parse = bytes =>
-  JSON.parse(gunzipSync(bytes), (k, v) =>
-    v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 1 && '$bigint' in v
-      ? BigInt(v['$bigint'])
-      : v
+  JSON.parse(gunzipSync(bytes), (key, value) =>
+    value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 1 && '$bigint' in value
+      ? BigInt(value['$bigint'])
+      : value
   );
 // The CPU's settings from a replay: the "-- SHADOW_RUN_AI {json}" line of the recorded relic/curse Lua (start[8]).
-// rec.start is the argument list of DuelEngine.start (engine.js): [1] the CPU's Main Deck, [7] its Extra Deck,
+// record.start is the argument list of DuelEngine.start (engine.js): [1] the CPU's Main Deck, [7] its Extra Deck,
 // [8] the passive Lua, [10] Tag teams.
 const aiOf = start => {
-  const line = String(start[8] || '')
+  const line = String(start[START_PASSIVE_LUA] || '')
     .split('\n')
-    .find(l => l.startsWith('-- SHADOW_RUN_AI '));
+    .find(candidate => candidate.startsWith('-- SHADOW_RUN_AI '));
   try {
-    return line ? JSON.parse(line.slice(17)) : null;
+    return line ? JSON.parse(line.slice(AI_LINE_PREFIX_LENGTH)) : null;
   } catch {
     return null;
   }
@@ -44,8 +53,8 @@ const aiOf = start => {
 if (isMainThread) {
   const args = process.argv.slice(2),
     opt = (name, fallback) => {
-      const i = args.indexOf(name);
-      return i >= 0 ? args[i + 1] : fallback;
+      const index = args.indexOf(name);
+      return index >= 0 ? args[index + 1] : fallback;
     };
   const exportsDir = args[0],
     days = Number(opt('--days', 3)),
@@ -58,54 +67,60 @@ if (isMainThread) {
   // Every export folder, newest copy of each replay once.
   const rows = new Map();
   let latest = 0;
-  for (const d of fs.readdirSync(exportsDir)) {
-    const index = path.join(exportsDir, d, 'index.jsonl');
+  for (const folder of fs.readdirSync(exportsDir)) {
+    const index = path.join(exportsDir, folder, 'index.jsonl');
     if (!fs.existsSync(index)) continue;
     for (const line of fs.readFileSync(index, 'utf8').split('\n')) {
       if (!line.trim()) continue;
-      const r = JSON.parse(line);
-      latest = Math.max(latest, r.received || 0);
-      if (!rows.has(r.id))
-        rows.set(r.id, { file: path.join(exportsDir, d, r.replay_file), received: r.received, ended: r.ended });
+      const entry = JSON.parse(line);
+      latest = Math.max(latest, entry.received || 0);
+      if (!rows.has(entry.id))
+        rows.set(entry.id, {
+          file: path.join(exportsDir, folder, entry.replay_file),
+          received: entry.received,
+          ended: entry.ended
+        });
     }
   }
-  const from = latest - days * 86400000,
-    jobs = [...rows.values()].filter(r => r.received >= from && r.ended && fs.existsSync(r.file)).map(r => r.file);
+  const from = latest - days * MS_PER_DAY,
+    jobs = [...rows.values()]
+      .filter(replay => replay.received >= from && replay.ended && fs.existsSync(replay.file))
+      .map(replay => replay.file);
   let progress = 0;
   const began = Date.now();
-  const n = Math.max(1, Math.min(8, os.cpus().length - 1)),
-    parts = Array.from({ length: n }, (_, i) => jobs.filter((_, j) => j % n === i));
+  const workerCount = Math.max(1, Math.min(MAX_WORKERS, os.cpus().length - 1)),
+    parts = Array.from({ length: workerCount }, (_, index) => jobs.filter((_, j) => j % workerCount === index));
   console.log(
-    `${jobs.length} finished replays from ${new Date(from).toISOString()} to ${new Date(latest).toISOString()}, ${n} workers`
+    `${jobs.length} finished replays from ${new Date(from).toISOString()} to ${new Date(latest).toISOString()}, ${workerCount} workers`
   );
   const results = await Promise.all(
     parts.map(
       files =>
         new Promise((resolve, reject) => {
-          const w = new Worker(fileURLToPath(import.meta.url), { workerData: { files, known } });
-          w.on('message', m => {
-            if (m.progress) {
-              progress += m.progress;
+          const worker = new Worker(fileURLToPath(import.meta.url), { workerData: { files, known } });
+          worker.on('message', message => {
+            if (message.progress) {
+              progress += message.progress;
               console.log(`${progress}/${jobs.length} replays read (${Math.round((Date.now() - began) / 1000)} s)`);
               return;
             }
-            resolve(m);
+            resolve(message);
           });
-          w.on('error', reject);
+          worker.on('error', reject);
         })
     )
   );
   const cpu = {},
     skipped = {};
   let counted = 0;
-  for (const r of results) {
-    for (const [k, n] of Object.entries(r.cpu)) {
-      const [tier, key] = k.split('/');
+  for (const result of results) {
+    for (const [cpuKey, count] of Object.entries(result.cpu)) {
+      const [tier, key] = cpuKey.split('/');
       const row = (cpu['t' + tier] ||= {});
-      row[key] = (row[key] || 0) + n;
-      counted += n;
+      row[key] = (row[key] || 0) + count;
+      counted += count;
     }
-    for (const [k, n] of Object.entries(r.skipped)) skipped[k] = (skipped[k] || 0) + n;
+    for (const [reason, count] of Object.entries(result.skipped)) skipped[reason] = (skipped[reason] || 0) + count;
   }
   const seed = {
     note: 'One-time CPU Stats seed from player-submitted replays (tools/cpu_stats_seed.mjs). Counts only: "opponent:character:w|l" per tier, w = the player won.',
@@ -133,11 +148,13 @@ if (isMainThread) {
     read('scripts.json')
   ]);
   const { known } = workerData,
-    decks = new Map(known.decks.map(d => [d.main.join(',') + '|' + d.extra.join(','), d])),
+    decks = new Map(
+      known.decks.map(knownDeck => [knownDeck.main.join(',') + '|' + knownDeck.extra.join(','), knownDeck])
+    ),
     cpu = {},
     skipped = {},
-    skip = k => {
-      skipped[k] = (skipped[k] || 0) + 1;
+    skip = reason => {
+      skipped[reason] = (skipped[reason] || 0) + 1;
     };
   // Reading tens of thousands of small files one by one waits on the disk (about 115 ms each, twice the replay itself),
   // so up to 48 reads are kept in flight while duels replay.
@@ -149,10 +166,10 @@ if (isMainThread) {
   // Tops up the read-ahead queue.
   const fill = () => {
     while (next < files.length && reads.size < READ_AHEAD) {
-      const f = files[next++];
+      const nextFile = files[next++];
       reads.set(
-        f,
-        fs.promises.readFile(f).catch(() => null)
+        nextFile,
+        fs.promises.readFile(nextFile).catch(() => null)
       );
     }
   };
@@ -160,21 +177,21 @@ if (isMainThread) {
     fill();
     const bytes = await reads.get(file);
     reads.delete(file);
-    if (++done % 1000 === 0) parentPort.postMessage({ progress: 1000 });
-    let rec;
+    if (++done % PROGRESS_EVERY === 0) parentPort.postMessage({ progress: PROGRESS_EVERY });
+    let record;
     try {
-      rec = parse(bytes);
+      record = parse(bytes);
     } catch {
       skip('unreadable');
       continue;
     }
-    const s = rec.start,
-      ai = aiOf(s);
-    if (!Array.isArray(s) || !ai) {
+    const startArgs = record.start,
+      ai = aiOf(startArgs);
+    if (!Array.isArray(startArgs) || !ai) {
       skip('not a campaign duel');
       continue;
     }
-    if (s[10]) {
+    if (startArgs[START_TAG_TEAMS]) {
       skip('tag');
       continue;
     }
@@ -183,7 +200,9 @@ if (isMainThread) {
       continue;
     }
     const deck = decks.get(
-      [...s[1]].sort((a, b) => a - b).join(',') + '|' + [...(s[7] || [])].sort((a, b) => a - b).join(',')
+      [...startArgs[START_MAIN_DECK]].sort((a, b) => a - b).join(',') +
+        '|' +
+        [...(startArgs[START_EXTRA_DECK] || [])].sort((a, b) => a - b).join(',')
     );
     if (!deck) {
       skip('deck not current');
@@ -202,9 +221,9 @@ if (isMainThread) {
     }
     let winner = null;
     try {
-      engine.start(...s);
+      engine.start(...startArgs);
       engine.replayRecord = null;
-      for (const response of rec.responses) {
+      for (const response of record.responses) {
         if (engine.finished) break;
         engine.respond(response);
       }
