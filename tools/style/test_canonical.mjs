@@ -60,6 +60,18 @@ const cases = [
     "import {a} from './x.js';export const f=()=>a()",
     "import {a as load} from './x.js';export const f=()=>load()"
   ],
+  [
+    'constant before privates',
+    'SAME',
+    'const helper = x => x + 1;\nexport const f = y => helper(y) & 64;',
+    'const EXTRA_DECK = 64;\nconst addOne = x => x + 1;\nexport const f = y => addOne(y) & EXTRA_DECK;'
+  ],
+  [
+    'constant value changed',
+    'DIFF',
+    'const helper = x => x + 1;\nexport const f = y => helper(y) & 64;',
+    'const EXTRA_DECK = 32;\nconst addOne = x => x + 1;\nexport const f = y => addOne(y) & EXTRA_DECK;'
+  ],
   ['export rename', 'DIFF', 'export function helper(a){return a+1}', 'export function addOne(a){return a+1}'],
   ['export specifier rename', 'DIFF', 'function a(){}export {a}', 'function b(){}export {b}'],
   ['export specifier keep name', 'SAME', 'function a(){}export {a}', 'function b(){}export {b as a}'],

@@ -214,6 +214,9 @@ export function canonicalJs(source) {
   const edits = [];
   const inlined = new Map(); // const statement -> its declarators that were written into their reads
   const replace = (start, end, text) => edits.push({ start, end, text });
+  // Neutral names are numbered per scope over the names that get one, in declaration order: an inlined constant or a
+  // name that keeps its own does not take a number, so adding a constant does not renumber the names after it.
+  const numbered = new Map(); // scope -> how many of its names have a neutral name so far
   for (const variable of variables) {
     // Names other files see keep their names.
     if (variable.scope === root && (!isModule || variable.exported)) continue;
@@ -225,7 +228,12 @@ export function canonicalJs(source) {
       !variable.exported &&
       firstRead > variable.declaration.end &&
       variable.references.every(reference => reference.parent.type !== 'ExportSpecifier');
-    const canonical = `$$${variable.scope.serial}_${variable.order}`;
+    let canonical = null;
+    if (!inline) {
+      const number = numbered.get(variable.scope) || 0;
+      numbered.set(variable.scope, number + 1);
+      canonical = `$$${variable.scope.serial}_${number}`;
+    }
     const text = inline ? variable.constant : canonical;
     for (const { node, parent } of variable.references) {
       if (parent.type === 'Property' && parent.shorthand) replace(node.start, node.end, `${node.name}: ${text}`);
