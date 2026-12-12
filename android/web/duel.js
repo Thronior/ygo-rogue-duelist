@@ -374,6 +374,8 @@ export class MobileDuel extends DuelEngine {
    this.solvingMoves=null;}
   // Boss Monster (player relic, once per Duel) spent: the CPU's link on their Level 7+ monster was negated (flag Nov 30).
   if([M.CHAIN_NEGATED,M.CHAIN_DISABLED].includes(m.type)&&!this.bossMonsterSpent&&(this.aiModifiers?.activeRelics?.[0]||[]).includes('boss_monster')){const link=this.activeChain?.find(c=>c.link===m.chain_size);if(link&&link.player===1&&(link.targets||[]).some(t=>t&&t.controller===0&&t.location===L.MZONE&&(this.query(0,L.MZONE)[t.sequence]?.level??0)>=7))this.bossMonsterSpent=true;}
+  // Overwhelming Power (fused relic, once per turn) spent the same way: smart_policy's relicWarded reads overwhelmingTurn (CPU sees the new relics, Dec 12).
+  if([M.CHAIN_NEGATED,M.CHAIN_DISABLED].includes(m.type)){const link=this.activeChain?.find(c=>c.link===m.chain_size),side=link?1-link.player:-1;if(side>=0&&(this.aiModifiers?.activeRelics?.[side]||[]).includes('overwhelming_power')&&(link.targets||[]).some(t=>t&&t.controller===side&&t.location===L.MZONE&&(this.query(side,L.MZONE)[t.sequence]?.level??0)>=7))(this.overwhelmingTurn||={})[side]=this.turn;}
   if([M.CHAIN_NEGATED,M.CHAIN_DISABLED,M.CHAIN_SOLVED].includes(m.type)){
    const link=this.activeChain?.find(c=>c.link===m.chain_size);if(link)link.inactive=true;
   }
