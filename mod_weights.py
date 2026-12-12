@@ -103,6 +103,9 @@ GROUPS = {
 # Relic theme kinds: broad, common and narrow are the strengths set by BROAD, COMMON and NARROW in relic_affinity.py;
 # set follows a card list instead.
 KINDS = ('broad', 'common', 'narrow', 'set')
+DEFAULT_THEME_KIND = 'narrow'  # a relic theme's kind when weights.json gives none
+TYPE_MONSTER = 0x1  # EDOPro card type bit of monsters
+RELIC_PREFIX_LENGTH = 6  # len('relic:'), cut off a "relic:<key>" category to get the relic's key
 problems = []  # messages for mods whose weights.json could not be read
 _data = None
 
@@ -130,40 +133,44 @@ def data():
     except (OSError, ValueError):
         entries = []
     for entry in entries:
-        d = entry.get('data') or {}
+        weights = entry.get('data') or {}
         try:
-            for cid, spec in (d.get('card_categories') or {}).items():
-                old = _data['card_categories'].get(cid, {})
+            for category, spec in (weights.get('card_categories') or {}).items():
+                old = _data['card_categories'].get(category, {})
                 merged = dict(old, **spec)
-                merged['add'] = list(old.get('add', [])) + [int(x) for x in spec.get('add', [])]
-                merged['remove'] = list(old.get('remove', [])) + [int(x) for x in spec.get('remove', [])]
+                merged['add'] = list(old.get('add', [])) + [int(card_id) for card_id in spec.get('add', [])]
+                merged['remove'] = list(old.get('remove', [])) + [int(card_id) for card_id in spec.get('remove', [])]
                 if 'cards' in spec:
-                    merged['cards'] = [int(x) for x in spec['cards']]
+                    merged['cards'] = [int(card_id) for card_id in spec['cards']]
                 if merged.get('kind') not in (None,) + KINDS[:3]:
-                    raise ValueError(f'card category {cid}: kind must be broad, common or narrow')
-                _data['card_categories'][str(cid)] = merged
-            for key, themes in (d.get('relic_themes') or {}).items():
+                    raise ValueError(f'card category {category}: kind must be broad, common or narrow')
+                _data['card_categories'][str(category)] = merged
+            for key, themes in (weights.get('relic_themes') or {}).items():
                 clean = []
-                for t in themes or []:
-                    if t.get('kind', 'narrow') not in KINDS:
+                for theme in themes or []:
+                    if theme.get('kind', DEFAULT_THEME_KIND) not in KINDS:
                         raise ValueError(f'relic {key}: theme kind must be one of {", ".join(KINDS)}')
-                    cats = [str(c) for c in t.get('categories') or [] if c]
-                    if cats:
-                        clean.append(dict(categories=cats, kind=t.get('kind', 'narrow')))
+                    categories = [str(tag) for tag in theme.get('categories') or [] if tag]
+                    if categories:
+                        clean.append(dict(categories=categories, kind=theme.get('kind', DEFAULT_THEME_KIND)))
                 _data['relic_themes'][key] = clean
-            for key, relics in (d.get('loadout_relics') or {}).items():
-                _data['loadout_relics'][str(key)] = [str(r) for r in relics or []]
-            _data['named_cards'].update(d.get('named_cards') or {})
-            _data['relic_rarity'].update({k: float(v) for k, v in (d.get('relic_rarity') or {}).items()})
-            for name, change in (d.get('relic_groups') or {}).items():
+            for key, relics in (weights.get('loadout_relics') or {}).items():
+                _data['loadout_relics'][str(key)] = [str(relic) for relic in relics or []]
+            _data['named_cards'].update(weights.get('named_cards') or {})
+            _data['relic_rarity'].update(
+                {relic: float(rarity) for relic, rarity in (weights.get('relic_rarity') or {}).items()}
+            )
+            for name, change in (weights.get('relic_groups') or {}).items():
                 if name not in GROUPS:
                     raise ValueError(f'unknown relic group {name}')
-                g = _data['relic_groups'].setdefault(name, dict(add=[], remove=[]))
-                g['add'] += list(change.get('add', []))
-                g['remove'] += list(change.get('remove', []))
-            _data['card_weights'].update({int(k): float(v) for k, v in (d.get('card_weights') or {}).items()})
-            known = {n for names in TUNING.values() for n in names}
-            for name, value in (d.get('tuning') or {}).items():
+                group = _data['relic_groups'].setdefault(name, dict(add=[], remove=[]))
+                group['add'] += list(change.get('add', []))
+                group['remove'] += list(change.get('remove', []))
+            _data['card_weights'].update(
+                {int(card_id): float(weight) for card_id, weight in (weights.get('card_weights') or {}).items()}
+            )
+            known = {number for names in TUNING.values() for number in names}
+            for name, value in (weights.get('tuning') or {}).items():
                 if name not in known:
                     raise ValueError(f'unknown tuning number {name}')
                 _data['tuning'][name] = float(value)
@@ -174,8 +181,8 @@ def data():
 
 def active():
     """Whether any mod changes the weighting at all (so callers can skip all the mod work)."""
-    d = data()
-    return any(d.values())
+    weights = data()
+    return any(weights.values())
 
 
 def _tune(module):
@@ -192,19 +199,21 @@ def install_affinity(ra):
     """Called at the end of relic_affinity.py: tuning, relic themes and the card categories' test."""
     if not active():
         return
-    old = {ra.BROAD: 'broad', ra.COMMON: 'common', ra.NARROW: 'narrow'}
+    kind_by_share = {ra.BROAD: 'broad', ra.COMMON: 'common', ra.NARROW: 'narrow'}  # the numbers before tuning
     _tune(ra)
-    share = dict(broad=ra.BROAD, common=ra.COMMON, narrow=ra.NARROW)
+    share_by_kind = dict(broad=ra.BROAD, common=ra.COMMON, narrow=ra.NARROW)
     # The theme kind is read back by identity (theme_groups): keep every rule on the tuned numbers.
-    if any(k in data()['tuning'] for k in ('BROAD', 'COMMON', 'NARROW')):
-        for key, (tags, full) in list(ra.RULES.items()):
-            ra.RULES[key] = (tags, share[old.get(full, 'narrow')])
+    if any(name in data()['tuning'] for name in ('BROAD', 'COMMON', 'NARROW')):
+        for key, (tags, share) in list(ra.RULES.items()):
+            ra.RULES[key] = (tags, share_by_kind[kind_by_share.get(share, 'narrow')])
         for key, groups in list(ra.EXTRA_RULES.items()):
-            ra.EXTRA_RULES[key] = [(tags, share[old.get(full, 'narrow')]) for tags, full in groups]
+            ra.EXTRA_RULES[key] = [(tags, share_by_kind[kind_by_share.get(share, 'narrow')]) for tags, share in groups]
     for key, themes in data()['relic_themes'].items():
         ra.RULES.pop(key, None)
         ra.EXTRA_RULES.pop(key, None)
-        rules = [(tuple(t['categories']), share[t['kind']]) for t in themes if t['kind'] != 'set']
+        rules = [
+            (tuple(theme['categories']), share_by_kind[theme['kind']]) for theme in themes if theme['kind'] != 'set'
+        ]
         if rules:
             ra.RULES[key] = rules[0]
         if rules[1:]:
@@ -218,14 +227,14 @@ def card_category_specs():
 
 def _filter_test(f):
     # Build a card test from a weights.json "filter"; all given parts must match (within a part, any value).
-    kinds = {k.lower() for k in f.get('kinds') or []}
-    races, attrs = set(f.get('races') or []), set(f.get('attributes') or [])
-    names = [n.lower() for n in f.get('name_has') or []]
-    texts = [t.lower() for t in f.get('text_has') or []]
+    kinds = {kind.lower() for kind in f.get('kinds') or []}
+    races, attributes = set(f.get('races') or []), set(f.get('attributes') or [])
+    names = [name.lower() for name in f.get('name_has') or []]
+    texts = [text.lower() for text in f.get('text_has') or []]
     bounds = [
-        (k, f.get(k))
-        for k in ('level_min', 'level_max', 'atk_min', 'atk_max', 'def_min', 'def_max')
-        if f.get(k) is not None
+        (bound, f.get(bound))
+        for bound in ('level_min', 'level_max', 'atk_min', 'atk_max', 'def_min', 'def_max')
+        if f.get(bound) is not None
     ]
     # EDOPro TYPE_* flags by the names mods use (TYPE_MONSTER 0x1, TYPE_SPELL 0x2, TYPE_TRAP 0x4, ...).
     BITS = dict(
@@ -251,24 +260,24 @@ def _filter_test(f):
     )
 
     def test(c):
-        t = c['data']['type']
-        if kinds and not any(t & BITS.get(k, 0) for k in kinds):
+        card_type = c['data']['type']
+        if kinds and not any(card_type & BITS.get(kind, 0) for kind in kinds):
             return False
         if races and c.get('race') not in races:
             return False
-        if attrs and c.get('attribute') not in attrs:
+        if attributes and c.get('attribute') not in attributes:
             return False
-        for k, v in bounds:
+        for bound, limit in bounds:
             # Level, ATK and DEF only exist on monsters.
-            if not t & 1:
+            if not card_type & TYPE_MONSTER:
                 return False
-            field = {'level': 'level', 'atk': 'atk', 'def': 'defense'}[k.split('_')[0]]
-            n = int(c.get(field) or 0)
-            if (k.endswith('_min') and n < v) or (k.endswith('_max') and n > v):
+            field = {'level': 'level', 'atk': 'atk', 'def': 'defense'}[bound.split('_')[0]]
+            value = int(c.get(field) or 0)
+            if (bound.endswith('_min') and value < limit) or (bound.endswith('_max') and value > limit):
                 return False
-        if names and not any(n in c['name'].lower() for n in names):
+        if names and not any(name in c['name'].lower() for name in names):
             return False
-        if texts and not any(x in (c.get('desc') or '').lower() for x in texts):
+        if texts and not any(text in (c.get('desc') or '').lower() for text in texts):
             return False
         return True
 
@@ -299,10 +308,10 @@ _sets = {}  # (category, field) -> frozenset of ids, cached
 
 def _set(tag, field):
     # Card ids of a category's "add" / "remove" / "cards" list.
-    k = (tag, field)
-    if k not in _sets:
-        _sets[k] = frozenset(data()['card_categories'][tag].get(field) or ())
-    return _sets[k]
+    cache_key = (tag, field)
+    if cache_key not in _sets:
+        _sets[cache_key] = frozenset(data()['card_categories'][tag].get(field) or ())
+    return _sets[cache_key]
 
 
 # Card ids a category lists as its exact members ("cards").
@@ -347,10 +356,10 @@ def category_members(tag):
     import relic_affinity as ra
 
     if tag.startswith('relic:'):
-        return frozenset(ra.theme_card_lists().get(tag[6:], ()))
+        return frozenset(ra.theme_card_lists().get(tag[RELIC_PREFIX_LENGTH:], ()))
     if tag.startswith('set:'):
-        return frozenset(c['id'] for c in g.CARDS if tag in ra.card_weight_tags(c, raw=True))
-    return frozenset(c['id'] for c in g.CARDS if tag in ra.card_tags(c))
+        return frozenset(card['id'] for card in g.CARDS if tag in ra.card_weight_tags(card, raw=True))
+    return frozenset(card['id'] for card in g.CARDS if tag in ra.card_tags(card))
 
 
 def theme_lists(lists):
@@ -359,23 +368,27 @@ def theme_lists(lists):
     if not active():
         return lists
     out = dict(lists)
-    cats = data()['card_categories']
+    categories = data()['card_categories']
     import campaign as g
 
-    for tag, spec in cats.items():
+    for tag, spec in categories.items():
         if tag.startswith('relic:'):
-            key = tag[6:]
+            key = tag[RELIC_PREFIX_LENGTH:]
             base = out.get(key, frozenset())
-            out[key] = frozenset(c['id'] for c in g.CARDS if member(tag, c, c['id'] in base))
+            out[key] = frozenset(card['id'] for card in g.CARDS if member(tag, card, card['id'] in base))
     for key, themes in data()['relic_themes'].items():
-        sets = [t for t in themes if t['kind'] == 'set']
-        if not sets:
+        set_themes = [theme for theme in themes if theme['kind'] == 'set']
+        if not set_themes:
             out.pop(key, None)
             continue
         ids = set()
-        for t in sets:
-            for tag in t['categories']:
-                ids |= out.get(tag[6:], frozenset()) if tag.startswith('relic:') else _members_direct(tag, g)
+        for theme in set_themes:
+            for tag in theme['categories']:
+                ids |= (
+                    out.get(tag[RELIC_PREFIX_LENGTH:], frozenset())
+                    if tag.startswith('relic:')
+                    else _members_direct(tag, g)
+                )
         out[key] = frozenset(ids)
     return out
 
@@ -385,8 +398,8 @@ def _members_direct(tag, g):
     import relic_affinity as ra
 
     if tag.startswith('set:'):
-        return frozenset(c['id'] for c in g.CARDS if tag in ra.card_weight_tags(c, raw=True))
-    return frozenset(c['id'] for c in g.CARDS if tag in ra.card_tags(c))
+        return frozenset(card['id'] for card in g.CARDS if tag in ra.card_weight_tags(card, raw=True))
+    return frozenset(card['id'] for card in g.CARDS if tag in ra.card_tags(card))
 
 
 def kind_of(tag):
@@ -396,8 +409,8 @@ def kind_of(tag):
 
 def ceiling_of(tag):
     """The mod's "ceiling" for a category, or None to keep the game's."""
-    v = data()['card_categories'].get(tag, {}).get('ceiling')
-    return None if v is None else float(v)
+    ceiling = data()['card_categories'].get(tag, {}).get('ceiling')
+    return None if ceiling is None else float(ceiling)
 
 
 # ---- archetype_relics -------------------------------------------------------------------------------------------------
@@ -406,14 +419,14 @@ def install_relics(ar):
     if not active():
         return
     _tune(ar)
-    d = data()
-    ar.RARITY.update(d['relic_rarity'])
-    for key, spec in d['named_cards'].items():
+    weights = data()
+    ar.RARITY.update(weights['relic_rarity'])
+    for key, spec in weights['named_cards'].items():
         if spec is None or not spec.get('cards'):
             ar.SPECIFIC_CARDS.pop(key, None)
         else:
             ar.SPECIFIC_CARDS[key] = (tuple(spec['cards']), int(spec.get('need', 1)))
-    for name, change in d['relic_groups'].items():
+    for name, change in weights['relic_groups'].items():
         attr = GROUPS[name]
         value = (set(getattr(ar, attr)) | set(change['add'])) - set(change['remove'])
         setattr(ar, attr, frozenset(value) if isinstance(getattr(ar, attr), frozenset) else value)
@@ -434,9 +447,9 @@ def loadout_relics(table):
     out = dict(table)
     for key, relics in data()['loadout_relics'].items():
         who, _, variant = key.partition(':')
-        cid = mod_hooks.CHARACTER_KEYS.get(who, int(who) if who.isdigit() else None)
-        if cid is not None:
-            out[f'{cid}:{int(variant or 0)}'] = set(relics)
+        character_id = mod_hooks.CHARACTER_KEYS.get(who, int(who) if who.isdigit() else None)
+        if character_id is not None:
+            out[f'{character_id}:{int(variant or 0)}'] = set(relics)
     return out
 
 

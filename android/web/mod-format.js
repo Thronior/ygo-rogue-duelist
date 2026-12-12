@@ -3,84 +3,87 @@
 // Imported by mod-loader.js, mod-manager.js, mod-merge.js and the other mod-*.js modules, the Mod Maker
 // (mod-maker/store.js) and its tests.
 import { cleanOptions, cleanVariables } from './mod-options.js';
+// A Blob up to 16 MB (16777216 bytes) is hashed in one piece; a bigger one is read 4 MB (4194304 bytes) at a time.
+const WHOLE_HASH_MAX_BYTES = 16777216;
+const HASH_CHUNK_BYTES = 4194304;
 // Mod format version this game reads; a mod.json with a higher "format" is refused.
 export const FORMAT = 1;
 // A mod id: 2-40 characters, lowercase letters, digits, "-" or "_", starting with a letter or digit.
-const ID = /^[a-z0-9][a-z0-9_-]{1,39}$/;
+const MOD_ID = /^[a-z0-9][a-z0-9_-]{1,39}$/;
 // Any of these is code that runs with the game's own rights, so the player is asked to trust the mod first.
 export const CODE_FILE = /\.(js|mjs|py|lua)$/i;
 // Bytes as UTF-8 text.
-const text = bytes => new TextDecoder().decode(bytes);
+const utf8Text = bytes => new TextDecoder().decode(bytes);
 // A mod file is bytes (Uint8Array) or, in a large mod, a Blob kept on disk (mod-zip.js readZipBlob).
-const isBlob = v => typeof Blob !== 'undefined' && v instanceof Blob;
+const isBlob = value => typeof Blob !== 'undefined' && value instanceof Blob;
 // A mod file's size in bytes, whether bytes or a Blob.
-export const fileSize = v => (v == null ? 0 : isBlob(v) ? v.size : v.length);
+export const fileSize = value => (value == null ? 0 : isBlob(value) ? value.size : value.length);
 // Parses a JSON file from the mod's file map (Map path -> bytes). Undefined when missing; throws a readable error when invalid.
 // A leading BOM is removed.
 export const readJSON = (files, path) => {
-  const b = files.get(path);
-  if (!b) return undefined;
+  const bytes = files.get(path);
+  if (!bytes) return undefined;
   try {
-    return JSON.parse(text(b).replace(/^﻿/, ''));
-  } catch (e) {
-    throw Error(path + ' is not valid JSON: ' + e.message);
+    return JSON.parse(utf8Text(bytes).replace(/^﻿/, ''));
+  } catch (error) {
+    throw Error(path + ' is not valid JSON: ' + error.message);
   }
 };
 
 // Validates mod.json and returns a cleaned copy (text cut to sane lengths, only known fields); throws a message for the player when it is unusable.
 // requires: mods that must be on; loadAfter: mods that must load before this one (see loadOrder).
-export function checkManifest(m) {
-  if (!m || typeof m !== 'object' || Array.isArray(m)) throw Error('mod.json is missing or not a JSON object.');
-  if (m.format !== undefined && m.format > FORMAT) throw Error('This mod needs a newer version of the game.');
-  if (!ID.test(String(m.id || '')))
+export function checkManifest(manifest) {
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest))
+    throw Error('mod.json is missing or not a JSON object.');
+  if (manifest.format !== undefined && manifest.format > FORMAT)
+    throw Error('This mod needs a newer version of the game.');
+  if (!MOD_ID.test(String(manifest.id || '')))
     throw Error('mod.json needs an "id" of 2-40 lowercase letters, digits, "-" or "_".');
-  if (typeof m.name !== 'string' || !m.name.trim()) throw Error('mod.json needs a "name".');
+  if (typeof manifest.name !== 'string' || !manifest.name.trim()) throw Error('mod.json needs a "name".');
   const clean = {
     format: FORMAT,
-    id: m.id,
-    name: m.name.trim().slice(0, 60),
-    version: String(m.version || '1.0.0').slice(0, 20),
-    author: String(m.author || '').slice(0, 60),
-    description: String(m.description || '').slice(0, 600),
-    game: String(m.game || '').slice(0, 20),
-    separateSave: m.separateSave === true,
+    id: manifest.id,
+    name: manifest.name.trim().slice(0, 60),
+    version: String(manifest.version || '1.0.0').slice(0, 20),
+    author: String(manifest.author || '').slice(0, 60),
+    description: String(manifest.description || '').slice(0, 600),
+    game: String(manifest.game || '').slice(0, 20),
+    separateSave: manifest.separateSave === true,
     requires: [],
     loadAfter: [],
-    icon: typeof m.icon === 'string' ? m.icon : ''
+    icon: typeof manifest.icon === 'string' ? manifest.icon : ''
   };
   for (const key of ['requires', 'loadAfter'])
-    clean[key] = (Array.isArray(m[key]) ? m[key] : []).filter(x => ID.test(String(x))).slice(0, 50);
+    clean[key] = (Array.isArray(manifest[key]) ? manifest[key] : []).filter(id => MOD_ID.test(String(id))).slice(0, 50);
   // Options the player sets in the Mod Manager (mod-options.js, 2026-12-09).
-  const options = cleanOptions(m.options);
+  const options = cleanOptions(manifest.options);
   if (options.length) clean.options = options;
   // Variables (mod-options.js cleanVariables, Dec 11).
-  const variables = cleanVariables(m.variables);
+  const variables = cleanVariables(manifest.variables);
   if (variables.length) clean.variables = variables;
   // Updates and patch notes (mod-updates.js, 2026-12-09): "updateUrl" is an https address of the mod's update file;
   // "changelog" is [{version, date, notes: [...]}].
-  if (typeof m.updateUrl === 'string' && /^https:\/\/\S{3,500}$/.test(m.updateUrl.trim()))
-    clean.updateUrl = m.updateUrl.trim();
-  if (Array.isArray(m.changelog))
-    clean.changelog = m.changelog
-      .filter(e => e && typeof e === 'object' && e.version != null)
+  if (typeof manifest.updateUrl === 'string' && /^https:\/\/\S{3,500}$/.test(manifest.updateUrl.trim()))
+    clean.updateUrl = manifest.updateUrl.trim();
+  if (Array.isArray(manifest.changelog))
+    clean.changelog = manifest.changelog
+      .filter(release => release && typeof release === 'object' && release.version != null)
       .slice(0, 50)
-      .map(e => ({
-        version: String(e.version).slice(0, 20),
-        date: String(e.date || '').slice(0, 20),
-        notes: (Array.isArray(e.notes) ? e.notes : e.notes != null ? [e.notes] : [])
-          .map(n => String(n).slice(0, 300))
+      .map(release => ({
+        version: String(release.version).slice(0, 20),
+        date: String(release.date || '').slice(0, 20),
+        notes: (Array.isArray(release.notes) ? release.notes : release.notes != null ? [release.notes] : [])
+          .map(note => String(note).slice(0, 300))
           .slice(0, 40)
       }));
   return clean;
 }
 
-// files: Map(path -> Uint8Array). Returns {manifest, code:[paths], hash, size}.
-// The mod's icon (mod.json "icon": a picture in the mod, e.g. "icon.png"), shown on the left of the mod in the Mod
-// Manager. Returns a Blob, or null when there is none.
-// Picture types the Mod Manager accepts for a mod icon, at most ICON_MAX_BYTES.
+// Picture types the Mod Manager accepts for a mod icon, at most ICON_MAX_BYTES (1 MB).
 const ICON_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
 export const ICON_MAX_BYTES = 1048576;
-// Blob of the mod's icon picture, or null.
+// The mod's icon (mod.json "icon": a picture in the mod, e.g. "icon.png"), shown on the left of the mod in the Mod
+// Manager. Returns a Blob, or null when there is none or it is too large.
 export function modIcon(files, manifest) {
   const path = String(manifest?.icon || '').replace(/^\.?\//, ''),
     type = ICON_TYPES[path.split('.').pop().toLowerCase()],
@@ -96,13 +99,13 @@ export async function inspectMod(files) {
     );
   const manifest = checkManifest(readJSON(files, 'mod.json'));
   for (const [path] of files) if (path.endsWith('.json')) readJSON(files, path);
-  const code = [...files.keys()].filter(p => CODE_FILE.test(p)).sort();
-  const size = [...files.values()].reduce((n, b) => n + fileSize(b), 0);
+  const code = [...files.keys()].filter(path => CODE_FILE.test(path)).sort();
+  const size = [...files.values()].reduce((sum, data) => sum + fileSize(data), 0);
   return { manifest, code, hash: await modHash(files), size };
 }
 
-// bytes to lowercase hex
-const hex = buffer => Array.from(new Uint8Array(buffer), n => n.toString(16).padStart(2, '0')).join('');
+// The bytes of an ArrayBuffer as lowercase hex
+const hex = buffer => Array.from(new Uint8Array(buffer), byte => byte.toString(16).padStart(2, '0')).join('');
 // SHA-256 over every file path and its SHA-256, sorted by path: changes whenever any file changes. Used to recognise a changed mod.
 export async function modHash(files) {
   const rows = [];
@@ -114,14 +117,15 @@ export async function modHash(files) {
 // download is never held in memory whole.
 export async function sha256Hex(value) {
   if (!isBlob(value)) return hex(await crypto.subtle.digest('SHA-256', value));
-  if (value.size <= 16777216) return hex(await crypto.subtle.digest('SHA-256', await value.arrayBuffer()));
-  const h = sha256Stream();
-  for (let at = 0; at < value.size; at += 4194304)
-    h.update(new Uint8Array(await value.slice(at, at + 4194304).arrayBuffer()));
-  return h.hex();
+  if (value.size <= WHOLE_HASH_MAX_BYTES) return hex(await crypto.subtle.digest('SHA-256', await value.arrayBuffer()));
+  const hasher = sha256Stream();
+  for (let at = 0; at < value.size; at += HASH_CHUNK_BYTES)
+    hasher.update(new Uint8Array(await value.slice(at, at + HASH_CHUNK_BYTES).arrayBuffer()));
+  return hasher.hex();
 }
 // SHA-256 fed piece by piece (crypto.subtle has no streaming form). FIPS 180-4.
-const K = new Uint32Array([
+// The 64 round constants K of SHA-256.
+const SHA256_K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98,
   0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
   0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8,
@@ -132,87 +136,94 @@ const K = new Uint32Array([
 ]);
 // Plain SHA-256 fed in pieces: update(bytes) any number of times, then hex(). For Blobs too large to hash at once.
 export function sha256Stream() {
-  const H = new Uint32Array([
+  // The hash state H (its 8 starting words), the message schedule W, and the bytes of a block not yet full.
+  const state = new Uint32Array([
       0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
     ]),
-    W = new Uint32Array(64),
-    buf = new Uint8Array(64);
-  let fill = 0,
-    total = 0;
-  // Compresses one 64-byte block at offset o into the state H (the standard SHA-256 round).
-  const block = (b, o) => {
+    schedule = new Uint32Array(64),
+    pending = new Uint8Array(64);
+  let pendingLength = 0,
+    totalBytes = 0;
+  // Compresses one 64-byte block at `offset` into the state (the standard SHA-256 round; a..h and t1, t2 are the
+  // standard's names).
+  const compressBlock = (data, offset) => {
     for (let i = 0; i < 16; i++)
-      W[i] = (b[o + i * 4] << 24) | (b[o + i * 4 + 1] << 16) | (b[o + i * 4 + 2] << 8) | b[o + i * 4 + 3];
+      schedule[i] =
+        (data[offset + i * 4] << 24) |
+        (data[offset + i * 4 + 1] << 16) |
+        (data[offset + i * 4 + 2] << 8) |
+        data[offset + i * 4 + 3];
     for (let i = 16; i < 64; i++) {
-      const x = W[i - 15],
-        y = W[i - 2];
-      W[i] =
-        (((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3)) +
-        W[i - 7] +
-        (((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10)) +
-        W[i - 16];
+      const w15 = schedule[i - 15],
+        w2 = schedule[i - 2];
+      schedule[i] =
+        (((w15 >>> 7) | (w15 << 25)) ^ ((w15 >>> 18) | (w15 << 14)) ^ (w15 >>> 3)) +
+        schedule[i - 7] +
+        (((w2 >>> 17) | (w2 << 15)) ^ ((w2 >>> 19) | (w2 << 13)) ^ (w2 >>> 10)) +
+        schedule[i - 16];
     }
-    let a = H[0],
-      b2 = H[1],
-      c = H[2],
-      d = H[3],
-      e = H[4],
-      f = H[5],
-      g = H[6],
-      h = H[7];
+    let a = state[0],
+      b = state[1],
+      c = state[2],
+      d = state[3],
+      e = state[4],
+      f = state[5],
+      g = state[6],
+      h = state[7];
     for (let i = 0; i < 64; i++) {
       const t1 =
         (h +
           (((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7))) +
           ((e & f) ^ (~e & g)) +
-          K[i] +
-          W[i]) |
+          SHA256_K[i] +
+          schedule[i]) |
         0;
       const t2 =
         ((((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10))) +
-          ((a & b2) ^ (a & c) ^ (b2 & c))) |
+          ((a & b) ^ (a & c) ^ (b & c))) |
         0;
       h = g;
       g = f;
       f = e;
       e = (d + t1) | 0;
       d = c;
-      c = b2;
-      b2 = a;
+      c = b;
+      b = a;
       a = (t1 + t2) | 0;
     }
-    H[0] += a;
-    H[1] += b2;
-    H[2] += c;
-    H[3] += d;
-    H[4] += e;
-    H[5] += f;
-    H[6] += g;
-    H[7] += h;
+    state[0] += a;
+    state[1] += b;
+    state[2] += c;
+    state[3] += d;
+    state[4] += e;
+    state[5] += f;
+    state[6] += g;
+    state[7] += h;
   };
   // Buffers partial blocks between calls; hashes every full 64-byte block.
   const update = bytes => {
     let i = 0;
-    total += bytes.length;
-    if (fill) {
-      while (fill < 64 && i < bytes.length) buf[fill++] = bytes[i++];
-      if (fill < 64) return;
-      block(buf, 0);
-      fill = 0;
+    totalBytes += bytes.length;
+    if (pendingLength) {
+      while (pendingLength < 64 && i < bytes.length) pending[pendingLength++] = bytes[i++];
+      if (pendingLength < 64) return;
+      compressBlock(pending, 0);
+      pendingLength = 0;
     }
-    for (; i + 64 <= bytes.length; i += 64) block(bytes, i);
-    while (i < bytes.length) buf[fill++] = bytes[i++];
+    for (; i + 64 <= bytes.length; i += 64) compressBlock(bytes, i);
+    while (i < bytes.length) pending[pendingLength++] = bytes[i++];
   };
-  // Appends the standard padding (0x80, zeros, the length in bits) and returns the digest as hex.
+  // Appends the standard padding (0x80, zeros, the length in bits as 8 bytes) and returns the digest as hex.
   const hexOut = () => {
-    const bits = total * 8,
-      pad = new Uint8Array((fill < 56 ? 56 : 120) - fill + 8);
-    pad[0] = 0x80;
-    const v = new DataView(pad.buffer);
-    v.setUint32(pad.length - 8, Math.floor(bits / 4294967296));
-    v.setUint32(pad.length - 4, bits >>> 0);
-    update(pad);
-    return Array.from(H, n => n.toString(16).padStart(8, '0')).join('');
+    const bits = totalBytes * 8,
+      padding = new Uint8Array((pendingLength < 56 ? 56 : 120) - pendingLength + 8);
+    padding[0] = 0x80;
+    const paddingView = new DataView(padding.buffer);
+    // The bit length's high and low 32 bits (4294967296 = 2^32).
+    paddingView.setUint32(padding.length - 8, Math.floor(bits / 4294967296));
+    paddingView.setUint32(padding.length - 4, bits >>> 0);
+    update(padding);
+    return Array.from(state, word => word.toString(16).padStart(8, '0')).join('');
   };
   return { update, hex: hexOut };
 }
@@ -220,57 +231,64 @@ export function sha256Stream() {
 // Order: "loadAfter" first, then the player's order. A missing "requires" mod is reported, not guessed.
 // Returns {order: mods sorted so loadAfter mods come first, problems: [text]} for the Mod Manager and the loader.
 export function loadOrder(mods) {
-  const byId = new Map(mods.map(m => [m.manifest.id, m])),
+  const byId = new Map(mods.map(mod => [mod.manifest.id, mod])),
     done = new Set(),
-    out = [],
+    order = [],
     problems = [];
-  const visit = (m, stack = new Set()) => {
-    const id = m.manifest.id;
+  // Adds a mod after the mods it loads after (depth first); `stack` holds the mods being visited, to catch loops.
+  const visit = (mod, stack = new Set()) => {
+    const id = mod.manifest.id;
     if (done.has(id)) return;
     if (stack.has(id)) {
-      problems.push(`${m.manifest.name}: its load order loops.`);
+      problems.push(`${mod.manifest.name}: its load order loops.`);
       return;
     }
     stack.add(id);
-    for (const dep of m.manifest.loadAfter) if (byId.has(dep)) visit(byId.get(dep), stack);
+    for (const afterId of mod.manifest.loadAfter) if (byId.has(afterId)) visit(byId.get(afterId), stack);
     stack.delete(id);
     done.add(id);
-    out.push(m);
+    order.push(mod);
   };
-  for (const m of mods) visit(m);
-  for (const m of out)
-    for (const dep of m.manifest.requires)
-      if (!byId.has(dep)) problems.push(`${m.manifest.name} needs the mod "${dep}", which is not on.`);
-  return { order: out, problems };
+  for (const mod of mods) visit(mod);
+  for (const mod of order)
+    for (const requiredId of mod.manifest.requires)
+      if (!byId.has(requiredId)) problems.push(`${mod.manifest.name} needs the mod "${requiredId}", which is not on.`);
+  return { order, problems };
 }
 
 // ---- The merge rule ----------------------------------------------------------------------------------------------
 // A patch is {add, change, remove} (or {replace} for a whole value). Lists of objects are matched on "id" (or the
 // key given). Inside "change", an object merges into the old value, a {"+":[...],"-":[...]} edits a list item by
 // item, and anything else replaces the old value.
-// plain object (not null, not an array)
-const plain = v => v && typeof v === 'object' && !Array.isArray(v);
+// True for a plain object (not null, not an array)
+const isPlainObject = value => value && typeof value === 'object' && !Array.isArray(value);
 // A value is a patch only if it has one of add/change/remove/replace and no other keys than those, key and the _comment/_guide notes.
-const isPatch = p =>
-  plain(p) &&
-  ['add', 'change', 'remove', 'replace'].some(k => k in p) &&
-  Object.keys(p).every(k => ['add', 'change', 'remove', 'replace', 'key', '_comment', '_guide'].includes(k));
+const isPatch = value =>
+  isPlainObject(value) &&
+  ['add', 'change', 'remove', 'replace'].some(key => key in value) &&
+  Object.keys(value).every(key => ['add', 'change', 'remove', 'replace', 'key', '_comment', '_guide'].includes(key));
+// Ids match as text, so 123 and "123" are the same id
 const sameId = (a, b) => String(a) === String(b);
 // Applies one "change" to an old value: {"+":[],"-":[]} edits a list, an object merges key by key (null deletes a key), anything else replaces.
 export function mergeValue(old, change) {
-  if (plain(change) && ('+' in change || '-' in change) && Object.keys(change).every(k => k === '+' || k === '-')) {
+  if (
+    isPlainObject(change) &&
+    ('+' in change || '-' in change) &&
+    Object.keys(change).every(key => key === '+' || key === '-')
+  ) {
     const list = Array.isArray(old) ? [...old] : [];
     for (const item of change['-'] || []) {
-      const i = list.findIndex(x => JSON.stringify(x) === JSON.stringify(item));
+      const i = list.findIndex(entry => JSON.stringify(entry) === JSON.stringify(item));
       if (i >= 0) list.splice(i, 1);
     }
     return [...list, ...(change['+'] || [])];
   }
-  if (plain(change) && plain(old)) {
-    const out = { ...old };
-    for (const [k, v] of Object.entries(change)) out[k] = v === null ? undefined : mergeValue(old[k], v);
-    for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
-    return out;
+  if (isPlainObject(change) && isPlainObject(old)) {
+    const merged = { ...old };
+    for (const [key, value] of Object.entries(change))
+      merged[key] = value === null ? undefined : mergeValue(old[key], value);
+    for (const key of Object.keys(merged)) if (merged[key] === undefined) delete merged[key];
+    return merged;
   }
   return change;
 }
@@ -283,9 +301,9 @@ export function applyPatch(target, patch, key = 'id') {
   if (Array.isArray(target)) {
     let list = [...target];
     // Where a list item with this id sits: objects match on their `key` field, plain values on themselves.
-    const index = id => list.findIndex(x => (plain(x) ? sameId(x[key], id) : sameId(x, id)));
+    const index = id => list.findIndex(item => (isPlainObject(item) ? sameId(item[key], id) : sameId(item, id)));
     for (const id of patch.remove || []) {
-      const i = index(plain(id) ? id[key] : id);
+      const i = index(isPlainObject(id) ? id[key] : id);
       if (i >= 0) list.splice(i, 1);
     }
     for (const [id, change] of Object.entries(patch.change || {})) {
@@ -293,20 +311,21 @@ export function applyPatch(target, patch, key = 'id') {
       if (i >= 0) list[i] = mergeValue(list[i], change);
     }
     for (const item of patch.add || []) {
-      const i = plain(item) ? index(item[key]) : -1;
+      const i = isPlainObject(item) ? index(item[key]) : -1;
       if (i >= 0) list[i] = item;
       else list.push(item);
     }
     return list;
   }
-  const out = plain(target) ? { ...target } : {};
-  for (const id of patch.remove || []) delete out[id];
-  for (const [id, change] of Object.entries(patch.change || {})) if (id in out) out[id] = mergeValue(out[id], change);
+  const patched = isPlainObject(target) ? { ...target } : {};
+  for (const id of patch.remove || []) delete patched[id];
+  for (const [id, change] of Object.entries(patch.change || {}))
+    if (id in patched) patched[id] = mergeValue(patched[id], change);
   const added = patch.add;
-  if (plain(added)) Object.assign(out, added);
+  if (isPlainObject(added)) Object.assign(patched, added);
   else if (Array.isArray(added))
-    for (const item of added) if (plain(item) && item[key] !== undefined) out[item[key]] = item;
-  return out;
+    for (const item of added) if (isPlainObject(item) && item[key] !== undefined) patched[item[key]] = item;
+  return patched;
 }
 
 // What the Mod Manager lists for a mod, from its files alone.
@@ -320,20 +339,22 @@ const LOOKS_ONLY = /^(cards\/art\/|assets\/|sound\/|textures\/|ui\/|i18n\/|(slee
 export function looksOnly(files, manifest) {
   const icon = String(manifest?.icon || '').replace(/^\.?\//, '');
   return [...files.keys()].every(
-    p =>
-      !CODE_FILE.test(p) &&
-      (p === 'mod.json' ||
-        p === 'changes.json' ||
-        p === icon ||
-        (NOTES.test(p) && !p.includes('/')) ||
-        LOOKS_ONLY.test(p))
+    path =>
+      !CODE_FILE.test(path) &&
+      (path === 'mod.json' ||
+        path === 'changes.json' ||
+        path === icon ||
+        (NOTES.test(path) && !path.includes('/')) ||
+        LOOKS_ONLY.test(path))
   );
 }
 // Returns the Mod Manager's list of short phrases ("3 new cards", "1 code file") describing what the mod's files change.
 export function describeMod(files) {
-  const has = prefix => [...files.keys()].filter(p => p.startsWith(prefix));
-  const count = (n, one, many) => `${n} ${n === 1 ? one : many}`,
-    join = (...parts) => parts.filter(p => !p.startsWith('0 ')).join(', ');
+  // The mod's file paths under a folder
+  const pathsIn = prefix => [...files.keys()].filter(path => path.startsWith(prefix));
+  // "1 new card" / "3 new cards"; join leaves out the "0 ..." phrases (and the '0 ' placeholders below).
+  const count = (amount, one, many) => `${amount} ${amount === 1 ? one : many}`,
+    join = (...parts) => parts.filter(part => !part.startsWith('0 ')).join(', ');
   const out = [];
   const cards = readJSON(files, 'cards/cards.json');
   if (cards)
@@ -360,15 +381,15 @@ export function describeMod(files) {
         count((starters.remove || []).length, 'removed starter deck', 'removed starter decks')
       )
     );
-  const chars = readJSON(files, 'characters.json');
-  if (chars) {
+  const characters = readJSON(files, 'characters.json');
+  if (characters) {
     const loadouts =
-      Object.values(chars.loadouts || {}).reduce((n, l) => n + l.length, 0) +
-      (chars.add || []).reduce((n, c) => n + (c.loadouts || []).length, 0);
+      Object.values(characters.loadouts || {}).reduce((sum, list) => sum + list.length, 0) +
+      (characters.add || []).reduce((sum, character) => sum + (character.loadouts || []).length, 0);
     out.push(
       join(
-        count((chars.add || []).length, 'new duelist', 'new duelists'),
-        count(Object.keys(chars.change || {}).length, 'changed duelist', 'changed duelists'),
+        count((characters.add || []).length, 'new duelist', 'new duelists'),
+        count(Object.keys(characters.change || {}).length, 'changed duelist', 'changed duelists'),
         count(loadouts, 'new loadout', 'new loadouts')
       ) || 'roster changes'
     );
@@ -400,10 +421,11 @@ export function describeMod(files) {
       ) || 'run changes'
     );
   const bosses = readJSON(files, 'bosses.json');
-  if (bosses) out.push(count(Object.keys(bosses).filter(k => !k.startsWith('_')).length, 'boss rule', 'boss rules'));
-  const levels = readJSON(files, 'challenges.json');
-  if (levels)
-    out.push(count(Object.keys(levels.levels || {}).length, 'Challenge Level change', 'Challenge Level changes'));
+  if (bosses)
+    out.push(count(Object.keys(bosses).filter(key => !key.startsWith('_')).length, 'boss rule', 'boss rules'));
+  const challenges = readJSON(files, 'challenges.json');
+  if (challenges)
+    out.push(count(Object.keys(challenges.levels || {}).length, 'Challenge Level change', 'Challenge Level changes'));
   const curses = readJSON(files, 'curses.json');
   if (curses)
     out.push(
@@ -418,8 +440,8 @@ export function describeMod(files) {
     out.push(
       count(
         Object.entries(randomizer)
-          .filter(([k, v]) => !k.startsWith('_') && v && typeof v === 'object')
-          .reduce((n, [, v]) => n + Object.keys(v).filter(k => !k.startsWith('_')).length, 0),
+          .filter(([key, value]) => !key.startsWith('_') && value && typeof value === 'object')
+          .reduce((sum, [, setting]) => sum + Object.keys(setting).filter(key => !key.startsWith('_')).length, 0),
         'card randomizer setting',
         'card randomizer settings'
       )
@@ -458,7 +480,7 @@ export function describeMod(files) {
   if (menus)
     out.push(
       join(
-        count(Object.keys(menus.menus || {}).filter(k => !k.startsWith('_')).length, 'menu', 'menus'),
+        count(Object.keys(menus.menus || {}).filter(key => !key.startsWith('_')).length, 'menu', 'menus'),
         count((menus.main || []).length, 'main-menu entry', 'main-menu entries')
       ) || 'menus'
     );
@@ -478,7 +500,10 @@ export function describeMod(files) {
       join(
         count((music.tracks || []).length, 'music track', 'music tracks'),
         count(
-          ['screens', 'opponents', 'bosses', 'characters'].reduce((n, k) => n + Object.keys(music[k] || {}).length, 0),
+          ['screens', 'opponents', 'bosses', 'characters'].reduce(
+            (sum, key) => sum + Object.keys(music[key] || {}).length,
+            0
+          ),
           'music choice',
           'music choices'
         )
@@ -488,19 +513,19 @@ export function describeMod(files) {
   if (lines) out.push(count(Object.keys(lines.opponents || {}).length, 'opponent with lines', 'opponents with lines'));
   const looks = readJSON(files, 'looks.json');
   if (looks) out.push(count((looks.add || []).length, 'Duel Look', 'Duel Looks'));
-  const art = has('cards/art/');
+  const art = pathsIn('cards/art/');
   if (art.length) out.push(count(art.length, 'card picture', 'card pictures'));
-  const data = has('data/').filter(p => p.endsWith('.json'));
-  if (data.length) out.push(count(data.length, 'game data file changed', 'game data files changed'));
-  const decks = [...has('decks/'), ...has('data/decks/')].filter(p => p.endsWith('.ydk'));
+  const dataFiles = pathsIn('data/').filter(path => path.endsWith('.json'));
+  if (dataFiles.length) out.push(count(dataFiles.length, 'game data file changed', 'game data files changed'));
+  const decks = [...pathsIn('decks/'), ...pathsIn('data/decks/')].filter(path => path.endsWith('.ydk'));
   if (decks.length) out.push(count(decks.length, 'deck', 'decks'));
-  const assets = [...has('assets/'), ...has('sound/'), ...has('textures/')];
+  const assets = [...pathsIn('assets/'), ...pathsIn('sound/'), ...pathsIn('textures/')];
   if (assets.length) out.push(count(assets.length, 'picture or sound', 'pictures and sounds'));
-  const ui = has('ui/');
+  const ui = pathsIn('ui/');
   if (ui.length) out.push('screen style changes');
-  const lang = has('i18n/');
-  if (lang.length) out.push(`texts in ${count(lang.length, 'language', 'languages')}`);
-  const code = [...files.keys()].filter(p => CODE_FILE.test(p));
+  const languages = pathsIn('i18n/');
+  if (languages.length) out.push(`texts in ${count(languages.length, 'language', 'languages')}`);
+  const code = [...files.keys()].filter(path => CODE_FILE.test(path));
   if (code.length) out.push(count(code.length, 'code file', 'code files'));
   return out.filter(Boolean);
 }

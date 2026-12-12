@@ -14,6 +14,19 @@ run, mark, shadow_betting, and the mod kinds (mod, profile, achievement).
 import json
 from pathlib import Path
 
+KEY_PREFIX_LENGTH = 5  # len('wins:'), len('beat:'), len('race:') and len('name:'): the part after it is the value
+NAME_HAS_PREFIX_LENGTH = 8  # len('nameHas:')
+SLEEVE_PREFIX_LENGTH = 7  # len('sleeve:'), cut off a synced achievement id to get the sleeve id
+ASSETS_PREFIX_LENGTH = 7  # len('assets/'), cut off an image path to make it relative to the assets folder
+TYPE_MONSTER = 0x1  # EDOPro card type bits
+TYPE_NORMAL = 0x10
+ROUNDS_PER_BOSS = 3  # bosses are rounds 2, 5 and 8 of a loop: round // 3 is the boss's index
+FIRST_BOSS_ROUND = 2  # a loss on this round or before is a run lost before its first boss was beaten
+WEAK_ATK = 1000  # the most original ATK a summon may have for 'onlyWeakSummons' (Cute sleeves)
+LOW_LEVEL_MAX = 3  # 'lowLevelDeck': every monster in the Deck is Level 1 to 3
+SLEEVE_LEVEL = 6  # a run won on this Challenge Level unlocks the duelist's own sleeve (and counts for Rainbow)
+LIFETIME_LIMIT = 1e300  # a reported Shadow Betting total at or above this (or infinity) is ignored
+
 # Each sleeve: {'id', 'art' (name), 'text' (how to earn it), 'image', 'rule': {'kind': ..., ...}}.
 SLEEVES = json.loads((Path(__file__).parent / 'data/card-sleeves.json').read_text(encoding='utf8'))['sleeves']
 # Per-duel counts from the duel event that add up across runs.
@@ -72,15 +85,15 @@ def _won_counter(key, m, opponent):
     """Lifetime keys counted once per won duel: 'wins:<what>' (what the winning board or finish was) and
     'beat:<opponent name>' (Deds' sleeves, 2026-11-20)."""
     if key.startswith('beat:'):
-        return key[5:] == opponent
-    what = key[5:]
+        return key[KEY_PREFIX_LENGTH:] == opponent
+    what = key[KEY_PREFIX_LENGTH:]
     field = m.get('field', [])
     if what.startswith('race:'):
-        return bool(int(m.get('fieldRaces', 0) or 0) & RACES.get(what[5:], 0))
+        return bool(int(m.get('fieldRaces', 0) or 0) & RACES.get(what[KEY_PREFIX_LENGTH:], 0))
     if what.startswith('name:'):
-        return what[5:] in field
+        return what[KEY_PREFIX_LENGTH:] in field
     if what.startswith('nameHas:'):
-        return any(what[8:] in name for name in field)
+        return any(what[NAME_HAS_PREFIX_LENGTH:] in name for name in field)
     return {
         'emptyGrave': m.get('grave') == 0,
         'weakFinish': bool(m.get('weakFinish')),
@@ -101,11 +114,11 @@ def _run_counters(run, won, boss, opponent):
     key = ('oppWin:' if won else 'oppLoss:') + str(opponent)
     if opponent and key in OPPONENT_KEYS:
         totals[key] = totals.get(key, 0) + 1
-    round_ = int(run.get('round', 0) or 0)
+    run_round = int(run.get('round', 0) or 0)
     if won and boss:
-        key = f'boss{min(2, round_ // 3) + 1}'
+        key = f'boss{min(2, run_round // ROUNDS_PER_BOSS) + 1}'
         totals[key] = totals.get(key, 0) + 1
-    if not won and not int(run.get('loop', 0) or 0) and round_ <= 2:
+    if not won and not int(run.get('loop', 0) or 0) and run_round <= FIRST_BOSS_ROUND:
         totals['lostEarly'] = totals.get('lostEarly', 0) + 1
 
 
@@ -115,45 +128,44 @@ def duel(run, result, won, metrics, cards=(), boss=False, opponent=None):
     event; `metrics` holds the run's fusion and ritual counts for this duel."""
     _run_counters(run, won, boss, opponent)
     events = result.get('events', [])
-    m = next((e for e in events if e.get('kind') == 'sleeve_metrics'), None)
+    m = next((event for event in events if event.get('kind') == 'sleeve_metrics'), None)
     if m is None:
         return
     values = dict(
         m,
         lp=int(result.get('lp', 0)),
-        overkill=max([e.get('amount', 0) for e in events if e.get('kind') == 'overkill'] or [0]),
+        overkill=max([event.get('amount', 0) for event in events if event.get('kind') == 'overkill'] or [0]),
     )
     # values: the duel's numbers by the keys the sleeve rules ask for ('duel' and 'win' rules read them).
     values['stolenFinish'] = int(bool(m.get('stolenFinish')))
     values['tribute3'] = int(bool(m.get('tribute3')))
     # Cute sleeves (2026-11-15). Original ATK only, so boosted monsters never count as weak.
-    values['onlyWeakSummons'] = int(m.get('summons', 0) > 0 and m.get('maxSummonAtk', 99999) <= 1000)
-    monsters = [c for c in cards if c['data']['type'] & 1]  # TYPE_MONSTER bit of the deck's cards
-    values['lowLevelDeck'] = int(bool(monsters) and all(0 < c.get('level', 0) <= 3 for c in monsters))
+    values['onlyWeakSummons'] = int(m.get('summons', 0) > 0 and m.get('maxSummonAtk', 99999) <= WEAK_ATK)
+    monsters = [card for card in cards if card['data']['type'] & TYPE_MONSTER]
+    values['lowLevelDeck'] = int(bool(monsters) and all(0 < card.get('level', 0) <= LOW_LEVEL_MAX for card in monsters))
     values['weakFinish'] = int(bool(m.get('weakFinish')))
     values['bossNoBattleLoss'] = int(bool(boss) and not m.get('ownBattleDestroyed'))
     values['spellActivated'] = int(bool(m.get('spellActivated')))
     values['zeroAtk'] = int(bool(m.get('zeroAtk')))
     values['dmgFinish'] = int(bool(m.get('dmgFinish')))
     values['fusionDuel'] = int(metrics.get('fusion', 0) or 0)
-    # 0x10 = TYPE_NORMAL
-    values['normalDeck'] = int(bool(monsters) and all(c['data']['type'] & 0x10 for c in monsters))
+    values['normalDeck'] = int(bool(monsters) and all(card['data']['type'] & TYPE_NORMAL for card in monsters))
     # Consecutive duels won without taking damage (the 'streak' rule).
     run['sleeve_no_damage_streak'] = (
         run.get('sleeve_no_damage_streak', 0) + 1 if won and not m.get('damageTaken') else 0
     )
     feats = set(run.get('sleeve_feats', []))
-    for s in SLEEVES:
-        rule = s['rule']
+    for sleeve in SLEEVES:
+        rule = sleeve['rule']
         kind = rule['kind']
         if kind == 'duel' and _met(rule, values.get(rule['key'], 0)):
-            feats.add(s['id'])
+            feats.add(sleeve['id'])
         elif kind == 'win' and won and _met(rule, values.get(rule['key'])):
-            feats.add(s['id'])
+            feats.add(sleeve['id'])
         elif kind == 'win_control' and won and all(name in m.get('field', []) for name in rule['cards']):
-            feats.add(s['id'])
+            feats.add(sleeve['id'])
         elif kind == 'streak' and run['sleeve_no_damage_streak'] >= rule['min']:
-            feats.add(s['id'])
+            feats.add(sleeve['id'])
     run['sleeve_feats'] = sorted(feats)
     totals = run.setdefault('sleeve_totals', {})
     for key in DUEL_TOTALS:
@@ -166,8 +178,10 @@ def duel(run, result, won, metrics, cards=(), boss=False, opponent=None):
         run['sleeve_equip_activated'] = True
     # Lifetime counters that go up once per won duel ('wins:' and 'beat:' keys).
     if won:
-        keys = {s['rule'].get('key', '') for s in SLEEVES if s['rule']['kind'] == 'lifetime'}
-        for key in sorted(k for k in keys if k.startswith(('wins:', 'beat:'))):
+        lifetime_keys = {sleeve['rule'].get('key', '') for sleeve in SLEEVES if sleeve['rule']['kind'] == 'lifetime'}
+        for key in sorted(
+            lifetime_key for lifetime_key in lifetime_keys if lifetime_key.startswith(('wins:', 'beat:'))
+        ):
             if _won_counter(key, m, opponent):
                 totals[key] = totals.get(key, 0) + 1
 
@@ -177,8 +191,12 @@ def evaluate(profile, run=None):
     before = set(profile.get('sleeves_earned', []))
     earned = before | set((run or {}).get('sleeve_feats', []))
     # Linked devices share done achievements (progress_sync.py); a card sleeve earned elsewhere counts here too.
-    known = {s['id'] for s in SLEEVES}
-    earned |= {a[7:] for a in profile.get('synced_achievements', []) if str(a).startswith('sleeve:') and a[7:] in known}
+    known = {sleeve['id'] for sleeve in SLEEVES}
+    earned |= {
+        achievement[SLEEVE_PREFIX_LENGTH:]
+        for achievement in profile.get('synced_achievements', [])
+        if str(achievement).startswith('sleeve:') and achievement[SLEEVE_PREFIX_LENGTH:] in known
+    }
     stats = profile.get('sleeve_stats', {})
     marks = set(profile.get('sleeve_marks', []))
     # The "Annoy Grandpa" mark is set when the shopkeeper's secret starts (v0.2.35+). Players who found him before
@@ -198,8 +216,8 @@ def evaluate(profile, run=None):
     duelists = len(set(profile.get('won_as', [])))
     level_six = _level_six(profile)
     found = {}
-    for s in SLEEVES:
-        rule = s['rule']
+    for sleeve in SLEEVES:
+        rule = sleeve['rule']
         kind = rule['kind']
         # 'default': unlocked for everyone from the start (Rogue Duelist and Millennium Trials sleeves, user, 2026-11-30).
         if (
@@ -209,7 +227,7 @@ def evaluate(profile, run=None):
             or kind == 'lifetime'
             and stats.get(rule['key'], 0) >= rule['min']
             or kind == 'lifetime_all'
-            and all(stats.get(k, 0) >= v for k, v in rule['keys'].items())
+            and all(stats.get(key, 0) >= need for key, need in rule['keys'].items())
             or kind == 'duelists'
             and duelists >= rule['min']
             or kind == 'duelists_level'
@@ -228,7 +246,7 @@ def evaluate(profile, run=None):
             or kind == 'achievement'
             and _achievement_done(profile, rule['id'], found)
         ):
-            earned.add(s['id'])
+            earned.add(sleeve['id'])
     profile['sleeves_earned'] = sorted(earned)
     return sorted(earned - before)
 
@@ -278,7 +296,7 @@ def shadow_betting(profile, stats):
     kept = profile.setdefault('shadow_betting_stats', {})
     for key in ('lifetime',):
         value = stats.get(key)
-        if isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value < 1e300:
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value < LIFETIME_LIMIT:
             kept[key] = max(kept.get(key, 0), value)
     return evaluate(profile)
 
@@ -288,7 +306,7 @@ def _level_six(profile):
     from content import PLAYABLE_IDS
 
     levels = profile.get('character_levels', {})
-    return sum(int(levels.get(str(i), -1)) >= 6 for i in PLAYABLE_IDS), len(PLAYABLE_IDS)
+    return sum(int(levels.get(str(i), -1)) >= SLEEVE_LEVEL for i in PLAYABLE_IDS), len(PLAYABLE_IDS)
 
 
 def _duelists_at(profile, level):
@@ -323,14 +341,14 @@ def _achievement_done(profile, aid, found):
     if 'mod' not in found:
         import mod_hooks
 
-        found['mod'] = {r['id']: r for r in mod_hooks.achievements(profile)}
+        found['mod'] = {entry['id']: entry for entry in mod_hooks.achievements(profile)}
     rows = found['mod']
-    row = rows.get(aid) or next((r for i, r in rows.items() if i.endswith(':' + aid)), None)
+    row = rows.get(aid) or next((entry for row_id, entry in rows.items() if row_id.endswith(':' + aid)), None)
     if row is None and ':' in aid:
         if 'game' not in found:
             import achievement_model
 
-            found['game'] = {r['id']: r for r in achievement_model.entries(profile)}
+            found['game'] = {entry['id']: entry for entry in achievement_model.entries(profile)}
         row = found['game'].get(aid)
     return bool(row and row.get('done'))
 
@@ -347,12 +365,12 @@ def achievements(profile):
     stats = profile.get('sleeve_stats', {})
     levels = profile.get('character_levels', {})
     rows = []
-    for i in PLAYABLE_IDS:
-        name = CHARACTERS[i]['name']
-        done = int(levels.get(str(i), -1)) >= 6
+    for character_id in PLAYABLE_IDS:
+        name = CHARACTERS[character_id]['name']
+        done = int(levels.get(str(character_id), -1)) >= SLEEVE_LEVEL
         rows.append(
             dict(
-                id=f'sleeve:{i}',
+                id=f'sleeve:{character_id}',
                 name=name,
                 reward='Card sleeve',
                 description=f'Win a run on Challenge Level 6 with {name} to unlock this sleeve.',
@@ -364,8 +382,8 @@ def achievements(profile):
             )
         )
     duelists = len(set(profile.get('won_as', [])))
-    for s in SLEEVES:
-        rule = s['rule']
+    for sleeve in SLEEVES:
+        rule = sleeve['rule']
         kind = rule['kind']
         # A sleeve everyone starts with is not an achievement.
         if kind == 'default':
@@ -373,7 +391,10 @@ def achievements(profile):
         if kind == 'lifetime':
             value, target = stats.get(rule['key'], 0), rule['min']
         elif kind == 'lifetime_all':
-            value, target = sum(min(stats.get(k, 0), v) for k, v in rule['keys'].items()), sum(rule['keys'].values())
+            value, target = (
+                sum(min(stats.get(key, 0), need) for key, need in rule['keys'].items()),
+                sum(rule['keys'].values()),
+            )
         elif kind == 'duelists':
             value, target = duelists, rule['min']
         elif kind == 'level6_all':
@@ -385,21 +406,21 @@ def achievements(profile):
         elif kind == 'profile':
             value, target = _number(profile.get(rule['key'])), rule['min']
         else:
-            value, target = int(s['id'] in earned), 1
-        done = s['id'] in earned or kind in CUMULATIVE and value >= target
+            value, target = int(sleeve['id'] in earned), 1
+        done = sleeve['id'] in earned or kind in CUMULATIVE and value >= target
         rows.append(
             dict(
-                id='sleeve:' + s['id'],
-                name=s['art'],
+                id='sleeve:' + sleeve['id'],
+                name=sleeve['art'],
                 reward='Card sleeve',
-                description=s['text'],
+                description=sleeve['text'],
                 value=target if done else min(value, target),
                 target=target,
                 done=done,
                 cumulative=kind in CUMULATIVE,
-                image=str(s['image'])[7:]
-                if str(s.get('image', '')).startswith('assets/')
-                else f"sleeves/cards/{s['id']}.jpg",
+                image=str(sleeve['image'])[ASSETS_PREFIX_LENGTH:]
+                if str(sleeve.get('image', '')).startswith('assets/')
+                else f"sleeves/cards/{sleeve['id']}.jpg",
             )
         )
     return rows
