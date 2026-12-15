@@ -1,9 +1,9 @@
 {
-  "exclusiveAfter": "2026-12-10T15:17:00Z",
+  "exclusiveAfter": "2026-12-13T19:37:18Z",
   "scope": "YGO Rogue Duelist Discord messages, Flag behaviour reports and replay submission timestamps",
   "policy": "Review submissions strictly after this successful release cutoff. Refresh after every published update; older reports may reproduce approved fixes.",
-  "previous": "2026-12-09T12:40:00Z",
-  "release": "0.2.57",
+  "previous": "2026-12-12T22:17:52Z",
+  "release": "0.2.61",
   "ucRosterUpdatedAt": "2026-11-27T01:16:18.243721+00:00",
-  "note": "v0.2.57 published 2026-12-11 ~04:00 UTC. Cutoff = the last full Discord + behaviour flags + itch review (Dec 10, 15:17 UTC). Discord alone was read again up to 2026-12-11T01:22Z (export 20261211T012226, Mod Maker items), but flags and itch were not, so everything after 15:17Z gets re-read."
+  "note": "v0.2.61 published 2026-12-14 ~01:30 UTC. Cutoff = the last full Discord + behaviour flags + itch review (export 20261213T193718, flags-20261213b, itch ygo-rogue and ygo-bets read; report review-report-after-0.2.60.md)."
 }

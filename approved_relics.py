@@ -308,7 +308,7 @@ def eligible(run,key):
  fixed=CHARACTERS[run.get('character',0)]
  if (copies_deck(run) or fixed.get('engine_deck')) and key in {'cursed_cursed_refund','cursed_black_market_seal'}:return False
  if key=='cursed_collectors_burden':
-  if run.get('round',0)<6 or has(run,'cursed_singleton_pact'):return False
+  if __import__('run_timeline').tier_round(run)<6 or has(run,'cursed_singleton_pact'):return False
   # Never impose an impossible minimum on the two characters with fixed decks.
   if fixed_deck(run):return False
   import campaign

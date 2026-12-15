@@ -17,6 +17,9 @@ export function watchSnapshot(engine,state,{reveal=false,key='watch',responseNum
  if(reveal){
   enemy.hand=engine.query(1,L.HAND).map(c=>c&&{...c});
   for(const c of enemy.hand)if(c?.code)reveals['1:'+c.sequence]=c.code;
+  // "Reveal hands / sets" shows the Set cards too (Nori, Discord Dec 12: in a tournament the opponent's face-down cards
+  // stayed hidden). The duel screen draws a watchRevealed Set card face up with a SET badge, on both sides.
+  for(const side of s.players)for(const zone of ['monsters','spells'])side[zone]=(side[zone]||[]).map(c=>c&&c.code&&!(c.position&5)?{...c,rememberedCode:c.code,watchRevealed:true}:c);
  }else{
   enemy.hand=(enemy.hand||[]).map((c,sequence)=>c&&engine.handRevealed(0,{...c,controller:1,location:L.HAND,sequence})?c:c?{code:0}:c);
   for(const zone of ['monsters','spells']){

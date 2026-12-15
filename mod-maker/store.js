@@ -3,10 +3,12 @@
 import {readZip,writeZip} from './lib/mod-zip.js';
 import {inspectMod,describeMod,checkManifest,CODE_FILE} from './lib/mod-format.js';
 import {refreshTokens} from './tokens.js';
+import {cardArchetypes,ownArchetypes,nearArchetypes} from './archetypes.js';
 
 export const JSON_FILES=['mod.json','cards/cards.json','packs.json','characters.json','relics.json','curses.json','weights.json','run.json','bosses.json','challenges.json','achievements.json','events.json','menus.json','ui/layout.json','cpu.json'];
 JSON_FILES.push('randomizer.json');   // the card randomizer (randomizer-editor.js), 2026-12-09
 JSON_FILES.push('modes.json');
+JSON_FILES.push('timeline.json');   // run timelines: the run's duels, bosses and stops (pages/timeline.js), 2026-12-13
 JSON_FILES.push('shop.json');   // the shop: items, prices and looks (pages/shop.js), 2026-12-10
 JSON_FILES.push('starter-decks.json');   // the shop's Starter and Structure Decks (pages/starter-decks.js), 2026-12-09   // Easy / Endless tuning and new modes (pages/modes.js), 2026-12-09
 // Looks & sound (pages/cosmetics.js), deck rules (deck-shop-editor.js) and duel feats (pages/events-plus.js): without
@@ -70,17 +72,26 @@ export function prune(value){
 }
 // Empty effect blocks ({} with no "k") are dropped: an effect with no conditions can always be activated.
 function dropEmptyBlocks(cards){for(const c of cards?.add||[])for(const e of c.effects||[])for(const cat of ['conds','costs','acts','limits','others'])if(Array.isArray(e[cat]))e[cat]=e[cat].filter(b=>b&&b.k)}
+// A run timeline's plain duel is an empty stop ({}): prune would drop it and the run would lose that duel (pages/timeline.js).
+function pruneTimeline(raw){
+ const out=prune({...raw,timelines:undefined})||{};
+ const lines=(raw?.timelines||[]).map(t=>{const x=prune({...t,stops:undefined})||{};x.stops=(t?.stops||[]).map(s=>prune(s)??{});return x});
+ if(lines.length)out.timelines=lines;
+ return Object.keys(out).length?out:undefined;
+}
 export function modFiles(){
  dropEmptyBlocks(project.files['cards/cards.json']);
  const out=new Map();
- for(const [path,raw] of Object.entries(project.files)){const value=prune(raw);if(value!==undefined||path==='mod.json')out.set(path,enc.encode(JSON.stringify(value??{},null,2)+'\n'))}
+ for(const [path,raw] of Object.entries(project.files)){const value=path==='timeline.json'?pruneTimeline(raw):prune(raw);if(value!==undefined||path==='mod.json')out.set(path,enc.encode(JSON.stringify(value??{},null,2)+'\n'))}
  for(const [path,text] of Object.entries(project.text))if(text&&text.trim())out.set(path,enc.encode(text));
  for(const [path,asset] of Object.entries(project.assets))if(!path.startsWith('cards/art-source/'))out.set(path,asset.bytes instanceof Uint8Array?asset.bytes:new Uint8Array(asset.bytes));
  return out;
 }
 export async function exportZip(){refreshTokens();return writeZip(modFiles())}
 export async function importZip(blob){
- const files=await readZip(blob);await inspectMod(files);
+ // Bytes, not Blobs: the Maker keeps every file in memory (lib/mod-zip.js is the game's reader, which keeps the
+ // pictures of a ZIP over 32 MB as Blobs).
+ const files=await readZip(blob,{blobs:false});await inspectMod(files);
  project.files={};project.text={};project.assets={};
  for(const [path,bytes] of files){
   if(path.endsWith('.json')&&(JSON_FILES.includes(path)||/^i18n\/[a-z]{2,3}(-[a-z0-9]{2,8})?\.json$/.test(path)||path.startsWith('data/'))){project.files[path]=JSON.parse(dec.decode(bytes).replace(/^﻿/,''));continue}
@@ -94,6 +105,9 @@ function plainLines(lines){
  for(const o of Object.values(lines?.opponents||{}))if(o&&typeof o==='object')for(const [k,v] of Object.entries(o))
   if(Array.isArray(v))o[k]=v.map(l=>typeof l==='string'?{text:l}:l);
 }
+// A picture's or sound's size in bytes: Uint8Array or ArrayBuffer (an ArrayBuffer has no length, so the 1 MB icon check
+// was skipped for one; code review, Dec 12).
+export const byteSize=bytes=>bytes?.byteLength??bytes?.length??bytes?.size??0;
 export const mimeOf=path=>({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',svg:'image/svg+xml',m4a:'audio/mp4',mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg'})[path.split('.').pop().toLowerCase()]||'application/octet-stream';
 
 // ---- Renames follow everywhere (user, Dec 10: "settings and selections inside the modmaker should be synched with each
@@ -140,12 +154,30 @@ export function followKey(old,next,{skip=null}={}){
 // [{level: 'error' | 'warning' | 'note', text}]
 // More checks from page modules (pages/*.js push fn(files, err, warn, note)).
 export const CHECKS=[];
+// A relic's picture: a card's name (or none: Pot of Greed, or assets/relics/<key>.png) or a picture file in the mod.
+const RELIC_IMAGE=/\.(png|svg|jpe?g|webp|gif)$/i;
+function relicArtCheck(label,r,files,err,warn){
+ const art=String(r.art??'').trim();
+ const pictures=[...files.keys()].filter(p=>RELIC_IMAGE.test(p));
+ if(!art){
+  const own=pictures.find(p=>p.toLowerCase().replace(RELIC_IMAGE,'')===`assets/relics/${String(r.key).toLowerCase()}`);
+  if(!own&&r.key&&pictures.some(p=>p.toLowerCase().replace(RELIC_IMAGE,'').endsWith('/'+String(r.key).toLowerCase())))warn(`${label}: it has no picture set; the game uses the picture named ${r.key} it finds in the mod, but set it in the relic's Picture box to be sure.`);
+  return;
+ }
+ if(!RELIC_IMAGE.test(art))return;  // a card's name: that card's art
+ if(/^(https?:|data:)/i.test(art))return err(`${label}: its picture must be a file in the mod, not a web address. Upload it in the relic's Picture box.`);
+ const name=art.replace(/\\/g,'/').replace(/^(?:\.\/)?(?:assets\/)?(?:relics\/)?/,'');
+ if(files.has(`assets/relics/${name}`))return;
+ const lower=name.toLowerCase(),hit=pictures.find(p=>p.toLowerCase()===`assets/relics/${lower}`)||pictures.find(p=>p.toLowerCase().endsWith('/'+lower.split('/').pop()));
+ if(hit)warn(`${label}: its picture "${art}" is at ${hit}, not assets/relics/${name}. The game finds it, but upload it in the relic's Picture box to be sure.`);
+ else err(`${label}: its picture "${art}" is not in the mod. Upload it in the relic's Picture box.`);
+}
 export function check(game){
  const out=[],err=t=>out.push({level:'error',text:t}),warn=t=>out.push({level:'warning',text:t}),note=t=>out.push({level:'note',text:t});
  try{checkManifest(project.files['mod.json'])}catch(e){err(e.message)}
  const icon=project.files['mod.json']?.icon;
  if(icon&&!project.assets[icon])err(`The icon "${icon}" is not in the mod: pick the picture again on Mod info.`);
- else if(icon&&project.assets[icon].bytes.length>1048576)err('The icon is larger than 1 MB, so the game does not show it.');
+ else if(icon&&byteSize(project.assets[icon].bytes)>1048576)err('The icon is larger than 1 MB, so the game does not show it.');
  const files=modFiles(),code=[...files.keys()].filter(p=>CODE_FILE.test(p));
  if(code.length)warn(`The mod contains code (${code.join(', ')}). Players are asked to trust it before it installs.`);
  const cards=project.files['cards/cards.json']||{},gameIds=new Set(game.cards.map(c=>c[0])),seen=new Set();
@@ -158,19 +190,33 @@ export function check(game){
   if(!project.assets[`cards/art-source/${c.id}.png`]&&!project.assets[`cards/art-source/${c.id}.jpg`]&&!files.has(`cards/art/${c.id}.jpg`)&&!files.has(`cards/art/${c.id}.png`))note(`Card ${c.id} (${c.name||'?'}) has no art yet: its art box is empty.`);
   // Fusion Materials and Ritual Spells (card-studio.js summonBox, mod_hooks.summon_spec).
   const known=id=>gameIds.has(Number(id))||(cards.add||[]).some(x=>Number(x.id)===Number(id));
-  if(/Fusion/.test(c.type||'')){const m=c.materials||[];
+  // An imported real card (EDOPro's ID) with no effect blocks summons itself with its official script (mod-merge.js builtFromBlocks).
+  const official=Number(c.id)>0&&Number(c.id)<191000000&&!c.effects?.length;
+  // The Maker's example Lua (card-studio.js LUA_TEMPLATE) left on a real card replaces what the card does (Kageaki, Dec 12).
+  if(Number(c.id)>0&&Number(c.id)<191000000&&/-- Example: when this card is Normal Summoned, draw 1 card\./.test(project.text[`cards/scripts/c${c.id}.lua`]||''))
+   warn(`Card ${c.id} (${c.name||'?'}): its Lua script is the Maker's example (draw 1 card when Normal Summoned), so it does not do what the real card does. Delete the script (Blocks on its Effect box) to use its official one, or load it with "Edit its Lua…".`);
+  if(/Fusion/.test(c.type||'')&&!official){const m=c.materials||[];
    if(!m.length)warn(`Card ${c.id} (${c.name||'?'}): a Fusion Monster without Fusion Materials cannot be Fusion Summoned.`);
    else if(m.length<2)err(`Card ${c.id} (${c.name||'?'}): a Fusion Monster needs at least 2 Fusion Materials.`);
-   for(const x of m)if(x.k==='code'&&!known(x.v))err(`Card ${c.id} (${c.name||'?'}): its Fusion Material ${x.v??'(no card picked)'} is not a card.`)}
-  if(c.type==='Spell Card'&&c.race==='Ritual'){const target=(cards.add||[]).find(x=>Number(x.id)===Number(c.ritual_for))||game.cards.find(r=>Number(r[0])===Number(c.ritual_for));
+   for(const x of m)if((x.k==='code'||x.k==='mentions')&&!known(x.v))err(`Card ${c.id} (${c.name||'?'}): its Fusion Material ${x.v??'(no card picked)'} is not a card.`);
+   else if(x.k==='arch'&&!String(x.v||'').trim())err(`Card ${c.id} (${c.name||'?'}): one of its Fusion Materials needs an archetype.`)}
+  if(c.type==='Spell Card'&&c.race==='Ritual'&&!official){const target=(cards.add||[]).find(x=>Number(x.id)===Number(c.ritual_for))||game.cards.find(r=>Number(r[0])===Number(c.ritual_for));
    const type=target?.type??target?.[2];
    if(!c.ritual_for)warn(`Card ${c.id} (${c.name||'?'}): pick the Ritual Monster this Ritual Spell summons.`);
    else if(!target||!/Ritual/.test(type||''))err(`Card ${c.id} (${c.name||'?'}): it Ritual Summons ${c.ritual_for}, which is not a Ritual Monster.`)}
-  if(/Ritual/.test(c.type||'')&&c.type!=='Spell Card'&&!(cards.add||[]).some(x=>Number(x.ritual_for)===Number(c.id)))note(`Card ${c.id} (${c.name||'?'}): no Ritual Spell of this mod summons it (fine if a script does).`);
+  if(/Ritual/.test(c.type||'')&&c.type!=='Spell Card'&&!official&&!(cards.add||[]).some(x=>Number(x.ritual_for)===Number(c.id)))note(`Card ${c.id} (${c.name||'?'}): no Ritual Spell of this mod summons it (fine if a script does).`);
   const summonOnly=/Fusion/.test(c.type||'')&&c.materials?.length||c.ritual_for||/Ritual/.test(c.type||'')&&c.type!=='Spell Card';
+  if(Array.isArray(c.archetypes)&&c.archetypes.length>4)err(`Card ${c.id} (${c.name||'?'}): a card can be in at most 4 archetypes.`);
+  // Archetypes by name too (archetypes.js): past 4, the last ones are left out.
+  else{const dropped=cardArchetypes(c).filter(x=>x.dropped);if(dropped.length)warn(`Card ${c.id} (${c.name||'?'}) is in more than 4 archetypes; left out: ${dropped.map(x=>`"${x.name}"`).join(', ')}. Tick "Not in the archetypes its name says" or pick fewer.`)}
+  // Only the mod's own cards: a real card ("Hero Kid") keeps its official archetypes.
+  if(!(Number(c.id)<191000000))for(const name of nearArchetypes(c))warn(`Card ${c.id} (${c.name}) is not in the "${name}" archetype: archetypes count only when the name has them in the same capitals. If it should be one (for effects such as "1 '${name}' monster"), write "${name}" in its name or pick "${name}" in its archetypes.`);
   if(!summonOnly&&!c.effects?.length&&!files.has(`cards/scripts/c${c.id}.lua`)&&c.type&&!/^Normal Monster$/.test(c.type)&&!c.desc)warn(`Card ${c.id} (${c.name}) has no effect blocks, script or text.`);
   for(const e of c.effects||[])for(const cat of ['conds','costs','acts','limits','others'])for(const b of e[cat]||[])if(!b.k)continue;else if(!game.blocks[cat]?.some(x=>x.key===b.k))err(`Card ${c.id}: "${b.k}" is not a ${cat.slice(0,-1)} block.`);
  }
+ // Two of the mod's own archetypes with one set code would be one archetype in the game.
+ {const own=ownArchetypes(),twice=own.filter((x,i)=>own.findIndex(y=>y[0]===x[0])!==i);
+  for(const [code,name] of twice)err(`The archetypes "${own.find(y=>y[0]===code)[1]}" and "${name}" get the same set code (0x${code.toString(16)}): rename one of them.`)}
  const packs=project.files['packs.json']||{},packIds=new Set(game.packs.map(p=>p.id));
  for(const p of packs.add||[]){
   if(!p.id||!p.name)err('A new pack needs an ID and a name.');
@@ -208,6 +254,21 @@ export function check(game){
    else if(spec&&b[spec.keys.code]&&!(game.tokens||[]).some(t=>t.id===Number(b[spec.keys.code]))&&!((project.files['cards/cards.json']||{}).add||[]).some(x=>x.type==='Token'&&Number(x.id)===Number(b[spec.keys.code])))
     err(`Card ${c.id} (${c.name||'?'}): its "${b.k}" block makes token ${b[spec.keys.code]}, which is not a Token card of this mod or the game.`)}
  }
+ // Signature cards are kept by name: one renamed or removed after it was picked matches nothing, and the game leaves it
+ // out (Spyroking on Discord, Dec 11: "unknown signature cards Speed Magician Girl").
+ {const known=new Set([...(game.cards||[]).map(c=>String(c[1])),...((project.files['cards/cards.json']||{}).add||[]).map(c=>String(c.name||''))]);
+  const walk=(v,where)=>{if(Array.isArray(v))v.forEach(x=>walk(x,where));else if(v&&typeof v==='object')for(const [k,x] of Object.entries(v)){
+   if(k==='cards'&&Array.isArray(x)&&x.every(n=>typeof n==='string')){const bad=x.filter(n=>!known.has(n));if(bad.length)err(`${where(v)}: no card is named ${bad.map(n=>`"${n}"`).join(', ')} (a signature card renamed or removed?). Pick it again.`)}
+   else walk(x,where)}};
+  const ch=project.files['characters.json']||{};
+  for(const c of ch.add||[])walk(c,()=>`Duelist ${c.name||c.key||'?'}`);
+  for(const [id,c] of Object.entries(ch.change||{}))walk(c,()=>`${game.characters.find(x=>String(x.id)===id)?.name||'Duelist '+id}`);
+  for(const [id,rows] of Object.entries(ch.loadouts||{}))walk(rows,r=>`${game.characters.find(x=>String(x.id)===id)?.name||id}'s loadout ${r.name||''}`.trim())}
+ // A shop item that opens a menu needs that menu (pages/shop.js, Dec 11).
+ for(const item of project.files['shop.json']?.items||[]){
+  if(!item?.id||!item?.name)err(`Shop: "${item?.name||item?.id||'an item'}" needs a name and an ID.`);
+  if(item?.menu&&!project.files['menus.json']?.menus?.[item.menu])err(`Shop: "${item.name||item.id}" opens the menu "${item.menu}", which this mod does not have (Menus page).`);
+ }
  const relicKeys=new Set(game.relics.map(r=>r.key));
  const curseKeys=new Set((game.curses||[]).map(c=>c.key));
  // A curse icon is a picture of the mod (assets/curses/) or one of the game's icon names (mod_hooks.CURSE_ICON).
@@ -244,9 +305,24 @@ export function check(game){
    if(r.needed!=null&&!(r.needed>=2&&r.needed<r.fused_from.length))err(`Fused relic ${r.key}: pieces needed must be 2 or more and fewer than its ${r.fused_from.length} pieces.`);
   }
   if(!r.description&&!r.blocks?.length&&(!r.effect||files.has(`relics/${r.key}.lua`)))warn(`Relic ${r.key} needs a description.`);
+  // Its picture (user, Dec 12: "make triple sure the icons player submit show up"): a file name must be a picture in the
+  // mod (the game also finds it in another folder or with another letter case, mod-loader.js modRelicArt, but says so).
+  relicArtCheck(`Relic ${r.key}`,r,files,err,warn);
   for(const e of r.blocks||[]){
-   if(!e.do?.length)err(`Relic ${r.key}: a block effect has no action.`);
-   for(const [part,list] of [['when',e.when?[e.when]:[]],['if',e.if||[]],['do',e.do||[]]])for(const b of list)if(!game.relicBlocks[part].some(x=>x.key===b.k))err(`Relic ${r.key}: "${b.k}" is not a relic ${part} block.`);
+   const procedure=['summon_procedure','summon_procedure_ignoring'].includes(e.when?.k);
+   if(!e.do?.length&&!procedure)err(`Relic ${r.key}: a block effect has no action.`);
+   // Summon procedures (mod_relic_blocks.check): costs go with them only, "it" blocks need a summoned monster, card names exist.
+   if(!procedure&&(e.if||[]).some(b=>b.k?.startsWith('cost_')))err(`Relic ${r.key}: costs only go with "You can Special Summon".`);
+   // "It" is the monster of the moment: summoned, attacking or attacked, in a battle, or one that left the field (Dec 12).
+   const itWhens=game.relicBlocks.itWhens||['summon','normal_summon','special_summon','tribute_summon','fusion_summon','ritual_summon','flipped'];
+   if([...(e.do||[]),...(e.if||[])].some(b=>b.k?.startsWith('it_'))&&!(procedure||itWhens.includes(e.when?.k)))err(`Relic ${r.key}: "it" blocks need "You can Special Summon" or a moment with a monster (Summoned, attacking or attacked, in a battle, destroyed, sent to the GY, banished...).`);
+   else if((game.relicBlocks.goneWhens||[]).includes(e.when?.k)){const b=(e.do||[]).find(b=>(game.relicBlocks.fieldIt||[]).includes(b.k));if(b)err(`Relic ${r.key}: "${b.k}" needs "it" on the field, not after it was destroyed, sent to the GY, banished or left the field.`)}
+   if(procedure&&(e.if||[]).some(b=>b.k==='chance'))err(`Relic ${r.key}: "You can Special Summon" cannot be random.`);
+   const names=new Set([...game.cards.map(c=>c[1]),...((project.files['cards/cards.json']||{}).add||[]).map(c=>c.name)]);
+   for(const b of [e.when,...(e.if||[])])if(b&&'card' in b&&!names.has(b.card))err(`Relic ${r.key}: no card is named "${b.card}".`);
+   // Card blocks in a relic ("c:<key>", mod_relic_blocks.card_blocks) are in cardActs / cardConds, and never a moment.
+   const cardOk=(part,k)=>String(k||'').startsWith('c:')&&(game.relicBlocks[part==='do'?'cardActs':part==='if'?'cardConds':'none']||[]).includes(k.slice(2));
+   for(const [part,list] of [['when',e.when?[e.when]:[]],['if',e.if||[]],['do',e.do||[]]])for(const b of list)if(!game.relicBlocks[part].some(x=>x.key===b.k)&&!cardOk(part,b.k))err(`Relic ${r.key}: "${b.k}" is not a relic ${part} block.`);
    alwaysCheck(`Relic ${r.key}`,e);
   }
  }

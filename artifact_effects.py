@@ -45,7 +45,8 @@ Duel.RegisterEffect(e,0) end'''
  # Seal of the Sun: each Divine-Beast Summoned to your field (Normal, Tribute, Flip or Special) holds until your next Standby
  # Phase ends, so it survives the opponent's turn. Summoned during your own Standby Phase, it lasts to the next one.
  if kind=='seal_of_the_sun':return '''do local function seal(e,tp,eg)
- for c in eg:Filter(function(c) return c:IsControler(0) and c:IsRace(RACE_DIVINE) end,nil):Iter() do
+ local g=eg:Filter(function(c) return c:IsControler(0) and c:IsRace(RACE_DIVINE) end,nil) if #g>0 then --[[relic-hint]] end
+ for c in g:Iter() do
   local own=Duel.GetTurnPlayer()==0 and Duel.GetCurrentPhase()==PHASE_STANDBY
   local e1=Effect.CreateEffect(c) e1:SetType(EFFECT_TYPE_SINGLE) e1:SetProperty(EFFECT_FLAG_SINGLE_RANGE|EFFECT_FLAG_CANNOT_DISABLE)
   e1:SetRange(LOCATION_MZONE) e1:SetCode(EFFECT_INDESTRUCTABLE_EFFECT) e1:SetValue(1)
@@ -141,7 +142,7 @@ end'''
   end
  end
  local function spend()
-  Duel.RegisterFlagEffect(0,used,RESET_PHASE|PHASE_END,0,1)
+  --[[relic-hint]] Duel.RegisterFlagEffect(0,used,RESET_PHASE|PHASE_END,0,1)
   for c in Duel.GetMatchingGroup(marked,0,LOCATION_MZONE,0,nil):Iter() do c:SetStatus(STATUS_SUMMON_TURN,true) c:ResetFlagEffect(freed) end
  end
  for _,code in ipairs({EVENT_SUMMON_SUCCESS,EVENT_SPSUMMON_SUCCESS,EVENT_MSET}) do
@@ -206,7 +207,7 @@ end'''
   end)
   e:SetOperation(function(e,tp,eg,ep,ev,re,r,rp,c)
    local sg=e:GetLabelObject() if not sg then return end
-   Duel.SendtoGrave(sg,REASON_MATERIAL|REASON_FUSION) sg:DeleteGroup() e:SetLabelObject(nil)
+   --[[relic-hint]] Duel.SendtoGrave(sg,REASON_MATERIAL|REASON_FUSION) sg:DeleteGroup() e:SetLabelObject(nil)
   end)
   fc:RegisterEffect(e)'''+finish+'''
 end'''
@@ -399,7 +400,8 @@ end'''
    return table.unpack(result,2,result.n)
   end end
   local moved=Effect.GlobalEffect() moved:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) moved:SetCode(EVENT_MOVE)
-  moved:SetOperation(function(e,tp,eg) for c in eg:Iter() do state.pending[c]=nil end end)
+  -- A card the relic banished shows the relic (user, 2026-12-12: every relic that acts shows its picture).
+  moved:SetOperation(function(e,tp,eg) local hit=false for c in eg:Iter() do local o=state.pending[c] if o and o%3==0 and c:IsLocation(LOCATION_REMOVED) then hit=true end state.pending[c]=nil end if hit then --[[relic-hint]] end end)
   Duel.RegisterEffect(moved,0)
  end
 end'''

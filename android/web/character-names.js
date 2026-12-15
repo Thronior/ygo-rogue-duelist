@@ -33,12 +33,13 @@ const KOREAN={
  "Weevil's helper":'하가의 부하','Sid':'타카이도 키요시','Crump':'오타키 슈조','Nezbitt':'오타 소이치로','Gansley':'오시타 코노스케',
  'Johnson':'오오카 치쿠젠',
 };
-const CHINESE={'Mokuba Kaiba':'海马木马'};
+const CHINESE={'Mokuba Kaiba':'海马木马'},TRADITIONAL={'Mokuba Kaiba':'海馬木馬'};
 const LATIN=new Set(['en','de','es','fr','it','pt']);
 // English character name → the original Japanese name in this language (empty when the language already shows it).
 export function japaneseNames(lang){
  if(lang==='ko')return new Map(Object.entries(KOREAN));
  if(lang==='zh')return new Map(Object.entries(CHINESE));
+ if(lang==='zh-tw')return new Map(Object.entries(TRADITIONAL));
  if(!LATIN.has(lang))return new Map();
  return new Map([...Object.entries(ROMAJI),...Object.entries(WORDS).map(([en,by])=>[en,by[lang]||by.en])]);
 }

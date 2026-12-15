@@ -35,6 +35,51 @@ def state():
  # randomCards changes when the run's randomized cards do; the client then asks for them ('random-cards').
  return dict(registeredCards=cards,history=history,run=run,slots=slots,activeSlot=slot,profile=profile,settings=storage.settings(),achievements=achievement_model.entries(profile),randomCards=random_cards.client_key(run))
 
+# A run save that cannot be loaded no longer stops every start (itch.io, 2026-12-13: a power cut on a duel's reward
+# screen, then "Cannot convert undefined or null to object" at "restoring the campaign" on each start). The run's .bak
+# copy is tried first; when that fails too, the run is set aside: its text is kept in run-unreadable.json (the newest
+# only, as JSON so save exports and cloud saves still validate) and the slot is cleared. The profile, unlocks,
+# collection and the other slots are files of their own and stay as they are. 'init' answers {'runSetAside': True} and
+# the client says so once the title screen is up (mobile.js RUN_SET_ASIDE).
+UNREADABLE_RUN='run-unreadable.json'
+
+def set_aside(path):
+ try:
+  if path.exists():
+   text=path.read_bytes()[:8_000_000].decode('utf8',errors='replace')
+   (storage.ROOT/UNREADABLE_RUN).write_text(json.dumps({'file':path.name,'text':text},ensure_ascii=False),encoding='utf8')
+   path.unlink()
+ except OSError:pass
+
+def restore_run():
+ """The active slot's run for 'init', and whether a run had to be set aside."""
+ import secret_challenge,traceback
+ path=storage.run_path()
+ for attempt in (0,1):
+  try:
+   r=g.load_run()
+   # A run file that is there but cannot be read at all (cut short, or its checksum fails) and has no readable .bak. A
+   # readable run that fails the checks (a card from a mod that is off now) is left alone, as before.
+   if not r and path.exists() and storage.read(path,False) is False:set_aside(path);storage.clear_run();return None,True
+   # A shopkeeper's secret won before v0.2.42 left its run finished; hand back the run from before it (Discord 2026-11-23).
+   if r:r=secret_challenge.return_after_win(g,r)
+   return r,attempt==1 and not r
+  except Exception:
+   traceback.print_exc()
+   if not attempt:set_aside(path)   # storage.read then falls back to the .bak copy
+ storage.clear_run()
+ return None,True
+
+def init_state(run_set_aside):
+ global run
+ try:return json.dumps(dict(**state(),result={'runSetAside':True} if run_set_aside else None),ensure_ascii=False)
+ except Exception:
+  if not run:raise
+  import traceback;traceback.print_exc()
+ # The run loaded but the state built from it fails: it is set aside as well.
+ set_aside(storage.run_path());storage.clear_run();run=None
+ return json.dumps(dict(**state(),result={'runSetAside':True}),ensure_ascii=False)
+
 def restartable(r):
  """A run can be restarted with R until its first duel ends: first loop, no duel won or lost yet."""
  return bool(r) and not r.get('loop') and int(r.get('round',0))==0 and r.get('stage') not in ('gameover','complete') and not r.get('secret_challenge') and r.get('history_mode')!='tag'
@@ -42,6 +87,11 @@ def restartable(r):
 def dispatch(raw):
  global run,tag_session
  req=json.loads(raw);action=req['action'];value=req.get('value');result=None
+ # A trusted mod's own commands (mod_hooks.command): 'mod:<mod id>:<name>', with a save file of its own.
+ if action.startswith('mod:'):
+  import mod_hooks
+  r=mod_hooks.command(action[4:],value)
+  return partial(r['result'],persist=r['saved'])
  if action in ('relic-pick','relic-pick-reroll','card-pick','name-change','weight-pick'):
   import choice_relics
   {'relic-pick':lambda:choice_relics.choose_relic(run,str(value)),'relic-pick-reroll':lambda:choice_relics.reroll_relic(run),
@@ -156,11 +206,12 @@ def dispatch(raw):
   profile.setdefault('character_last_levels',{})[str(character)]=level
   storage.write(storage.ROOT/'profile.json',profile)
  elif action=='init':
-  import collector
-  collector.load();run=g.load_run()
-  # A shopkeeper's secret won before v0.2.42 left its run finished; hand back the run from before it (Discord 2026-11-23).
-  import secret_challenge
-  if run:run=secret_challenge.return_after_win(g,run)
+  import collector,traceback
+  # An unreadable Ultimate Collector file shows up when the Collector opens, not as a game that never starts.
+  try:collector.load()
+  except Exception:traceback.print_exc()
+  run,run_set_aside=restore_run()
+  return init_state(run_set_aside)
  elif action=='select-slot':
   slot=int(value);candidate=g.load_run(slot)
   if not candidate:raise ValueError('This slot has no valid saved run.')
@@ -324,6 +375,10 @@ def dispatch(raw):
  elif action=='sell-relic':result=g.sell_relic(run,str(value))
  elif action=='buy-many':result=g.buy_many(run,value)
  elif action=='buy':result=g.buy(run,int(value))
+ elif action=='timeline-stop':
+  # A run timeline stop between duels reached on screen (run_timeline.reach, 2026-12-13): its Python runs once.
+  import run_timeline
+  result=run_timeline.reach(run,value)
  elif action=='mod-event':
   # A mod event's or menu button's reward (mod_events.reward, 2026-12-09): looked up by its reference in the mods' data.
   import mod_events

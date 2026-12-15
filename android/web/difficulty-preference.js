@@ -1,7 +1,7 @@
 import {levelText} from './challenge-level.js';
 export function alternateUnlocked(profile,character){
  // Testing Code "alteregos" (debug) unlocks every alternate variant.
- return !!profile.variants_unlocked||(profile.character_levels?.[character]??-1)>=2||(profile.run_history||[]).some(r=>r.character===character&&r.challenge_level===-1&&r.result==='complete'&&r.round>=9);
+ return !!profile.variants_unlocked||(profile.character_levels?.[character]??-1)>=2||(profile.run_history||[]).some(r=>r.character===character&&r.challenge_level===-1&&r.result==='complete'&&r.round>=(r.length||9));
 }
 // Shared Challenge Level starts (user, 2026-11-26; Nov 30: next level): once 3 different characters have beaten Level X, every character can
 // try Level X+1, up to 5. Unlocks only: character_levels (the roster colours, "Completed") stay each character's own clears.
@@ -21,7 +21,12 @@ export function rememberedLevel(profile,character){
  return Number.isInteger(level)&&(level===-1?profile.relicless_unlocked:level>=0&&level<=max)?level:0;
 }
 
+// Easy mode clears (user, 2026-12-12): a little flower on the character's portrait, like the Level -1 star.
+export function hasEasyClear(profile,character){
+ if(profile.testing_all_clears)return true;
+ return (profile.run_history||[]).some(r=>Number(r.character)===Number(character)&&r.easy&&r.result==='complete'&&r.round>=(r.length||9));
+}
 export function hasReliclessClear(profile,character){
  if(profile.testing_all_clears)return true;
- return (profile.run_history||[]).some(r=>Number(r.character)===Number(character)&&r.challenge_level===-1&&r.result==='complete'&&r.round>=9);
+ return (profile.run_history||[]).some(r=>Number(r.character)===Number(character)&&r.challenge_level===-1&&r.result==='complete'&&r.round>=(r.length||9));
 }

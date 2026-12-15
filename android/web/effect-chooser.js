@@ -184,9 +184,9 @@ export function relicFit(text,name,{race='',attribute='',level=0,type=''}={}){
  if(!/special summon/i.test(text||''))return 0;
  let s=0;
  if(name&&text.includes(`"${name}"`))s+=5;
- for(const word of String(race).split(/\s*\/\s*/).filter(Boolean))if(new RegExp(`\b${word}\b`,'i').test(text))s+=2;
- if(attribute&&new RegExp(`\b${attribute}\b`).test(text))s+=1;
- for(const frame of ['Fusion','Ritual'])if(type.includes(frame)&&new RegExp(`\b${frame} Monster`,'i').test(text))s+=2;
+ for(const word of String(race).split(/\s*\/\s*/).filter(Boolean))if(new RegExp(`\\b${word}\\b`,'i').test(text))s+=2;
+ if(attribute&&new RegExp(`\\b${attribute}\\b`).test(text))s+=1;
+ for(const frame of ['Fusion','Ritual'])if(type.includes(frame)&&new RegExp(`\\b${frame} Monster`,'i').test(text))s+=2;
  const higher=text.match(/Level (\d+) or higher/i),lower=text.match(/Level (\d+) or lower/i);
  if(higher){if(level<Number(higher[1]))return 0;s+=1}
  if(lower){if(level>Number(lower[1]))return 0;s+=1}

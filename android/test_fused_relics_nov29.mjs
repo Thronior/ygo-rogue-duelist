@@ -13,7 +13,7 @@ print(json.dumps({k:passives.script({'curses':[],'artifacts':[k] if k else [],'c
 const e=await new MobileDuel([...meta.cards,...meta.tokenCards]).init([data,json('android/web/scripts.json')]);
 const mine=(p=0,loc=L.MZONE)=>e.query(p,loc).filter(Boolean),named=(n,p=0)=>mine(p).filter(c=>c.code===id(n));
 const fill=(...names)=>Array.from({length:40},(_,i)=>id(names[i%names.length]));
-const CLONE=86871615;
+const CLONE=190000059;  // the relics' Machine Clone Token (data/custom-tokens.json, user Dec 12)
 // `setup` Lua runs at the start of turn 1's Draw Phase (after any startup relic effect); `main` at the start of each of
 // your Main Phase 1s with the turn number in `t`. `look(t)` is called at your first idle prompt of each turn.
 const at=(code,p=0,pos='POS_FACEUP_ATTACK')=>`Duel.MoveToField(Duel.CreateToken(${p},${code}),${p},${p},LOCATION_MZONE,${pos},true)`;

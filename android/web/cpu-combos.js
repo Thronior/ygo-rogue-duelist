@@ -610,9 +610,11 @@ export function comboPlanner(x){
   // Face-up in front of a bigger attacker is only right when the burn pays for it now.
   return safe||burn>=e.lp[1-p]||heals>=2?[{id:'fire-princess',start,payoff:[],kept:[],normal:start.kind==='summon',lost:[],burn}]:[];
  }
+ // Royal Guard (fused relic) or Loyalty on their side: their monsters cannot change control, so no Creature Swap line (CPU sees the new relics, Dec 12).
+ function guarded(){const r=e.aiModifiers?.activeRelics?.[1-p]||[];return r.includes('royal_guard')||r.includes('loyalty')}
  // A Spirit handed over with Creature Swap goes home at the End Phase, so the swap costs nothing.
  function spiritSwapLine(){
-  if(!spellsOk||!has(hand,'Creature Swap')||enemy.length!==1)return [];
+  if(!spellsOk||!has(hand,'Creature Swap')||enemy.length!==1||guarded())return [];
   const prize=enemy[0],wanted=face(prize)?Math.max(0,atk(prize)):0;if(!wanted)return [];
   const spirits=hand.filter(c=>monster(c)&&(data(c).type&0x200)&&lvl(c)<=4&&wanted>=power(c)+500&&own.every(y=>atk(y)>=power(c))).sort((a,b)=>power(a)-power(b));
   const start=spirits.length?summonStep(name(spirits[0])):null;
@@ -622,7 +624,7 @@ export function comboPlanner(x){
  // monster stays ours for 1000 LP and the Swap. They choose what they give, so their weakest monster is the prize
  // (World Championship deck, 2026-11-22). smart_policy's scientistFusionScore then calls the weakest Fusion.
  function scientistSwapLine(){
-  if(!spellsOk||!has(hand,'Creature Swap')||!enemy.length||e.lp[p]<=2500||own.some(c=>e.returnsAtEnd?.(c)))return [];
+  if(!spellsOk||!has(hand,'Creature Swap')||guarded()||!enemy.length||e.lp[p]<=2500||own.some(c=>e.returnsAtEnd?.(c)))return [];
   const prize=[...enemy].sort((a,b)=>(face(a)?atk(a):0)-(face(b)?atk(b):0))[0];
   if(!face(prize)||prize.is_immune||atk(prize)<1200)return [];
   const start=up('Magical Scientist')?useStep('Magical Scientist'):free>=2&&reveal('Magical Scientist');

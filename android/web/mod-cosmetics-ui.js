@@ -8,6 +8,7 @@ import {registerDuelLook} from './display-options.js';
 import {setCardBack} from './sleeves.js';
 import {showSpeechBubble} from './duel-emotes.js';
 import {voiceLine,overrideDefeatVoice} from './juice.js';
+import {isBossRound} from './run-shape.js';
 
 const modsWith=path=>modFiles(path).map(e=>e.mod);
 const asset=path=>path?modAssetURL(path)||path:'';
@@ -38,7 +39,7 @@ const linesOf=(content,run)=>hasLines&&run?linesFor(lines,refsOf(content?.charac
 // A duel starts (mobile.js startDuel, not on a resumed duel): the opponent's taunt beside their portrait, with its voice.
 export function modDuelStartLine(content,run){
  const l=linesOf(content,run);if(!l)return;
- const boss=((run.round||0)+1)%3===0,line=one(boss&&l.boss_start?.length?l.boss_start:l.start);if(!line)return;
+ const boss=isBossRound(run),line=one(boss&&l.boss_start?.length?l.boss_start:l.start);if(!line)return;
  setTimeout(()=>{if(line.text)showSpeechBubble(line.text,false,4);if(line.voice)voiceLine(line.voice)},900);
 }
 // The duel is over (mobile.js completeDuel, before the defeat screen): the opponent's line and picture. Their voice

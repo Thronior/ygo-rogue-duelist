@@ -105,7 +105,8 @@ public final class MainActivity extends Activity {
         WebView.setWebContentsDebuggingEnabled(false);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        web.addJavascriptInterface(new SaveStore(), "ShadowNative");
+        final SaveStore store=new SaveStore();
+        web.addJavascriptInterface(store, "ShadowNative");
         // File inputs (save import, recovery files) need the app to open the picker; a bare WebChromeClient ignores them.
         // Any file type is offered because browsers save .json downloads with assorted MIME types; the game checks the contents.
         web.setWebChromeClient(new WebChromeClient() {
@@ -126,6 +127,8 @@ public final class MainActivity extends Activity {
                 Uri uri=r.getUrl(); String path=uri.getPath();
                 try {
                     if (!HOST.equals(uri.getHost()) && "https".equals(uri.getScheme())) return null;
+                    // A ZIP of the mods folder (SaveStore.modsFolderFileUrl): streamed from the file, never held in memory.
+                    if (bundled(uri) && path!=null && path.startsWith(MODS_FOLDER_PATH)) return store.modFileResponse(path.substring(MODS_FOLDER_PATH.length()));
                     if (!bundled(uri) || path==null || path.contains("..") || path.contains("\\")) throw new IOException("Blocked");
                     path=path.substring(1); if(path.isEmpty()) path="index.html";
                     String ext=path.substring(path.lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
@@ -157,6 +160,12 @@ public final class MainActivity extends Activity {
         try{bytes=android.util.Base64.decode(base64,android.util.Base64.DEFAULT);}catch(IllegalArgumentException e){return null;}
         return bytes.length<22 || bytes[0]!=80 || bytes[1]!=75 ? null : bytes;
     }
+    // Mods folder ZIPs reach the game as a stream at https://HOST/__mods-folder/<name> (Dec 12). Before, readModFile
+    // handed over a whole ZIP as Base64 text: a large mod ran the app out of memory, which the game showed as "Java
+    // exception was raised during method invocation" (tKwNw's Era card mods on Discord, Dec 11-12), so ZIPs over 64 MB
+    // were refused. Streamed, a ZIP is read like one picked with "Install a mod...", up to the game's 2 GB limit.
+    private static final String MODS_FOLDER_PATH="/__mods-folder/";
+    private static final long MAX_MOD_BYTES=2L*1024*1024*1024;
     public final class SaveStore {
         // The mods folder (user, 2026-12-07; the game's mod-folder.js): Android/data/com.shadowrun.game/files/Mods,
         // reachable from a PC over USB and from file managers that open Android/data. The game lists it at start and
@@ -169,7 +178,7 @@ public final class MainActivity extends Activity {
             +"- Removing a mod in the Mods window keeps it removed, even if its ZIP is still here. Put a newer ZIP here to\n"
             +"  install an update.\n"
             +"- Deleting a ZIP from this folder does not uninstall its mod: use Remove in the Mods window.\n"
-            +"- ZIPs larger than 64 MB are not installed from here: use \"Install a mod...\" in the Mods window.\n"
+            +"- ZIPs up to 2 GB are installed from here. A large one takes a minute or more: it is ready at the next start.\n"
             +"- While a mod is on, online rooms only match players with the same mods, and only global statistics are\n"
             +"  uploaded.\n\n"
             +"This folder is Android/data/com.shadowrun.game/files/Mods: connect the phone to a PC with USB to copy ZIPs\n"
@@ -249,12 +258,36 @@ public final class MainActivity extends Activity {
                         }
                     }
                     return "";
-                }catch(IOException | RuntimeException e){return "";}
+                }catch(IOException | RuntimeException | OutOfMemoryError e){return "";}
             }
             final File f=new File(modsFolder(),name);
             if(!f.isFile() || f.length()>64L*1024*1024)return "";
             try{return android.util.Base64.encodeToString(java.nio.file.Files.readAllBytes(f.toPath()),android.util.Base64.NO_WRAP);}
-            catch(IOException | SecurityException e){return "";}
+            catch(IOException | SecurityException | OutOfMemoryError e){return "";}
+        }
+        /** Where the game reads a mods folder ZIP as a stream (modFileResponse); "" for a name that is not a ZIP's. */
+        @JavascriptInterface public String modsFolderFileUrl(String name) {
+            return name!=null && modName.matcher(name).matches() ? "https://"+HOST+MODS_FOLDER_PATH+Uri.encode(name) : "";
+        }
+        /** The ZIP's bytes as they are read from the file (the chosen folder's document, or the app's own Mods folder). */
+        WebResourceResponse modFileResponse(String name) {
+            InputStream in=null;
+            if(name!=null && modName.matcher(name).matches()){
+                try{
+                    final Uri tree=modsTree();
+                    if(tree!=null){
+                        for(String[] f:treeFiles(tree))
+                            if(f[0].equals(name) && Long.parseLong(f[1])<=MAX_MOD_BYTES){in=getContentResolver().openInputStream(android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,f[3]));break;}
+                    }else{
+                        final File f=new File(modsFolder(),name);
+                        if(f.isFile() && f.length()<=MAX_MOD_BYTES)in=new FileInputStream(f);
+                    }
+                }catch(IOException | RuntimeException e){in=null;}
+            }
+            final Map<String,String> headers=new HashMap<>();
+            headers.put("X-Content-Type-Options","nosniff");headers.put("Cache-Control","no-store");
+            if(in==null)return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",headers,new ByteArrayInputStream(new byte[0]));
+            return new WebResourceResponse("application/zip",null,200,"OK",headers,in);
         }
         /** "Change mods folder..." in the Mods window: the system folder picker; the answer comes through modsFolderAnswer. */
         @JavascriptInterface public boolean modsFolderChoose() {

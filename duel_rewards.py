@@ -153,7 +153,7 @@ def metrics(run,events,by_id):
  m['slow_turns']=max(0,m['turns']-10-turn_offset)
  m['destroyed_total']=m['battle_destroy']+m['destroy']
  m['unique_activations']=len(spell_names|trap_names|effect_names)
- battle=max(0,m['damage']-m['effect_damage']);boss=(run.get('round',0)+1)%3==0
+ battle=max(0,m['damage']-m['effect_damage']);boss=__import__('run_timeline').is_boss(run)
  conditions={
  'battle_and_effect':battle>0 and m['effect_damage']>0,
  'spell_and_monster':m['spells'] and m['effects'],'trap_and_monster':m['traps'] and m['effects'],

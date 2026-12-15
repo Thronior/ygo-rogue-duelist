@@ -40,7 +40,25 @@ export async function runReplayIndex(){if(!globalThis.indexedDB)return [];await 
 export async function loadReplay(id){const d=await db(),row=await new Promise((resolve,reject)=>{const q=d.transaction('duels').objectStore('duels').get(id);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});return row?unpackReplay(row.bytes):null}
 // players (user, 2026-12-08, new replays only): 'pvp' when humans sit on both sides (PvP, 2v2 Draft; TagDuel sets
 // humanSeats before start), else 'pve'. The replay downloader marks PvP files with it.
-export function startRecording(engine,args){engine.replayRecord={format:'ygo-replay',version:1,core:'ocgcore-wasm-0.1.2',build:replayVersion,at:Date.now(),players:engine.humanSeats?.includes(1)?'pvp':'pve',start:clone(args),responses:[],ended:false};}
+export function startRecording(engine,args){const randomCards=randomCardsUsed(engine,args);engine.replayRecord={format:'ygo-replay',version:1,core:'ocgcore-wasm-0.1.2',build:replayVersion,at:Date.now(),players:engine.humanSeats?.includes(1)?'pvp':'pve',start:clone(args),responses:[],ended:false,...(randomCards.length?{randomCards}:{})};}
+// Randomized cards (ids 191000000+, random-cards.js) exist only in the engine of their run: the replay keeps the ones its
+// duel uses (decks, relic script, and ids those cards' scripts name), so Run History and flag review can replay it later.
+// Without them the replay viewer stopped at the first randomized card's effect (flag 10b84ca9, Discord, Dec 13).
+export function randomCardsUsed(engine,args){
+ const ids=new Set(),out=[],add=c=>{const n=Number(c);if(Number.isInteger(n)&&n>=191000000&&n<201000000)ids.add(n)};
+ const scan=text=>{for(const m of String(text||'').matchAll(/\b(?:19[1-9]|200)\d{6}\b/g))add(m[0])};
+ for(const k of [0,1,6,7])for(const c of Array.isArray(args[k])?args[k]:[])add(c);
+ for(const team of Array.isArray(args[10])?args[10]:[])for(const d of team||[])for(const c of [...(d?.main||[]),...(d?.extra||[])])add(c);
+ scan(args[8]);
+ for(const id of ids){const card=engine.cards?.get?.(id),data=engine.data?.[id],script=engine.scripts?.[`c${id}.lua`];if(!card||!data||!script)continue;out.push(clone({card,data,script}));scan(script);}
+ return out;
+}
+// The viewer's engine learns a replay's randomized cards as prepareEngine does in a run (on its own copy of the card table).
+export function installRandomCards(engine,record){
+ const list=Array.isArray(record?.randomCards)?record.randomCards:[];if(!list.length)return false;
+ engine.data={...engine.data};for(const {card,data,script} of list){engine.cards.set(card.id,card);engine.data[card.id]=data;engine.scripts[`c${card.id}.lua`]=script;}
+ return true;
+}
 export function recordResponse(engine,response){if(!engine.replayRecord)return;engine.replayRecord.responses.push(clone(response));if(engine.finished)engine.replayRecord.ended=true;clearTimeout(engine.replaySaveTimer);engine.replaySaveTimer=setTimeout(()=>{void saveRecording(engine)},500)}
 export function saveRecording(engine){clearTimeout(engine.replaySaveTimer);if(!engine.replayRecord||engine.replayRecord.noStore)return Promise.resolve();return storeReplay(engine.replayRecord).catch(e=>console.warn('Replay storage:',e.message))}
 // Bounded bundles reduce network round trips; each replay receives its own acknowledgement.

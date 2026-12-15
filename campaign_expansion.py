@@ -2,6 +2,7 @@ import variant_relics
 import challenge_levels
 import easy_mode
 import mod_modes
+import run_timeline
 """Nine-duel progression and persistent profile integration."""
 import random,uuid,json,time
 import shop_rewards,card_rarity,archetype_relics,relic_affinity,mod_hooks
@@ -24,6 +25,33 @@ BOUNTY_OBJECTIVES=(
  {'id':'eleven_activations','title':'Keep the Pressure','description':'Activate at least 11 cards or effects this Duel.'},
  {'id':'over_3000_atk','title':'Heavy Hitter','description':'Control a monster with over 3,000 ATK this Duel.'},
 )
+
+# Bounty List offers a Fusion or Ritual Summon bounty only when the run's cards (or a relic) can make one (Tali, Discord
+# Dec 11: "if you dont own polymerisation you cant get the bounty for a fusion summon"; user: "Bounty only if possible").
+# Any card the run owns counts, since the deck can change in the shop before the Duel.
+FUSION_RELICS=frozenset({'soul_fusion','fusion_time','oblivion_fusion_destruction'})
+RITUAL_RELICS=frozenset({'silent_rite','unbound_rite','thousand_hand_rite'})   # summon a Ritual Monster without its own Ritual Spell
+ANY_RITUAL_SPELL=frozenset({'ritual_archive','unbound_rite'})   # a Ritual Spell can Ritual Summon any Ritual Monster
+FUSION_MAKER=('Fusion Summon','Fusion Monster','Polymerization')
+def bounty_possible(run,key,by_id):
+ if key not in ('ritual_summon','fusion_summon'):return True
+ relics=set(run.get('artifacts') or [])
+ cards=[c for c in (by_id.get(int(i)) for i in set(run.get('pool') or [])) if c]
+ kind=lambda c:int(c.get('data',{}).get('type',0))
+ if key=='fusion_summon':
+  if not any(kind(c)&0x41==0x41 for c in cards):return False
+  return bool(relics&FUSION_RELICS) or any(not kind(c)&0x40 and any(w in c.get('desc','') for w in FUSION_MAKER) and 'Summon' in c.get('desc','') for c in cards)
+ monsters=[c for c in cards if kind(c)&0x81==0x81]
+ if not monsters:return False
+ if relics&RITUAL_RELICS:return True
+ spells=[c for c in cards if kind(c)&0x82==0x82]
+ if relics&ANY_RITUAL_SPELL and spells:return True
+ # A Ritual Spell that names its Ritual Monsters needs one of them; one that names none works for any.
+ names={c['name'] for c in by_id.values() if kind(c)&0x81==0x81}
+ for s in spells:
+  named={n for n in names if f'"{n}"' in s.get('desc','')}
+  if not named or any(m['name'] in named for m in monsters):return True
+ return False
 
 def bounty_complete(objective,events,by_id):
  if not objective:return False
@@ -178,7 +206,8 @@ def install(g):
    return None
   if force or not run.get('bounty_objective'):
    previous=(run.get('last_bounty') or {}).get('id')
-   choices=[item for item in BOUNTY_OBJECTIVES if item['id']!=previous] or list(BOUNTY_OBJECTIVES)
+   possible=[item for item in BOUNTY_OBJECTIVES if bounty_possible(run,item['id'],g.BY_ID)]
+   choices=[item for item in possible if item['id']!=previous] or possible or list(BOUNTY_OBJECTIVES)
    objective=dict(rng.choice(choices))
    objective['reward']=rng.randint(50,120)
    run['bounty_objective']=objective
@@ -190,7 +219,7 @@ def install(g):
   def valid(r):
    try:
     random_cards.install(r)
-    return (isinstance(r,dict) and 0<=r['character']<len(CHARACTERS) and 0<=r['round']<=12
+    return (isinstance(r,dict) and 0<=r['character']<len(CHARACTERS) and 0<=r['round']<=max(12,__import__('run_timeline').length(r))
      and 0<=r['lp'] and 0<=r['gold']
      and len(r['pool'])<=MAX_POOL and all(aliases.get(c,c) in g.BY_ID for c in r['pool'])
      and all(isinstance(i,int) and 0<=i<len(r['pool']) for i in r['selected'])
@@ -218,7 +247,7 @@ def install(g):
    for item in r.get('shop',[]):
     if item['kind']=='single':item['id']=aliases.get(item['id'],item['id'])
    for k,v in dict(version=3,stage='draft',curses=[],boss_cursed=[],purchased=0,artifacts=[],history=[],shop=[],duel=None,routes=[],opponent=None).items():r.setdefault(k,v)
-   if r.get('stage')!='duel' and (r['round']+1)%3==0 and len(r.get('routes',[]))>1:
+   if r.get('stage')!='duel' and __import__('run_timeline').is_boss(r) and len(r.get('routes',[]))>1:
     r['routes']=r['routes'][:1];r['opponent']=r['routes'][0]
    if r['version']<3:r['shop']=[];r['version']=3
    if r.get('boss_rules')!=3:
@@ -226,7 +255,7 @@ def install(g):
     if r['stage']!='duel':r['routes']=[];r['curses']=[];r['boss_curse']=None
    if r.get('campaign_rules')!=4:
     r['campaign_rules']=4;r['routes']=[];r['curses']=[];r['boss_curse']=None
-    if r['round']>=RUN_LENGTH and r['stage']!='gameover':r['round']=RUN_LENGTH;r['stage']='complete'
+    if r['round']>=run_timeline.length(r) and r['stage']!='gameover':r['round']=run_timeline.length(r);r['stage']='complete'
    r.setdefault('stats',{});r.setdefault('unlocks_earned',[]);r.setdefault('started_at',time.time())
    bounty_reward_migrated=r.get('stage')!='duel' and 'bounty_list' in r.get('artifacts',[]) and 'reward' not in (r.get('bounty_objective') or {})
    if r.get('stage')!='duel':ensure_bounty(r)
@@ -236,7 +265,7 @@ def install(g):
     key=g.limit_identity(r['pool'][i])
     if ar.copy_limit(r) is None or counts[key]<ar.copy_limit(r):selected.append(i);counts[key]+=1
    r['selected']=selected
-   if r['stage']!='duel' and not r.get('encore_active') and (len(r['routes'])!=(1 if (r['round']+1)%BOSS_EVERY==0 else 5) or any(i not in eligible_opponents(deck_round(r),r.get('loop',0)) or i==r['character'] or i in r.get('defeated_opponents',[]) for i in r['routes'])) and r['round']<RUN_LENGTH:routes(r)
+   if r['stage']!='duel' and not r.get('encore_active') and (not r['routes'] or len(r['routes'])>(1 if run_timeline.is_boss(r) else max(5,__import__('mod_hooks').route_screen(r,False).get('count',5)+len(r.get('mod_next_opponents',{}).get('opponents',[])))) or any(i not in eligible_opponents(deck_round(r),r.get('loop',0)) or i==r['character'] or i in r.get('defeated_opponents',[]) for i in r['routes'])) and r['round']<run_timeline.length(r):routes(r)
    import boss_preview
    if boss_preview.ensure(r,random,route_choices,boss_curse_block):save(r)
    if r.get('reward_rules')!=5 and r['stage']!='duel':
@@ -245,7 +274,9 @@ def install(g):
    # Every opponent shows a guaranteed shop relic (v0.2.47): an encounter screen saved without some (Nori, Discord
    # 2026-11-27: two rows showed none) gets them now.
    if r['stage']!='duel' and shop_rewards.fill_route_relics(r,random):save(r)
-   if r['stage']=='shop' and (not r['shop'] or any(not item['sold'] and ((item['kind']=='single' and not unlocks.card_allowed(g.BY_ID[item['id']])) or (item['kind']=='pack' and not unlocks.available('pack',item['id']))) for item in r['shop'])):restock(r)
+   # Discord Dec 11 (totoye): a single from a mod that is now off is not in the card pool (sold or not: the shop screen
+   # draws sold ones too); restock instead of failing to start.
+   if r['stage']=='shop' and (not r['shop'] or any(item['kind']=='single' and item['id'] not in g.BY_ID for item in r['shop']) or any(not item['sold'] and ((item['kind']=='single' and not unlocks.card_allowed(g.BY_ID[item['id']])) or (item['kind']=='pack' and not unlocks.available('pack',item['id']))) for item in r['shop'])):restock(r)
    if r['stage']=='shop' and ensure_shop_packs(r):save(r)
    if bounty_reward_migrated:save(r)
   if r:
@@ -297,7 +328,7 @@ def install(g):
   return pulls+[premium]
  def route_choices(run,rng=random,avoid=()):
   """Who routes() may offer on run['round']; avoid keeps a stretch's planned boss out of its ordinary duels."""
-  rd=run['round'];boss=(rd+1)%BOSS_EVERY==0;tutorial=deck_round(run)==0 and not run.get('loop')
+  rd=run['round'];boss=run_timeline.is_boss(run);tutorial=deck_round(run)==0 and not run.get('loop')
   if tutorial:choices=list(TUTORIAL_OPPONENTS)
   # Every duelist of the tier is as likely in a boss duel as in any other (user, 2026-12-07: "the opponent appearance
   # rate should be equal for all opponents within their tiers"). Boss duels used fixed lists (ten duelists, six for the
@@ -312,41 +343,53 @@ def install(g):
   choices=[i for i in choices if i in eligible]
   defeated=set(run.get('defeated_opponents',[]))|set(avoid)
   choices=[i for i in choices if i not in defeated and i!=run['character']]
-  # A mod mode's fixed opponent for this duel (modes.json "order") is offered alone (mod_modes.fixed_order).
-  if len(choices)<5 and not (choices and mod_modes.fixed_order(run)):
+  # A mod mode's fixed opponent for this duel (modes.json "order") is offered alone (mod_modes.fixed_order). A mod's
+  # run.json duels "count" sets how many the screen offers, and "fill": false offers only the opponents it names.
+  screen=mod_hooks.route_screen(run,boss);want=screen.get('count',5)
+  if len(choices)<want and not (choices and (mod_modes.fixed_order(run) or screen.get('fill') is False)):
    extra=[i for i in eligible if i not in defeated and i!=run['character'] and i not in choices]
-   choices+=rng.sample(extra,min(5-len(choices),len(extra)))
+   choices+=rng.sample(extra,min(want-len(choices),len(extra)))
   if not choices:choices=[i for i in eligible if i not in defeated and i!=run['character']]
   if not choices and avoid:return route_choices(run,rng)
   if not choices:raise ValueError('All eligible opponents in this journey have been defeated.')
   return choices
  def routes(run,rng=random,exclude=(),avoid_curses=()):
-  rd=run['round'];boss=(rd+1)%BOSS_EVERY==0;tutorial=deck_round(run)==0 and not run.get('loop')
+  rd=run['round'];boss=run_timeline.is_boss(run);tutorial=deck_round(run)==0 and not run.get('loop')
   # Next boss preview (2026-11-15): the stretch's boss is rolled when it starts and used when its round arrives.
   import boss_preview
   plan=boss_preview.planned(run) if boss else boss_preview.ensure_opponent(run,rng,route_choices)
-  if boss and plan and not exclude:run['routes']=[plan['opponent']]
+  # Mods (user, Dec 12): the screen's count, reveal and fixed rewards (run.json duels), and the opponents a rule's
+  # "next_opponent" put on this screen (e.g. Kisara after a Blue-Eyes final blow); those replace a planned boss.
+  import mod_hooks
+  screen=mod_hooks.route_screen(run,boss);forced=[] if exclude else _forced_opponents(run)
+  if boss and plan and not exclude and not forced:run['routes']=[plan['opponent']]
   else:
-   choices=route_choices(run,rng,avoid=(plan['opponent'],) if plan and not boss else ())
+   choices=route_choices(run,rng,avoid=(plan['opponent'],) if plan and not boss and not forced else ())
    alternatives=[i for i in choices if i not in exclude]
    if exclude:
     if not alternatives:raise ValueError('No different eligible opponent remains. Your coins were not spent.')
     choices=alternatives
-   run['routes']=rng.sample(choices,min(1 if boss else 5,len(choices)))
+   run['routes']=rng.sample(choices,min(1 if boss else screen.get('count',5),len(choices)))
+  if forced:
+   only=boss or (mod_hooks.next_opponents(run) or {}).get('only')
+   run['routes']=(forced if only else (forced+[i for i in run['routes'] if i not in forced])[:max(len(forced),screen.get('count',5))])[:max(1,len(forced)) if boss else None]
+   run.pop('mod_next_opponents',None)
   run['opponent']=run['routes'][0]
   if tutorial:run['tutorial_variants']={str(i):TUTORIAL_OPPONENTS[i] for i in run['routes']}
   else:run.pop('tutorial_variants',None)
   import fallen_collectors
   fallen_collectors.add_route(run,rng)
   run['route_rewards']=shop_rewards.route_rewards(run['routes'],rng,storage.profile(),run)
-  count=min(3,(rd+1)//BOSS_EVERY)+mod_modes.loop_curses(run)
+  mod_hooks.apply_route_rewards(run,screen)
+  count=min(3,run_timeline.boss_number(run))+mod_modes.loop_curses(run)
   from feedback_update import draw_curses
   if run.get('challenge_level',0)>=6:count=1
   count=mod_modes.curse_count(run,count,rd)  # Easy: none (or its modes.json tuning); a mod mode's own count
+  if boss and run_timeline.curses(run) is not None and run.get('challenge_level',0)<6:count=run_timeline.curses(run)+mod_modes.loop_curses(run)*(run_timeline.curses(run)>0)  # a timeline's boss stop
   draw_routes=bool(boss or (rd==0 and not run.get('loop') and run.get('challenge_level',0)>=6))
   distinct_opening=bool(rd==0 and not run.get('loop') and run.get('challenge_level',0)>=6)
   choices=[]
-  if boss and plan and not exclude and boss_preview.fits(run,plan.get('curses')):choices=[list(plan['curses'])]
+  if boss and plan and not exclude and run['routes']==[plan['opponent']] and boss_preview.fits(run,plan.get('curses')):choices=[list(plan['curses'])]
   elif draw_routes:
    for opponent in run['routes']:
     blocked=list(run.get('persistent_curses',[]))
@@ -358,7 +401,20 @@ def install(g):
   if boss:boss_preview.record(run)
   else:boss_preview.ensure_curses(run,rng,boss_curse_block)
   run['reward_rules']=5
-  run['revealed_opponents']=[]
+  run['revealed_opponents']=list(run['routes']) if screen.get('reveal') else []
+  # A trusted mod's code/python/hooks.py on_routes(run, rng): change the screen's opponents, rewards and reveals.
+  mod_hooks.run('routes',run=run,rng=rng)
+ # Opponents a mod rule put on the next screen (mod_hooks.set_next_opponents): never the player's own duelist or a
+ # beaten opponent; any duelist with a deck, whatever the tier, since the mod asked for that one.
+ def _forced_opponents(run):
+  import mod_hooks
+  forced=mod_hooks.next_opponents(run)
+  if not forced:return []
+  known=set(GAME_DECKS)|set(TIER_EXCLUSIVE_OPPONENTS)|set(UC_OPPONENTS)|set(TUTORIAL_OPPONENTS)
+  defeated=set(run.get('defeated_opponents',[]))
+  out=[i for i in forced['opponents'] if i in known and i not in defeated and i!=run['character']]
+  if not out:run.pop('mod_next_opponents',None)
+  return out
  def new_run(index,rng=random,level=0,variant=0,easy=False,mode=None):
   # A mod mode (modes.json, mod_modes.py) picked beside Normal and Easy: "easy" is Easy; a mode may fix the level.
   modded_easy,mode=mod_modes.check_new(mode);easy=easy or modded_easy
@@ -400,22 +456,34 @@ def install(g):
   if level>=4:r['lp']=4000
   relic='none' if level==-1 else char['starting_relic']
   cursed=cursed_relics.approved()
-  if relic=='random':relic=archetype_relics.sample([k for k in ARTIFACTS if k not in RETIRED_ARTIFACTS and k not in cursed and k not in relic_fusions.KEYS and (k!='absolute_random' or random_cards.allowed(r))],1,r,rng)[0]
-  elif relic=='random_archetype':relic=archetype_relics.sample([k for k in ARTIFACTS if k not in RETIRED_ARTIFACTS and k not in cursed and ART_INFO.get(k,{}).get('effect')=='archetype_stock'],1,r,rng)[0]
-  elif relic=='random_pack_archetype':relic=rng.choice(pack_relics) if pack_relics else 'none'
+  def roll(relic,owned=()):
+   if relic=='random':return archetype_relics.sample([k for k in ARTIFACTS if k not in RETIRED_ARTIFACTS and k not in cursed and k not in relic_fusions.KEYS and k not in owned and (k!='absolute_random' or random_cards.allowed(r))],1,r,rng)[0]
+   if relic=='random_archetype':return archetype_relics.sample([k for k in ARTIFACTS if k not in RETIRED_ARTIFACTS and k not in cursed and k not in owned and ART_INFO.get(k,{}).get('effect')=='archetype_stock'],1,r,rng)[0]
+   if relic=='random_pack_archetype':
+    left=[k for k in pack_relics if k not in owned]
+    return rng.choice(left) if left else 'none'
+   return relic
+  relic=roll(relic)
   if relic in (None,'none'):r['artifacts']=[];r['starting_relic']='none'
-  else:
-   r['artifacts']=[relic];r['starting_relic']=relic
+  else:r['artifacts']=[relic];r['starting_relic']=relic
+  # More starting relics from mods (Dennis on Discord, Dec 11; user: "fair point will do"): each rolls like the starting
+  # relic, never twice the same. LVL -1 starts with none of them.
+  for extra in ([] if level==-1 else char.get('more_starting_relics') or []):
+   extra=roll(extra,r['artifacts'])
+   if extra not in (None,'none') and extra not in r['artifacts']:r['artifacts'].append(extra)
+  for relic in r['artifacts']:
    if relic=='ankh':r['lp']+=2000
    if relic in ('weighted_coins','weighted_dice'):
     import choice_relics
     choice_relics.queue_weight_pick(r,relic)
   ensure_bounty(r,rng)
-  if relic=='final_hour':r['pool'].append(g.BY_NAME['Final Countdown']['id'])
+  if 'final_hour' in r['artifacts']:r['pool'].append(g.BY_NAME['Final Countdown']['id'])
   # Run rules from mods (mod_hooks.py run.json run_start): LP, coins, relics, cards.
   import mod_hooks
   # A mod mode's starting LP, coins, relics and cards, before mods' run_start rules (which may read {"mode": ...}).
   if mode:mod_modes.start(r,mode,g,lambda run,cid:sum(g.limit_identity(run['pool'][i])==g.limit_identity(cid) for i in run['selected'])<3,fixed=bool(char.get('copycat') or char.get('engine_deck')))
+  # A mod's run timeline (its mode's, or the mods' default; run_timeline.py) sets the run's duels from here on.
+  run_timeline.start(r)
   mod_hooks.run_started(r,rng)
   routes(r,rng)
   if char.get('copycat'):copy_deck(r,rng)
@@ -467,6 +535,16 @@ def install(g):
    run['pool']=main+extra;run['selected']=list(range(len(run['pool'])));run['guaranteed']=[];run['engine_deck']=choice['id']
    if run.get('variant'):run['assembled_decks']=[choice['id']]
  def owns(run,key):return ar.has(run,key)
+ def fixed_start_lp(run):
+  """The starting LP every Duel of this run gets whatever the run's LP is (Glass Shard, Sudden Death), else None.
+  Owned relics only: a Magic Mirror copy lasts one Duel. None while Blood Toll makes the run's LP the shop's currency."""
+  import payment
+  owned=run.get('artifacts',[])
+  if run.get('challenge_level')==-1 or payment.in_lp(run):return None
+  if 'sudden_death' in owned:
+   import relics_dec10_c;return relics_dec10_c.SUDDEN_LP
+  if 'glass_shard' in owned:return int(ART_INFO['glass_shard']['amount'])
+  return None
  def amount(run,kind):
   if run.get('challenge_level')==-1:return 0
   total=sum(ART_INFO[a]['amount'] for a in run['artifacts'] if ART_INFO[a]['effect']==kind)
@@ -496,7 +574,7 @@ def install(g):
    engine_deck(run,rng)
   error=g.validate(run)
   if error:raise ValueError(error)
-  if run['lp']<=0 or (run['round']>=RUN_LENGTH and not run.get('encore_active')):raise ValueError('This run has ended.')
+  if run['lp']<=0 or (run['round']>=run_timeline.length(run) and not run.get('encore_active')):raise ValueError('This run has ended.')
   if not run.get('routes'):routes(run,rng)
   if run['opponent'] not in run['routes']:raise ValueError('Choose an available opponent.')
   # Run rules when the shop is left and the opponent picked (mod_events.moment, once per encounter; 2026-12-09).
@@ -508,9 +586,11 @@ def install(g):
   require_type_choice(run)
   persistent=run.get('challenge_level',0)>=6
   # Easy (and a mod mode with "curses": 0) has no boss curses (mod_modes.curse_count; Easy's count is tunable).
-  boss=(number%BOSS_EVERY==0 or (persistent and number==1 and not run.get('loop'))) and mod_modes.curse_count(run,1)>0
+  boss_duel=run_timeline.is_boss(run)
+  boss=(boss_duel or (persistent and number==1 and not run.get('loop'))) and mod_modes.curse_count(run,1)>0
   if boss:
-   count=mod_modes.curse_count(run,1 if persistent else min(3,number//BOSS_EVERY)+mod_modes.loop_curses(run))
+   count=mod_modes.curse_count(run,1 if persistent else min(3,run_timeline.boss_number(run))+mod_modes.loop_curses(run))
+   if boss_duel and not persistent and run_timeline.curses(run) is not None:count=run_timeline.curses(run)+mod_modes.loop_curses(run)*(run_timeline.curses(run)>0)
    selected=run.get('route_curses',{}).get(str(run['opponent']))
    if not selected or len(selected)!=count or any(c not in CURSES for c in selected) or selected!=dedupe_curses(selected,run.get('challenge_level',0),per_encounter=True):
     selected=draw_curses(rng,count,run.get('challenge_level',0),run.get('persistent_curses',[]),excluded=boss_curse_block(run,run['opponent']))
@@ -524,7 +604,7 @@ def install(g):
    run['boss_curse']=selected[0]
   else:run['curses']=dedupe_curses(run.get('persistent_curses',[]),run.get('challenge_level',0)) if persistent else []
   # Mods' fixed boss curses: per Challenge Level, per boss (bosses.json "curses") and from events (mod_events, 2026-12-09).
-  if boss and number%BOSS_EVERY==0:import mod_events;run['curses']=mod_events.boss_curses(run,run['curses'])
+  if boss and boss_duel:import mod_events;run['curses']=mod_events.boss_curses(run,run['curses'])
   challenge_levels.suppress(run)
   # Every curse active in this duel, for the run card; finish_duel clears run['curses'] before the timeline is written.
   # Protection Charm lifts one curse for this duel only; persistent curses return with the next one.
@@ -559,7 +639,7 @@ def install(g):
   if 'drain' in run.get('curses',[]):lp=challenge_levels.drained_lp(run,max(1,lp-merchant-seal))+heal+purse
   else:lp=max(1,max(1,lp+heal-merchant)-seal+purse)
   request=dict(protocol=1,id=uuid.uuid4().hex,lp=lp,round=run['round'],opponent=run['opponent'])
-  char=CHARACTERS[run['opponent']];enemy_lp=(8000 if run.get('encore_active') or run.get('challenge_level',0)>=1 else encounters.LP[run['round']])+run.get('loop',0)*endless.LOOP['lp']-amount(duel_run,'enemy_lp')
+  char=CHARACTERS[run['opponent']];enemy_lp=(8000 if run.get('encore_active') or run.get('challenge_level',0)>=1 else encounters.LP[run_timeline.tier_round(run)])+run.get('loop',0)*endless.LOOP['lp']-amount(duel_run,'enemy_lp')
   enemy_lp=max(1,enemy_lp+4000*ar.copies(duel_run,'cursed_loaded_purse'))
   if owns(mirror,'glass_shard'):enemy_lp=ART_INFO['glass_shard']['amount']
   enemy_lp=max(1,enemy_lp-1000*ar.copies(mirror,'cursed_wounded_merchant'))
@@ -570,7 +650,13 @@ def install(g):
   if owns(duel_run,'level_up_relic'):
    level_up=g.BY_NAME['Level Up!']['id']
    if level_up not in main:main.append(level_up)
-  if owns(duel_run,'metal_coating') and variant_relics.METALMORPH not in main:main.append(variant_relics.METALMORPH)
+  # Machine King's Coating (the fused relic) runs Metal Coating's startup effect too since 2026-12-12 (user).
+  if (owns(duel_run,'metal_coating') or owns(duel_run,'machine_kings_coating')) and variant_relics.METALMORPH not in main:main.append(variant_relics.METALMORPH)
+  # Grandmaster's Scroll (fused, user 2026-12-13) starts with Ninjitsu Art of Transformation the same way; its script moves it to the hand.
+  import relics_dec13
+  if owns(duel_run,'grandmasters_scroll') and relics_dec13.TRANSFORMATION not in main:main.append(relics_dec13.TRANSFORMATION)
+  # Necrovalley Throne (user, 2026-12-13) starts with Necrovalley the same way.
+  if owns(duel_run,'necrovalley_throne') and relic_fusions.NECROVALLEY not in main:main.append(relic_fusions.NECROVALLEY)
   # Gadget Stronghold (2026-11-13), the same way: its script moves the copy to the starting hand.
   from approved_relic_effects import STRONGHOLD
   # Gadget Gadget (the fused relic) searches Stronghold from the Deck on a Gadget Normal Summon. The piece's copy used to
@@ -610,7 +696,7 @@ def install(g):
    request['cpu_tier']=4 if run.get('loop') else 0 if deck_round(run)==0 else min(3,deck_round(run)//3+1)
   from feedback_update import opponent_relic
   run['opponent_relic']=opponent_relic(dict(run,opponent_cards=request['enemy_deck']))
-  enemy_name=('BOSS: '+char['name']+(' - '+' + '.join(CURSES[c][0] for c in run['curses']) if run['curses'] else '')) if number%BOSS_EVERY==0 else char['name']
+  enemy_name=('BOSS: '+char['name']+(' - '+' + '.join(CURSES[c][0] for c in run['curses']) if run['curses'] else '')) if boss_duel else char['name']
   if fallen:enemy_name='Fallen '+fallen['name']
   if run.get('encore_active'):enemy_name=endless.encore_record(run)['name']
   # The shopkeeper's secret duel (user, 2026-11-18).
@@ -651,7 +737,7 @@ def install(g):
    if losses:tally['Retribution Ward']=losses*7*ar.copies(run,'retribution_ward')
   if amount(run,'lean_bonus') and sum(not g.is_extra(c) for c in g.deck(run))==ar.minimum(run):tally['Razor Ledger']=amount(run,'lean_bonus')
   if amount(run,'clutch_bonus') and run['lp']<2000:tally['Phoenix IOU']=amount(run,'clutch_bonus')
-  if owns(run,'bottomless_purse'):tally['Bottomless Purse']=(80+(80 if (run['round']+1)%BOSS_EVERY==0 else 0))*ar.copies(run,'bottomless_purse')
+  if owns(run,'bottomless_purse'):tally['Bottomless Purse']=(80+(80 if run_timeline.is_boss(run) else 0))*ar.copies(run,'bottomless_purse')
   if owns(run,'gold_sarcophagus'):tally["Pharaoh's Hoard"]=50*ar.copies(run,'gold_sarcophagus')
   if owns(run,'sacred_phoenix') and any(e.get('kind')=='relic_used' and e.get('relic')=='phoenix_rebirth' for e in events):tally['Sacred Phoenix']=40
   if owns(run,'golden_sleeve'):
@@ -664,7 +750,7 @@ def install(g):
     _c=g.BY_ID.get(_cid)
     if _c and _c['data']['type']&1 and _c['level']<=3:pups+=1
    if pups:tally["Underdog's Clause"]=pups*amount(run,'underdog_gold')
-  tally.update(ar.rewards(run,events,(run['round']+1)%BOSS_EVERY==0))
+  tally.update(ar.rewards(run,events,run_timeline.is_boss(run)))
   # Deck-out wins (user, 2026-11-13): stall decks keep a third of the duel's coins whatever the slow duel penalty says.
   # The penalty line stays as it was; 'Deck-out win' gives back what it took beyond two thirds of the earnings.
   if reason is None:reason=next((e.get('winReason') for e in events if e.get('kind')=='sleeve_metrics'),None)
@@ -756,7 +842,7 @@ def install(g):
    p['highest_challenge_level']=max(challenge_levels.highest(p,i) for i in PLAYABLE_IDS)
    p['wins']+=1;p['won_as']=list(set(p['won_as']+[run['character']]));run['profile_complete']=True
   # The end screen celebrates the run that unlocked the second variant (Challenge LVL 2, or a full LVL -1 run).
-  if not had_variant and str(run['character']) in character_variants.VARIANTS and run['stage']=='complete' and (character_variants.unlocked(p,run['character']) or (run.get('challenge_level')==-1 and not run.get('secret_challenge') and run.get('round',0)>=9)):run['variant_unlocked']=True
+  if not had_variant and str(run['character']) in character_variants.VARIANTS and run['stage']=='complete' and (character_variants.unlocked(p,run['character']) or (run.get('challenge_level')==-1 and not run.get('secret_challenge') and run.get('round',0)>=run_timeline.length(run))):run['variant_unlocked']=True
   import character_progression
   character_progression.observe(p,run)
   unlocked=set(p['unlocked'])|{0,1}
@@ -786,7 +872,7 @@ def install(g):
   run['last_deck_minimum_increase']=0
   duel_number=run['round']+1
   duel_opponent=run.get('duel',{}).get('opponent',run['opponent'])
-  boss=duel_number%BOSS_EVERY==0
+  boss=run_timeline.is_boss(run)
   run['lp']=max(0,int(result['lp']));won=result['winner']==0 and run['lp']>0
   # Solo duels report the save itself (passives.py hint 900000001). Only Tag duels, whose relic scripts carry no
   # such signal, still treat a win at 1,000 LP or less as the save; a plain low-LP win must not spend it.
@@ -797,7 +883,10 @@ def install(g):
   import character_progression
   character_progression.duel(g,run,result,won,boss)
   import mod_hooks
-  mod_hooks.duel_ended(run,won,boss,duel_number,duel_opponent,rng)
+  # The card that dealt the final blow (duel.js finalBlow), for mods' "final_blow" condition; the last one counts.
+  blows=[e for e in result.get('events',[]) if isinstance(e,dict) and e.get('kind')=='final_blow'] if won else []
+  final_blow=dict(card=int(blows[-1].get('card') or 0) or None,battle=bool(blows[-1].get('battle'))) if blows else None
+  mod_hooks.duel_ended(run,won,boss,duel_number,duel_opponent,rng,final_blow=final_blow)
   run['ritual_scar_count']=run.get('ritual_scar_count',0)+sum(e.get('kind')=='ritual_scar' for e in result.get('events',[]))
   run['last_rewards']={};run['last_gold']=0;run['last_reward_notes']={}
   run['last_boss_heal']=0
@@ -828,6 +917,12 @@ def install(g):
    if boss or mod_deck_rules.current(run):run['last_deck_minimum_increase']=max(0,ar.minimum(run)-minimum_before)
    if mod_deck_rules.current(run).get('limits'):ar.trim_to_copy_limit(run)
    cap=(4000 if run.get('challenge_level',0)>=4 else 8000)+2000*ar.copies(run,'ankh');overflow=0
+   # Glass Shard and Sudden Death set every Duel's starting LP to 2,000 (prepare_duel), so after-duel healing past that
+   # never reaches a Duel: with Silver Chalice it is past the limit and becomes coins (Discord, Dec 13: the Chalice's
+   # +600 "did not arrive" and the LP carried from an earlier duel went back down). Blood Toll spends LP in the shop,
+   # so with it the usual limit stays. Without the Chalice nothing changes (a sold Glass Shard keeps the healed LP).
+   fixed=fixed_start_lp(run)
+   if fixed is not None and ar.has(run,'chalice'):cap=min(cap,fixed)
    # Easy mode heals the boss's 2,000 LP after every won duel (mod_modes.after_duel_heal: tunable, and mod modes' own).
    base_heal=mod_modes.after_duel_heal(run,boss)
    if base_heal and ar.can_heal(run,between=True):
@@ -842,7 +937,7 @@ def install(g):
    run['lp']=max(run['lp'],min(cap,run['lp']+heal))
    if ar.has(run,'chalice') and overflow>=100:
     coins=3*(overflow//100);run['gold']+=coins;run['last_gold']=run.get('last_gold',0)+coins;run['last_rewards']['Silver Chalice']=run['last_rewards'].get('Silver Chalice',0)+coins
-    stats=run.setdefault('stats',{});stats['coins_earned']=stats.get('coins_earned',0)+coins
+    # coins_earned counts these with last_gold at the end of finish_duel.
    for _ in range(int(amount(run,'reward_card')) if defeated_deck and not copies_deck(run) and not CHARACTERS[run['character']].get('engine_deck') else 0):
     bonus=rng.choice(defeated_deck);run['pool'].append(bonus);run['last_reward_cards'].append(bonus)
    for _ in range(2*ar.copies(run,'cursed_collectors_burden') if defeated_deck else 0):
@@ -861,7 +956,12 @@ def install(g):
    for _pack in run['free_packs']:
     _pack['misprints']=roll_misprints(run,_pack['cards'],_base,rng);_base+=len(_pack['cards'])
    if run.get('encore_active'):run.update(encore_active=False,encore_won=True)
-   run['stage']='complete' if run['round']==RUN_LENGTH or run.get('secret_challenge') else 'shop'
+   run['stage']='complete' if run['round']>=run_timeline.length(run) or run.get('secret_challenge') else 'shop'
+   # A run timeline's next duel stop may heal (or take) LP before it ("heal"; run_timeline.stop_heal).
+   if run['stage']=='shop' and not run.get('encore_active'):
+    healed=run_timeline.stop_heal(run)
+    if healed:run['last_stop_heal']=healed
+    else:run.pop('last_stop_heal',None)
    endless.mark_final(run)
    # Award collection progress before generating this victory's shop.
    update_profile(run,True)
@@ -1009,6 +1109,10 @@ def install(g):
     if tag_rewards[0]['key']=='exodia':slots+=[0,1,2]
     if tag_rewards[1]['key']=='exodia':slots+=[3,4]
    top=shop_rewards.guarantee_exodia(top,eligible,rng,slots)
+  # A Spirit or Union shelf always shows at least one monster of its kind (Discord Dec 12).
+  if not general_stock:
+   for i,key in enumerate([r['key'] for r in tag_rewards] if len(tag_rewards)==2 else [bias]):
+    if key in shop_rewards.SHELF_MONSTER_TYPE:top=shop_rewards.guarantee_type(top,eligible,key,rng,([0,1,2] if i==0 else [3,4]) if len(tag_rewards)==2 else None)
   remaining=[c for c in eligible if c not in top]
   rest=stock_sample(remaining,4,affinity=True)
   lens_count=ar.copies(run,'prospector_lens')
@@ -1044,7 +1148,10 @@ def install(g):
   def usable(pid):
    # Old shops/routes can predate progression; an unlocked early pack is the fallback.
    return 'EN-LOB' if PACK_BY_ID.get(pid,{}).get('draft_only') or not unlocks.available('pack',pid,profile) else pid
-  tied_ids=[usable(run.get('shop_reward',shop_rewards.reward_for(run['opponent']))['pack'])]
+  # Discord Dec 11 (MasterC0re): a Tag loop's first shop has no current opponent (TagCampaign.routes clears it), and the
+  # old .get default ran reward_for(None) even with a saved shop_reward, so the second Reroll lock crashed.
+  reward=run.get('shop_reward') or (shop_rewards.reward_for(run['opponent']) if run.get('opponent') is not None else {})
+  tied_ids=[usable(reward.get('pack','EN-LOB'))]
   if run.get('history_mode')=='tag' and len(tag_rewards)==2:
    # Each seat chose an opponent for its guaranteed pack; the shared shop offers both.
    tied_ids=[]
@@ -1201,6 +1308,7 @@ def install(g):
   if run.get('challenge_level')==-1 and run.get('history_mode')!='tag' and (copies_deck(run) or CHARACTERS[run['character']].get('engine_deck')):raise ValueError('There is no purchasable stock to reroll at LVL -1.')
   price=reroll_price(run)
   import payment
+  if not run_timeline.shop_open(run):raise ValueError('There is no shop before this duel.')  # a run timeline's "shop": false
   if not payment.can_pay(run,price):payment.pay(run,price,'a reroll')
   # Rerolls replace the encounter's featured singles with general stock.
   # Generate first so a failed restock cannot charge the player.
@@ -1243,6 +1351,15 @@ def install(g):
  def team_held(run):
   """Card names every player's card pool holds: the run's alone, or in Tag both players' (relic_affinity.team)."""
   return set.intersection(*({g.BY_ID[cid]['name'] for cid in r.get('pool',[]) if cid in g.BY_ID} for r in relic_affinity.team(run)))
+ DESTINY_ORDER=('Destiny Board','Spirit Message "I"','Spirit Message "N"','Spirit Message "A"','Spirit Message "L"')
+ def fusion_cards(run,fused,obtained=()):
+  """Cards a fusion made just now adds to the card pool. Final Message (dev on Discord, Dec 13: "I'll make it give you the
+  full set on fusion instead"): every Destiny Board piece the card pool (and this purchase) does not hold yet. Not for
+  decks the player does not build from the card pool, or a randomized run's own cards, as the bonus-stock relics' card."""
+  if not any(f.get('relic')=='final_message' for f in fused or []):return []
+  if copies_deck(run) or CHARACTERS[run['character']].get('engine_deck') or random_cards.has_pool(run):return []
+  held={g.BY_ID[cid]['name'] for cid in list(run.get('pool',[]))+list(obtained) if cid in g.BY_ID}
+  return [g.BY_NAME[n]['id'] for n in DESTINY_ORDER if n not in held and n in g.BY_NAME and unlocks.card_allowed(g.BY_NAME[n])]
  def destiny_stock(run,cards,team=False):
   # Destiny Hourglass (user, 2026-11-24): the Destiny Board and Spirit Message pieces the card pool does not hold yet; with
   # all five, its whole pool (Final Countdown too). In the Tag shop (team=True) a piece is missing while either player lacks
@@ -1260,6 +1377,7 @@ def install(g):
   # made now would have instead.
   _old_stock={id(_it) for _it in run.get('shop') or []}
   run['artifacts'].append(key)
+  choice_relics.relic_gained(run,key,rng)
   if key=='bounty_list':ensure_bounty(run,rng,force=True)
   if key=='booster_shelf':ensure_shop_packs(run,rng)
   if key=='final_hour':obtained.append(g.BY_NAME['Final Countdown']['id'])
@@ -1271,7 +1389,9 @@ def install(g):
    if cards:obtained.append(rng.choices(cards,weights=[card_rarity.weight(c['id']) for c in cards],k=1)[0]['id'])
   if key=='stamp':run['stamped_singles']=0
   if key=='ankh' and ar.can_heal(run,between=True):run['lp']=run['lp']+2000
-  if any(f['relic']=='grand_bazaar' for f in relic_fusions.fuse(run)):ensure_shop_packs(run,rng)
+  _fused=relic_fusions.fuse(run)
+  if any(f['relic']=='grand_bazaar' for f in _fused):ensure_shop_packs(run,rng)
+  obtained+=fusion_cards(run,_fused,obtained)
   # A new discount relic, or a fusion that changes the total discount, reprices the unsold stock.
   if _price_mod()!=_pre_mod:
    _new_mod=_price_mod();_old_mod=_pre_mod
@@ -1319,6 +1439,7 @@ def install(g):
   settle_lp_refunds(run)  # no-op unless a save from before 2026-12-01 holds Blood Toll pack prices without their refund
   item=run['shop'][index]
   if run.get('challenge_level')==-1 and item['kind']=='artifact':raise ValueError('Relics are disabled at LVL -1.')
+  if not run_timeline.shop_open(run):raise ValueError('There is no shop before this duel.')  # a run timeline's "shop": false
   if copies_deck(run) and item['kind'] not in ('artifact','mod'):raise ValueError('Copycat borrows the opponent deck and can only buy relics.')
   if CHARACTERS[run['character']].get('engine_deck') and item['kind'] not in ('artifact','mod'):raise ValueError('The Dueling Engine uses reward decks and can only buy relics.')
   import payment
@@ -1375,6 +1496,7 @@ def install(g):
   if any(i<0 or i>=len(run['shop']) for i in indices):raise ValueError('Unknown shop item.')
   items=[run['shop'][i] for i in indices]
   import payment
+  if not run_timeline.shop_open(run):raise ValueError('There is no shop before this duel.')  # a run timeline's "shop": false
   if run.get('stage')=='shop':settle_lp_refunds(run)
   if not payment.can_pay(run,sum(x['price'] for x in items)):payment.pay(run,sum(x['price'] for x in items),'these items')
   if run['stage']!='shop' or any(x['sold'] for x in items):raise ValueError('Item unavailable.')
@@ -1388,7 +1510,7 @@ def install(g):
    _out.append(dict(kind=run['shop'][i]['kind'],id=run['shop'][i]['id'],cards=_cards))
   run['last_misprints']=_all_mis
   return _out
- for name in ['acquire_relic','load_run','save','open_pack','new_run','copy_deck','engine_deck','routes','prepare_duel','opponent_deck','rewards','finish_duel','restock','reroll_price','reroll_shop','lock_relic','banish_relic','shop_relic_pool','sell_relic','buy','buy_many','roll_misprints','unlock_text','unlock_rule','update_profile','route_choices','boss_curse_block','amount']:
+ for name in ['acquire_relic','load_run','save','open_pack','new_run','copy_deck','engine_deck','routes','prepare_duel','opponent_deck','rewards','finish_duel','restock','reroll_price','reroll_shop','lock_relic','banish_relic','shop_relic_pool','sell_relic','buy','buy_many','roll_misprints','unlock_text','unlock_rule','update_profile','route_choices','boss_curse_block','amount','fixed_start_lp','fusion_cards']:
   setattr(g,name,locals()[name])
  g.banish_price=banish_price
  g.shackles_stock,g.destiny_stock=shackles_stock,destiny_stock  # the Tag shop tests read the bonus stock (2026-12-07)

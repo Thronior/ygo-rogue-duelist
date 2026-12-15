@@ -18,7 +18,7 @@ def reroll_avoided_curses(run):
  return {key for opponent in run.get('routes') or [] for key in curses.get(str(opponent),[])}
 
 def reroll(game,run,rng=random):
- if run.get('stage') not in ('draft','shop') or (run['round']+1)%3 or run.get('cursed_offer'):
+ if run.get('stage') not in ('draft','shop') or not __import__('run_timeline').is_boss(run) or run.get('cursed_offer'):
   raise ValueError('Boss rerolls are only available before a boss duel.')
  cost=price(run)
  import payment
@@ -41,7 +41,7 @@ def reveal(run,opponent):
  opponent=int(opponent)
  if run.get('stage') not in ('draft','shop') or opponent not in run.get('routes',[]):raise ValueError('Choose an available opponent.')
  known=run.setdefault('revealed_opponents',[])
- if opponent in known or ar.has(run,'deck_spyglass') or (run['round']+1)%3==0:return 0
+ if opponent in known or ar.has(run,'deck_spyglass') or __import__('run_timeline').is_boss(run):return 0
  cost=reveal_price(run)
  import payment
  payment.pay(run,cost,'revealing this opponent');known.append(opponent)

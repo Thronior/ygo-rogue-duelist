@@ -1,0 +1,143 @@
+<style>@font-face{font-family:Bebas;src:url('assets/fonts/BebasNeue-Regular.ttf')}
+.patch-notes-sheet.pn0_2_61,.patch-notes-sheet.pn0_2_61 *{box-sizing:border-box}
+.patch-notes-sheet.pn0_2_61{width:1400px;margin-bottom:40px;color:#eef3f0;font-family:Arial,sans-serif;background:linear-gradient(#061419d9,#061419f2 300px,#061419),url('assets/character-select-background.png') top/cover;padding:44px 48px 48px}
+.patch-notes-sheet.pn0_2_61 h1{font:400 104px/0.95 Bebas;margin:0;letter-spacing:2px;color:#f3d78e}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-kick{font:400 34px Bebas;letter-spacing:5px;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_61 h2{font:400 38px Bebas;letter-spacing:3px;color:#f3d78e;margin:0 0 14px;border-bottom:2px solid #b5824a;padding-bottom:4px}
+.patch-notes-sheet.pn0_2_61 section{margin-top:30px}
+.patch-notes-sheet.pn0_2_61 b{color:#ffe7a8;font-weight:700}
+.patch-notes-sheet.pn0_2_61 ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.patch-notes-sheet.pn0_2_61 li{display:flex;align-items:flex-start;gap:12px;font-size:18px;line-height:1.3}
+.patch-notes-sheet.pn0_2_61 li>span:first-child{font-size:22px;width:30px;text-align:center;flex:none}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-big{position:relative;background:#10232d;border:1px solid #b5824a;border-radius:12px;padding:20px 22px;overflow:hidden}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-big .pn0_2_61-bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.14}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-big>*{position:relative}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-big h3{font:400 50px Bebas;letter-spacing:2px;margin:0;color:#fff}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-big em{font:400 22px Bebas;letter-spacing:2px;color:#8fd8d2;font-style:normal}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-big p.pn0_2_61-lead{font-size:20px;margin:4px 0 0;line-height:1.3}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-small li{font-size:17px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-ways{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:16px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-way{display:flex;gap:14px;align-items:flex-start;background:#0b1a22cc;border:1px solid #b5824a77;border-radius:10px;padding:12px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-way img,.patch-notes-sheet.pn0_2_61 .pn0_2_61-way .pn0_2_61-art{width:110px;height:110px;object-fit:cover;border-radius:8px;border:2px solid #b5824a;flex:none}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-way .pn0_2_61-art{background-size:136% auto;background-position:50% 27%;background-repeat:no-repeat;background-color:#0b1a22}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-way .pn0_2_61-sprite{object-fit:contain;background:radial-gradient(#2a3f4c,#0b1a22)}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-way p{margin:0;font-size:16px;line-height:1.32}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-way p b:first-child{font-size:21px;display:block;margin-bottom:4px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-way p i{color:#8fd8d2;font-style:normal}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-relics .pn0_2_61-way p{font-size:15px;line-height:1.3}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-packs .pn0_2_61-way p{font-size:16.5px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-marks{display:inline-flex;gap:8px;vertical-align:middle;margin:0 4px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-mark{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 17px/1 Arial,sans-serif;background:#07171acc;border:2px solid #9fb4ba;color:#9fb4ba}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-mark.pn0_2_61-yes{background:#3a2a07ee;border-color:#ffd76a;color:#ffd76a;box-shadow:0 0 12px #ffd76a88}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-mark.pn0_2_61-no{background:#3a0b0bee;border-color:#ff6b6b;color:#ff8a8a}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-gear{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:8px;background:#0d2028;border:2px solid #ffe3af;vertical-align:middle;margin:0 4px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-chip{display:inline-block;font:700 15px/1 Arial,sans-serif;padding:4px 8px;border-radius:12px;background:#2a1406;border:1px solid #ffb24a;color:#ffd38a;vertical-align:middle}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-fixhi{background:#2a1416;border-color:#d0675e}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-bal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:12px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-bal h4{font:400 26px Bebas;letter-spacing:2px;margin:0 0 8px;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-bal ul{gap:6px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-bal li{font-size:17px;gap:8px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-bal li>span:first-child{font-size:16px;width:auto;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-trade{display:inline-block;font:700 16px/1 Arial,sans-serif;padding:7px 12px;border-radius:6px;background:linear-gradient(#ffd86e,#f0a23a);border:1px solid #fff0b8;color:#2a1600;box-shadow:0 0 10px #ffb84a66;vertical-align:middle}
+.patch-notes-sheet.pn0_2_61 h1,.patch-notes-sheet.pn0_2_61 h2{color:#bcdff6}
+.patch-notes-sheet.pn0_2_61 h2{border-bottom-color:#bcdff633}
+.patch-notes-sheet.pn0_2_61 b{color:#fff}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-gold{color:#efca79}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-big,.patch-notes-sheet.pn0_2_61 .pn0_2_61-way,.patch-notes-sheet.pn0_2_61 .pn0_2_61-way img,.patch-notes-sheet.pn0_2_61 .pn0_2_61-way .pn0_2_61-art{border-color:transparent}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-big{background:#0a1e27b3}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-bul{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-bul li{display:block;background:#ffffff0d;border-radius:10px;padding:9px 13px;font-size:16.5px;line-height:1.35}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-two{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin-top:10px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-two .pn0_2_61-bul{margin:0}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-url{font:400 30px Bebas;letter-spacing:1.5px;color:#bcdff6;margin-top:14px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-lead{font-size:17px;color:#dfe9ec;margin:8px 0 0;line-height:1.35}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:12px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-tiles div{background:#ffffff0d;border-radius:12px;padding:12px 14px;font-size:15.5px;line-height:1.35;color:#dfe9ec}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-tiles div b:first-child{display:block;font:400 26px/1.05 Bebas;letter-spacing:1.3px;color:#bcdff6;margin-bottom:5px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-duel{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-duel div{display:flex;gap:12px;align-items:flex-start;background:#ffffff0d;border-radius:12px;padding:10px 12px;font-size:15px;line-height:1.33;color:#dfe9ec}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-duel img{width:78px;height:78px;object-fit:cover;object-position:50% 15%;border-radius:10px;flex:none;background:#0b1a22}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-duel b.pn0_2_61-n{display:block;font:400 24px/1.05 Bebas;letter-spacing:1.2px;color:#bcdff6;margin-bottom:3px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-rel{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-rel div{display:flex;gap:12px;align-items:center;background:#ffffff0d;border-radius:12px;padding:10px 13px;font-size:15.5px;line-height:1.35;color:#dfe9ec}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-rel img{width:78px;height:78px;object-fit:contain;filter:drop-shadow(0 4px 8px #000c);flex:none}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-rel b.pn0_2_61-n{display:block;font:400 25px/1.05 Bebas;letter-spacing:1.2px;color:#bcdff6;margin-bottom:3px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-rel .pn0_2_61-wide{grid-column:1/-1}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-art{display:grid;grid-template-columns:repeat(11,1fr);gap:8px;margin-top:12px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-art img{width:100%;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 6px 10px #000c)}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-mm{background:#0b2419c7!important;box-shadow:inset 0 0 0 1px #6fe3a033}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-mm em{color:#7ee8a8}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-mm h3{color:#c9f7dc}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-mm b{color:#a8f0c6}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-mm .pn0_2_61-bul li{background:#6fe3a014;color:#e4f7ec}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-mm .pn0_2_61-url{color:#7ee8a8}</style><div class="patch-notes-sheet pn0_2_61"><div class="pn0_2_61-kick">YGO Rogue Duelist</div><h1>Update 0.2.61</h1>
+
+<section class="pn0_2_61-big"><em>Free Duels</em><h3>Tournaments</h3>
+<p class="pn0_2_61-lead">The <b>Tournament</b> button in Free Duels puts you in a bracket against CPU duelists, and you play your own matches.</p>
+<div class="pn0_2_61-tiles">
+<div><b>Your bracket</b>4, 8 or 16 duelists. You play any character deck or one of My decks; pick the others or fill the bracket at random.</div>
+<div><b>Your rules</b>Single or double elimination, best of 1, 3 or 5, starting LP, turn limit, opening hand. No relics on either side.</div>
+<div><b>CPU matches</b>Watch them on the duel screen, skip them, or <b>Skip to my duel</b>. Knocked out? <b>Finish the tournament</b> plays the rest.</div>
+<div><b>Saved</b>The bracket is saved after every match and reopens where you stopped, even after closing the app.</div>
+</div></section>
+
+<section class="pn0_2_61-big"><em>Duelists</em><h3>Character updates</h3>
+<div class="pn0_2_61-duel"><div><img src="assets/dm12.png" alt=""><span><b class="pn0_2_61-n">Bandit Keith</b>New second loadout <b>Fiendish Engine</b>: starts with Perfect Machine King, Fiendish Engine Ω, Waboku and <b>Machine Duplication</b>. His pack gets The Wicked Eraser and Avatar, Call of the Haunted, Ring of Destruction, Scapegoat, the Robo and token cards; weak off-theme cards are out. His first loadout is unchanged.</span></div><div><img src="assets/dm17.png" alt=""><span><b class="pn0_2_61-n">Mokuba Kaiba</b>A <b>Thunder</b> package joins his pack: Electric Virus, Batteryman D, Electric Lizard, Thunder Kid and Mega Thunderball. Thunder Thief also starts with <b>Twin-Headed Thunder Dragon</b>.</span></div><div><img src="assets/dm40.png" alt=""><span><b class="pn0_2_61-n">Rebecca Hawkins</b>Her pack works together better: the Blue-Eyes cards are out, Chaos Necromancer, Pyramid Turtle, Book of Life, Dragged Down into the Grave, Magical Stone Excavation and Dragon Treasure are in. Golden Grave starts with <b>Pharaonic Guardian</b> packs.</span></div><div><img src="assets/dm02.png" alt=""><span><b class="pn0_2_61-n">Seto Kaiba</b><b>Blue-Eyes Ultimate Dragon</b> comes about 4 times as often from his pack (0.9% → 3.5% per pack). Different Dimension Dragon and Gyakutenno Megami are now Commons.</span></div><div><img src="assets/dm01.png" alt=""><span><b class="pn0_2_61-n">Yami Yugi</b>Yugi Muto's LV cards leave his pack: Silent Magician, Silent Swordsman, Mystic Swordsman, Level Up! and The Graveyard in the Fourth Dimension.</span></div><div><img src="assets/dm15.png" alt=""><span><b class="pn0_2_61-n">Maximillion Pegasus</b>Less Dark Magician in his pack: Skilled Dark Magician and Dark Magician Girl are out, and Dark Magician is now marked Rare.</span></div><div><img src="assets/dm10.png" alt=""><span><b class="pn0_2_61-n">Yami Marik</b><b>The Thing in the Crater</b> joins his pack as a Common.</span></div><div><img src="assets/dm05.png" alt=""><span><b class="pn0_2_61-n">Tea Gardner</b>The Kindred Spirits loadout starts with <b>Mokey Mokey</b> instead of Rescue Cat.</span></div><div><img src="assets/dm24.png" alt=""><span><b class="pn0_2_61-n">Espa Roba</b>His first loadout starts with <b>Mind Reader</b> instead of Jade Pendant.</span></div></div></section>
+
+<section class="pn0_2_61-big"><em>Relics</em><h3>New and changed relics</h3>
+<div class="pn0_2_61-rel">
+<div class="pn0_2_61-wide"><img src="assets/relics/4041838.jpg" alt=""><span><b class="pn0_2_61-n">Grandmaster's Scroll · new fused relic</b>Add 1 "Ninjitsu Art of Transformation" to your starting hand. "Ninja" monsters you control gain 500 ATK/DEF. If a "Ninja" monster you control is destroyed by a card effect: Special Summon 1 "Ninja" monster with a different name from your hand or GY in face-down Defense Position.</span></div>
+<div><img src="assets/relics/Fusion%20Gate.png" alt=""><span><b class="pn0_2_61-n">Fusion Gate</b>Your Fusion Monsters gain <b>500 ATK</b>, and <b>any monster</b> can be used as any Fusion Material for your Fusion Summons.</span></div>
+<div><img src="assets/relics/Necrovalley%20Throne.png" alt=""><span><b class="pn0_2_61-n">Necrovalley Throne</b>Also adds <b>Necrovalley</b> to your starting hand.</span></div>
+<div><img src="assets/relics/30170981.jpg" alt=""><span><b class="pn0_2_61-n">Final Message</b>When you make it, you get every Destiny Board and Spirit Message card you are missing right away.</span></div>
+<div><img src="assets/relics/Silver%20Chalice.png" alt=""><span><b class="pn0_2_61-n">Silver Chalice</b>With Glass Shard or Sudden Death, healing past their fixed 2,000 starting LP now turns into <span class="pn0_2_61-gold">coins</span>.</span></div>
+<div><img src="assets/relics/Defense%20Proficiency.png" alt=""><span><b class="pn0_2_61-n">Defense Proficiency</b>Its picture no longer pops up on every halved hit. The effect is the same.</span></div>
+<div><img src="assets/relics/Fusion%20Weapon.png" alt=""><span><b class="pn0_2_61-n">Fusion Weapon</b>The Fusion Weapon relic has left the game. Saves that already own it keep it.</span></div>
+</div></section>
+
+<section class="pn0_2_61-big"><em>Relic art</em><h3>11 more cutouts by Nori</h3>
+<div class="pn0_2_61-art"><img src="assets/relics/Living%20Traps.png" alt=""><img src="assets/relics/Poison%20of%20the%20Old%20Man.png" alt=""><img src="assets/relics/Blood%20Toll.png" alt=""><img src="assets/relics/Heavenly%20Court.png" alt=""><img src="assets/relics/Genetic%20Override.png" alt=""><img src="assets/relics/Apex%20Predator.png" alt=""><img src="assets/relics/Agents%20of%20Heaven.png" alt=""><img src="assets/relics/Banner%20of%20the%20Vanguard.png" alt=""><img src="assets/relics/Chimera%20Sphinx.png" alt=""><img src="assets/relics/Speed%20Duelist.png" alt=""><img src="assets/relics/Barbarian%27s%20Rage.png" alt=""></div>
+<p class="pn0_2_61-lead">Living Traps, Poison of the Old Man, Blood Toll, Heavenly Court, Genetic Override, Apex Predator, Agents of Heaven, Banner of the Vanguard, Chimera Sphinx, Speed Duelist and Barbarian's Rage. Thank you, Nori!</p></section>
+
+<section class="pn0_2_61-big pn0_2_61-mm"><em>Mods</em><h3>Mod Maker &amp; mods</h3>
+<div class="pn0_2_61-two">
+<ul class="pn0_2_61-bul">
+<li><b>Run timelines</b>: a mod can lay out a whole run screen by screen (opening packs, choose an opponent, duel, shop, events, menus) and run its own code (JavaScript, Python or Lua) at any stop. The Maker has a <b>Run timeline</b> page for it.</li>
+<li><b>Big mods</b> install in one pass, so huge mods no longer take hours on Android.</li>
+<li>A mod you <b>remove</b> stays removed, and a mod whose files the device lost is named so you can reinstall it.</li>
+<li>Won duels in modded runs always reach their result screen.</li>
+<li>In other languages, cards whose picture a mod replaces keep the mod's picture.</li>
+</ul>
+<ul class="pn0_2_61-bul">
+<li>Imported cards get <b>sharp full-size pictures</b> instead of small blurry ones.</li>
+<li>Imported cards bring the <b>Tokens</b> their effects make, with their official pictures and stats.</li>
+<li><b>Add cards</b> can put cards in several packs at once, each with its own rarity.</li>
+<li><b>New folder</b> on the Cards page: drag cards into folders.</li>
+<li><b>Right-click any card</b> to read its picture, stats and full text, also in deck rows and card-name boxes.</li>
+<li>A changed game card's text starts as the game's text, ready to edit. The Cards search hides non-matching cards again.</li>
+</ul>
+</div>
+<div class="pn0_2_61-url">mod-maker.ygo-rogue.pages.dev</div></section>
+<div style="height:18px"></div>
+
+<section class="pn0_2_61-cols">
+<div><h2>Changes</h2><ul class="pn0_2_61-small">
+<li><span>🎲</span><span>Randomizer: randomized effects now <b>do what their text says</b>: costs, targets, timings and once-per-turn limits match, and combinations that could never work are no longer made. Far fewer effects name one specific card (12% → 3%).</span></li>
+<li><span>✨</span><span>118 cards in the character Draft packs now <b>shine as Rare</b> when you pull them. Pull odds are the same.</span></li>
+<li><span>📱</span><span>Open <b>foldables</b> get a bigger hand, and windows keep their header and ✕ at any UI Scale.</span></li>
+<li><span>🌀</span><span><b>Omni Banishment</b> asks Yes or No first, so you can always skip it.</span></li>
+<li><span>🔮</span><span><b>Spell Sanctuary</b> also offers your Set Spells at your opponent's End Phase.</span></li>
+<li><span>⚔️</span><span><b>Berserker's Pact</b> names the monsters that can still attack.</span></li>
+<li><span>🤝</span><span>Try turning down the CPU's <b>Yu-Jo Friendship</b> handshake.</span></li>
+</ul></div>
+<div><h2>Fixes</h2><ul class="pn0_2_61-small">
+<li><span>💾</span><span>A <b>damaged save</b> (for example after a power cut) no longer stops the game from starting. It is repaired, and you are told.</span></li>
+<li><span>🛡️</span><span>Two <b>Retribution Wards</b> no longer bounce damage back and forth forever.</span></li>
+<li><span>🌊</span><span><b>Diffusion Wave-Motion</b> no longer pays 1,000 LP when your opponent has no monster.</span></li>
+<li><span>📼</span><span><b>Replays</b> with randomized cards no longer stop partway.</span></li>
+<li><span>🤖</span><span>CPU: no more Attack/Defense back-and-forth that stalled long duels; better attack order and targets; Thousand-Eyes Restrict, Goblin Attack Force, Morphing Jar, Fairy Box, Soul Absorption, Chaos Sorcerer and Tsukuyomi are played better.</span></li>
+<li><span>☀️</span><span>CPU: Sets Spells under Anti-Spell Fragrance, and pays for <b>Ra</b>'s LP boost when that wins the duel.</span></li>
+<li><span>🎯</span><span>Randomizer: 6 kinds of targeting effects that did nothing now work.</span></li>
+</ul></div>
+</section></div>

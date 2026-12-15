@@ -1,5 +1,3 @@
-// Copied from the game (android/web/randomized-card-art.js). Mod Maker change: the option plain (mod cards are not
-// randomized, so no rainbow frame, wash or "?" marker). Keep the rest identical to the game's file.
 // Draws a randomized card (randomizer.py) on a canvas, with no new image files (2026-11-15). Card scans have the
 // name, stars, text and stats printed on them, so the picture is put together from existing scans: a "donor"
 // card of the same frame gives the frame (Spells/Traps: of the same sub-type, so the [Spell Card / Equip] line
@@ -68,6 +66,7 @@ function wrap(ctx, text, width, charWrap = false) {
 const CJK_FONT = {
   ja: '"Noto Sans CJK JP","Noto Sans JP","Hiragino Sans","Yu Gothic","Meiryo",sans-serif',
   zh: '"Noto Sans CJK SC","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif',
+  'zh-tw': '"Noto Sans CJK TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif',
   ko: '"Noto Sans CJK KR","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif'};
 // The card typefaces (user, 2026-12-10; @font-face in mobile.css, files in assets/fonts/YGO-card-fonts.txt), put in
 // front of the caller's fonts, which stay as fallback for characters they lack. Chinese keeps the CJK list above.
@@ -95,12 +94,14 @@ export function cardFacesReady(lang = 'en') {
 
 // images: {frame, art, orb} as loaded <img>/ImageBitmap. fonts: CSS font families for name and text.
 // lang/locale: the language the name and text are in (random-cards.js translates them first).
+// plain (the Mod Maker's mod cards, which are not randomized): no rainbow frame, wash or "?" marker. The Maker uses this
+// file as it is (mod-maker/lib, tools/sync_mod_maker_lib.py).
 export function drawRandomizedCard(canvas, card, images, fonts = {name: 'Spectral SC', text: 'Spectral'}, {lang = 'en', locale, plain = false} = {}) {
   const {frame, art, orb, keepStars} = images, W = frame.width, H = frame.height;
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d', {willReadFrequently: true});
   if (locale && 'lang' in ctx) ctx.lang = locale;
-  const cjk = CJK_FONT[lang], charWrap = lang === 'ja' || lang === 'zh';
+  const cjk = CJK_FONT[lang], charWrap = lang === 'ja' || lang === 'zh' || lang === 'zh-tw';
   if (cjk) fonts = {name: fonts.name, text: fonts.text, nameCss: cjk, textCss: cjk};
   const baseName = fonts.nameCss || `"${fonts.name}",serif`, baseText = fonts.textCss || `"${fonts.text}",serif`;
   const faces = CARD_FACES[lang] || (cjk ? {} : CARD_FACES.latin);

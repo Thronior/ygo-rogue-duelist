@@ -4,9 +4,12 @@ import {saveDeckImage} from './save-deck-image.js';
 
 const PRIVACY='<p>Cloud save is off unless you turn it on.</p><p>Your save is encrypted on this device with your code before it is uploaded. The server only keeps that encrypted file and when it was last updated: no name, email or account. It cannot read your save or work out your code.</p><p>Only someone with your code can open your save, so keep it private. If you lose it, nobody can recover your cloud save for you, not even the developer.</p><p>A cloud save that has not been updated for a year is deleted. You can delete yours at any time under Reset Progress.</p>';
 
-export function cloudSettingsMarkup({enabled,code,updatedAt,error,replaced},btn,esc){
+// Mods on (device-backup.js slots, user 2026-12-12): the backup goes to a separate modded cloud copy on the same code.
+const moddedLine=(names,esc)=>names?`<p class="muted cloud-modded">${esc('Modded save')}: ${esc(names.join(', '))}</p>`:'';
+export function cloudSettingsMarkup({enabled,code,updatedAt,error,replaced,modded},btn,esc){
  const last=updatedAt?`Last backup: ${esc(new Date(updatedAt).toLocaleString())}`:'Your progress is backed up after your next duel while online.';
- const on=enabled&&code?`<p>Cloud save is on. Your code: <strong class="cloud-code-inline">${esc(code)}</strong></p><p class="muted">${last}${error?' The last upload failed and will be retried.':''}</p><div class="settings-actions">${btn('Show my code','cloud-code-show')}</div>`
+ const mods=modded?`<p class="muted cloud-modded">${esc('Mods are on: this save backs up to a separate modded cloud save on the same code. Your normal cloud save is not changed.')}</p>${moddedLine(modded,esc)}`:'';
+ const on=enabled&&code?`<p>Cloud save is on. Your code: <strong class="cloud-code-inline">${esc(code)}</strong></p><p class="muted">${last}${error?' The last upload failed and will be retried.':''}</p>${mods}<div class="settings-actions">${btn('Show my code','cloud-code-show')}</div>`
   :'';
  // The save a "saves are different" choice replaced (2026-12-01) stays on this device until the next such choice, for at
  // most 7 days (device-backup.js pruneReplacedSave, 2026-12-08).
@@ -27,7 +30,7 @@ export function cloudRestoreMarkup(btn,message=''){
 export function cloudFoundMarkup(found,btn,esc){
  const s=found.summary,when=found.savedAt?new Date(found.savedAt).toLocaleString():'an unknown time';
  const facts=[`${s.wins} ${s.wins===1?'win':'wins'}`,`${s.runs} ${s.runs===1?'run':'runs'}`,`${s.characters} ${s.characters===1?'character':'characters'} unlocked`];if(s.inRun)facts.push('a run in progress');
- return `<p>${found.replaced?'The replaced save from':'Found your cloud save from'} <strong>${esc(when)}</strong>: ${esc(facts.join(', '))}.</p><p>${found.replaced?'Restoring replaces the progress on this device with it, and the next upload sends it to your cloud save.':'Restoring replaces the progress on this device with it, and this device keeps saving to the same code.'}</p><div class="settings-actions">${btn('Restore this save','cloud-restore-confirm','','danger')}${btn('Cancel','close')}</div>`;
+ return `<p>${found.replaced?'The replaced save from':'Found your cloud save from'} <strong>${esc(when)}</strong>: ${esc(facts.join(', '))}.</p>${moddedLine(s.modded,esc)}<p>${found.replaced?'Restoring replaces the progress on this device with it, and the next upload sends it to your cloud save.':'Restoring replaces the progress on this device with it, and this device keeps saving to the same code.'}</p><div class="settings-actions">${btn('Restore this save','cloud-restore-confirm','','danger')}${btn('Cancel','close')}</div>`;
 }
 
 // Two devices on one code (NickDemon, Discord 2026-12-01): both saves changed since they last matched, so the player
@@ -37,7 +40,7 @@ const count=n=>Math.max(0,Math.floor(Number(n)||0)).toLocaleString('en-US');
 const coins=n=>{const units=['','K','M','B','T','Qa','Qi','Sx','Sp','Oc','No','Dc'];let v=Math.max(0,Number(n)||0),i=0;while(v>=1000&&i<units.length-1){v/=1000;i++}return i?(Math.floor(v*100)/100).toLocaleString('en-US')+units[i]:Math.floor(v).toLocaleString('en-US')}
 export function cloudSyncSideMarkup(title,side,esc){
  const when=side.savedAt?new Date(side.savedAt).toLocaleString():'';
- const rows=[when?`Last saved: ${when}`:'',`Duelists unlocked: ${count(side.characters)}`,`Achievements: ${count(side.achievements)}`,`Wins: ${count(side.wins)}`,side.coins!==null&&side.coins!==undefined?`Shadow Betting coins: ${coins(side.coins)}`:'',side.inRun?'A run in progress':''].filter(Boolean);
+ const rows=[when?`Last saved: ${when}`:'',`Duelists unlocked: ${count(side.characters)}`,`Achievements: ${count(side.achievements)}`,`Wins: ${count(side.wins)}`,side.coins!==null&&side.coins!==undefined?`Shadow Betting coins: ${coins(side.coins)}`:'',side.inRun?'A run in progress':'',side.modded?`Modded save: ${side.modded.join(', ')}`:''].filter(Boolean);
  return `<section class="cloud-sync-side"><h3>${esc(title)}</h3>${side.platform&&title==='Cloud save'?`<p class="muted">${esc(`Saved from: ${side.platform}`)}</p>`:''}<ul>${rows.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></section>`;
 }
 export function cloudSyncMarkup(found,esc){

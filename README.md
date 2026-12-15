@@ -17,6 +17,7 @@ without code, and the guides for anyone making mods:
 - Make a mod the in-game loader accepts: [docs/modding/README.md](docs/modding/README.md).
 - Every file a mod can hold: [docs/modding/MODDING.md](docs/modding/MODDING.md), with examples in
   [docs/modding/examples/](docs/modding/examples).
+- Writing card scripts, relic scripts and effect blocks in Lua: [docs/modding/LUA.md](docs/modding/LUA.md).
 
 The game has the mod loader since 0.2.56: the Maker's "Test in game" opens https://ygo-rogue.pages.dev.
 
@@ -45,7 +46,10 @@ The Android app and the webapp share one client. The duel runs on the Project Ig
 | `android/src/`, `android/res/` | The Android WebView shell and in-app updater. |
 | `data/` | Game data in JSON: packs, characters, relics (`tuning.json`), opponents. CPU deck lists are in `data/decks/*.ydk`. See [data/EDITING.md](data/EDITING.md). `data/sources/` keeps reference material that the game doesn't read. |
 | `assets/` | Card images, portraits, packs, relic icons, music and sound. Everything here is packaged, so keep source/working files elsewhere. |
-| `runtime/` | Card effect Lua scripts, the card database (`expansions/cards.cdb`), strings and textures used by the duel engine. |
+| `third_party/CardScripts/` | EDOPro's official card scripts ([ProjectIgnis/CardScripts](https://github.com/ProjectIgnis/CardScripts)), a git submodule pinned to one commit. |
+| `third_party/BabelCDB/` | EDOPro's official card databases ([ProjectIgnis/BabelCDB](https://github.com/ProjectIgnis/BabelCDB)), a shallow git submodule pinned to one commit. |
+| `card-scripts/` | Every card script the game changes or adds, at the same path as upstream; [card-scripts/README.md](card-scripts/README.md) says why each one is there. |
+| `runtime/` | Strings and textures used by the duel engine, plus two generated folders: `runtime/script/`, the card scripts made from the CardScripts submodule and `card-scripts/`, and `runtime/expansions/`, the card databases made from the BabelCDB submodule and this game's own rows (`tools/card_databases.py`). |
 | `multiplayer/` | Cloudflare Workers for tag-duel rooms, replays and global stats, plus an optional self-hosted signaling server. See [multiplayer/README.md](multiplayer/README.md). |
 | `tools/` | Build, release and data scripts, plus tests (`tools/test_*`, `tools/tests/`). |
 | `android/test_*` | Tests for the web client and the CPU duel policy. |
@@ -61,6 +65,8 @@ The campaign modules in the root fall into three groups:
 
 What the build needs:
 
+- **The submodules:** after cloning, run `git submodule update --init --depth 1` once. It fetches only the pinned EDOPro card scripts and card databases; `git clone --recursive` works too but also downloads their whole history (over 200 MB more). The build runs it by itself if you forget. The build fetches the duel engine package (ocgcore-wasm from npm, checked against its checksum) by itself the first time.
+
 - **Python 3 with Pillow** (`pip install pillow`). The build script uses `python/python.exe` if the project has its own copy there, and otherwise the Python installed on the PC (`py` or `python`).
 - **Node.js:** `runtime/ai/node.exe`, or a recent Node on the PATH.
 - **For the APK only:** the Android SDK and JDK under `dependencies/android/`.
@@ -69,6 +75,7 @@ None of these are in Git. In the commands below, use `python` instead of `python
 
 - `Build Android and Web.cmd` builds the APK into `releases/` and the webapp into `releases/web-<VERSION>`.
 - `python/python.exe -B tools/build_android.py --sync-only` refreshes the client's data and assets without packaging an APK.
+- `python/python.exe -B tools/card_scripts.py` regenerates only the card scripts (`runtime/script/` and `android/web/scripts.json`) after a change in `card-scripts/`, `python/python.exe -B tools/card_databases.py` only the card databases (`runtime/expansions/`), and `python/python.exe -B tools/ocgcore_package.py` only the duel engine (`android/web/vendor/`).
 
 Publishing is a separate step. See [tools/BUILDING.md](tools/BUILDING.md), [tools/pwa/README.md](tools/pwa/README.md) and [docs/ANDROID-DELTA-UPDATES.md](docs/ANDROID-DELTA-UPDATES.md).
 
@@ -89,7 +96,7 @@ The browser tests (`*.cjs`) and the pack-art tools also need Playwright, and the
 
 Saves (`saves/`), signing keys, service credentials, toolchains (`python/`, `dependencies/`), build output (`releases/`, `temp/`, `android/build/`) and caches are ignored on purpose. They stay on disk, so Git is not a backup of them. Keep saves and the Android signing key (`android/signing/`) backed up separately: replacing the key stops in-place app updates.
 
-Some generated client files (`android/web/assets/`, `content.json`, `campaign-files.json` and others listed in `.gitignore`) are recreated by the build. The vendored engine and Pyodide files under `android/web/` are tracked because builds rely on them.
+Some generated client files (`android/web/assets/`, `content.json`, `campaign-files.json` and others listed in `.gitignore`) are recreated by the build. So are the card scripts (`runtime/script/`, `android/web/scripts.json`; see `tools/card_scripts.py`), the card databases (`runtime/expansions/`; see `tools/card_databases.py`) and the duel engine (`android/web/vendor/`; see `tools/ocgcore_package.py`, which pins the ocgcore-wasm release and lists this game's fixes to it). The Pyodide files under `android/web/` are tracked because builds rely on them.
 
 The EDOPro source tree (`edopro-source/`) and `tools/core/` are separate repositories and are not part of this one. `local/` holds ignored personal experiments and source artwork.
 
@@ -106,8 +113,8 @@ The game's own code and data are dedicated to the public domain under [CC0 1.0](
 
 CC0 doesn't cover third-party material in this repository. That material keeps its own terms:
 
-- **The rules engine:** the Project Ignis (EDOPro) engine inside `android/web/vendor/` is AGPL-3.0, and the ocgcore-wasm wrapper around it is MIT. `runtime/notices/` holds the bundled third-party notices.
-- **Card scripts and EDOPro resources:** the Lua scripts in `runtime/script/` and `android/web/scripts.json`, and the card database, textures and sounds in `runtime/`, come from Project Ignis/EDOPro and keep their own licenses. The game's own scripts (`runtime/script/custom/` and `runtime/script/rogue-rng.lua`) are CC0.
+- **The rules engine:** the Project Ignis (EDOPro) engine (the ocgcore-wasm package the build puts in `android/web/vendor/`) is AGPL-3.0, and the ocgcore-wasm wrapper around it is MIT. `runtime/notices/` holds the bundled third-party notices.
+- **Card scripts and EDOPro resources:** the Lua scripts in `third_party/CardScripts/` (and the generated `runtime/script/` and `android/web/scripts.json`), this game's edits of them in `card-scripts/`, the card databases in `third_party/BabelCDB/` (and the generated `runtime/expansions/`), and the textures and sounds in `runtime/`, come from Project Ignis/EDOPro and keep their own licenses. The game's own scripts (`card-scripts/custom/` and `card-scripts/rogue-rng.lua`) are CC0.
 - **Reference AI sources:** the WindBot executor files in `data/ai-source/` keep their original terms.
 - **Pyodide** (`android/web/pyodide/`) is under the Mozilla Public License 2.0.
 - **Konami and other rights holders:** Yu-Gi-Oh! card names, text, artwork, characters and music belong to their respective owners. See [assets/CREDITS.md](assets/CREDITS.md).

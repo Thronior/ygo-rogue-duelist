@@ -41,6 +41,9 @@ def loadout_name(c,variant):
  if variant==1:return (c.get('alternate') or {}).get('name')
  rows=c.get('extra_loadouts') or []
  return rows[variant-2].get('name') if variant-2<len(rows) else None
+# A mod's "more_starting_relics" (mod_hooks._starting_relics): a loadout that names its own starting relic keeps only its
+# own extra relics, not the main loadout's.
+def own_more(c,row):return list(row.get('more_starting_relics',[] if 'starting_relic' in row else c.get('more_starting_relics') or []))
 def loadout(characters,index,variant,profile):
  c=characters[index]
  if not isinstance(variant,int) or isinstance(variant,bool) or not 0<=variant<loadout_count(c):raise ValueError('Unknown character variant.')
@@ -48,8 +51,8 @@ def loadout(characters,index,variant,profile):
  if variant==1:
   if not c.get('alternate'):raise ValueError('This character has no alternate variant.')
   if not unlocked(profile,index):raise ValueError('Beat Challenge LVL 2 or LVL -1 with this character to unlock the alternate variant.')
-  return {**c, **c['alternate'], 'name': c['name']}
+  return {**c, **c['alternate'], 'name': c['name'], 'more_starting_relics': own_more(c,c['alternate'])}
  row=c['extra_loadouts'][variant-2]
  if not extra_unlocked(profile,index,row) and row.get('unlock'):raise ValueError('Locked: '+__import__('mod_unlocks').lock_text('loadout',f"{index}:{row.get('name')}"))
  if not extra_unlocked(profile,index,row):raise ValueError(f"Beat Challenge LVL {row.get('unlock_level',DATA['unlock_level'])} with this character to unlock this loadout.")
- return {**c, **row, 'name': c['name']}
+ return {**c, **row, 'name': c['name'], 'more_starting_relics': own_more(c,row)}

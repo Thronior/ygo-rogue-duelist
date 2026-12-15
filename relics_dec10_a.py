@@ -13,13 +13,15 @@ passives.py puts the relic hint before Duel.Damage and Duel.SendtoHand itself, s
 
 def retribution_ward():
  # The cut is stored by EFFECT_CHANGE_DAMAGE (a value function cannot inflict damage) and dealt on the next EVENT_ADJUST,
- # which also runs when the cut left 0 damage (no EVENT_DAMAGE then). Damage the ward deals itself is never cut again:
- # if the opponent reflects it back, the two would bounce forever.
+ # which also runs when the cut left 0 damage (no EVENT_DAMAGE then). Damage a ward deals is never cut again by any ward:
+ # if the opponent reflects it back, the two would bounce forever. Behaviour flag ddb6ff67e70e (2026-12-13): with a ward
+ # on each side (Relic Mirror, the CPU's own copy) only a ward's own damage was skipped, so 400 bounced between the two
+ # every time the game checked, the picture popping up endlessly. Every ward's damage effect carries the same label.
  return '''do local pending,a=0,nil
 local b=Effect.GlobalEffect() b:SetType(EFFECT_TYPE_FIELD) b:SetCode(EFFECT_CHANGE_DAMAGE) b:SetProperty(EFFECT_FLAG_PLAYER_TARGET) b:SetTargetRange(1,0)
-b:SetValue(function(e,re,val,r) if val<=0 or (r&REASON_EFFECT)==0 or (re~=nil and re==a) then return val end local cut=math.min(400,val) pending=pending+cut return val-cut end)
+b:SetValue(function(e,re,val,r) if val<=0 or (r&REASON_EFFECT)==0 or (re~=nil and (re==a or re:GetLabel()==0x52574152)) then return val end local cut=math.min(400,val) pending=pending+cut return val-cut end)
 Duel.RegisterEffect(b,0)
-a=Effect.GlobalEffect() a:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) a:SetCode(EVENT_ADJUST)
+a=Effect.GlobalEffect() a:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) a:SetCode(EVENT_ADJUST) a:SetLabel(0x52574152)
 a:SetCondition(function() return pending>0 end)
 a:SetOperation(function() local d=pending pending=0 Duel.Damage(1,d,REASON_EFFECT) end) Duel.RegisterEffect(a,0) end'''
 

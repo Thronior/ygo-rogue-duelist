@@ -1,5 +1,10 @@
 const KEY='shadow-run-mobile';
-let database;
+// The last good copy of the save under its own key (itch.io, 2026-12-13: after a power cut on a duel's reward screen the
+// save read back as null and every start failed). It is refreshed by the first save of each visit and then at most every
+// 5 minutes, so it costs one extra write now and then; a start whose save cannot be read loads it instead, and an
+// unreadable save text is kept under its own key rather than lost.
+const GOOD=KEY+'-good',UNREADABLE=KEY+'-unreadable',GOOD_EVERY=5*60000;
+let database,goodAt=0;
 function open(){
  if(database)return database;
  const current=database=new Promise((resolve,reject)=>{
@@ -53,6 +58,17 @@ export function saveTime(text){
  try{for(const file of Object.values(JSON.parse(text)))visit(JSON.parse(file))}catch{return 0}
  return newest;
 }
+// A save whose outer object reads back. Each file inside is checked by Python, which falls back to that file's .bak.
+function readable(text){if(typeof text!=='string')return false;try{const value=JSON.parse(text);return !!value&&typeof value==='object'&&!Array.isArray(value)}catch{return false}}
+function keepGood(text){goodAt=Date.now();transaction('readwrite',s=>s.put(text,GOOD)).catch(()=>{})}
+// The save as read, or the last good copy when the save cannot be read (mobile.js says so once the title screen is up).
+async function orGoodCopy(saved){
+ if(readable(saved))return saved;
+ const good=await transaction('readonly',s=>s.get(GOOD)).catch(()=>undefined);
+ if(!readable(good))return saved;
+ if(typeof saved==='string')await transaction('readwrite',s=>s.put(saved,UNREADABLE)).catch(()=>{});
+ globalThis.ygoSaveFromCopy=true;return good;
+}
 function legacySave(){try{const text=localStorage.getItem(KEY);if(!text)return null;validateSave(text);return text}catch{return null}}
 function dropLegacy(){try{localStorage.removeItem(KEY)}catch{}}
 export const webStorage={
@@ -67,17 +83,19 @@ export const webStorage={
    if(adopt)await this.store(legacy);
    dropLegacy();return adopt?legacy:saved;
   }
-  if(saved!==undefined){if(legacy)dropLegacy();return saved}
+  if(saved!==undefined){if(legacy)dropLegacy();return orGoodCopy(saved)}
   // An empty '{}' in localStorage (v0.2.44 on a fresh device) counts as no save, so restoring from a code works.
   if(legacy){await this.store(legacy);dropLegacy();return legacy}
   return '{}';},
  async store(text){
   const write=()=>transaction('readwrite',s=>s.put(text,KEY));
-  try{await write();return true;}
+  try{await write();if(Date.now()-goodAt>=GOOD_EVERY)keepGood(text);return true;}
   catch(error){
    // A full browser storage: card pictures (all re-downloadable) share it with the save, so free them, mildest
    // first, and retry quietly before anything is shown (Discord, yagura99, 2026-11-21).
    if(error?.name==='QuotaExceededError')for(const group of FREEABLE){if(!await freeCaches(group))continue;try{await write();return true;}catch(next){error=next;if(next?.name!=='QuotaExceededError')break;}}
+   // Still full: the good copy goes before the save fails (it comes back at the next refresh with room for it).
+   if(error?.name==='QuotaExceededError'){goodAt=Date.now();try{await transaction('readwrite',s=>s.delete(GOOD));await write();return true;}catch(next){error=next;}}
    await drop();throw new Error(storageError(error),{cause:error});
   }},
  async saveGame(text){try{return await this.store(text);}catch(error){return recoverSave(text,error);}}

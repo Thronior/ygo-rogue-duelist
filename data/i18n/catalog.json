@@ -33037,9 +33037,9 @@
  },
  {
   "group": "curse",
-  "en": "At the start of the Duel: Special Summon 3 \"Ojama Tokens\" (Beast/LIGHT/Level 2/ATK 0/DEF 1000) to your field in Defense Position. They cannot be Tributed for a Tribute Summon. Each time one of these Tokens leaves the field, its controller takes 1000 damage.",
+  "en": "At the start of the Duel: Special Summon 2 \"Ojama Tokens\" (Beast/LIGHT/Level 2/ATK 0/DEF 1000) to your field in Defense Position. They cannot be Tributed for a Tribute Summon. Each time one of these Tokens leaves the field, its controller takes 1000 damage.",
   "kind": "exact",
-  "ctx": "Ojamagic amplified text, Dec 10: 3 Tokens once at the start of the Duel"
+  "ctx": "Ojamagic amplified text: 2 Tokens once at the start of the Duel (3 until Dec 12)"
  },
  {
   "group": "relic",
@@ -33718,5 +33718,1067 @@
   "en": "Your opening hand contains 2 additional cards. Once per Duel, during your Draw Phase, instead of conducting your normal draw: You can add 1 card of your choice from your Deck to your hand.",
   "kind": "exact",
   "ctx": "relic effect (destiny_draw)"
+ },
+ {
+  "group": "ui",
+  "en": "Credits",
+  "kind": "exact",
+  "ctx": "mobile.js / credits.js: Credits window in Settings > About and Tutorial (Dec 11)"
+ },
+ {
+  "group": "ui",
+  "en": "Art",
+  "kind": "exact",
+  "ctx": "mobile.js / credits.js: Credits window in Settings > About and Tutorial (Dec 11)"
+ },
+ {
+  "group": "ui",
+  "en": "Voices",
+  "kind": "exact",
+  "ctx": "mobile.js / credits.js: Credits window in Settings > About and Tutorial (Dec 11)"
+ },
+ {
+  "group": "ui",
+  "en": "Translations",
+  "kind": "exact",
+  "ctx": "mobile.js / credits.js: Credits window in Settings > About and Tutorial (Dec 11)"
+ },
+ {
+  "group": "ui",
+  "en": "Code contributions",
+  "kind": "exact",
+  "ctx": "mobile.js / credits.js: Credits window in Settings > About and Tutorial (Dec 11)"
+ },
+ {
+  "group": "ui",
+  "en": "Engine, data and fonts",
+  "kind": "exact",
+  "ctx": "mobile.js / credits.js: Credits window in Settings > About and Tutorial (Dec 11)"
+ },
+ {
+  "group": "ui",
+  "en": "Discord contributors",
+  "kind": "exact",
+  "ctx": "mobile.js / credits.js: Credits window in Settings > About and Tutorial (Dec 11)"
+ },
+ {
+  "group": "ui",
+  "en": "Hold to Read Cards",
+  "kind": "exact",
+  "ctx": "Dec 11, Settings > Gameplay: Hold to Read Cards (touch screens)"
+ },
+ {
+  "group": "ui",
+  "en": "Touch screens: hold a card in a duel to read it, let go to close it.",
+  "kind": "exact",
+  "ctx": "Dec 11, Settings > Gameplay: Hold to Read Cards (touch screens)"
+ },
+ {
+  "group": "ui",
+  "en": "Pick nothing?",
+  "kind": "exact",
+  "ctx": "Dec 11 evening, duel: question before Cancel on a relic pick that can be left empty"
+ },
+ {
+  "group": "ui",
+  "en": "Pick nothing",
+  "kind": "exact",
+  "ctx": "Dec 11 evening, duel: question before Cancel on a relic pick that can be left empty"
+ },
+ {
+  "group": "ui",
+  "en": "If you pick no cards, this relic's effect does nothing.",
+  "kind": "exact",
+  "ctx": "Dec 11 evening, duel: question before Cancel on a relic pick that can be left empty"
+ },
+ {
+  "group": "ui",
+  "en": "{0} of {1} slots still empty. Tap one to choose a duelist.",
+  "kind": "exact",
+  "ctx": "Dec 11 evening (dec11c): Watch CPU duel tournament empty-slot count; Firefox notice \"Don't show this again\""
+ },
+ {
+  "group": "ui",
+  "en": "Don't show this again",
+  "kind": "exact",
+  "ctx": "Dec 11 evening (dec11c): Watch CPU duel tournament empty-slot count; Firefox notice \"Don't show this again\""
+ },
+ {
+  "group": "ui",
+  "en": "Buy every card, pack and deck you can afford",
+  "kind": "exact",
+  "ctx": {
+   "Buy every card, pack and deck you can afford": "Dec 11 evening, Endless shop: tooltip of the Buy all button",
+   "Cause of defeat": "Dec 11 evening, run end: button that swaps a lost run's deck back to its cause of defeat"
+  }
+ },
+ {
+  "group": "ui",
+  "en": "Cause of defeat",
+  "kind": "exact",
+  "ctx": {
+   "Buy every card, pack and deck you can afford": "Dec 11 evening, Endless shop: tooltip of the Buy all button",
+   "Cause of defeat": "Dec 11 evening, run end: button that swaps a lost run's deck back to its cause of defeat"
+  }
+ },
+ {
+  "group": "ui",
+  "en": "Ritual Summon these with a Ritual Spell from your hand.",
+  "kind": "exact",
+  "ctx": "Dec 11 evening (dec11c): Thousand-Hand Rite, Extra Deck pile note on how its Ritual Monsters are summoned"
+ },
+ {
+  "group": "ui",
+  "en": "Search by card name",
+  "kind": "exact",
+  "ctx": "Dec 12 (search by card name): Mod Maker action block that adds named cards from a zone to the hand"
+ },
+ {
+  "group": "ui",
+  "en": "Tournament settings",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Single elimination",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Double elimination",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Best of {0}",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Starting LP: {0}",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Turn limit: {0}",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Opening hand: {0}",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "This tournament has started, so its settings can't change. Start a new tournament to change them.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Settings apply to the next tournament and are remembered on this device.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Format",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Double elimination: a duelist is out after losing two matches.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Match length",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "A drawn duel counts for neither duelist. After 3 draws in one match, a coin toss decides it.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Starting LP",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Turn limit",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "After turn {0}",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Turns count both duelists. At the limit, more LP wins; equal LP is a draw.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Opening hand",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Duel speed",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "The playback speed the tournament starts at.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Keep current",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Shuffle the bracket at the start",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Start the next duel by itself",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Winners' final",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Losers' final",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Losers' round {0}",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Losers' bracket",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Grand final",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Bracket reset",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Skip match",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "After {0} draws in one match, a coin toss sent {1} through.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Equal LP at the turn limit: a draw, so it is played again.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Equal LP at the turn limit: a draw.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "{0} wins on LP at the turn limit.",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "{0}: {1} vs {2}",
+  "kind": "exact",
+  "ctx": "Dec 12 (tourney): Watch CPU duel tournament settings, double elimination, best-of matches, turn limit"
+ },
+ {
+  "group": "ui",
+  "en": "Add 1 \"Metalmorph\" to your starting hand. Machine monsters you control gain 600 ATK. Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 \"Clone Token\" with the same original ATK/DEF as that monster. Each time a Machine monster you control destroys an opponent's monster by battle: Special Summon 1 monster that mentions \"Metalmorph\" from your hand or Deck, ignoring its Summoning conditions.",
+  "kind": "exact",
+  "ctx": "relic_fusions.py machine_kings_coating description (Dec 12: starting-hand Metalmorph)"
+ },
+ {
+  "group": "ui",
+  "en": "Or paste a mod's GitHub link: its repository (the .zip of its latest release) or a .zip on GitHub.",
+  "kind": "exact",
+  "ctx": "mod-link.js"
+ },
+ {
+  "group": "ui",
+  "en": "Install from link",
+  "kind": "exact",
+  "ctx": "mod-link.js"
+ },
+ {
+  "group": "ui",
+  "en": "Mod's GitHub link",
+  "kind": "exact",
+  "ctx": "mod-link.js"
+ },
+ {
+  "group": "ui",
+  "en": "Paste a mod's GitHub link first.",
+  "kind": "exact",
+  "ctx": "mod-link.js"
+ },
+ {
+  "group": "ui",
+  "en": "Downloading the mod…",
+  "kind": "exact",
+  "ctx": "mod-link.js"
+ },
+ {
+  "group": "ui",
+  "en": "The game can only download mods from GitHub (other sites block it). Put the mod's .zip on GitHub: a release of a repository, or the .zip in it.",
+  "kind": "exact",
+  "ctx": "mod-link.js"
+ },
+ {
+  "group": "ui",
+  "en": "A GitHub link must be the mod's repository (https://github.com/<owner>/<repo>, with the .zip attached to its latest release) or a .zip file on GitHub.",
+  "kind": "exact",
+  "ctx": "mod-link.js"
+ },
+ {
+  "group": "ui",
+  "en": "The results are in!",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Thank you to all 50K+ players!",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Results minigame",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Skip to results",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Which character got more favourite votes?",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Which character got more least favourite votes?",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Which opponent got more favourite votes?",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Which opponent got more least favourite votes?",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Which relic got more favourite votes?",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Which shadow relic got more favourite votes?",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Which fused relic got more favourite votes?",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Which place has more players?",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "{0} answers to sort",
+  "kind": "pattern",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "{0} right in a row",
+  "kind": "pattern",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "{0} votes",
+  "kind": "pattern",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "{0} vote",
+  "kind": "pattern",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Wrong!",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "You sorted them all!",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "{0} right in this question",
+  "kind": "pattern",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Next: question {0} of {1}",
+  "kind": "pattern",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Skip this question",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Higher or Lower",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Your best: {0}",
+  "kind": "pattern",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Right picks",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Your Higher or Lower score",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Your Higher or Lower score: {0}",
+  "kind": "pattern",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "50K player survey results",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Most popular suggestions",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "The 6 things players asked for most, out of {0} survey answers",
+  "kind": "pattern",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "{0} answers asked for it",
+  "kind": "pattern",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "My reply",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Reply coming soon",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "GX, 5D's and later eras",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Archetype and card support",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "More cards and packs",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Balance, difficulty and luck",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "More relics and relic ideas",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "More playable characters",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "1 player",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Play Higher or Lower again",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Play Higher or Lower",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "See who won what, then test yourself in a game of Higher or Lower.",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "{0} players answered",
+  "kind": "pattern",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Question {0} of {1}",
+  "kind": "pattern",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Favourite character",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Least favourite character",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Favourite opponent",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Least favourite opponent",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Favourite normal relic",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Favourite shadow relic",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Favourite fused relic",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Where players are from",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Score",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "See your score",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "See results",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "The score image could not be drawn.",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "{0} players answered. Thank you!",
+  "kind": "pattern",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "players answered",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "places represented",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "most loved character",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "favourite online mode",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Characters: loved vs. disliked",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Favourite picks grow right, least favourite picks grow left.",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Opponents: loved vs. disliked",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Who players enjoy facing, and who they dread.",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Favourite relics",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Favourite online mode",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "{0} answers",
+  "kind": "pattern",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "{0} players told us",
+  "kind": "pattern",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "World map of where players are from",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "No players",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Hover or tap a country. Scroll or pinch to zoom.",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "{0} players ({1}%)",
+  "kind": "pattern",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Least favourite",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Favourite",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Show top and bottom only",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Show all {0}",
+  "kind": "pattern",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Play again",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results popup, Higher or Lower minigame, most asked-for things, results page"
+ },
+ {
+  "group": "ui",
+  "en": "Thank you to the whole community for all the feedback and support. You shaped this game into what it is today.",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results page, my replies to the most asked-for things and the community thank-you"
+ },
+ {
+  "group": "ui",
+  "en": "The 6 things players asked for most, out of {0} wishes",
+  "kind": "pattern",
+  "ctx": "Dec 12 (survey reveal): 50K survey results page, my replies to the most asked-for things and the community thank-you"
+ },
+ {
+  "group": "ui",
+  "en": "Once v1.0 of this game is finished, I'm planning to make a GX sequel, followed by another sequel covering 5D's and beyond.",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results page, my replies to the most asked-for things and the community thank-you"
+ },
+ {
+  "group": "ui",
+  "en": "I'm not planning to add any more cards to this game. Instead, I've given many archetypes extra support through relics. Archetypes that had no support in the DM era and only got it later will be playable in the sequel once this game is done, so look forward to that!",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results page, my replies to the most asked-for things and the community thank-you"
+ },
+ {
+  "group": "ui",
+  "en": "Same as above: I'm not adding any more cards to this game, but you can look forward to the cards from later eras in the sequel.",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results page, my replies to the most asked-for things and the community thank-you"
+ },
+ {
+  "group": "ui",
+  "en": "I got a lot of feedback saying the game is either too hard or too easy. It definitely has a learning curve: players who come from roguelike deckbuilders tend to pick it up faster than competitive Yu-Gi-Oh! players, since this game plays very differently from regular Yu-Gi-Oh! Once you get used to its systems and learn how to prepare your deck for a run, it gets a lot easier, especially on the lower difficulties. I believe the balance is in a good spot right now, but if you disagree, please tell me on the Discord. I really appreciate all the feedback I get, and I try to reply to everyone there and talk through their feedback and suggestions to see whether they fit the game.",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results page, my replies to the most asked-for things and the community thank-you"
+ },
+ {
+  "group": "ui",
+  "en": "This game is nearing its final stages, and with almost 400 relics already in it, I'm not planning to add many more so the pool doesn't get diluted. That said, if I get an exceptionally good idea, especially for a new fused relic or shadow relic, I'm happy to add it, so please send yours on the Discord. The new mod support also makes adding relics very easy: if you want more, make your own or try someone else's mod. For now, the Discord is also the only place to find mods.",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results page, my replies to the most asked-for things and the community thank-you"
+ },
+ {
+  "group": "ui",
+  "en": "I'm absolutely not planning to add any more playable characters to this game. 36 is already a lot, and I'm still fine-tuning the balance of each one. That said, the Mod Maker and mod loader make it extremely easy to add your own character ideas to the game, so give them a try!",
+  "kind": "exact",
+  "ctx": "Dec 12 (survey reveal): 50K survey results page, my replies to the most asked-for things and the community thank-you"
+ },
+ {
+  "group": "ui",
+  "en": "Completed in Easy mode",
+  "kind": "exact",
+  "ctx": "character roster: hover text of the flower on a portrait cleared in Easy mode"
+ },
+ {
+  "group": "ui",
+  "en": "Part of your save could not be read after an interrupted save and was skipped. If progress is missing and you use cloud save, restore it in Settings › Saved Data › Restore from code.",
+  "kind": "exact",
+  "ctx": "mobile.js boot notices after a damaged save (itch.io, 2026-12-13)"
+ },
+ {
+  "group": "ui",
+  "en": "Your run in progress could not be read after an interrupted save, so it was set aside. Your profile, unlocks and collection are safe.",
+  "kind": "exact",
+  "ctx": "mobile.js boot notices after a damaged save (itch.io, 2026-12-13)"
+ },
+ {
+  "group": "ui",
+  "en": "Your latest save could not be read, so the last good copy kept on this device was loaded.",
+  "kind": "exact",
+  "ctx": "mobile.js boot notices after a damaged save (itch.io, 2026-12-13)"
+ },
+ {
+  "group": "ui",
+  "en": "Quit tournament",
+  "kind": "exact",
+  "ctx": "Dec 13 (free tourney): Free Duels tournaments where the player is in the bracket"
+ },
+ {
+  "group": "ui",
+  "en": "Play my duel",
+  "kind": "exact",
+  "ctx": "Dec 13 (free tourney): Free Duels tournaments where the player is in the bracket"
+ },
+ {
+  "group": "ui",
+  "en": "Watch the match",
+  "kind": "exact",
+  "ctx": "Dec 13 (free tourney): Free Duels tournaments where the player is in the bracket"
+ },
+ {
+  "group": "ui",
+  "en": "Watch the duel",
+  "kind": "exact",
+  "ctx": "Dec 13 (free tourney): Free Duels tournaments where the player is in the bracket"
+ },
+ {
+  "group": "ui",
+  "en": "Finish the tournament",
+  "kind": "exact",
+  "ctx": "Dec 13 (free tourney): Free Duels tournaments where the player is in the bracket"
+ },
+ {
+  "group": "ui",
+  "en": "Skip to my duel",
+  "kind": "exact",
+  "ctx": "Dec 13 (free tourney): Free Duels tournaments where the player is in the bracket"
+ },
+ {
+  "group": "ui",
+  "en": "You are out of the tournament.",
+  "kind": "exact",
+  "ctx": "Dec 13 (free tourney): Free Duels tournaments where the player is in the bracket"
+ },
+ {
+  "group": "ui",
+  "en": "You win the tournament!",
+  "kind": "exact",
+  "ctx": "Dec 13 (free tourney): Free Duels tournaments where the player is in the bracket"
+ },
+ {
+  "group": "ui",
+  "en": "Back to the bracket",
+  "kind": "exact",
+  "ctx": "Dec 13 (free tourney): Free Duels tournaments where the player is in the bracket"
+ },
+ {
+  "group": "ui",
+  "en": "You take the first slot with your Free Duel deck. Choose your opponents or fill the slots at random.",
+  "kind": "exact",
+  "ctx": "Dec 13 (free tourney): Free Duels tournaments where the player is in the bracket"
+ },
+ {
+  "group": "ui",
+  "en": "Match score: {0}–{1}",
+  "kind": "pattern",
+  "ctx": "Dec 13 (free tourney): Free Duels tournaments where the player is in the bracket"
+ },
+ {
+  "group": "ui",
+  "en": "You win the match and move on.",
+  "kind": "exact",
+  "ctx": "Dec 13 (free tourney): Free Duels tournaments where the player is in the bracket"
+ },
+ {
+  "group": "ui",
+  "en": "You drop to the losers' bracket.",
+  "kind": "exact",
+  "ctx": "Dec 13 (free tourney): Free Duels tournaments where the player is in the bracket"
+ },
+ {
+  "group": "ui",
+  "en": "After {0} draws in one match, a coin toss sent you through.",
+  "kind": "pattern",
+  "ctx": "Dec 13 (free tourney): Free Duels tournaments where the player is in the bracket"
+ },
+ {
+  "group": "ui",
+  "en": "You win on LP at the turn limit.",
+  "kind": "exact",
+  "ctx": "Dec 13 (free tourney): Free Duels tournaments where the player is in the bracket"
+ },
+ {
+  "group": "ui",
+  "en": "Playing the CPU matches… {0} left",
+  "kind": "pattern",
+  "ctx": "Dec 13 (free tourney): Free Duels tournaments where the player is in the bracket"
+ },
+ {
+  "group": "ui",
+  "en": "Quit this tournament? Its bracket will be lost.",
+  "kind": "exact",
+  "ctx": "Dec 13 (free tourney): Free Duels tournaments where the player is in the bracket"
+ },
+ {
+  "group": "ui",
+  "en": "The duels could not start.",
+  "kind": "exact",
+  "ctx": "Shadow Betting minigame: duel engine failed to start (2026-12-13)"
+ },
+ {
+  "group": "relic",
+  "en": "When acquired, add each \"Destiny Board\" and \"Spirit Message\" card your card pool is missing to your card pool. At the start of each Duel, add 1 \"Destiny Board\" from your Deck to your hand. \"Destiny Board\" and \"Spirit Message\" cards you control cannot be targeted by card effects.",
+  "kind": "exact",
+  "ctx": "relic effect (final_message)"
+ },
+ {
+  "group": "character",
+  "en": "Fiendish Engine",
+  "kind": "exact",
+  "ctx": "variant title of Bandit Keith"
+ },
+ {
+  "group": "relic",
+  "en": "Grandmaster's Scroll",
+  "kind": "exact",
+  "ctx": "relic name (grandmasters_scroll)"
+ },
+ {
+  "group": "relic",
+  "en": "Add 1 \"Ninjitsu Art of Transformation\" to your starting hand. \"Ninja\" monsters you control gain 500 ATK/DEF. If a \"Ninja\" monster you control is destroyed by a card effect: Special Summon 1 \"Ninja\" monster with a different name from your hand or GY in face-down Defense Position.",
+  "kind": "exact",
+  "ctx": "relic effect (grandmasters_scroll)"
+ },
+ {
+  "group": "relic",
+  "en": "Fusion Monsters you control gain 500 ATK. Any monster can be used as any Fusion Material for your Fusion Summons. During your Standby Phase, if you control no monsters, Special Summon 1 monster from your Fusion Deck.",
+  "kind": "exact",
+  "ctx": "relic effect (fusion_gate)"
+ },
+ {
+  "group": "relic",
+  "en": "Add 1 \"Necrovalley\" to your starting hand. Your Gravekeeper's monsters gain 800 ATK/DEF. Your Field Spell cannot be destroyed.",
+  "kind": "exact",
+  "ctx": "relic effect (necrovalley_throne)"
+ },
+ {
+  "group": "ui",
+  "en": "{0} can still attack: monsters you control must attack, if able.",
+  "kind": "pattern",
+  "ctx": "duel phase bar notice naming the monsters that can still attack (mobile.js forcedBattleNotice), flag fc040c92d1af, 2026-12-13"
  }
 ]

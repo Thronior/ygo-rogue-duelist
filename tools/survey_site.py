@@ -2,7 +2,7 @@
 an actual subdomain rather than just running it locally"; password-protected, 50K survey only).
 
 Builds temp/survey-site/ (git-ignored): _worker.js from tools/survey_site_worker.js with the survey page template, the
-questions and the stop words of tools/survey_report.py, plus small WebP thumbnails of every duelist, relic and online
+questions, the stop words and the wish themes (WISH_THEMES, the "Most asked-for things" chart) of tools/survey_report.py, plus small WebP thumbnails of every duelist, relic and online
 mode under art/. Deploys it as branch "survey" of the ygo-rogue Pages project: https://survey.ygo-rogue.pages.dev
 
 Usage: python tools/survey_site.py             build only
@@ -48,12 +48,11 @@ def build():
         file = 'art/' + hashlib.sha1(blob).hexdigest()[:16] + '.webp'
         (OUT / file).write_bytes(blob)
         art[name] = file
-    label = report['SURVEY']['label']
-    template = (ROOT / 'tools/survey_report_template.html').read_text(encoding='utf8')
-    template = template.replace('10K Survey Results', label + ' Survey Results').replace('10K Player Survey', label + ' Player Survey')
+    template = report['page_template']()
     config = {
         'stats': json.loads((ROOT / 'android/web/multiplayer-config.json').read_text(encoding='utf8'))['statsUrl'],
         'route': report['SURVEY']['route'], 'questions': report['QUESTIONS'], 'stop': sorted(report['STOP']),
+        'themes': report['WISH_THEMES'],
         'template': template, 'art': art, 'reload': reload_script(),
     }
     source = (ROOT / 'tools/survey_site_worker.js').read_text(encoding='utf8')

@@ -11,7 +11,8 @@
       "pt": "(Nota do desenvolvedor: isto só funciona nos ataques do seu oponente.)",
       "ja": "（開発者メモ：これは相手の攻撃にのみ有効です）",
       "ko": "(개발자 노트: 이 효과는 상대의 공격에만 적용됩니다.)",
-      "zh": "（开发者注：此效果只对对方的攻击有效）"
+      "zh": "（开发者注：此效果只对对方的攻击有效）",
+      "zh-tw": "（開發者注：此效果只對對方的攻擊有效）"
     },
     "99050989": {
       "name": "Drillago",
@@ -23,7 +24,8 @@
       "pt": "(Nota do desenvolvedor: qualquer Card de Magia ou Armadilha que seu oponente controle, incluindo cards baixados e Magias de Campo, impede este ataque direto.)",
       "ja": "（開発者メモ：相手が魔法・罠カードを1枚でもコントロールしていると、セットされたカードやフィールド魔法を含め、この直接攻撃はできません）",
       "ko": "(개발자 노트: 상대가 마법 또는 함정 카드를 컨트롤하고 있으면, 세트된 카드와 필드 마법을 포함하여 이 직접 공격을 할 수 없습니다.)",
-      "zh": "（开发者注：只要对方控制任何魔法或陷阱卡，包括盖放的卡和场地魔法，就无法进行此直接攻击）"
+      "zh": "（开发者注：只要对方控制任何魔法或陷阱卡，包括盖放的卡和场地魔法，就无法进行此直接攻击）",
+      "zh-tw": "（開發者注：只要對方控制任何魔法或陷阱卡，包括蓋放的卡和場地魔法，就無法進行此直接攻擊）"
     },
     "38670435": {
       "name": "Black Tyranno",
@@ -35,7 +37,8 @@
       "pt": "(Nota do desenvolvedor: qualquer Card de Magia ou Armadilha que seu oponente controle, incluindo cards baixados e Magias de Campo, impede este ataque direto.)",
       "ja": "（開発者メモ：相手が魔法・罠カードを1枚でもコントロールしていると、セットされたカードやフィールド魔法を含め、この直接攻撃はできません）",
       "ko": "(개발자 노트: 상대가 마법 또는 함정 카드를 컨트롤하고 있으면, 세트된 카드와 필드 마법을 포함하여 이 직접 공격을 할 수 없습니다.)",
-      "zh": "（开发者注：只要对方控制任何魔法或陷阱卡，包括盖放的卡和场地魔法，就无法进行此直接攻击）"
+      "zh": "（开发者注：只要对方控制任何魔法或陷阱卡，包括盖放的卡和场地魔法，就无法进行此直接攻击）",
+      "zh-tw": "（開發者注：只要對方控制任何魔法或陷阱卡，包括蓋放的卡和場地魔法，就無法進行此直接攻擊）"
     },
     "91932350": {
       "name": "Harpie Lady 1",
@@ -47,7 +50,8 @@
       "pt": "(Nota do desenvolvedor: este card também é \"Lady Harpia\" no seu Deck, então divide um único limite de 3 cópias com \"Lady Harpia\" e todo card considerado como ela.)",
       "ja": "（開発者メモ：このカードはデッキの中でも「ハーピィ・レディ」として扱うため、「ハーピィ・レディ」とそれとして扱うカード全体で3枚までしか入れられません）",
       "ko": "(개발자 노트: 이 카드는 덱 안에서도 \"해피 레이디\"로 취급하므로, \"해피 레이디\" 및 그것으로 취급하는 모든 카드와 합쳐서 3장까지만 넣을 수 있습니다.)",
-      "zh": "（开发者注：这张卡在卡组中也当作「鹰身女郎」，所以和「鹰身女郎」以及所有当作它使用的卡合计只能放入3张）"
+      "zh": "（开发者注：这张卡在卡组中也当作「鹰身女郎」，所以和「鹰身女郎」以及所有当作它使用的卡合计只能放入3张）",
+      "zh-tw": "（開發者注：這張卡在牌組中也當作「神鷹女郎」，所以和「神鷹女郎」以及所有當作它使用的卡合計只能放入3張）"
     },
     "27927359": {
       "name": "Harpie Lady 2",
@@ -59,7 +63,8 @@
       "pt": "(Nota do desenvolvedor: este card também é \"Lady Harpia\" no seu Deck, então divide um único limite de 3 cópias com \"Lady Harpia\" e todo card considerado como ela.)",
       "ja": "（開発者メモ：このカードはデッキの中でも「ハーピィ・レディ」として扱うため、「ハーピィ・レディ」とそれとして扱うカード全体で3枚までしか入れられません）",
       "ko": "(개발자 노트: 이 카드는 덱 안에서도 \"해피 레이디\"로 취급하므로, \"해피 레이디\" 및 그것으로 취급하는 모든 카드와 합쳐서 3장까지만 넣을 수 있습니다.)",
-      "zh": "（开发者注：这张卡在卡组中也当作「鹰身女郎」，所以和「鹰身女郎」以及所有当作它使用的卡合计只能放入3张）"
+      "zh": "（开发者注：这张卡在卡组中也当作「鹰身女郎」，所以和「鹰身女郎」以及所有当作它使用的卡合计只能放入3张）",
+      "zh-tw": "（開發者注：這張卡在牌組中也當作「神鷹女郎」，所以和「神鷹女郎」以及所有當作它使用的卡合計只能放入3張）"
     },
     "54415063": {
       "name": "Harpie Lady 3",
@@ -71,7 +76,8 @@
       "pt": "(Nota do desenvolvedor: este card também é \"Lady Harpia\" no seu Deck, então divide um único limite de 3 cópias com \"Lady Harpia\" e todo card considerado como ela.)",
       "ja": "（開発者メモ：このカードはデッキの中でも「ハーピィ・レディ」として扱うため、「ハーピィ・レディ」とそれとして扱うカード全体で3枚までしか入れられません）",
       "ko": "(개발자 노트: 이 카드는 덱 안에서도 \"해피 레이디\"로 취급하므로, \"해피 레이디\" 및 그것으로 취급하는 모든 카드와 합쳐서 3장까지만 넣을 수 있습니다.)",
-      "zh": "（开发者注：这张卡在卡组中也当作「鹰身女郎」，所以和「鹰身女郎」以及所有当作它使用的卡合计只能放入3张）"
+      "zh": "（开发者注：这张卡在卡组中也当作「鹰身女郎」，所以和「鹰身女郎」以及所有当作它使用的卡合计只能放入3张）",
+      "zh-tw": "（開發者注：這張卡在牌組中也當作「神鷹女郎」，所以和「神鷹女郎」以及所有當作它使用的卡合計只能放入3張）"
     },
     "80316585": {
       "name": "Cyber Harpie Lady",
@@ -83,7 +89,8 @@
       "pt": "(Nota do desenvolvedor: este card também é \"Lady Harpia\" no seu Deck, então divide um único limite de 3 cópias com \"Lady Harpia\" e todo card considerado como ela.)",
       "ja": "（開発者メモ：このカードはデッキの中でも「ハーピィ・レディ」として扱うため、「ハーピィ・レディ」とそれとして扱うカード全体で3枚までしか入れられません）",
       "ko": "(개발자 노트: 이 카드는 덱 안에서도 \"해피 레이디\"로 취급하므로, \"해피 레이디\" 및 그것으로 취급하는 모든 카드와 합쳐서 3장까지만 넣을 수 있습니다.)",
-      "zh": "（开发者注：这张卡在卡组中也当作「鹰身女郎」，所以和「鹰身女郎」以及所有当作它使用的卡合计只能放入3张）"
+      "zh": "（开发者注：这张卡在卡组中也当作「鹰身女郎」，所以和「鹰身女郎」以及所有当作它使用的卡合计只能放入3张）",
+      "zh-tw": "（開發者注：這張卡在牌組中也當作「神鷹女郎」，所以和「神鷹女郎」以及所有當作它使用的卡合計只能放入3張）"
     },
     "75782277": {
       "name": "Harpies' Hunting Ground",
@@ -95,7 +102,8 @@
       "pt": "(Nota do desenvolvedor: este efeito não é opcional: se houver algum Card de Magia ou Armadilha no campo, o jogador que Invocou deve destruir um, mesmo que seja seu.)",
       "ja": "（開発者メモ：この効果は任意ではありません。フィールドに魔法・罠カードがあれば、召喚したプレイヤーは自分のカードであっても1枚破壊しなければなりません）",
       "ko": "(개발자 노트: 이 효과는 임의가 아닙니다. 필드에 마법 / 함정 카드가 있으면, 소환한 플레이어는 자신의 카드라도 1장 파괴해야 합니다.)",
-      "zh": "（开发者注：这个效果不是可选的：场上有魔法·陷阱卡的场合，进行召唤的玩家即使是自己的卡也必须破坏1张）"
+      "zh": "（开发者注：这个效果不是可选的：场上有魔法·陷阱卡的场合，进行召唤的玩家即使是自己的卡也必须破坏1张）",
+      "zh-tw": "（開發者注：這個效果不是可選的：場上有魔法・陷阱卡的場合，進行召喚的玩家即使只有自己的卡也必須破壞1張）"
     },
     "54652250": {
       "name": "Man-Eater Bug",
@@ -107,7 +115,8 @@
       "pt": "(Nota do desenvolvedor: este efeito não é opcional: se o seu oponente não controlar nenhum monstro, ele deve destruir um dos seus, até este próprio card.)",
       "ja": "（開発者メモ：この効果は任意ではありません。相手がモンスターをコントロールしていなければ、このカード自身を含め、自分のモンスターを1体破壊しなければなりません）",
       "ko": "(개발자 노트: 이 효과는 임의가 아닙니다. 상대가 몬스터를 컨트롤하고 있지 않으면, 이 카드 자신을 포함해 자신의 몬스터를 1장 파괴해야 합니다.)",
-      "zh": "（开发者注：这个效果不是可选的：对方场上没有怪兽的场合，必须破坏自己的1只怪兽，包括这张卡自身）"
+      "zh": "（开发者注：这个效果不是可选的：对方场上没有怪兽的场合，必须破坏自己的1只怪兽，包括这张卡自身）",
+      "zh-tw": "（開發者注：這個效果不是可選的：對方場上沒有怪獸的場合，必須破壞自己的1隻怪獸，包括這張卡自身）"
     },
     "99173029": {
       "name": "Spiritual Energy Settle Machine",
@@ -119,7 +128,8 @@
       "pt": "(Nota do desenvolvedor: esta é a primeira impressão: os monstros Espírito que ficaram não voltam para a mão quando este card deixa o campo.)",
       "ja": "（開発者メモ：これは初版です。残ったスピリットモンスターは、このカードがフィールドを離れても手札に戻りません）",
       "ko": "(개발자 노트: 이것은 초판입니다. 남아 있던 스피릿 몬스터는 이 카드가 필드를 벗어나도 패로 되돌아가지 않습니다.)",
-      "zh": "（开发者注：这是初版：留在场上的灵魂怪兽在这张卡离场后也不会回到手卡）"
+      "zh": "（开发者注：这是初版：留在场上的灵魂怪兽在这张卡离场后也不会回到手卡）",
+      "zh-tw": "（開發者注：這是初版：留在場上的靈魂怪獸在這張卡離場後也不會回到手牌）"
     },
     "5405694": {
       "name": "Black Luster Soldier",
@@ -131,7 +141,8 @@
       "pt": "(Nota do desenvolvedor: este card só pode ser Invocado por Invocação-Especial do Cemitério se tiver sido Invocado por Ritual corretamente antes.)",
       "ja": "（開発者メモ：このカードは、先に正規の方法で儀式召喚されていなければ墓地から特殊召喚できません）",
       "ko": "(개발자 노트: 이 카드는 먼저 정규 방법으로 의식 소환된 적이 없으면 묘지에서 특수 소환할 수 없습니다.)",
-      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）"
+      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）",
+      "zh-tw": "（開發者注：這張卡必須先用正規方法儀式召喚過，才能從墓地特殊召喚）"
     },
     "65393205": {
       "name": "Chakra",
@@ -143,7 +154,8 @@
       "pt": "(Nota do desenvolvedor: este card só pode ser Invocado por Invocação-Especial do Cemitério se tiver sido Invocado por Ritual corretamente antes.)",
       "ja": "（開発者メモ：このカードは、先に正規の方法で儀式召喚されていなければ墓地から特殊召喚できません）",
       "ko": "(개발자 노트: 이 카드는 먼저 정규 방법으로 의식 소환된 적이 없으면 묘지에서 특수 소환할 수 없습니다.)",
-      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）"
+      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）",
+      "zh-tw": "（開發者注：這張卡必須先用正規方法儀式召喚過，才能從墓地特殊召喚）"
     },
     "91782219": {
       "name": "Crab Turtle",
@@ -155,7 +167,8 @@
       "pt": "(Nota do desenvolvedor: este card só pode ser Invocado por Invocação-Especial do Cemitério se tiver sido Invocado por Ritual corretamente antes.)",
       "ja": "（開発者メモ：このカードは、先に正規の方法で儀式召喚されていなければ墓地から特殊召喚できません）",
       "ko": "(개발자 노트: 이 카드는 먼저 정규 방법으로 의식 소환된 적이 없으면 묘지에서 특수 소환할 수 없습니다.)",
-      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）"
+      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）",
+      "zh-tw": "（開發者注：這張卡必須先用正規方法儀式召喚過，才能從墓地特殊召喚）"
     },
     "97642679": {
       "name": "Dark Master - Zorc",
@@ -167,7 +180,8 @@
       "pt": "(Nota do desenvolvedor: este card só pode ser Invocado por Invocação-Especial do Cemitério se tiver sido Invocado por Ritual corretamente antes.)",
       "ja": "（開発者メモ：このカードは、先に正規の方法で儀式召喚されていなければ墓地から特殊召喚できません）",
       "ko": "(개발자 노트: 이 카드는 먼저 정규 방법으로 의식 소환된 적이 없으면 묘지에서 특수 소환할 수 없습니다.)",
-      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）"
+      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）",
+      "zh-tw": "（開發者注：這張卡必須先用正規方法儀式召喚過，才能從墓地特殊召喚）"
     },
     "99721536": {
       "name": "Dokurorider",
@@ -179,7 +193,8 @@
       "pt": "(Nota do desenvolvedor: este card só pode ser Invocado por Invocação-Especial do Cemitério se tiver sido Invocado por Ritual corretamente antes.)",
       "ja": "（開発者メモ：このカードは、先に正規の方法で儀式召喚されていなければ墓地から特殊召喚できません）",
       "ko": "(개발자 노트: 이 카드는 먼저 정규 방법으로 의식 소환된 적이 없으면 묘지에서 특수 소환할 수 없습니다.)",
-      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）"
+      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）",
+      "zh-tw": "（開發者注：這張卡必須先用正規方法儀式召喚過，才能從墓地特殊召喚）"
     },
     "31890399": {
       "name": "Fiend's Mirror",
@@ -191,7 +206,8 @@
       "pt": "(Nota do desenvolvedor: este card só pode ser Invocado por Invocação-Especial do Cemitério se tiver sido Invocado por Ritual corretamente antes.)",
       "ja": "（開発者メモ：このカードは、先に正規の方法で儀式召喚されていなければ墓地から特殊召喚できません）",
       "ko": "(개발자 노트: 이 카드는 먼저 정규 방법으로 의식 소환된 적이 없으면 묘지에서 특수 소환할 수 없습니다.)",
-      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）"
+      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）",
+      "zh-tw": "（開發者注：這張卡必須先用正規方法儀式召喚過，才能從墓地特殊召喚）"
     },
     "62337487": {
       "name": "Fortress Whale",
@@ -203,7 +219,8 @@
       "pt": "(Nota do desenvolvedor: este card só pode ser Invocado por Invocação-Especial do Cemitério se tiver sido Invocado por Ritual corretamente antes.)",
       "ja": "（開発者メモ：このカードは、先に正規の方法で儀式召喚されていなければ墓地から特殊召喚できません）",
       "ko": "(개발자 노트: 이 카드는 먼저 정규 방법으로 의식 소환된 적이 없으면 묘지에서 특수 소환할 수 없습니다.)",
-      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）"
+      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）",
+      "zh-tw": "（開發者注：這張卡必須先用正規方法儀式召喚過，才能從墓地特殊召喚）"
     },
     "90844184": {
       "name": "Garma Sword",
@@ -215,7 +232,8 @@
       "pt": "(Nota do desenvolvedor: este card só pode ser Invocado por Invocação-Especial do Cemitério se tiver sido Invocado por Ritual corretamente antes.)",
       "ja": "（開発者メモ：このカードは、先に正規の方法で儀式召喚されていなければ墓地から特殊召喚できません）",
       "ko": "(개발자 노트: 이 카드는 먼저 정규 방법으로 의식 소환된 적이 없으면 묘지에서 특수 소환할 수 없습니다.)",
-      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）"
+      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）",
+      "zh-tw": "（開發者注：這張卡必須先用正規方法儀式召喚過，才能從墓地特殊召喚）"
     },
     "30243636": {
       "name": "Hungry Burger",
@@ -227,7 +245,8 @@
       "pt": "(Nota do desenvolvedor: este card só pode ser Invocado por Invocação-Especial do Cemitério se tiver sido Invocado por Ritual corretamente antes.)",
       "ja": "（開発者メモ：このカードは、先に正規の方法で儀式召喚されていなければ墓地から特殊召喚できません）",
       "ko": "(개발자 노트: 이 카드는 먼저 정규 방법으로 의식 소환된 적이 없으면 묘지에서 특수 소환할 수 없습니다.)",
-      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）"
+      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）",
+      "zh-tw": "（開發者注：這張卡必須先用正規方法儀式召喚過，才能從墓地特殊召喚）"
     },
     "26932788": {
       "name": "Javelin Beetle",
@@ -239,7 +258,8 @@
       "pt": "(Nota do desenvolvedor: este card só pode ser Invocado por Invocação-Especial do Cemitério se tiver sido Invocado por Ritual corretamente antes.)",
       "ja": "（開発者メモ：このカードは、先に正規の方法で儀式召喚されていなければ墓地から特殊召喚できません）",
       "ko": "(개발자 노트: 이 카드는 먼저 정규 방법으로 의식 소환된 적이 없으면 묘지에서 특수 소환할 수 없습니다.)",
-      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）"
+      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）",
+      "zh-tw": "（開發者注：這張卡必須先用正規方法儀式召喚過，才能從墓地特殊召喚）"
     },
     "60258960": {
       "name": "Legendary Flame Lord",
@@ -251,7 +271,8 @@
       "pt": "(Nota do desenvolvedor: este card só pode ser Invocado por Invocação-Especial do Cemitério se tiver sido Invocado por Ritual corretamente antes.)",
       "ja": "（開発者メモ：このカードは、先に正規の方法で儀式召喚されていなければ墓地から特殊召喚できません）",
       "ko": "(개발자 노트: 이 카드는 먼저 정규 방법으로 의식 소환된 적이 없으면 묘지에서 특수 소환할 수 없습니다.)",
-      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）"
+      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）",
+      "zh-tw": "（開發者注：這張卡必須先用正規方法儀式召喚過，才能從墓地特殊召喚）"
     },
     "30208479": {
       "name": "Magician of Black Chaos",
@@ -263,7 +284,8 @@
       "pt": "(Nota do desenvolvedor: este card só pode ser Invocado por Invocação-Especial do Cemitério se tiver sido Invocado por Ritual corretamente antes.)",
       "ja": "（開発者メモ：このカードは、先に正規の方法で儀式召喚されていなければ墓地から特殊召喚できません）",
       "ko": "(개발자 노트: 이 카드는 먼저 정규 방법으로 의식 소환된 적이 없으면 묘지에서 특수 소환할 수 없습니다.)",
-      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）"
+      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）",
+      "zh-tw": "（開發者注：這張卡必須先用正規方法儀式召喚過，才能從墓地特殊召喚）"
     },
     "73398797": {
       "name": "Paladin of White Dragon",
@@ -275,7 +297,8 @@
       "pt": "(Nota do desenvolvedor: este card só pode ser Invocado por Invocação-Especial do Cemitério se tiver sido Invocado por Ritual corretamente antes.)",
       "ja": "（開発者メモ：このカードは、先に正規の方法で儀式召喚されていなければ墓地から特殊召喚できません）",
       "ko": "(개발자 노트: 이 카드는 먼저 정규 방법으로 의식 소환된 적이 없으면 묘지에서 특수 소환할 수 없습니다.)",
-      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）"
+      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）",
+      "zh-tw": "（開發者注：這張卡必須先用正規方法儀式召喚過，才能從墓地特殊召喚）"
     },
     "4849037": {
       "name": "Performance of Sword",
@@ -287,7 +310,8 @@
       "pt": "(Nota do desenvolvedor: este card só pode ser Invocado por Invocação-Especial do Cemitério se tiver sido Invocado por Ritual corretamente antes.)",
       "ja": "（開発者メモ：このカードは、先に正規の方法で儀式召喚されていなければ墓地から特殊召喚できません）",
       "ko": "(개발자 노트: 이 카드는 먼저 정규 방법으로 의식 소환된 적이 없으면 묘지에서 특수 소환할 수 없습니다.)",
-      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）"
+      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）",
+      "zh-tw": "（開發者注：這張卡必須先用正規方法儀式召喚過，才能從墓地特殊召喚）"
     },
     "64631466": {
       "name": "Relinquished",
@@ -299,7 +323,8 @@
       "pt": "(Nota do desenvolvedor: este card só pode ser Invocado por Invocação-Especial do Cemitério se tiver sido Invocado por Ritual corretamente antes.)",
       "ja": "（開発者メモ：このカードは、先に正規の方法で儀式召喚されていなければ墓地から特殊召喚できません）",
       "ko": "(개발자 노트: 이 카드는 먼저 정규 방법으로 의식 소환된 적이 없으면 묘지에서 특수 소환할 수 없습니다.)",
-      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）"
+      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）",
+      "zh-tw": "（開發者注：這張卡必須先用正規方法儀式召喚過，才能從墓地特殊召喚）"
     },
     "86327225": {
       "name": "Shinato, King of a Higher Plane",
@@ -311,7 +336,8 @@
       "pt": "(Nota do desenvolvedor: este card só pode ser Invocado por Invocação-Especial do Cemitério se tiver sido Invocado por Ritual corretamente antes.)",
       "ja": "（開発者メモ：このカードは、先に正規の方法で儀式召喚されていなければ墓地から特殊召喚できません）",
       "ko": "(개발자 노트: 이 카드는 먼저 정규 방법으로 의식 소환된 적이 없으면 묘지에서 특수 소환할 수 없습니다.)",
-      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）"
+      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）",
+      "zh-tw": "（開發者注：這張卡必須先用正規方法儀式召喚過，才能從墓地特殊召喚）"
     },
     "3627449": {
       "name": "Skull Guardian",
@@ -323,7 +349,8 @@
       "pt": "(Nota do desenvolvedor: este card só pode ser Invocado por Invocação-Especial do Cemitério se tiver sido Invocado por Ritual corretamente antes.)",
       "ja": "（開発者メモ：このカードは、先に正規の方法で儀式召喚されていなければ墓地から特殊召喚できません）",
       "ko": "(개발자 노트: 이 카드는 먼저 정규 방법으로 의식 소환된 적이 없으면 묘지에서 특수 소환할 수 없습니다.)",
-      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）"
+      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）",
+      "zh-tw": "（開發者注：這張卡必須先用正規方法儀式召喚過，才能從墓地特殊召喚）"
     },
     "33951077": {
       "name": "Super War-Lion",
@@ -335,7 +362,8 @@
       "pt": "(Nota do desenvolvedor: este card só pode ser Invocado por Invocação-Especial do Cemitério se tiver sido Invocado por Ritual corretamente antes.)",
       "ja": "（開発者メモ：このカードは、先に正規の方法で儀式召喚されていなければ墓地から特殊召喚できません）",
       "ko": "(개발자 노트: 이 카드는 먼저 정규 방법으로 의식 소환된 적이 없으면 묘지에서 특수 소환할 수 없습니다.)",
-      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）"
+      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）",
+      "zh-tw": "（開發者注：這張卡必須先用正規方法儀式召喚過，才能從墓地特殊召喚）"
     },
     "49064413": {
       "name": "The Masked Beast",
@@ -347,7 +375,8 @@
       "pt": "(Nota do desenvolvedor: este card só pode ser Invocado por Invocação-Especial do Cemitério se tiver sido Invocado por Ritual corretamente antes.)",
       "ja": "（開発者メモ：このカードは、先に正規の方法で儀式召喚されていなければ墓地から特殊召喚できません）",
       "ko": "(개발자 노트: 이 카드는 먼저 정규 방법으로 의식 소환된 적이 없으면 묘지에서 특수 소환할 수 없습니다.)",
-      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）"
+      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）",
+      "zh-tw": "（開發者注：這張卡必須先用正規方法儀式召喚過，才能從墓地特殊召喚）"
     },
     "69123138": {
       "name": "Zera the Mant",
@@ -359,7 +388,8 @@
       "pt": "(Nota do desenvolvedor: este card só pode ser Invocado por Invocação-Especial do Cemitério se tiver sido Invocado por Ritual corretamente antes.)",
       "ja": "（開発者メモ：このカードは、先に正規の方法で儀式召喚されていなければ墓地から特殊召喚できません）",
       "ko": "(개발자 노트: 이 카드는 먼저 정규 방법으로 의식 소환된 적이 없으면 묘지에서 특수 소환할 수 없습니다.)",
-      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）"
+      "zh": "（开发者注：这张卡必须先用正规方法仪式召唤过，才能从墓地特殊召唤）",
+      "zh-tw": "（開發者注：這張卡必須先用正規方法儀式召喚過，才能從墓地特殊召喚）"
     }
   }
 }

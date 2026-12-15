@@ -26,7 +26,7 @@ EASY_KEYS = ('name', 'description', 'heal', 'boss_heal', 'coin_bonus', 'removal'
 ENDLESS_KEYS = ('final_loop', 'attack', 'defense', 'lp', 'curses_per_loop')
 MODE_KEYS = ('id', 'name', 'description', 'challenge_level', 'lp', 'coins', 'relics', 'cards', 'heal', 'boss_heal',
              'coin_bonus', 'curses', 'skip_shadow', 'unlocks', 'endless', 'order', 'duels', 'rules', 'blocks',
-             'opponent_blocks', 'achievements')
+             'opponent_blocks', 'achievements', 'timeline')
 BOSS_HEAL = 2000
 # What a run without a mode does (the game's own rules); Easy's defaults come from easy_mode.py.
 NORMAL = dict(heal=0, boss_heal=BOSS_HEAL, coin_bonus=0, curses=None, skip_shadow=False, unlocks=True, endless=True)
@@ -116,8 +116,12 @@ def _check_mode(raw, mod, lua):
         if not isinstance(raw['duels'], dict):
             raise ValueError(f'{where} "duels" is {{"<duel 1-9 or boss>": {{"opponents" | "add" | "remove"}}}}')
         out['duels'] = {str(k): v for k, v in raw['duels'].items() if not str(k).startswith('_') and isinstance(v, dict)}
-    if len(out.get('order', [])) > 9:
-        raise ValueError(f'{where} "order" names at most 9 opponents (one per duel)')
+    if len(out.get('order', [])) > 60:
+        raise ValueError(f'{where} "order" names at most 60 opponents (one per duel)')
+    if 'timeline' in raw:  # the run timeline this mode plays (timeline.json; run_timeline.py)
+        if not isinstance(raw['timeline'], str) or not raw['timeline'].strip():
+            raise ValueError(f'{where} "timeline" is the id of a run timeline (timeline.json)')
+        out['timeline'] = raw['timeline'].strip()
     for key in ('blocks', 'opponent_blocks'):
         if out.get(key):
             mod_relic_blocks.check(out[key])
@@ -361,7 +365,11 @@ def curse_count(run, default, rd=None):
     if value is None:
         return default
     rd = int(run.get('round', 0) if rd is None else rd)
-    n = value[min(len(value) - 1, rd // 3)] if isinstance(value, list) else value
+    # The 1st, 2nd, 3rd... boss of the run: the boss of this stretch (the next boss duel from rd on). A run timeline puts
+    # its bosses where it likes (run_timeline.py); the game's run reads rd // 3 as before.
+    import run_timeline
+    at = run_timeline.next_boss_round(run, rd)
+    n = value[min(len(value) - 1, max(0, run_timeline.boss_number(run, rd if at is None else at) - 1))] if isinstance(value, list) else value
     if not n:
         return 0
     return int(n) + loop_curses(run)
@@ -391,11 +399,13 @@ def skip_shadow(run):
 
 def no_progress(run):
     """True when the run earns no achievements or unlocks (Easy unless tuned, a mod mode with "unlocks": false)."""
-    return not setting(run, 'unlocks')
+    import run_timeline  # a run timeline with "unlocks": false
+    return not setting(run, 'unlocks') or run_timeline.no_progress(run)
 
 
 def endless_allowed(run):
-    return bool(setting(run, 'endless'))
+    import run_timeline  # a run timeline with "endless": false
+    return bool(setting(run, 'endless')) and run_timeline.endless_allowed(run)
 
 
 def count_run(run, won):

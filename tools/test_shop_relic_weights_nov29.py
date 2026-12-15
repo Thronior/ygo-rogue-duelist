@@ -22,7 +22,8 @@ run['relic_skips'] = {k: 2 for k in shop}
 for favored in ((), tuple(shop)):
     for in_shop in (False, True):
         w = ar.offer_weights(shop + others, run, favored, 5, prices if in_shop else None, shop=in_shop)
-        ok(all(w[k] == (ar.SHOP_RELIC_WEIGHT, 1.0, False) for k in shop), f'x2 flat (favored={bool(favored)}, shop={in_shop}): ' + str({k: w[k] for k in shop[:3]}))
+        # Economy shop relics (Bargain...) also take x3 in the first 3 shops (50K survey, Dec 10; ar.economy_factor).
+        ok(all(w[k] == (ar.SHOP_RELIC_WEIGHT * ar.economy_factor(k, run, in_shop), 1.0, False) for k in shop), f'x2 flat (favored={bool(favored)}, shop={in_shop}): ' + str({k: w[k] for k in shop[:3]}))
 ok(ar.SHOP_RELIC_WEIGHT == 2.0, 'the weight is x2')
 
 # The random shop slots keep the x2 (they only drop Deck boosts): count Card Picker in the third slot over many stocks.

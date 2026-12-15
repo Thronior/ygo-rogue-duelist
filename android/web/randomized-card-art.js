@@ -66,6 +66,7 @@ function wrap(ctx, text, width, charWrap = false) {
 const CJK_FONT = {
   ja: '"Noto Sans CJK JP","Noto Sans JP","Hiragino Sans","Yu Gothic","Meiryo",sans-serif',
   zh: '"Noto Sans CJK SC","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif',
+  'zh-tw': '"Noto Sans CJK TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif',
   ko: '"Noto Sans CJK KR","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif'};
 // The card typefaces (user, 2026-12-10; @font-face in mobile.css, files in assets/fonts/YGO-card-fonts.txt), put in
 // front of the caller's fonts, which stay as fallback for characters they lack. Chinese keeps the CJK list above.
@@ -93,12 +94,14 @@ export function cardFacesReady(lang = 'en') {
 
 // images: {frame, art, orb} as loaded <img>/ImageBitmap. fonts: CSS font families for name and text.
 // lang/locale: the language the name and text are in (random-cards.js translates them first).
-export function drawRandomizedCard(canvas, card, images, fonts = {name: 'Spectral SC', text: 'Spectral'}, {lang = 'en', locale} = {}) {
+// plain (the Mod Maker's mod cards, which are not randomized): no rainbow frame, wash or "?" marker. The Maker uses this
+// file as it is (mod-maker/lib, tools/sync_mod_maker_lib.py).
+export function drawRandomizedCard(canvas, card, images, fonts = {name: 'Spectral SC', text: 'Spectral'}, {lang = 'en', locale, plain = false} = {}) {
   const {frame, art, orb, keepStars} = images, W = frame.width, H = frame.height;
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d', {willReadFrequently: true});
   if (locale && 'lang' in ctx) ctx.lang = locale;
-  const cjk = CJK_FONT[lang], charWrap = lang === 'ja' || lang === 'zh';
+  const cjk = CJK_FONT[lang], charWrap = lang === 'ja' || lang === 'zh' || lang === 'zh-tw';
   if (cjk) fonts = {name: fonts.name, text: fonts.text, nameCss: cjk, textCss: cjk};
   const baseName = fonts.nameCss || `"${fonts.name}",serif`, baseText = fonts.textCss || `"${fonts.text}",serif`;
   const faces = CARD_FACES[lang] || (cjk ? {} : CARD_FACES.latin);
@@ -145,7 +148,7 @@ export function drawRandomizedCard(canvas, card, images, fonts = {name: 'Spectra
   ctx.drawImage(art, (ax0 + inset) * art.width, (ay0 + inset) * art.height, (ax1 - ax0 - 2 * inset) * art.width, (ay1 - ay0 - inset - insetBottom) * art.height,
     ax0 * W, ay0 * H, (ax1 - ax0) * W, (ay1 - ay0) * H);
   // Rainbow frame around the art (user, 2026-11-17), so randomized cards stand out in a deck at a glance.
-  {
+  if (!plain) {
     const lw = W * 0.014, rainbow = ctx.createLinearGradient(ax0 * W, ay0 * H, ax1 * W, ay1 * H);
     ['#ff3b3b', '#ff9f1c', '#ffe03a', '#4ade50', '#2ec4f0', '#5b6cff', '#c04bff'].forEach((c, i, a) => rainbow.addColorStop(i / (a.length - 1), c));
     // And a 20% rainbow wash over the art itself (user, 2026-11-25). Drawn once into the picture, so the hand, field,
@@ -161,7 +164,7 @@ export function drawRandomizedCard(canvas, card, images, fonts = {name: 'Spectra
   const box = isMon ? TEXT : TEXT_ST;
   fill(ctx, W, H, box);
   // A faint rainbow over the text box (user, 2026-11-18): the effect is randomized, not the real card's.
-  {
+  if (!plain) {
     const [bx0, by0, bx1, by1] = box, tint = ctx.createLinearGradient(bx0 * W, by0 * H, bx1 * W, by1 * H);
     ['#ff3b3b', '#ff9f1c', '#ffe03a', '#4ade50', '#2ec4f0', '#5b6cff', '#c04bff'].forEach((c, i, a) => tint.addColorStop(i / (a.length - 1), c));
     ctx.save(); ctx.globalAlpha = 0.16; ctx.fillStyle = tint;
@@ -192,6 +195,7 @@ export function drawRandomizedCard(canvas, card, images, fonts = {name: 'Spectra
     ctx.textAlign = 'left';
   }
   // A small marker so nobody mistakes a randomized "Dark Magician" for the real card.
+  if (!plain) {
   const mx = ART[2] * W - W * 0.05, my = ART[1] * H + W * 0.05, mr = W * 0.032;
   ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2);
   const g = ctx.createLinearGradient(mx - mr, my - mr, mx + mr, my + mr);
@@ -200,6 +204,7 @@ export function drawRandomizedCard(canvas, card, images, fonts = {name: 'Spectra
   ctx.fillStyle = '#1b1020'; ctx.font = `700 ${Math.round(mr * 1.35)}px "${fonts.name}"`; ctx.textAlign = 'center';
   ctx.fillText('?', mx, my + mr * 0.48); ctx.textAlign = 'left';
   rainbowFrame(ctx, W, H);
+  }
   return canvas;
 }
 

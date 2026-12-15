@@ -5,6 +5,7 @@ import {CPUViewer} from './cpu-viewer.js';
 import {relicImage,relicArtwork} from './ui-art.js';
 import {relicCard} from './relic-inspect.js';
 import {randomSeat} from './free-tag-duel.js';
+import {loadTournament,saveTournament,nextMatch,matchList,recordDuel,resultNote,champion,playerSide,playerOut,isYou,settingsOf,deckLabel,FREE_SETTINGS_KEY} from './cpu-tournament.js';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Relics per side (sandbox.py LIMIT).
 export const SANDBOX_LIMIT=30;
@@ -14,7 +15,28 @@ const DUEL_SEATS=[0,1],TAG_SEATS=[0,2,1,3];
 // The last setup (seats, tiers, saved deck keys and relics) is remembered on this device; the decks themselves stay in
 // the Deck editor's saved drafts (cpu-deck-editor.js).
 export function loadSandboxSetup(){try{return JSON.parse(localStorage.getItem(STORE)||'null')}catch{return null}}
+// Free Duels tournaments (user, Dec 13): the Watch CPU duel bracket (cpu-tournament.js) with the player in the first slot
+// and their Free Duel deck. The player plays their own matches here (mobile.js startSandbox with setup.tournament); the
+// CPU matches are watched on the duel screen or played out at once. No relics on any side, nothing is won, and the
+// bracket is saved on the device after every result. A duel left halfway is played again.
+// The result of the player's duel, recorded from mobile.js when it ends: tr is setup.tournament ({key, side}), winner the
+// duel's winner (0 the player, 1 the opponent, 2 a draw), f the engine's result. Returns the result window's lines.
+let freshResult=null;
+export function recordFreeTournamentDuel(tr,winner,f,name=()=>'CPU'){
+ const t=loadTournament(()=>true),n=t&&matchList(t).find(x=>x.key===tr?.key);
+ if(!n||t.won[n.key]!=null||nextMatch(t)?.key!==n.key||playerSide(n)!==tr.side)return [];
+ const side=winner===0?tr.side:winner===1?1-tr.side:2,r=recordDuel(t,n.key,side);
+ t.note=resultNote(r,side,f,n,name);saveTournament(t);
+ freshResult=r.winner!=null?{key:n.key,side:r.winner,celebrate:!!champion(t)}:null;
+ const lines=[];if(t.note)lines.push(t.note);
+ if(r.winner==null){if(side!==2){const score=t.score?.[n.key]||[0,0];lines.push(`Match score: ${score[tr.side]}–${score[1-tr.side]}`)}}
+ else if(r.winner===tr.side)lines.push(isYou(champion(t))?'You win the tournament!':'You win the match and move on.');
+ else lines.push(playerOut(t)?'You are out of the tournament.':"You drop to the losers' bracket.");
+ return lines;
+}
 export class SandboxSetup extends CPUViewer{
+ get playerMode(){return true}
+ get tournamentKey(){return FREE_SETTINGS_KEY}
  get text(){return this.tag?{title:'Free Duel',subtitle:'You and a CPU partner against two CPU opponents. Nothing here changes your progress.',footer:'8,000 LP per team · Nothing is saved',start:'Duel',testLabel:false,ownDeck:'Saved deck'}:{title:'Free Duel',subtitle:'Build any deck and duel any opponent. Nothing here changes your progress.',footer:'8,000 LP each · Nothing is saved',start:'Duel',testLabel:false,ownDeck:'Saved deck'}}
  seatLabel(p){return this.tag?['You','Opponent 1','Partner','Opponent 2'][p]:p===1?'Opponent':'You'}
  // Tag Duel (user, 2026-12-09): a switch beside Exit and Deck editor makes the Free Duel a Tag Duel (you and a CPU
@@ -27,7 +49,7 @@ export class SandboxSetup extends CPUViewer{
  allowed(){return (this.content.sandboxRelics||[]).filter(k=>this.content.artifacts?.[k])}
  setup(){
   // The parent constructor calls setup() before this class's fields exist.
-  if(!this.relics){this.relics=[[],[]];this.ownDecks=[null,null,null,null];this.characters=[...this.characters.slice(0,2),null,null];this.tiers=[0,0,0,0];this.restore(this.options?.initial)}
+  if(!this.relics){this.relics=[[],[]];this.ownDecks=[null,null,null,null];this.characters=[...this.characters.slice(0,2),null,null];this.tiers=[0,0,0,0];this.restore(this.options?.initial);this.tournament=loadTournament(e=>this.validEntry(e))}
   // A Tag Duel's partner and second opponent start random.
   if(this.tag)for(const p of [2,3])if(!this.ids.includes(this.characters[p]))this.randomize(p);
   if(!this.seats().includes(this.editSide)){this.editSide=0;this.category=this.categoryFor(0)}
@@ -72,6 +94,29 @@ export class SandboxSetup extends CPUViewer{
   if(action==='own'){const o=this.ownDeckList().find(x=>x.key===button.dataset.key);if(!o?.deck.main.length)return;const side=this.editSide;this.ownDecks[side]={...o,deck:structuredClone(o.deck)};if(o.character!=null){this.characters[side]=o.character;this.tiers[side]=o.tier}
    if(side===0){this.editSide=1;this.category=this.ownDecks[1]?'mine':this.content.characters[this.characters[1]].ultimate_collector?'uc':'regular'}return this.setup()}
   return super.action(action,button);
+ }
+ // Tournament (player mode). A saved entry is kept only while its deck still exists.
+ validEntry(e){if(e.you)return !!this.content.characters[e.id]&&!!(e.deck?.main?.length||this.content.cpuDecks[e.id]?.[e.tier]?.main?.length);return !!this.content.cpuDecks[e.id]?.[e.tier]?.main?.length}
+ // The player's slot: the Free Duel "You" seat (before the bracket is opened it is the seat as set; playMatch borrows the
+ // seats for watched CPU matches, so the copy taken when the bracket opened counts then).
+ yourEntry(){const pick=this.savedPick||{characters:this.characters,tiers:this.tiers,ownDecks:this.ownDecks},id=pick.characters[0],tier=pick.tiers[0],own=pick.ownDecks[0];
+  const ch=this.content.characters[id],record=this.content.cpuDecks[id]?.[tier];
+  return own?{id,tier,you:true,title:own.title,deck:{main:[...own.deck.main],extra:[...(own.deck.extra||[])]}}:{id,tier,you:true,title:`${ch?.name||'CPU'} · ${deckLabel(record,tier)}`}}
+ showTournament(busy='',options={}){
+  const t=this.tournament;
+  if(t&&!t.started){const at=t.slots.findIndex(isYou);t.slots[at<0?0:at]=this.yourEntry()}
+  saveTournament(t);return super.showTournament(busy,options);
+ }
+ tournamentResult(...args){const r=super.tournamentResult(...args);saveTournament(this.tournament);return r}
+ // Back from the player's duel (mobile.js): straight to the bracket, with the result's animation once.
+ openBracket(){const fresh=freshResult;freshResult=null;if(this.tournament&&fresh&&this.tournament.won[fresh.key]===fresh.side){this.tournament.fresh={key:fresh.key,side:fresh.side};if(fresh.celebrate)this.tournament.celebrate=true}
+  this.savedPick??={characters:[...this.characters],tiers:[...this.tiers],ownDecks:[...this.ownDecks],category:this.category};return this.showTournament()}
+ // The player's match: the VS intro, then a Free Duel with the tournament's LP, opening hand and turn limit and no
+ // relics. A CPU match is watched like in Watch CPU duel.
+ async playMatch(){const t=this.tournament,n=t&&nextMatch(t),side=playerSide(n);if(side<0)return super.playMatch();
+  t.note='';t.fresh=null;this.showTournament('',{intro:n});const token=this.generation;await new Promise(r=>setTimeout(r,2300));if(token!==this.generation||!this.tournamentOpen)return;
+  const you=side?n.b:n.a,them=side?n.a:n.b,rules=settingsOf(t),deck=e=>{const d=e.deck||this.content.cpuDecks[e.id][e.tier];return {main:[...d.main],extra:[...(d.extra||[])]}};
+  return this.options.onDuel({characters:[you.id,them.id],decks:[deck(you),deck(them)],relics:[[],[]],allowed:[],lp:[rules.lp,rules.lp],draw:[rules.hand,rules.hand],tournament:{key:n.key,side,turnLimit:rules.turnLimit}});
  }
  begin(){
   // A Tag Duel sends four seats in seat order: you, opponent 1, partner, opponent 2.

@@ -12,6 +12,11 @@
 const CONFIG = /*CONFIG*/null;
 const REUSE_MS = 120e3;
 const STOP = new Set(CONFIG.stop);
+// tools/survey_report.py WISH_THEMES: the patterns read the lower-cased wish; without the u flag \w and \b are ASCII, as
+// re.ASCII makes them in Python, so both count the same wishes.
+const THEMES = CONFIG.themes.map(theme => ({
+  label: theme.label, skip: theme.skip ? new RegExp(theme.skip, 'g') : null, any: theme.any.map(pattern => new RegExp(pattern)),
+}));
 let cache = { at: 0, csv: null, page: null };
 
 export default {
@@ -104,6 +109,16 @@ function words(wishes) {
   return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 40).filter(([, n]) => n > 1);
 }
 
+// The indices of the THEMES one wish asks for (survey_report.py wish_themes()).
+function themesOf(text) {
+  const lower = text.toLowerCase(), found = [];
+  THEMES.forEach((theme, i) => {
+    const seen = theme.skip ? lower.replace(theme.skip, ' ') : lower;
+    if (theme.any.some(pattern => pattern.test(seen))) found.push(i);
+  });
+  return found;
+}
+
 function render(csv) {
   const rows = parseCSV(csv);
   const tally = Object.fromEntries(CONFIG.questions.map(([key]) => [key, mostCommon(rows.map(r => r[key]).filter(Boolean))]));
@@ -111,6 +126,7 @@ function render(csv) {
   const images = Object.fromEntries([...used].filter(name => CONFIG.art[name]).map(name => [name, CONFIG.art[name]]));
   const wishes = rows.filter(r => (r.wish || '').trim()).map(r => ({ at: r.received_utc || '', from: r.country || '', text: r.wish.replace(/^'+/, '') }));
   wishes.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  for (const wish of wishes) wish.t = themesOf(wish.text);
   const now = new Date().toISOString();
   const data = {
     generated: `${now.slice(0, 10)} ${now.slice(11, 16)} UTC`,
@@ -118,9 +134,12 @@ function render(csv) {
     answered: Object.fromEntries(CONFIG.questions.map(([key]) => [key, tally[key].reduce((sum, [, n]) => sum + n, 0)])),
     questions: Object.fromEntries(CONFIG.questions.map(([key, title]) => [key, { title, counts: tally[key] }])),
     countries: mostCommon(rows.map(r => r.country).filter(Boolean)),
+    // The map colours countries by ISO code; the name is for its tooltip (survey_report.py build() does the same).
+    countryCodes: mostCommon(rows.map(r => r.country_code).filter(Boolean)).map(([code, n]) => [code, (rows.find(r => r.country_code === code) || {}).country || code, n]),
     skippedCountry: rows.filter(r => !r.country).length,
     days: mostCommon(rows.map(r => (r.received_utc || '').slice(0, 10)).filter(Boolean)).sort((a, b) => (a[0] < b[0] ? -1 : 1)),
     wishes, words: words(wishes.map(w => w.text)), images,
+    themes: THEMES.map((theme, i) => [theme.label, wishes.filter(w => w.t.includes(i)).length]),
     last: rows.reduce((max, r) => ((r.received_utc || '') > max ? r.received_utc : max), ''),
   };
   return CONFIG.template.replace('/*DATA*/null', () => JSON.stringify(data).replace(/<\//g, '<\\/')).replace('</body>', () => CONFIG.reload);

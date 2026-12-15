@@ -1,0 +1,127 @@
+<h1>YGO Rogue Duelist v0.2.60</h1>
+<p><em>Also covers v0.2.58 and the v0.2.59 hotfix (below).</em></p>
+<h3>The 50K survey results are in</h3>
+<ul>
+  <li>Thank you to everyone who answered! The survey is closed, and a window on the main menu takes you to the results.</li>
+  <li><strong>Higher or Lower:</strong> guess which answer got more votes, through 8 rounds (characters, opponents, relics, shadow relics, fused relics and countries), and share your score as an image.</li>
+  <li><strong>Most asked-for:</strong> the 6 things you asked for most, with a chart. GX and later eras lead by far. My replies to each of those 6 wishes are right on the results page.</li>
+  <li><strong>Every result:</strong> relic votes as a grid of pictures, and Draft Duels split into 1v1 and 2v2.</li>
+</ul>
+<h3>Mod Maker &amp; mods</h3>
+<ul>
+  <li>Cloud save works with mods from the Mods window, in its own copy marked with the mods' names. Your normal cloud save is never touched.</li>
+  <li>Big mods: on Android, ZIPs in the mods folder can be up to 2 GB with no more "Java exception" error, and you see the progress while they install. On the Linux app, big mods no longer fill the disk.</li>
+  <li>Mod duelists keep their progress when mods change order or are turned off. Required mods turn on together, and every start asks Start modded or Start vanilla.</li>
+  <li>Installed mods load reliably, and the Mods window no longer crashes on a removed mod.</li>
+  <li>Packs from .ydk files: cards the game doesn't have yet come from EDOPro with their picture and script.</li>
+  <li>Code can change the next opponent screen and add buttons, sorts and tabs to the deck builder.</li>
+  <li>Relic blocks: 100 relic ideas worked out, with new blocks for the 34 that weren't possible yet, plus 32 more moments, conditions and actions. The Token block sets the Token's card, Type, Attribute, Level, position and ATK/DEF.</li>
+  <li>Tribute blocks: "requires N Tributes", "Normal Summon by Tributing N", ATK from the Tributes.</li>
+  <li>Equip Spells made from blocks can revive and equip (Premature Burial), and "banish it instead" works (Dark Magician of Chaos).</li>
+  <li>Fixed Maker copies of real cards: Heavy Storm, Man-Eater Bug, Sinister Serpent, Black Luster Soldier and more. Imported real cards keep their official script.</li>
+  <li>Relic pictures are found anywhere in a mod and show each time the relic acts. Lua cards get effect names, and the card list keeps its place.</li>
+</ul>
+<h3>Easy runs get their own look</h3>
+<ul>
+  <li>A cleared Easy run's card has a bright pink frame with flowers and a bold rainbow "Easy" in its title, and duelists you cleared on Easy get a little flower on their portrait, across from the star for Challenge Level -1. (Flower icons: Microsoft Fluent Emoji, MIT.)</li>
+</ul>
+<h3>New relic art and starting relics</h3>
+<ul>
+  <li>New relic art by Nori for 15 more relics, among them Herald of Heaven, Twin Eyes, Harpie's Call and Stars Aligned. Thank you, Nori!</li>
+  <li>Arkana starts with This Life Is Mine instead of Bottomless Draw, and the Dueling Engine starts its default loadout with Golden Scale.</li>
+</ul>
+<h3>Changes</h3>
+<ul>
+  <li>Every relic that acts shows its picture over the board, each time, not only once per Duel.</li>
+  <li>The Random button picks a random duelist, one of its unlocked decks and its highest open Challenge Level.</li>
+  <li>Tristan Taylor's pack has every Gagagigo form: Gigobyte, Giga Gagagigo and Gogiga Gagagigo.</li>
+  <li>Exodia pieces are more common in Solomon Muto's pack.</li>
+  <li>The Spirit and Union shop shelves always show at least one monster of their kind.</li>
+  <li>With Berserker's Pact, Scapegoat Pasture's Sheep Token comes in Attack Position.</li>
+  <li>The amplified Ojamagic curse summons 2 Ojama Tokens instead of 3.</li>
+  <li>Name Changer can name The Agent.</li>
+  <li>Randomized cards say "You can" on every effect you may choose not to use.</li>
+  <li>Windows app: Check for Updates in Settings › Devices &amp; App.</li>
+  <li>繁體中文: the phase buttons are translated.</li>
+</ul>
+<h3>Fixes</h3>
+<ul>
+  <li>The CPU no longer gets stuck in its Battle Phase re-declaring an attack it can't make.</li>
+  <li>CPU: plays around your Straw Doll, trades with D.D. monsters, Thousand-Eyes Restrict from Magical Scientist absorbs a monster, and Cyber Jar stays Set when the CPU is winning.</li>
+  <li>Normal or Tribute Summon choices answer on the first tap again.</li>
+  <li>Relic Picker never offers a relic you bought in the same cart.</li>
+  <li>Controller: card lists from effects and relics (Monster Reborn, Painful Choice...) get the selection.</li>
+  <li>Watch CPU duel: Reveal hands / sets also shows Set cards.</li>
+  <li>"Why can't I activate?" is right about Main Phase 2 and the End Phase.</li>
+  <li>The relic that offers a Special Summon option is named again, and Silver Chalice coins are no longer counted twice in your stats.</li>
+  <li>Cloud backups no longer get refused when many players back up at once.</li>
+  <li>Randomizer: fewer cards with leftover text that does nothing.</li>
+</ul>
+
+<hr>
+
+<h2>v0.2.59 (hotfix)</h2>
+<ul>
+  <li>New Run works again: starting a run stopped with "Cannot access 'moreRelics' before initialization", and after that the main menu stopped responding until the game was restarted. Sorry about that!</li>
+</ul>
+
+<hr>
+
+<h2>v0.2.58</h2>
+<h3>Hands show the right cards again</h3>
+<ul>
+  <li>Since 0.2.57, hands could show blank cards, a card twice, or the opponent holding just one card. That is fixed, along with every other hand glitch I found while checking 17,000 replays: multi-card draws (Pot of Greed, Card Destruction) show every card, played and discarded cards leave the hand as they fly, Robbin' Goblin and Great Phantom Thief take the right card, relic-added cards appear at once, and Free Duels Tag hands switch with the partner.</li>
+</ul>
+<h3>Mod Maker &amp; mods</h3>
+<ul>
+  <li>Install a mod from its GitHub link in the Mods window, not only from a .zip file.</li>
+  <li>Variables, and folders for your cards and relics.</li>
+  <li>Cards join an archetype by their name, like real cards; mods can make new archetypes.</li>
+  <li>New blocks: search by card name, destroy all cards except some, summon procedures and costs for relics (build Blue-Eyes Radiance), a relic that redirects an attack.</li>
+  <li>Duelists can start with more than one relic; signature cards can have several copies.</li>
+  <li>Edit as Lua: turn a block card into a script, or edit an imported card's official script. Lua relics can show their icon and flash.</li>
+  <li>EDOPro import: Fusions and Ritual Monsters keep their official scripts and materials; real cards fetch their picture by themselves.</li>
+  <li>Shop items can open a menu for free, menu buttons can trade cards, and the shop preview shows 16:9 and portrait.</li>
+  <li>CPU hints for cards like Yubel: attack it or remove it.</li>
+  <li>Mods can add their own pages and duels, and can be up to 2 GB. Turning mods off always gives the plain game back.</li>
+  <li>Every feature explains itself, and the Guide teaches Lua card scripts step by step.</li>
+</ul>
+<h3>Community additions</h3>
+<ul>
+  <li>Traditional Chinese (繁體中文) is a built-in language, translated by 冷到零度 C.</li>
+  <li>Hold to Read Cards, from 冷到零度 C's mod: on touch screens, hold a card in a duel to read it (Settings › Gameplay).</li>
+  <li>A Credits window in Settings › About and Tutorial.</li>
+  <li>Now and then a randomized card takes a bootleg name, from LittleFadeleaf's and Max!'s lists.</li>
+</ul>
+<h3>Watch CPU duel tournament settings</h3>
+<ul>
+  <li>Single or double elimination, best of 1, 3 or 5, starting LP, a turn limit and more. Brackets filled by hand can start on phones, and the duelist picker scrolls.</li>
+</ul>
+<h3>New relic art</h3>
+<ul>
+  <li>By Nori and Deds for 24 relics, among them Court Audience, Solar Covenant, Sacred Phoenix and Bond of Egypt. Thank you, Nori and Deds!</li>
+</ul>
+<h3>Changes</h3>
+<ul>
+  <li>Machine King's Coating adds 1 "Metalmorph" to your starting hand, like Metal Coating.</li>
+  <li>Machine Duplication's Machine Clone Token has its own picture.</li>
+  <li>Bounty List only offers Fusion and Ritual bounties you can actually make.</li>
+  <li>Genetic Override can pick DIVINE.</li>
+  <li>Thousand-Hand Rite: the Extra Deck pile explains how to Ritual Summon its monsters and lists your Ritual Spells.</li>
+  <li>Cancelling a relic pick that can be left empty asks first.</li>
+  <li>The CPU understands the newer relics and plays them better.</li>
+  <li>Card moves and draws lose their caption.</li>
+  <li>A lost run's card has a Decklist button.</li>
+  <li>Endless Buy all also buys structure decks.</li>
+  <li>Unfolding a foldable phone no longer reloads the game.</li>
+  <li>Windows app: a graphics-driver crash no longer throws you back to the menu; the apps no longer show "Download the app".</li>
+</ul>
+<h3>Fixes</h3>
+<ul>
+  <li>The Chain and Log buttons no longer cover your hand after rotating or resizing.</li>
+  <li>Chain sometimes offers Appropriate after draws outside the Draw Phase.</li>
+  <li>Randomizer: the Spell Counter cost can be paid; Trap of Board Eraser stops the damage again.</li>
+  <li>Tag: rerolling the first shop of a new loop works for both players.</li>
+  <li>The Firefox notice has "Don't show this again".</li>
+  <li>CPU: Shadow Spell before your attack, Harpie Lady before Harpies' Hunting Ground, no Spells into Non-Spellcasting Area or Aegis of the Ocean Dragon Lord, no Book of Moon on a monster it is destroying, smarter D.D. Warrior Lady, Ritual materials and Horn of Heaven, no Field Spell over its own, no freeze on Kaiser Sea Horse.</li>
+</ul>

@@ -59,7 +59,8 @@ assert not skipped&set(k for k,v in run['relic_skips'].items() if k in skipped a
 # Early shops: a relic far above the player's coins counts half, from the 4th shop on it does not.
 run=g.new_run(0,random.Random(1));run.update(round=1,gold=100)
 w=archetype_relics.offer_weights(['dimensional_rift','urn'],run,prices={'dimensional_rift':300,'urn':60},shop=True)
-assert w['dimensional_rift'][0]==archetype_relics.RARITY['dimensional_rift']*archetype_relics.PRICEY and w['urn'][0]==1.0,w
+# Urn is an economy relic: x3 in the first 3 shops (50K survey, Dec 10; archetype_relics.economy_factor).
+assert w['dimensional_rift'][0]==archetype_relics.RARITY['dimensional_rift']*archetype_relics.PRICEY and w['urn'][0]==archetype_relics.ECONOMY_BOOST,w
 run['round']=3
 w=archetype_relics.offer_weights(['dimensional_rift'],run,prices={'dimensional_rift':300},shop=True)
 assert w['dimensional_rift'][0]==archetype_relics.RARITY['dimensional_rift'],w

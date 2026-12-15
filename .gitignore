@@ -51,7 +51,6 @@ __pycache__/
 !/runtime/config/
 /runtime/config/*
 !/runtime/config/strings.conf
-!/runtime/expansions/
 !/runtime/script/
 !/runtime/sound/
 !/runtime/textures/
@@ -76,3 +75,12 @@ Thumbs.db
 # User-supplied soundtrack masters; selected, normalized tracks are tracked separately.
 /assets/music/Yu-Gi-Oh! 5D's World Championship 2011 - Over The Nexus Music (DS) (2011)/
 /assets/music/Yu-Gi-Oh! GX Tag Force 3 (PSP) (gamerip) (2008)/
+
+# Generated from git submodules and pinned packages (see tools/card_scripts.py, tools/card_databases.py and
+# tools/ocgcore_package.py): EDOPro's card scripts with card-scripts/ applied, the engine's script bundle, the card
+# databases and the duel engine package.
+/runtime/script/
+/runtime/expansions/
+/android/web/scripts.json
+/android/web/vendor/
+/third_party/.cache/

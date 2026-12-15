@@ -9,7 +9,7 @@ import vm from 'node:vm';
 const source=fs.readFileSync(new URL('./web/mobile.js',import.meta.url),'utf8');
 const line=start=>{const i=source.indexOf(start);assert.ok(i>=0,'missing in mobile.js: '+start);return source.slice(i,source.indexOf('\n',i))};
 const block=start=>{const i=source.indexOf(start);assert.ok(i>=0,'missing in mobile.js: '+start);const rest=source.slice(i),end=rest.search(/\r?\n\r?\n/);return end<0?rest:rest.slice(0,end)};
-const code=[line('const SAVE_FAILED='),line('const DUEL_SAVE_ACTIONS='),line('function duelSaveFailed('),line('async function persist('),line('const SLOT_COMMANDS='),line('let slotCommands='),line('function command('),block('async function executeCommand('),line('async function respond(')].join('\n');
+const code=[line('const SAVE_FAILED='),line('const DUEL_SAVE_ACTIONS='),line('function duelSaveFailed('),line('async function persist('),line('const SLOT_COMMANDS='),line('let slotCommands='),line('function command('),block('async function executeCommand('),block('async function respond(')].join('\n');
 
 function duel(){
  const files={'run.json':'{"turn":1}','profile.json':'{"wins":3}'};
@@ -23,7 +23,7 @@ function duel(){
   modSave:{active:()=>false},storageWatch:{check(){}},storeWithRoom(){},localStorage:{},noteLocalSave(){},uploadAllowed:()=>false,deviceBackup:{queue(){},saveNow(){}},
   runPlayId:()=>null,pendingRunSeconds:()=>0,clearRunSeconds(){},applyCommandUpdate:s=>s,syncRandomCards:async()=>false,fetchRandomCards(){},drawInBackground(){},warmLocalizedCards(){},
   announceSleeves(){},noteModCommand(){},loadActiveFavourites(){},noteDeviceSyncChange(){},recordStat(){},resetDraftFilters(){},recordCpuResult(){},recordRunResult(){},
-  inspectionPaused:()=>false,clearTimeout(){},removeActions(){},clearAnsweredPrompt(){},ensureFusionCue(){},encode:x=>x,phaseCheckpoint:()=>null,isCardWin:()=>false,
+  inspectionPaused:()=>false,refusedYujo:()=>false,freeTurnLimit(){},clearTimeout(){},removeActions(){},clearAnsweredPrompt(){},ensureFusionCue(){},encode:x=>x,phaseCheckpoint:()=>null,isCardWin:()=>false,
   engineErrorText:e=>e instanceof Error?e.message:String(e),playDuelCues:async()=>{},waitForInspection:async()=>{},completeDuel:async()=>{},renderDuel(){ctx.rendered++},scheduleAI(){ctx.scheduled++},toast(text){ctx.toasts.push(String(text))},
   engine:{pending:{player:1},respond:()=>({turn:1,phase:1,player:1,finished:null})},snapshot:{turn:1,phase:1,player:1}};
  vm.createContext(ctx);

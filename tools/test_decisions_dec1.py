@@ -75,6 +75,8 @@ TWIN=g.BY_NAME['Twin-Barrel Dragon']['id']
 keith=content.PACK_BY_ID['DRAFT-BANDIT-KEITH']
 ok(TWIN in keith['common'] and TWIN not in keith['rare'] and TWIN not in keith.get('rare_display',[]),'Twin-Barrel Dragon is in the common pool')
 ok(keith['rarities'][str(TWIN)]==['Common'],'as a Common, like in every other pack that has it')
-ok(len(keith['common'])==56 and len(keith['rare'])==35,'added beside the 55 commons, nothing replaced')
+# Added beside the 55 commons, nothing replaced (56 + 35). His pack was reworked on 2026-12-13 (Fiendish Engine loadout,
+# token cards, a few staples in, weak off-theme cards out: tools/test_keith_metalmorph.py), so the counts are that pack's.
+ok(len(keith['common'])==64 and len(keith['rare'])==37,'Twin-Barrel Dragon stays a Common through the Dec 13 rework')
 ok(all(TWIN not in v for v in json.loads((ROOT/'data/character-signatures.json').read_text(encoding='utf8')).values() if isinstance(v,list)) and 'Twin-Barrel Dragon' not in (ROOT/'data/character-signatures.json').read_text(encoding='utf8'),'not a signature card')
 print(f'PASS decisions dec1: {checks} checks')

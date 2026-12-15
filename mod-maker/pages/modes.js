@@ -5,6 +5,7 @@ import {project,CHECKS} from '../store.js';
 import {el,form} from '../form.js';
 import {relicChips} from '../pickers.js';
 import {game} from '../schemas.js';
+import {timelineOptions} from './timeline.js';
 // Opponents to pick from: the game's and this mod's (UX pass, Dec 10).
 const opponentChoices=()=>[...game.opponents.map(c=>[String(c.id),`${c.name} (${c.id})`]),...(project.files['characters.json']?.add||[]).filter(c=>c.key&&c.playable===false).map(c=>[c.key,`${c.name||c.key} (this mod)`])];
 
@@ -80,6 +81,8 @@ export function modesEditor({RULE,WHEN,levelBlocks,changed}){
   {key:'name',label:'Name',type:'text',placeholder:'Gauntlet'},
   {key:'id',label:'Mode ID',type:'text',placeholder:'gauntlet',hint:`2-40 lowercase letters, digits, - or _. Not ${DEFAULTS.reserved.join(', ')}. Rules and events read it as "Only when: Mode".`},
   {key:'description',label:'Text in the run start window',type:'textarea'},
+  // A run timeline of this mod (timeline.json, pages/timeline.js): its duels, bosses and stops instead of the game's run.
+  {key:'timeline',label:'Run timeline',type:'select',empty:'The default one (Run timeline page), or the game\'s run',options:timelineOptions,hint:'How many duels, which are bosses, who can come: make timelines on the Run timeline page.'},
   {type:'section',label:'Start',icon:'play'},
   {key:'challenge_level',label:'Challenge Level',type:'number',min:-1,max:99,hint:'Every run of this mode plays at this level, unlocked or not. Empty: the level the player picks.'},
   {key:'lp',label:'Starting LP',type:'number',min:1,placeholder:'8000'},
@@ -94,7 +97,7 @@ export function modesEditor({RULE,WHEN,levelBlocks,changed}){
   flag('skip_shadow','The shadow relic after a boss can be skipped',false,'',changed),
   flag('unlocks','Counts for the game\'s achievements and unlocks',true,'Off: like Easy mode. The mode\'s own counters and achievements below still count.',changed),
   flag('endless','Endless Mode is offered after a won run',true,'',changed),
-  commaList('order','Fixed opponents, one per duel',{placeholder:'5, , 12',keepEmpty:true,parse:opponentRef,hint:'Opponent IDs or keys in duel order (up to 9). Leave a place empty for the usual choice.'},changed),
+  commaList('order','Fixed opponents, one per duel',{placeholder:'5, , 12',keepEmpty:true,parse:opponentRef,hint:'Opponent IDs or keys in duel order (up to 9, or up to 60 with a run timeline). Leave a place empty for the usual choice.'},changed),
   {key:'duels',label:'Who comes in which duel',type:'map',keyLabel:'Duel (1-9 or boss)',newKey:'1',fields:[
    {key:'opponents',label:'Only these opponents',type:'chips',options:opponentChoices,addLabel:'Add an opponent…',empty:'Any'},{key:'add',label:'Add',type:'chips',options:opponentChoices,addLabel:'Add an opponent…'},{key:'remove',label:'Remove',type:'chips',options:opponentChoices,addLabel:'Take out an opponent…'}]},
   {type:'section',label:'Rules and effects',icon:'blocks'},
@@ -128,7 +131,7 @@ function checkModes(files,err,warn){
   else if(seen.has(m.id))err(`${where}: two modes have the ID "${m.id}".`);
   seen.add(m.id);
   if(!String(m.name||'').trim())err(`${where} needs a name.`);
-  if((m.order||[]).length>9)err(`${where}: the fixed opponents name at most 9 duels.`);
+  if((m.order||[]).length>60)err(`${where}: the fixed opponents name at most 60 duels.`);
   if(!m.description)warn(`${where} has no text for the run start window.`);
  }
 }

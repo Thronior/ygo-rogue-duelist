@@ -137,7 +137,7 @@ def effect(kind):
  if key=='spring_growth':
   # Each gain stays while that monster stays face-up on the field (RESETS_STANDARD), so a Plant grows every turn.
   from approved_relic_effects import phase
-  return phase('STANDBY',f'''for c in Duel.GetMatchingGroup({plant},0,LOCATION_MZONE,0,nil):Iter() do
+  return phase('STANDBY',f'''--[[relic-hint]] for c in Duel.GetMatchingGroup({plant},0,LOCATION_MZONE,0,nil):Iter() do
   local e1=Effect.CreateEffect(c) e1:SetType(EFFECT_TYPE_SINGLE) e1:SetCode(EFFECT_UPDATE_ATTACK) e1:SetValue(200)
   e1:SetReset(RESET_EVENT|RESETS_STANDARD) c:RegisterEffect(e1)
  end''',has_plant)

@@ -17,6 +17,8 @@ globalThis.document={documentElement:{lang:'en',classList:{contains:()=>false,ad
  addEventListener(){},querySelectorAll:()=>[],createElement:()=>({style:{},setAttribute(){},append(){}}),
  querySelector:s=>s==='#modal'?modal:s==='.title .patch-notes-button'&&onMenu?bell:null};
 
+// This build closes the survey for the results reveal (test_survey_50k_results_dec12.mjs); QA's override reopens it here.
+globalThis.YGO_SURVEY_50K_CLOSED=false;
 const survey=await import('./web/survey-50k.js');
 const content=JSON.parse(fs.readFileSync(new URL('./web/content.json',import.meta.url),'utf8').replace(/^﻿/,''));
 const dot=()=>classes.has('has-survey');
@@ -36,11 +38,14 @@ ok(dot()&&survey.surveyBanner50k().includes('Continue survey'),'a started survey
 // Game-changing mods on: the survey waits, so does the dot (set on the next main menu).
 modded=true;survey.initSurvey50k(dialog,content,{unmodded});ok(!dot(),'no dot while mods that change the game are on');
 modded=false;survey.initSurvey50k(dialog,content,{unmodded});ok(dot(),'back when they are off');
-// Closed (the release that closes it sets SURVEY_50K_CLOSED; QA's global override here): no dot, card or popup.
+// Closed (SURVEY_50K_CLOSED; QA's global override here): the survey card and popup go; the bell card offers the results
+// and the dot stays until the results popup was seen.
 globalThis.YGO_SURVEY_50K_CLOSED=true;survey.initSurvey50k(dialog,content,{unmodded});
-ok(!dot()&&survey.surveyBanner50k()===''&&!survey.surveyOpen50k(),'hidden when the survey is closed');
-store.delete('ygo-survey-50k-seen');ok(survey.maybeShowSurvey50k(()=>true)===false,'and it no longer pops up');
-delete globalThis.YGO_SURVEY_50K_CLOSED;survey.initSurvey50k(dialog,content,{unmodded});ok(dot(),'open again without the flag');
+ok(!survey.surveyOpen50k()&&!survey.surveyBanner50k().includes('Take survey')&&survey.surveyBanner50k().includes('data-survey="hol-game"'),'closed: the bell card offers the results, not the survey');
+ok(dot(),'and the dot stays until the results were seen');
+store.set('ygo-survey-50k-results-seen','1');survey.syncSurveyBell50k();ok(!dot(),'then it goes');
+store.delete('ygo-survey-50k-seen');ok(survey.maybeShowSurvey50k(()=>true)===false,'and the survey no longer pops up');
+store.delete('ygo-survey-50k-results-seen');globalThis.YGO_SURVEY_50K_CLOSED=false;survey.initSurvey50k(dialog,content,{unmodded});ok(dot(),'open again without the flag');
 // Sent: skip to the end (the wish box submits); the dot goes at once, on the menu behind the thank-you window.
 for(let i=0;i<12&&!store.get('ygo-survey-50k-done');i++)click('skip');
 ok(store.get('ygo-survey-50k-done'),'the survey was sent');
@@ -57,6 +62,6 @@ ok(/content:""/.test(rule)&&/border-radius:50%/.test(rule)&&/background:#d8343a/
 ok(!/animation/.test(rule),'the dot does not animate');
 const src=fs.readFileSync(new URL('./web/survey-50k.js',import.meta.url),'utf8');
 ok((src.match(/syncSurveyBell50k\(\);/g)||[]).length===2&&!/requestAnimationFrame|setInterval/.test(src),'synced on init and on send only');
-ok(/const SURVEY_50K_CLOSED=false;/.test(src),'the survey is open in this build');
+ok(/const SURVEY_50K_CLOSED=(true|false);/.test(src),'the build sets SURVEY_50K_CLOSED');
 
 console.log(`test_survey_bell_dot_dec10: ${checks} checks passed`);

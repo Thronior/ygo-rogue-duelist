@@ -10,7 +10,7 @@ Mod makers see everything about how the game works (user, 2026-12-07): fused rel
 relic lists and every shop weight are in it. Never in it: hidden coin feats, cheat mode and debug codes, secret duels,
 the Time Wizard secret. tools/tests/test_mod_maker_data.py checks the file for them.
 """
-import glob, json, os, sys
+import glob, json, os, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,8 +45,9 @@ def tokens():
     out, seen = [], set()
     for t in rows:
         e = engine.get(str(t['id']))
-        # Tokens that copy a monster's stats (Clone Token...) have none of their own: not offered.
-        if not e or t['id'] in seen or e['level'] <= 0 or e['attack'] < 0:
+        # Tokens that copy a monster's stats (Clone Token...) have none of their own: not offered. The relics' Machine
+        # Clone Token (190000059, user Dec 12) has 0/0 placeholders for the same reason.
+        if not e or t['id'] in seen or e['level'] <= 0 or e['attack'] < 0 or t['id'] == 190000059:
             continue
         seen.add(t['id'])
         out.append(dict(id=t['id'], name=t['name'], race=name_of(int(e['race']), randomizer.RACES), attr=name_of(int(e['attribute']), randomizer.ATTRIBUTES),
@@ -287,8 +288,42 @@ def effect_kinds():
     return out
 
 
+SELECTORS = set()
+LUA_FORCED = {}
+
+
+def lua_event_forced():
+    """Whether each timing in randomizer.lua (R.Event) is a mandatory trigger, read from its own table entry only.
+    The deal's facts (tools/build_randomizer_templates.lua_facts) read 700 characters past a one-line entry into the
+    next one, so "During your Standby Phase, if this card is in your GY" (sinister_serpent_standby) came out forced
+    from bounder_attacked_faceup below it (guide blocks, Dec 12). The Maker writes "You can" from this."""
+    lua = (ROOT / 'data/randomizer/randomizer.lua').read_text(encoding='utf8')
+    out = {}
+    start = lua.find('\nR.Event={')
+    for m in re.finditer(r'(?m)^(?:\t(\w+)|R\.Event\.(\w+))\s*=\s*\{', lua):
+        key = m.group(1) or m.group(2)
+        if m.group(1) and not (start < m.start() < lua.find('\n}', start)):
+            continue
+        depth, i = 1, m.end()
+        while i < len(lua) and depth:
+            ch = lua[i]
+            if ch == '{':
+                depth += 1
+            elif ch == '}':
+                depth -= 1
+            elif ch in '"\'':
+                i = lua.find(ch, i + 1)
+            elif lua.startswith('--', i):
+                i = lua.find('\n', i) - 1
+            i += 1
+        out[key] = bool(re.search(r'\bforced\s*=\s*true\b', lua[m.end():i]))
+    return out
+
+
 def blocks():
     out = {}
+    LUA_FORCED.update(lua_event_forced())
+    SELECTORS.update(selector_blocks())
     for cat, table in randomizer.CATEGORIES.items():
         rows = []
         for key, spec in sorted(table.items()):
@@ -300,6 +335,9 @@ def blocks():
                 del params['kind']
             # Settings only mods use (the dealer never rolls them): stat_mod_all's duration (Dec 8).
             params.update(MOD_PARAMS.get((cat, key), {}))
+            # An archetype for the cards the block picks (selector_blocks); the Maker shows it as a name.
+            if key in SELECTORS and cat in ('acts', 'costs', 'conds'):
+                params.setdefault('setcode', [''])
             rows.append(dict(key=key, label=spec.get('label', ''), text=spec.get('text', spec.get('tclause', '')),
                              fits=sorted(spec.get('fits', [])), params=params, example=example))
             # Always-on blocks ("This card's effects cannot be negated."): the game makes them their own always-on effect
@@ -317,17 +355,38 @@ def blocks():
             # Limits the game writes around the effect ("Once per turn: ...", "You can only use this effect of ... once
             # per turn."): no text of their own, so the Maker's blocks read "opt" without a label (Dec 8).
             # Timings and forced timings: the game writes "You can ..." after a timing unless it is forced (Dec 8).
+            # forced as the Lua plays it (a timing with no R.Event entry of its own keeps the block's flag)
             if cat == 'conds' and spec.get('kind') == 'event':
                 rows[-1]['event'] = True
-                if spec.get('forced'):
+                if LUA_FORCED.get(key, spec.get('forced')):
                     rows[-1]['forced'] = True
             if cat == 'limits' and key in LIMIT_LABEL and not rows[-1]['label']:
                 rows[-1]['label'] = LIMIT_LABEL[key]
+            if (cat, key) in MOD_LABEL and not rows[-1]['label']:
+                rows[-1]['label'] = MOD_LABEL[(cat, key)]
         out[cat] = rows
     return out
 
 
-MOD_PARAMS = {('acts', 'stat_mod_all'): {'duration': list(randomizer.STAT_DURATIONS)}}
+MOD_PARAMS = {('acts', 'stat_mod_all'): {'duration': list(randomizer.STAT_DURATIONS)},
+              # What "destroy all cards on the field, except ..." keeps (randomizer.lua real_sel); all empty: all other cards
+              # (Puddin' on Discord, Dec 11: Demise). '' and False first, so a new block starts with none of them set.
+              ('acts', 'destroy_all_except_sel'): {'kind': ['', 'monster', 'spell', 'trap', 'st'], 'race': [''], 'attr': [''],
+                                                   'faceup': [False], 'normal': [False]},
+              # Search by name (Dennis on Discord, Dec 11): how many and from where; the cards go in its card box.
+              ('acts', 'search_named'): {'n': [1, 2, 3], 'zone': ['deck', 'gy', 'deck_gy']},
+              # Tribute Summoned by Tributing N monsters (user, Dec 12): ticked, a forced trigger ("ATK becomes N").
+              ('conds', 'tribute_summoned_n'): {'mandatory': [False]}}
+
+# Names for the Tribute Summon blocks (user, Dec 12), so they are easy to find in the Maker's block lists.
+MOD_LABEL = {('acts', 'requires_tributes'): 'Needs N Tributes to Normal Summon',
+             ('acts', 'tribute_summon_n'): 'Can be Normal Summoned with N Tributes',
+             ('conds', 'tribute_summoned_n'): 'Tribute Summoned with N Tributes',
+             ('acts', 'self_base_atk_set'): 'Original ATK becomes N',
+             ('acts', 'self_base_def_set'): 'Original DEF becomes N',
+             ('acts', 'self_base_atk_tributes'): 'Original ATK = combined ATK of its Tributes',
+             ('acts', 'self_base_def_tributes'): 'Original DEF = combined DEF of its Tributes',
+             ('acts', 'self_atk_per_summon_tribute'): 'Gains ATK per Tribute'}
 
 LIMIT_LABEL = {'opt': 'Once per turn', 'hopt': 'Once per turn (by card name)', 'once_duel': 'Once per Duel (by card name)'}
 
@@ -364,6 +423,21 @@ def split_effects(card, splits):
     return out
 
 
+def drop_repeated_limits(effects):
+    """Leaves out an effect that only repeats restrictions another effect already has: a split whole-card block brings
+    its own "Cannot be Normal Summoned/Set", so the card's separate one became an empty 4th effect (Black Luster
+    Soldier - Envoy of the Beginning, guide blocks, Dec 12)."""
+    key = lambda p: json.dumps(p, sort_keys=True)
+    out = []
+    for e in effects:
+        bare = not any(e.get(cat) for cat in ('conds', 'costs', 'acts', 'others'))
+        held = {key(p) for f in out for p in f.get('limits', [])}
+        if bare and e.get('limits') and all(key(p) in held for p in e['limits']):
+            continue
+        out.append(e)
+    return out
+
+
 def recreations():
     """Each real card's effects as blocks (fully covered ones), keyed by card id: a mod card can start from them.
     Whole-card blocks come split into their pieces (conditions, costs, actions...), as the randomizer deals them."""
@@ -373,7 +447,7 @@ def recreations():
         for c in json.loads(Path(path).read_text(encoding='utf-8-sig')):
             if c.get('coverage') == 'full' and c.get('effects') and c['id'] in g.BY_ID:
                 out[str(c['id'])] = dict(slot=c['slot'], frame=c.get('frame', ''), frame_tags=c.get('frame_tags', []),
-                                         effects=split_effects(c, splits))
+                                         effects=drop_repeated_limits(split_effects(c, splits)))
     return out
 
 
@@ -432,8 +506,11 @@ def edopro_cards():
     (the 16-bit codes packed in EDOPro's 64-bit setcode, as a list: JavaScript numbers cannot hold all 64 bits), alias,
     ot, category, strings (the 16 str columns, trailing empty ones left out), script (1: the game ships the card's
     official script in android/web/scripts.json, itself or for the card it is an alternate art of; 0: it does not, so
-    the Maker fetches it from Project Ignis's CardScripts when the card has an effect)]. A mod adds such a card by its
-    own ID; with script 1 it needs no script of its own (a mod's card script would ask players to trust it)."""
+    the Maker fetches it from Project Ignis's CardScripts when the card has an effect), and, only for a card whose
+    script makes tokens, tokens (their IDs: edopro_token_ids)]. A mod adds such a card by its own ID; with script 1 it
+    needs no script of its own (a mod's card script would ask players to trust it).
+    The tokens those cards make follow as rows of their own (Token type bit 0x4000; the Maker keeps them out of its
+    search and adds them with their card), except the game's own tokens (data/tokens.json), which every duel knows."""
     import sqlite3
     have = {c['id'] for c in g.CARDS}
     scripts = json.loads((ROOT / 'android/web/scripts.json').read_text(encoding='utf8'))
@@ -460,7 +537,94 @@ def edopro_cards():
         setcodes = [(setcode >> (16 * i)) & 0xffff for i in range(4) if (setcode >> (16 * i)) & 0xffff]
         script = int(f'c{cid}.lua' in scripts or bool(alias) and f'c{alias}.lua' in scripts)
         rows.append([cid, t[1], t[2], typ, race, attr, level, atk, defense, setcodes, alias, ot, cat, strings, script])
+    # Tokens: an imported card brings the tokens its effect makes (user, Dec 13: "make sure that if a card were to summon
+    # tokens with its effect (when imported) the tokens are automatically imported as well").
+    all_tokens = {cid for cid, d in datas.items() if d[4] & 0x4000 and cid in texts}
+    game_tokens = {t['id'] for name in ('tokens.json', 'custom-tokens.json') for t in json.loads((ROOT / 'data' / name).read_text(encoding='utf8'))}
+    makes = edopro_token_ids(all_tokens)
+    wanted = set()
+    for row in rows:
+        made = sorted(set(makes.get(row[0], ())) | (set(makes.get(row[10], ())) if row[10] else set()))
+        made = [t for t in made if t not in game_tokens]
+        if made:
+            row.append(made)
+            wanted.update(made)
+    for cid in sorted(wanted):
+        d, t = datas[cid], texts[cid]
+        _, ot, alias, setcode, typ, atk, defense, level, race, attr, cat = d
+        strings = list(t[3:19])
+        while strings and not strings[-1]:
+            strings.pop()
+        setcodes = [(setcode >> (16 * i)) & 0xffff for i in range(4) if (setcode >> (16 * i)) & 0xffff]
+        # A token with an effect (Ojama Token, Slime Token) keeps its official script, like the cards above.
+        script = int(f'c{cid}.lua' in scripts or bool(alias) and f'c{alias}.lua' in scripts)
+        rows.append([cid, t[1], t[2], typ, race, attr, level, atk, defense, setcodes, alias, ot, cat, strings, script])
     return rows
+
+
+def edopro_token_ids(tokens):
+    """{card ID: [token IDs]} for EDOPro's card scripts (third_party/CardScripts) that call Duel.CreateToken: the token
+    IDs the script names, as numbers, as id+N (its own ID plus N: most tokens are numbered right after their card) or
+    as TOKEN_ constants (card_counter_constants.lua). A script that names a token without making one ("if you control
+    a Mecha Phantom Beast Token") is left out, as are tokens made as copies of other cards (no token ID of their own)."""
+    import re
+    base = ROOT / 'third_party/CardScripts'
+    constants = {m.group(1): int(m.group(2)) for m in re.finditer(r'^\s*(TOKEN_\w+)\s*=\s*(\d+)', (base / 'card_counter_constants.lua').read_text(encoding='utf8', errors='replace'), re.M)}
+    out = {}
+    for folder in ('official', 'pre-release', 'pre-errata', 'unofficial', 'goat'):
+        for path in (base / folder).glob('c*.lua'):
+            m = re.fullmatch(r'c(\d+)\.lua', path.name)
+            if not m:
+                continue
+            text = path.read_text(encoding='utf8', errors='replace')
+            if 'CreateToken' not in text:
+                continue
+            cid = int(m.group(1))
+            named = {int(x) for x in re.findall(r'(?<![\w.])(\d{4,10})(?![\w.])', text)}
+            named |= {cid + int(x) for x in re.findall(r'\bid\s*\+\s*(\d+)\b', text)}
+            named |= {constants[k] for k in re.findall(r'\b(TOKEN_\w+)\b', text) if k in constants}
+            made = named & tokens
+            if made and cid not in out:
+                out[cid] = sorted(made)
+    return out
+
+
+def archetype_names():
+    """data/archetypes.json for the Maker: [[set code, name, 1 when a card joins it by its name alone]] from EDOPro
+    (tools/archetype_names.py; the game reads the same rows). A custom card's "archetypes" put it in an archetype (OCTO on
+    Discord, Dec 11: "when you create a "Red-Eyes" Fusion card ... easily assign it to the "Red-Eyes" archetype"), and so
+    does its name (user, Dec 11: "archetypes should work with names only")."""
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import archetype_names
+    return archetype_names.rows()
+
+
+def selector_blocks():
+    """The card blocks whose cards are picked by randomizer.lua real_sel(c, p) (directly or through a helper): their
+    "setcode" setting then keeps them to an archetype, the game's own or a mod's (user, Dec 11: "it should also work
+    with new archetypes")."""
+    import re
+    src = (ROOT / 'data/randomizer/randomizer.lua').read_text(encoding='utf8')
+    starts = [m.start() for m in re.finditer(r'^(?:local function |function |R\.|local \w+\s*=\s*function)', src, re.M)] + [len(src)]
+    chunks = [src[a:b] for a, b in zip(starts, starts[1:])]
+
+    def name(chunk):
+        m = re.match(r'(?:local function |function )([\w.]+)', chunk) or re.match(r'local (\w+)\s*=\s*function', chunk)
+        return m.group(1) if m else None
+    marked, grown = {'real_sel'}, True
+    while grown:
+        grown = False
+        for chunk in chunks:
+            n = name(chunk)
+            if n and n not in marked and any(re.search(r'\b' + re.escape(f) + r'\([^()]*\bp\b', chunk) or re.search(r'\b' + re.escape(f) + r'\b[^\n]*,\s*p\)', chunk) for f in marked):
+                marked.add(n)
+                grown = True
+    out = set()
+    for chunk in chunks:
+        m = re.match(r'R\.\w+\.(\w+)\s*=', chunk)
+        if m and any(re.search(r'\b' + re.escape(f) + r'\b', chunk) for f in marked):
+            out.add(m.group(1))
+    return out
 
 
 def main(target):
@@ -471,7 +635,9 @@ def main(target):
         packs=[dict(id=p['id'], name=p['name'], draft_only=bool(p.get('draft_only')), cards=len(p['common']) + len(p['rare']),
                     common=list(p['common']), rare=list(p['rare'])) for p in content.PACKS],
         characters=characters(),
-        opponents=[dict(id=i, name=content.CHARACTERS[i]['name']) for i in sorted(content.GAME_DECKS)],
+        # The tier-exclusive opponents too (Kisara, ...): run.json and rules can name them (user, Dec 12: "the next
+        # opponent is kisara guaranteed").
+        opponents=[dict(id=i, name=content.CHARACTERS[i]['name']) for i in sorted(set(content.GAME_DECKS) | set(__import__('campaign_expansion').TIER_EXCLUSIVE_OPPONENTS))],
         # Every deck a card can be put in: the index's names and the deck files the game reads by file name (Opening
         # Duel decks 8-14, Tier 4, the WCT 2004 decks...). MAGIKYLE on Discord, 2026-12-07: a card put in "all the
         # tutorial decks" never showed up, because the Opening Duel picks from 14 decks and only 7 could be chosen.
@@ -502,6 +668,7 @@ def main(target):
     )
     Path(target).parent.mkdir(parents=True, exist_ok=True)
     Path(target).write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
+    Path(target).with_name('archetypes.json').write_text(json.dumps(archetype_names(), ensure_ascii=False, separators=(',', ':')), encoding='utf8')
     Path(target).with_name('edopro-cards.json').write_text(json.dumps(edopro_cards(), ensure_ascii=False, separators=(',', ':')), encoding='utf8')
     # The game's helper for cards made from blocks (Randomizer.BuildReal): the Maker's EDOPro export ships it beside the
     # card scripts, which load it (randomizer._deal_script).
@@ -531,6 +698,12 @@ def main(target):
     icons.mkdir(exist_ok=True)
     for f in sorted((Path(__file__).resolve().parents[1] / 'assets/icons/yugipedia').glob('genres-*.png')):
         (icons / f.name[len('genres-'):]).write_bytes(f.read_bytes())
+    # The modding guide, which the Maker's Guide panel shows (mod-maker/explain.js).
+    Path(target).with_name('guide.md').write_bytes((ROOT / 'docs/modding/MODDING.md').read_bytes())
+    # The Maker's copies of the game's mod files (mod-maker/lib): the same as the game's.
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import sync_mod_maker_lib
+    sync_mod_maker_lib.sync()
     print(f'Wrote {target}: {len(data["cards"])} cards, {len(data["relics"])} relics, {len(data["recreations"])} real-card effects')
 
 

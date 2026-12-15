@@ -1,9 +1,9 @@
 // v0.2.44 web builds saved to localStorage but loaded from IndexedDB, so progress "reverted" after a reload and a
 // fresh device's '{}' made Restore from code fail with "This backup is empty." (Discord, 2026-11-25). The fixed load
 // keeps whichever copy was played last, parks the other under its own key and clears localStorage.
-import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {execFileSync} from 'node:child_process';import {pathToFileURL,fileURLToPath} from 'node:url';
+import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {execFileSync} from 'node:child_process';import {pathToFileURL,fileURLToPath} from 'node:url';import {ownTempDir} from '../temp_folders.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
-const copy=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'pwa-recovery-')),'pwa-storage.mjs');
+const copy=path.join(ownTempDir('pwa-recovery-'),'pwa-storage.mjs');
 fs.copyFileSync(path.join(here,'pwa-storage.js'),copy);
 const {webStorage,saveTime}=await import(pathToFileURL(copy).href);
 
@@ -40,7 +40,7 @@ db={};local={'shadow-run-mobile':newer};
 assert.equal(await webStorage.load(),newer);assert.equal(db['shadow-run-mobile'],newer);assert.equal(local['shadow-run-mobile'],undefined);
 
 // 5. The web build routes every save and load through webStorage.
-const root=path.resolve(here,'..','..'),out=fs.mkdtempSync(path.join(os.tmpdir(),'pwa-mobile-'));
+const root=path.resolve(here,'..','..'),out=ownTempDir('pwa-mobile-');
 const source=fs.readFileSync(path.join(root,'android','web','mobile.js'),'utf8');
 const patched=execFileSync(process.env.PYTHON||'python',['-c',`
 import sys,pathlib

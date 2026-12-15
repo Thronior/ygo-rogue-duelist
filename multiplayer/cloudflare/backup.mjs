@@ -29,7 +29,7 @@ export class BackupRegistry{
   // Unencrypted uploads from clients before v0.2.10 stop once those clients can move to encrypted saves.
   if(op==='put'&&this.env.LEGACY_BACKUPS==='block')return reply({error:'Update the game to keep using cloud save.'},426);
   const now=Date.now(),ip=request.headers.get('CF-Connecting-IP')||'local';for(const [k,v] of this.rates)if(v.until<now)this.rates.delete(k);
-  const rate=this.rates.get(ip)||{n:0,until:now+60000};if(++rate.n>40||this.rates.size>10000)return reply({error:'Retry later'},429);this.rates.set(ip,rate);
+  const rate=this.rates.get(ip)||{n:0,until:now+60000};if(++rate.n>40||this.rates.size>=10000&&!this.rates.has(ip))return reply({error:'Retry later'},429);this.rates.set(ip,rate);
   const reader=request.body?.getReader();if(!reader)throw Error('Missing body');let raw='',bytes=0;const decoder=new TextDecoder();while(true){const {value,done}=await reader.read();if(done)break;bytes+=value.length;if(bytes>16*1024*1024){await reader.cancel();return reply({error:'Backup too large'},413)}raw+=decoder.decode(value,{stream:true})}raw+=decoder.decode();const v=JSON.parse(raw),storage=this.ctx.storage;
   if(['save','load','delete'].includes(op))return await this.encrypted(op,v,now);
   if(op==='list'){const options={prefix:'meta:',limit:100};if(typeof v.cursor==='string'&&/^meta:SB-[A-F0-9]{24}$/.test(v.cursor))options.startAfter=v.cursor;const rows=await storage.list(options);return reply({backups:[...rows.values()].map(({token,...m})=>m),cursor:rows.size===100?[...rows.keys()].at(-1):null})}

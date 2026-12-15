@@ -1,0 +1,143 @@
+<style>@font-face{font-family:Bebas;src:url('assets/fonts/BebasNeue-Regular.ttf')}
+.patch-notes-sheet.pn0_2_61,.patch-notes-sheet.pn0_2_61 *{box-sizing:border-box}
+.patch-notes-sheet.pn0_2_61{width:1400px;margin-bottom:40px;color:#eef3f0;font-family:Arial,sans-serif;background:linear-gradient(#061419d9,#061419f2 300px,#061419),url('assets/character-select-background.png') top/cover;padding:44px 48px 48px}
+.patch-notes-sheet.pn0_2_61 h1{font:400 104px/0.95 Bebas;margin:0;letter-spacing:2px;color:#f3d78e}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-kick{font:400 34px Bebas;letter-spacing:5px;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_61 h2{font:400 38px Bebas;letter-spacing:3px;color:#f3d78e;margin:0 0 14px;border-bottom:2px solid #b5824a;padding-bottom:4px}
+.patch-notes-sheet.pn0_2_61 section{margin-top:30px}
+.patch-notes-sheet.pn0_2_61 b{color:#ffe7a8;font-weight:700}
+.patch-notes-sheet.pn0_2_61 ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.patch-notes-sheet.pn0_2_61 li{display:flex;align-items:flex-start;gap:12px;font-size:18px;line-height:1.3}
+.patch-notes-sheet.pn0_2_61 li>span:first-child{font-size:22px;width:30px;text-align:center;flex:none}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-big{position:relative;background:#10232d;border:1px solid #b5824a;border-radius:12px;padding:20px 22px;overflow:hidden}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-big .pn0_2_61-bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.14}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-big>*{position:relative}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-big h3{font:400 50px Bebas;letter-spacing:2px;margin:0;color:#fff}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-big em{font:400 22px Bebas;letter-spacing:2px;color:#8fd8d2;font-style:normal}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-big p.pn0_2_61-lead{font-size:20px;margin:4px 0 0;line-height:1.3}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-small li{font-size:17px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-ways{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:16px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-way{display:flex;gap:14px;align-items:flex-start;background:#0b1a22cc;border:1px solid #b5824a77;border-radius:10px;padding:12px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-way img,.patch-notes-sheet.pn0_2_61 .pn0_2_61-way .pn0_2_61-art{width:110px;height:110px;object-fit:cover;border-radius:8px;border:2px solid #b5824a;flex:none}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-way .pn0_2_61-art{background-size:136% auto;background-position:50% 27%;background-repeat:no-repeat;background-color:#0b1a22}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-way .pn0_2_61-sprite{object-fit:contain;background:radial-gradient(#2a3f4c,#0b1a22)}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-way p{margin:0;font-size:16px;line-height:1.32}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-way p b:first-child{font-size:21px;display:block;margin-bottom:4px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-way p i{color:#8fd8d2;font-style:normal}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-relics .pn0_2_61-way p{font-size:15px;line-height:1.3}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-packs .pn0_2_61-way p{font-size:16.5px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-marks{display:inline-flex;gap:8px;vertical-align:middle;margin:0 4px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-mark{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 17px/1 Arial,sans-serif;background:#07171acc;border:2px solid #9fb4ba;color:#9fb4ba}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-mark.pn0_2_61-yes{background:#3a2a07ee;border-color:#ffd76a;color:#ffd76a;box-shadow:0 0 12px #ffd76a88}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-mark.pn0_2_61-no{background:#3a0b0bee;border-color:#ff6b6b;color:#ff8a8a}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-gear{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:8px;background:#0d2028;border:2px solid #ffe3af;vertical-align:middle;margin:0 4px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-chip{display:inline-block;font:700 15px/1 Arial,sans-serif;padding:4px 8px;border-radius:12px;background:#2a1406;border:1px solid #ffb24a;color:#ffd38a;vertical-align:middle}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-fixhi{background:#2a1416;border-color:#d0675e}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-bal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:12px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-bal h4{font:400 26px Bebas;letter-spacing:2px;margin:0 0 8px;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-bal ul{gap:6px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-bal li{font-size:17px;gap:8px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-bal li>span:first-child{font-size:16px;width:auto;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-trade{display:inline-block;font:700 16px/1 Arial,sans-serif;padding:7px 12px;border-radius:6px;background:linear-gradient(#ffd86e,#f0a23a);border:1px solid #fff0b8;color:#2a1600;box-shadow:0 0 10px #ffb84a66;vertical-align:middle}
+.patch-notes-sheet.pn0_2_61 h1,.patch-notes-sheet.pn0_2_61 h2{color:#bcdff6}
+.patch-notes-sheet.pn0_2_61 h2{border-bottom-color:#bcdff633}
+.patch-notes-sheet.pn0_2_61 b{color:#fff}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-gold{color:#efca79}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-big,.patch-notes-sheet.pn0_2_61 .pn0_2_61-way,.patch-notes-sheet.pn0_2_61 .pn0_2_61-way img,.patch-notes-sheet.pn0_2_61 .pn0_2_61-way .pn0_2_61-art{border-color:transparent}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-big{background:#0a1e27b3}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-bul{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-bul li{display:block;background:#ffffff0d;border-radius:10px;padding:9px 13px;font-size:16.5px;line-height:1.35}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-two{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin-top:10px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-two .pn0_2_61-bul{margin:0}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-url{font:400 30px Bebas;letter-spacing:1.5px;color:#bcdff6;margin-top:14px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-lead{font-size:17px;color:#dfe9ec;margin:8px 0 0;line-height:1.35}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:12px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-tiles div{background:#ffffff0d;border-radius:12px;padding:12px 14px;font-size:15.5px;line-height:1.35;color:#dfe9ec}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-tiles div b:first-child{display:block;font:400 26px/1.05 Bebas;letter-spacing:1.3px;color:#bcdff6;margin-bottom:5px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-duel{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-duel div{display:flex;gap:12px;align-items:flex-start;background:#ffffff0d;border-radius:12px;padding:10px 12px;font-size:15px;line-height:1.33;color:#dfe9ec}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-duel img{width:78px;height:78px;object-fit:cover;object-position:50% 15%;border-radius:10px;flex:none;background:#0b1a22}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-duel b.pn0_2_61-n{display:block;font:400 24px/1.05 Bebas;letter-spacing:1.2px;color:#bcdff6;margin-bottom:3px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-rel{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-rel div{display:flex;gap:12px;align-items:center;background:#ffffff0d;border-radius:12px;padding:10px 13px;font-size:15.5px;line-height:1.35;color:#dfe9ec}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-rel img{width:78px;height:78px;object-fit:contain;filter:drop-shadow(0 4px 8px #000c);flex:none}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-rel b.pn0_2_61-n{display:block;font:400 25px/1.05 Bebas;letter-spacing:1.2px;color:#bcdff6;margin-bottom:3px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-rel .pn0_2_61-wide{grid-column:1/-1}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-art{display:grid;grid-template-columns:repeat(11,1fr);gap:8px;margin-top:12px}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-art img{width:100%;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 6px 10px #000c)}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-mm{background:#0b2419c7!important;box-shadow:inset 0 0 0 1px #6fe3a033}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-mm em{color:#7ee8a8}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-mm h3{color:#c9f7dc}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-mm b{color:#a8f0c6}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-mm .pn0_2_61-bul li{background:#6fe3a014;color:#e4f7ec}
+.patch-notes-sheet.pn0_2_61 .pn0_2_61-mm .pn0_2_61-url{color:#7ee8a8}</style><div class="patch-notes-sheet pn0_2_61"><div class="pn0_2_61-kick">YGO Rogue Duelist</div><h1>Update 0.2.61</h1>
+
+<section class="pn0_2_61-big"><em>Freie Duelle</em><h3>Turniere</h3>
+<p class="pn0_2_61-lead">Der Button <b>Turnier</b> in Freie Duelle setzt dich in einen Turnierbaum gegen CPU-Duellanten, und du spielst deine eigenen Matches.</p>
+<div class="pn0_2_61-tiles">
+<div><b>Dein Turnierbaum</b>4, 8 oder 16 Duellanten. Du spielst ein beliebiges Charakter-Deck oder eines aus Meine Decks; wähle die anderen selbst oder fülle den Baum zufällig auf.</div>
+<div><b>Deine Regeln</b>Einfaches oder doppeltes K.-o.-System, Best of 1, 3 oder 5, Start-LP, Zuglimit, Starthand. Keine Seite hat Relikte.</div>
+<div><b>CPU-Matches</b>Sieh sie dir im Duellbildschirm an, überspringe sie oder nutze <b>Bis zu meinem Duell überspringen</b>. Ausgeschieden? <b>Turnier zu Ende spielen</b> spielt den Rest.</div>
+<div><b>Gespeichert</b>Der Turnierbaum wird nach jedem Match gespeichert und öffnet sich dort, wo du aufgehört hast, auch nach dem Schließen der App.</div>
+</div></section>
+
+<section class="pn0_2_61-big"><em>Duellanten</em><h3>Charakter-Updates</h3>
+<div class="pn0_2_61-duel"><div><img src="assets/dm12.png" alt=""><span><b class="pn0_2_61-n">Bandit Keith</b>Neue zweite Variante <b>Teuflische Maschine</b>: startet mit Perfekter Maschinenkönig, Teuflische Maschine Ω, Waboku und <b>Maschinenduplizierung</b>. Sein Booster bekommt Der Auslöscher des Bösen und Der Avatar des Bösen, Ruf der Gejagten, Ring der Zerstörung, Sündenbock, die Robo- und Spielmarkenkarten; schwache themenfremde Karten fliegen raus. Seine erste Variante bleibt unverändert.</span></div><div><img src="assets/dm17.png" alt=""><span><b class="pn0_2_61-n">Mokuba Kaiba</b>Ein <b>Donner</b>-Paket kommt in seinen Booster: Elektrischer Virus, Batteriemann D, Elektrische Eidechse, Donnerkind und Mega-Donnerball. Donnerdieb startet außerdem mit <b>Doppelköpfiger Donnerdrache</b>.</span></div><div><img src="assets/dm40.png" alt=""><span><b class="pn0_2_61-n">Rebecca Hawkins</b>Ihr Booster passt besser zusammen: Die Blauäugigen-Karten sind raus, Chaos Totenbeschwörer, Pyramidenschildkröte, Buch des Lebens, Ins Grab hinabziehen, Magische Steinausgrabung und Drachenschatz sind drin. Goldenes Grab startet mit <b>Pharaonic Guardian</b>-Boostern.</span></div><div><img src="assets/dm02.png" alt=""><span><b class="pn0_2_61-n">Seto Kaiba</b><b>Blauäugiger ultimativer Drache</b> kommt etwa 4-mal so oft aus seinem Booster (0,9 % → 3,5 % pro Booster). Drache aus einer anderen Dimension und Gyakutenno Megami sind jetzt Common.</span></div><div><img src="assets/dm01.png" alt=""><span><b class="pn0_2_61-n">Yami Yugi</b>Yugi Mutos LV-Karten verlassen seinen Booster: Schweigsamer Magier, Schweigsamer Schwertkämpfer, Mystischer Schwertkämpfer, Aufgestiegen! und Friedhof in der Vierten Dimension.</span></div><div><img src="assets/dm15.png" alt=""><span><b class="pn0_2_61-n">Maximillion Pegasus</b>Weniger Dunkler Magier in seinem Booster: Erfahrener Dunkler Magier und Dunkles Magier-Mädchen sind raus, und Dunkler Magier ist jetzt als Rare markiert.</span></div><div><img src="assets/dm10.png" alt=""><span><b class="pn0_2_61-n">Yami Marik</b><b>Das Ding im Krater</b> kommt als Common in seinen Booster.</span></div><div><img src="assets/dm05.png" alt=""><span><b class="pn0_2_61-n">Tea Gardner</b>Die Variante Verwandte Seelen startet mit <b>Mokey Mokey</b> statt Rettungskatze.</span></div><div><img src="assets/dm24.png" alt=""><span><b class="pn0_2_61-n">Espa Roba</b>Seine erste Variante startet mit <b>Gedankenleser</b> statt Jadeanhänger.</span></div></div></section>
+
+<section class="pn0_2_61-big"><em>Relikte</em><h3>Neue und geänderte Relikte</h3>
+<div class="pn0_2_61-rel">
+<div class="pn0_2_61-wide"><img src="assets/relics/4041838.jpg" alt=""><span><b class="pn0_2_61-n">Schriftrolle des Großmeisters · neues fusioniertes Relikt</b>Füge deiner Starthand 1 „Ninjitsu-Kunst der Verwandlung“ hinzu. „Ninja“-Monster, die du kontrollierst, erhalten 500 ATK/DEF. Falls ein „Ninja“-Monster, das du kontrollierst, durch einen Karteneffekt zerstört wird: Beschwöre 1 „Ninja“-Monster mit einem anderen Namen als Spezialbeschwörung von deiner Hand oder aus deinem Friedhof in verdeckter Verteidigungsposition.</span></div>
+<div><img src="assets/relics/Fusion%20Gate.png" alt=""><span><b class="pn0_2_61-n">Fusionstor</b>Deine Fusionsmonster erhalten <b>500 ATK</b>, und <b>jedes Monster</b> kann als beliebiges Fusionsmaterial für deine Fusionsbeschwörungen verwendet werden.</span></div>
+<div><img src="assets/relics/Necrovalley%20Throne.png" alt=""><span><b class="pn0_2_61-n">Thron des Tals der Toten</b>Fügt deiner Starthand außerdem <b>Tal der Toten</b> hinzu.</span></div>
+<div><img src="assets/relics/30170981.jpg" alt=""><span><b class="pn0_2_61-n">Letzte Nachricht</b>Wenn du es herstellst, bekommst du sofort jede Schicksalstafel- und Geisterbotschaft-Karte, die dir noch fehlt.</span></div>
+<div><img src="assets/relics/Silver%20Chalice.png" alt=""><span><b class="pn0_2_61-n">Silberkelch</b>Mit Glasscherbe oder Plötzlicher Tod wird Heilung über deren feste 2.000 Start-LP hinaus jetzt zu <span class="pn0_2_61-gold">Münzen</span>.</span></div>
+<div><img src="assets/relics/Defense%20Proficiency.png" alt=""><span><b class="pn0_2_61-n">Verteidigungsgeschick</b>Sein Bild erscheint nicht mehr bei jedem halbierten Treffer. Der Effekt bleibt gleich.</span></div>
+<div><img src="assets/relics/Fusion%20Weapon.png" alt=""><span><b class="pn0_2_61-n">Fusionswaffe</b>Das Relikt Fusionswaffe wurde aus dem Spiel entfernt. Spielstände, die es schon besitzen, behalten es.</span></div>
+</div></section>
+
+<section class="pn0_2_61-big"><em>Relikt-Bilder</em><h3>11 weitere Freisteller von Nori</h3>
+<div class="pn0_2_61-art"><img src="assets/relics/Living%20Traps.png" alt=""><img src="assets/relics/Poison%20of%20the%20Old%20Man.png" alt=""><img src="assets/relics/Blood%20Toll.png" alt=""><img src="assets/relics/Heavenly%20Court.png" alt=""><img src="assets/relics/Genetic%20Override.png" alt=""><img src="assets/relics/Apex%20Predator.png" alt=""><img src="assets/relics/Agents%20of%20Heaven.png" alt=""><img src="assets/relics/Banner%20of%20the%20Vanguard.png" alt=""><img src="assets/relics/Chimera%20Sphinx.png" alt=""><img src="assets/relics/Speed%20Duelist.png" alt=""><img src="assets/relics/Barbarian%27s%20Rage.png" alt=""></div>
+<p class="pn0_2_61-lead">Lebende Fallen, Gift des Alten Mannes, Blutzoll, Himmlischer Hof, Genetische Vorherrschaft, Spitzenprädator, Sendboten des Himmels, Banner der Vorhut, Chimären-Sphinx, Speed-Duellant und Barbarenwut. Danke, Nori!</p></section>
+
+<section class="pn0_2_61-big pn0_2_61-mm"><em>Mods</em><h3>Mod Maker &amp; Mods</h3>
+<div class="pn0_2_61-two">
+<ul class="pn0_2_61-bul">
+<li><b>Durchlauf-Zeitleisten</b>: Ein Mod kann einen ganzen Durchlauf Bildschirm für Bildschirm festlegen (Booster öffnen, Gegner wählen, Duell, Shop, Ereignisse, Menüs) und an jeder Station eigenen Code (JavaScript, Python oder Lua) ausführen. Der Maker hat dafür eine Seite <b>Durchlauf-Zeitleiste</b>.</li>
+<li><b>Große Mods</b> installieren sich in einem Durchgang, sodass riesige Mods auf Android nicht mehr Stunden brauchen.</li>
+<li>Ein Mod, den du <b>entfernst</b>, bleibt entfernt, und ein Mod, dessen Dateien das Gerät verloren hat, wird genannt, damit du ihn neu installieren kannst.</li>
+<li>Gewonnene Duelle in gemoddeten Durchläufen erreichen immer ihren Ergebnisbildschirm.</li>
+<li>In anderen Sprachen behalten Karten, deren Bild ein Mod ersetzt, das Bild des Mods.</li>
+</ul>
+<ul class="pn0_2_61-bul">
+<li>Importierte Karten bekommen <b>scharfe Bilder in voller Größe</b> statt kleiner, unscharfer.</li>
+<li>Importierte Karten bringen die <b>Spielmarken</b> mit, die ihre Effekte erzeugen, mit offiziellen Bildern und Werten.</li>
+<li><b>Karten hinzufügen</b> kann Karten in mehrere Booster gleichzeitig legen, jeweils mit eigener Seltenheit.</li>
+<li><b>Neuer Ordner</b> auf der Seite Karten: Ziehe Karten in Ordner.</li>
+<li><b>Rechtsklick auf eine Karte</b> zeigt Bild, Werte und vollen Text, auch in Deckzeilen und Kartennamen-Feldern.</li>
+<li>Der Text einer geänderten Spielkarte beginnt als Text des Spiels, bereit zum Bearbeiten. Die Kartensuche blendet nicht passende Karten wieder aus.</li>
+</ul>
+</div>
+<div class="pn0_2_61-url">mod-maker.ygo-rogue.pages.dev</div></section>
+<div style="height:18px"></div>
+
+<section class="pn0_2_61-cols">
+<div><h2>Änderungen</h2><ul class="pn0_2_61-small">
+<li><span>🎲</span><span>Randomizer: Zufällige Effekte <b>tun jetzt, was ihr Text sagt</b>: Kosten, Ziele, Zeitpunkte und Einmal-pro-Spielzug-Grenzen stimmen, und Kombinationen, die nie funktionieren könnten, entstehen nicht mehr. Viel weniger Effekte nennen eine bestimmte Karte (12 % → 3 %).</span></li>
+<li><span>✨</span><span>118 Karten in den Charakter-Draft-Boostern <b>glänzen jetzt als Rare</b>, wenn du sie ziehst. Die Ziehchancen bleiben gleich.</span></li>
+<li><span>📱</span><span>Offene <b>Foldables</b> bekommen eine größere Hand, und Fenster behalten Kopfzeile und ✕ bei jeder UI-Größe.</span></li>
+<li><span>🌀</span><span><b>Allverbannung</b> fragt zuerst Ja oder Nein, sodass du es immer überspringen kannst.</span></li>
+<li><span>🔮</span><span><b>Zauberheiligtum</b> bietet deine gesetzten Zauber auch in der End Phase deines Gegners an.</span></li>
+<li><span>⚔️</span><span><b>Berserkerpakt</b> nennt die Monster, die noch angreifen können.</span></li>
+<li><span>🤝</span><span>Versuch mal, den <b>Freundschaft</b>-Händedruck der CPU abzulehnen.</span></li>
+</ul></div>
+<div><h2>Fehlerbehebungen</h2><ul class="pn0_2_61-small">
+<li><span>💾</span><span>Ein <b>beschädigter Spielstand</b> (zum Beispiel nach einem Stromausfall) verhindert nicht mehr den Spielstart. Er wird repariert, und du wirst informiert.</span></li>
+<li><span>🛡️</span><span>Zwei <b>Vergeltungsschilde</b> werfen Schaden nicht mehr endlos hin und her.</span></li>
+<li><span>🌊</span><span><b>Wellenbewegungsdiffusion</b> zahlt keine 1.000 LP mehr, wenn dein Gegner kein Monster hat.</span></li>
+<li><span>📼</span><span><b>Wiederholungen</b> mit zufälligen Karten brechen nicht mehr mittendrin ab.</span></li>
+<li><span>🤖</span><span>CPU: kein Angriffs-/Verteidigungs-Hin-und-Her mehr, das lange Duelle blockierte; bessere Angriffsreihenfolge und Ziele; Tausendäugiges Opfer, Goblin Angriffstrupp, Verwandlungskrug, Elfenbox, Seelenübernahme, Chaos Hexer und Tsukuyomi werden besser gespielt.</span></li>
+<li><span>☀️</span><span>CPU: setzt Zauber unter Antimagischer Duft und zahlt für den LP-Bonus von <b>Ra</b>, wenn das das Duell gewinnt.</span></li>
+<li><span>🎯</span><span>Randomizer: 6 Arten von Zieleffekten, die nichts taten, funktionieren jetzt.</span></li>
+</ul></div>
+</section></div>

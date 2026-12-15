@@ -1,6 +1,6 @@
 """Character packs contain the exact named cards required by their contents."""
 import copy,json,random
-from complete_character_pack_references import g,references,complete
+from complete_character_pack_references import g,references,alternatives,complete
 from pack_odds import inspect_pack
 packs=json.loads((g.ROOT/'data/packs.json').read_text(encoding='utf8'))
 assert complete(copy.deepcopy(packs))==[], 'Missing recursive named-card references'
@@ -12,7 +12,8 @@ for pack in packs:
  present=set(ids)
  assert not set(pack['common'])&set(pack['rare']),pack['name']
  for cid in present:
-  assert references(g.BY_ID[cid])<=present,(pack['name'],g.BY_ID[cid]['name'])
+  satisfied={x for group in alternatives(g.BY_ID[cid]) if group&present for x in group}
+  assert references(g.BY_ID[cid])-satisfied<=present,(pack['name'],g.BY_ID[cid]['name'])
  odds={g.card_identity(row['id']):row['chance'] for row in inspect_pack(pack['id'],{})}
  for addition in additions:
   if addition['pack']==pack['name']:

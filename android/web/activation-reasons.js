@@ -6,7 +6,7 @@
 // Monster effects are left out: whether a monster even has an effect you could activate now is not knowable cheaply.
 
 const TYPE_SPELL=0x2,TYPE_TRAP=0x4,TYPE_QUICKPLAY=0x10000,TYPE_FIELD=0x80000,TYPE_COUNTER=0x100000;
-const STATUS_SET_TURN=0x10,PHASE_MAIN1=0x4,PHASE_MAIN2=0x200;
+const STATUS_SET_TURN=0x10,PHASE_MAIN1=0x4,PHASE_MAIN2=0x100;
 
 export const ACTIVATION_REASONS={
  trapInHand:'Traps must be Set before they can be activated.',

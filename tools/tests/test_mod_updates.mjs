@@ -13,15 +13,16 @@ const el=()=>({setAttribute:noop,append:noop,remove:noop,addEventListener:noop,r
 globalThis.document??={hidden:false,addEventListener:noop,removeEventListener:noop,getElementById:()=>null,createElement:el,querySelector:()=>null,querySelectorAll:()=>[],body:el(),head:el(),documentElement:el()};
 globalThis.location??={href:'http://localhost/',search:'',hostname:'localhost'};
 globalThis.window??={addEventListener:noop,removeEventListener:noop};
-const rows=new Map();
-const request=fn=>{const r={};queueMicrotask(()=>{r.result=fn()});return r};
+// One Map per object store (mod-store.js keeps a mod's files in "mods" and the rest in "meta", Dec 12).
+const stores=new Map(),rows=name=>stores.get(name)||stores.set(name,new Map()).get(name);
+const request=fn=>{const r={};queueMicrotask(()=>{r.result=fn();r.onsuccess?.()});return r};
 globalThis.indexedDB={open(){
  const r={};
  queueMicrotask(()=>{
-  const db={onversionchange:null,onclose:null,createObjectStore:noop,transaction(){
-   const store={getAll:()=>request(()=>[...rows.values()].map(v=>structuredClone(v))),get:id=>request(()=>rows.has(id)?structuredClone(rows.get(id)):undefined),
-    put:v=>request(()=>{rows.set(v.id,structuredClone(v));return v.id}),delete:id=>request(()=>{rows.delete(id)})};
-   const tx={objectStore:()=>store};setTimeout(()=>tx.oncomplete?.(),0);return tx;
+  const db={onversionchange:null,onclose:null,objectStoreNames:{contains:s=>stores.has(s)},createObjectStore:s=>{rows(s)},transaction(){
+   const store=name=>({getAll:()=>request(()=>[...rows(name).values()].map(v=>structuredClone(v))),get:id=>request(()=>rows(name).has(id)?structuredClone(rows(name).get(id)):undefined),
+    put:v=>request(()=>{rows(name).set(v.id,structuredClone(v));return v.id}),delete:id=>request(()=>{rows(name).delete(id)})});
+   const tx={objectStore:store};setTimeout(()=>tx.oncomplete?.(),0);return tx;
   }};
   r.result=db;r.onupgradeneeded?.();r.onsuccess?.();
  });

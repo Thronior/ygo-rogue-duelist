@@ -7,8 +7,10 @@
 // Empty values are removed, so exported mods hold only what the maker set.
 import {project} from './store.js';
 import {icon} from './icons.js';
+import {groupRows,folderOf,syncFolders} from './folders.js';
 import {toast,ask} from './ui.js';
 import {assetURL,addAsset,removeAsset,extOf,isImage,isAudio,squareImage} from './assets.js';
+import {SUMMARIES} from './help.js';
 
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const el=(tag,props={},...children)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(props)){if(k==='class')e.className=v;else if(k==='text')e.textContent=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==undefined&&v!==null&&v!==false)e.setAttribute(k,v===true?'':v)}for(const c of children.flat())if(c!=null)e.append(c);return e};
@@ -17,6 +19,7 @@ const iconButton=(name,title,onclick,cls='')=>el('button',{type:'button',class:'
 
 let changed=()=>{};
 export function onChange(fn){changed=fn}
+export const markChanged=()=>changed();
 const clean=(obj,key,value)=>{if(value===''||value===undefined||value===null||(Array.isArray(value)&&!value.length))delete obj[key];else obj[key]=value;changed()};
 // [[value,label,group]]: a third value puts the option in an <optgroup> of that name (relics by kind).
 const optionEls=opts=>{const out=[],groups=new Map();for(const o of opts){const e=el('option',{value:String(o[0]),text:o[1]});if(!o[2]){out.push(e);continue}let g=groups.get(o[2]);if(!g){g=el('optgroup',{label:o[2]});groups.set(o[2],g);out.push(g)}g.append(e)}return out};
@@ -53,8 +56,11 @@ function field(spec,obj,rerender){
  switch(spec.type){
   case 'section':return el('h4',{class:'section'},spec.icon?icon(spec.icon):null,el('span',{text:spec.label}));
   case 'textarea':
-   input=el('textarea',{id,rows:spec.rows||3,placeholder:spec.placeholder||''});input.value=value??'';
-   input.oninput=()=>clean(obj,spec.key,input.value);break;
+   // spec.base: the text the box starts with when nothing is saved (a changed game card shows its own text, ready to
+   // edit; user, Dec 13). Text left the same as the base is not saved, so only a real change changes the card.
+   {const base=spec.base==null?null:String(spec.base).replace(/\r\n?/g,'\n');
+   input=el('textarea',{id,rows:spec.rows||3,placeholder:spec.placeholder||''});input.value=value??base??'';
+   input.oninput=()=>clean(obj,spec.key,base!=null&&input.value===base?undefined:input.value);break}
   case 'number':
    input=el('input',{id,type:'number',min:spec.min,max:spec.max,step:spec.step||'any',placeholder:spec.placeholder||''});input.value=value??'';
    input.oninput=()=>clean(obj,spec.key,input.value===''?undefined:Number(input.value));input.onchange=after;break;
@@ -75,13 +81,21 @@ function field(spec,obj,rerender){
    const box=el('div',{class:'relic-chips'});
    const draw=()=>{
     const list=obj[spec.key]||[],opts=optionsOf(spec,obj).map(o=>Array.isArray(o)?o:[o,o]),name=v=>opts.find(o=>String(o[0])===String(v))?.[1];
-    const pick=el('select',{'aria-label':spec.addLabel||'Add…'},el('option',{value:'',text:spec.addLabel||'Add…'}),...optionEls(opts.filter(o=>!list.some(v=>String(v)===String(o[0])))));
-    pick.onchange=()=>{if(!pick.value)return;const o=opts.find(o=>String(o[0])===pick.value);clean(obj,spec.key,[...list,o?o[0]:pick.value]);changed();draw()};
+    // spec.create {label, run(obj) -> a new value or null}: a last menu choice that makes a new value (New archetype…).
+    const pick=el('select',{'aria-label':spec.addLabel||'Add…'},el('option',{value:'',text:spec.addLabel||'Add…'}),...optionEls(opts.filter(o=>!list.some(v=>String(v)===String(o[0])))),
+     spec.create?el('option',{value:'\u0000new',text:spec.create.label}):null);
+    pick.onchange=async()=>{if(!pick.value)return;let v;
+     if(pick.value==='\u0000new'){pick.value='';v=await spec.create.run(obj);if(v==null||list.some(x=>String(x)===String(v))){draw();return}}
+     else{const o=opts.find(o=>String(o[0])===pick.value);v=o?o[0]:pick.value}
+     clean(obj,spec.key,[...list,v]);changed();draw()};
     box.replaceChildren(el('div',{class:'chips-edit'},...list.map(v=>el('span',{class:'chip'+(name(v)?'':' chip-unknown'),title:name(v)?'':'Not known any more'},el('span',{text:name(v)||String(v)}),
      el('button',{type:'button',class:'icon-button',title:`Take ${name(v)||v} out`,onclick:()=>{const next=list.filter(x=>x!==v);clean(obj,spec.key,next.length?next:undefined);changed();draw()}},icon('close')))),
      list.length?null:el('span',{class:'muted',text:spec.empty||'None'})),pick);
+    // spec.note(obj): a line under the chips that follows them (the archetypes a card's name gives it).
+    const note=spec.note?.(obj);if(note)box.append(el('small',{class:'hint chips-note',text:note}));
    };
-   draw();wrap.classList.add('wide');wrap.append(label,box);if(hint)wrap.append(hint);return wrap;}
+   // box.redraw(): another field changed what the note says (a card's name, schemas.js).
+   box.redraw=draw;draw();wrap.classList.add('wide');wrap.append(label,box);if(hint)wrap.append(hint);return wrap;}
   case 'ids':case 'strings':
    input=el('input',{id,type:'text',placeholder:spec.placeholder||(spec.type==='ids'?'IDs separated by commas':'Separated by commas')});input.value=(value||[]).join(', ');
    if(spec.list)input.setAttribute('list',spec.list);
@@ -111,7 +125,7 @@ function listHead(spec,count,rows){
  const head=el('div',{class:'list-head'},spec.icon?icon(spec.icon):null,el('strong',{text:spec.label||spec.key}),el('span',{class:'count',text:count?String(count):''}));
  if(count>5){
   const q=el('input',{type:'search',class:'list-search',placeholder:'Find…','aria-label':'Find in '+(spec.label||spec.key)});q.value=queries.get(spec.label)||'';
-  const filter=()=>{const t=q.value.trim().toLowerCase();queries.set(spec.label,q.value);for(const r of rows())r.hidden=!!t&&!r.dataset.find.includes(t)};
+  const filter=()=>{const t=q.value.trim().toLowerCase();queries.set(spec.label,q.value);for(const r of rows())r.hidden=!!t&&!r.dataset.find.includes(t);const w=rows()[0]?.closest('.list');if(w)syncFolders(w)};
   q.oninput=filter;queueMicrotask(filter);head.append(q);
  }
  if(count>1)head.append(iconButton('down','Unfold all',()=>{for(const r of rows())r.open=true}),iconButton('up','Fold all',()=>{for(const r of rows())r.open=false}));
@@ -136,7 +150,10 @@ function list(spec,obj,rerender,hint){
   const item=items[i],title=spec.title?spec.title(item,v):`${spec.itemLabel||'Item'} ${v+1}`;
   const move=(to,e)=>{e.preventDefault();[items[to],items[i]]=[items[i],items[to]];changed();rerender()};
   const badge=spec.badge?.(item);
-  const row=el('details',{class:'item'+(spec.rowClass?' '+(spec.rowClass(item)||''):'')},el('summary',{},summaryThumb(spec,item),el('span',{class:'item-title',text:title}),badge?el('span',{class:'chip '+(badge[1]||''),text:badge[0]}):null,
+  // A one-line summary of what the item does (help.js SUMMARIES: events and rules), kept up to date as it is edited.
+  const sum=spec.summary||(spec.itemLabel==='Event'||spec.itemLabel==='Rule'?SUMMARIES[spec.itemLabel==='Event'?'events':'rules']:null);
+  const sumEl=sum?el('span',{class:'item-sum',text:sum(item)}):null;
+  const row=el('details',{class:'item'+(spec.rowClass?' '+(spec.rowClass(item)||''):'')},el('summary',{},summaryThumb(spec,item),el('span',{class:'item-title',text:title}),sumEl,badge?el('span',{class:'chip '+(badge[1]||''),text:badge[0]}):null,
    el('span',{class:'item-tools'},
     iconButton('up','Move up',e=>move(shown[v-1],e)),iconButton('down','Move down',e=>move(shown[v+1],e)),
     spec.copy===false?null:iconButton('copy','Duplicate',e=>{e.preventDefault();const twin=spec.copy?spec.copy(item):structuredClone(item);items.splice(i+1,0,twin);reveal(twin);changed();rerender()}),
@@ -144,9 +161,14 @@ function list(spec,obj,rerender,hint){
      toast(`Removed ${title}.`,{action:{label:'Undo',icon:'undo',run:()=>{const now=obj[spec.key]||[];now.splice(Math.min(i,now.length),0,item);obj[spec.key]=now;reveal(item);changed();rerender()}}})},'danger'))));
   row.querySelectorAll('.item-tools button')[0].disabled=v===0;row.querySelectorAll('.item-tools button')[1].disabled=v===shown.length-1;
   row.dataset.find=title.toLowerCase();
+  if(sumEl){const update=()=>{sumEl.textContent=sum(item)};row.addEventListener('input',update);row.addEventListener('change',update)}
   openRow(row,item,spec.open!==false&&shown.length<4);
-  row.append(form(spec.fields,item,rerender));wrap.append(row);rows.push(row);
+  row.append(form(spec.fields,item,rerender));rows.push(row);if(!spec.folders)wrap.append(row);
  });
+ // Folders (folders.js, spec.folders): the rows grouped under collapsible folder heads.
+ if(spec.folders)wrap.append(...groupRows(shown.map((i,v)=>[items[i],rows[v]]),{scope:spec.key+':'+(spec.label||''),addLabel:spec.addLabel,
+  onRename:(old,name)=>{for(const x of items)if(folderOf(x)===old)x.folder=name;changed();rerender()},
+  onAdd:name=>{obj[spec.key]=items;const item=typeof spec.make==='function'?spec.make():{};item.folder=name;items.push(item);reveal(item);changed();rerender()}}));
  if(!shown.length&&spec.empty)wrap.append(el('p',{class:'muted',text:spec.empty}));
  wrap.append(el('button',{type:'button',class:'add',onclick:()=>{obj[spec.key]=items;const item=typeof spec.make==='function'?spec.make():{};items.push(item);reveal(item);changed();rerender()}},icon('plus'),el('span',{text:spec.addLabel||'Add'})));
  return wrap;

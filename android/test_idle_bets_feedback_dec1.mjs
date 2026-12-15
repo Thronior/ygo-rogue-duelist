@@ -89,7 +89,8 @@ M.registerMods(mods);M.registerCharacters([{id:5,name:'Five',rank:1,sprite:'f.pn
 {const s=M.newState();s.coins=1e15;s.roster={'Tier 1':[5],'Tier 2':[6]};s.items.fairfight=1;M.buyCharUp(s,6,'relic','b@6');
  const pool=[{id:5,tier:0,label:'Tier 1',key:'5:0'},{id:6,tier:1,label:'Tier 2',key:'6:1'}];
  const sup=new DuelSupply({pool,deckList:{},cards:[],modsFor:(seats,ctx)=>M.duelMods(s,M.upgradeIds(s,seats.map(x=>{const d=pool.find(p=>p.id===x.id&&p.tier===x.tier);return d&&M.upgraded(s,d.id,d.label)?d.id:null}),ctx||{}))});
- const sent=[];sup.worker={postMessage:m=>sent.push(m)};const stored=[];sup.store=tl=>stored.push(tl);sup.learn=()=>{};
+ const sent=[];sup.worker={postMessage:m=>sent.push(m)};sup.workerReady=true;// requests go only to a ready worker (Dec 13)
+ const stored=[];sup.store=tl=>stored.push(tl);sup.learn=()=>{};
  const tl={seed:42,seats:[{id:5,tier:0},{id:6,tier:1}],frames:[],mods:M.duelMods(s,[null,6]).sig};
  assert.ok(sup.fits(tl),'the plain duel fits');assert.ok(!sup.fitsCtx(tl,{pick:0}),'but not with Fair Fight backing Five');assert.ok(sup.fitsCtx(tl,{pick:1}),'backing Six: nothing to remove');
  const p=sup.rerecord(tl,{pick:0});assert.equal(sent.length,1);assert.equal(sent[0].seed,42,'same seed: the same duel');assert.equal(sent[0].sig,'','without Six\'s relic');assert.ok(!sent[0].passives.includes('RELIC6'));

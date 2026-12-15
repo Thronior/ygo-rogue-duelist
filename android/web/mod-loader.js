@@ -6,13 +6,14 @@
 //   i18n/<lang>.json     added texts
 //   assets/..., sound/..., textures/...   replaced or added pictures and sounds (blob: URLs)
 // With no mod on, nothing is wrapped and the game runs exactly as before.
-import {listMods,updateMod} from './mod-store.js';
+import {listMods,getMod,updateMod} from './mod-store.js';
 import {loadOrder,readJSON,looksOnly} from './mod-format.js';
 import {patchCampaign as patchCampaignFiles,patchContent as patchContentFile,patchEngineData as patchEngineFile,patchScripts as patchScriptFile,patchLanguage as patchLanguageFile,modCards,officialCardExtras} from './mod-merge.js';
 // Shadow Betting's standalone app (idle-bets-standalone.js isStandalone) never loads mods. Checked here without importing
 // that module, which pulls in cloud code that tests run without a browser cannot load.
 const isStandalone=()=>globalThis.SHADOW_BETTING_APP===true||new URLSearchParams(globalThis.location?.search||'').has('shadow-betting');
-import {cardImages} from './card-assets.js';
+import {cardImages,artCacheRules} from './card-assets.js';
+import {guardSave,applyPendingRestore} from './mod-save-backup.js';
 import {modCardPicture} from './mod-card-picture.js';
 import {patchRandomTable} from './mod-randomizer.js';
 import {keepEnglish,addLanguage,isModLanguage} from './i18n.js';
@@ -25,15 +26,29 @@ import {testRequested,currentTest,waitForTest,watchTest,reportTest,testSave} fro
 const MODS_RELEASED=true;
 export const modsReleased=()=>MODS_RELEASED||/^mod-game\./.test(globalThis.location?.hostname||'');
 const BOOTING='ygo-mods-booting',params=new URLSearchParams(globalThis.location?.search||'');
-const state={test:null,active:false,mods:[],problems:[],folder:[],skipped:null,hash:'',separateSave:false,saveKey:'save',assets:new Map(),cardArt:new Map(),js:[],menuCode:new Map(),css:[],generatedScripts:{}};
+// Mod pictures and sounds: path -> blob: URL, made the first time the path is asked for (a large mod has thousands).
+class LazyURLs extends Map{
+ get(path){const v=super.get(path);if(!v||typeof v!=='object')return v;const url=URL.createObjectURL(v.data instanceof Blob&&v.data.type===v.type?v.data:new Blob([v.data],{type:v.type}));super.set(path,url);return url}
+}
+const state={test:null,active:false,mods:[],problems:[],folder:[],skipped:null,hash:'',separateSave:false,saveKey:'save',assets:new LazyURLs(),cardArt:new Map(),js:[],deckJs:[],routeJs:[],menuCode:new Map(),css:[],generatedScripts:{},images:new Map()};
 const decoder=new TextDecoder(),utf8=b=>decoder.decode(b).replace(/^﻿/,'');
 const ASSET=/^(assets|sound|textures)\//;
+const IMAGE=/\.(png|svg|jpe?g|webp|gif)$/i;
 const MIME={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',svg:'image/svg+xml',m4a:'audio/mp4',mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',mp4:'video/mp4',webm:'video/webm',json:'application/json',css:'text/css'};
 const mime=path=>MIME[path.split('.').pop().toLowerCase()]||'application/octet-stream';
 
 // ---- Reading the enabled mods --------------------------------------------------------------------------------------
+// Every start: a save restore the Mod Manager asked for comes first (before the game reads the save), then the mods,
+// then the save copy taken before mods first play on the normal save (mod-save-backup.js).
 async function load(){
  if(isStandalone()||params.has('nomods')||!globalThis.indexedDB)return;
+ try{const restored=await applyPendingRestore();if(restored)state.restored=restored}catch(error){state.problems.push('The save copy could not be restored: '+error.message)}
+ await loadMods();
+ if(state.test)return;
+ try{await guardSave({onNormalSave:state.active&&!state.separateSave,mods:state.mods.map(m=>m.manifest.name)})}
+ catch(error){state.problems.push('No copy of your save could be kept before the mods played on it: '+error.message)}
+}
+async function loadMods(){
  // Not released to players yet (user, 2026-12-07: hidden in 0.2.54): only Mod Maker tests and the mod-game test site load mods.
  if(!modsReleased()&&!testRequested())return;
  // A test from the Mod Maker (mod-test.js): only the tested mod and installed mods it needs, never the crash skip.
@@ -42,25 +57,100 @@ async function load(){
   if(!test)return waitForTest();
   state.test=test;watchTest(test);
   const needs=new Set(test.record.manifest.requires),installed=needs.size?await listMods().catch(()=>[]):[];
-  await activate([...installed.filter(m=>needs.has(m.id)&&m.id!==test.record.id&&m.enabled&&(!m.code.length||m.trusted)),test.record]);
+  installedMods=installed;
+  const needed=await Promise.all(installed.filter(m=>needs.has(m.id)&&m.id!==test.record.id&&m.enabled&&(!m.code.length||m.trusted)).map(m=>getMod(m.id).catch(()=>null)));
+  await activate([...needed.filter(Boolean),test.record]);
   return;
  }
  // A start that did not finish with mods on skips them once (DESIGN.md: a broken mod does not break the game).
  let crashed=false;try{crashed=!!localStorage.getItem(BOOTING)}catch{}
  // The installed apps' mods folder (mod-folder.js): new ZIPs there are installed first, so they load on this start.
  if(typeof globalThis.ShadowDesktop?.modsFolder==='function'||typeof globalThis.ShadowNative?.modsFolderList==='function'){
-  const folder=await Promise.race([import('./mod-folder.js').then(m=>m.syncModsFolder()).catch(()=>null),new Promise(resolve=>setTimeout(()=>resolve(null),20000))]);
-  if(folder){state.folder=folder.installed;state.problems.push(...folder.problems)}
+  const folder=await Promise.race([import('./mod-folder.js').then(m=>m.syncModsFolder()).catch(()=>null),new Promise(resolve=>setTimeout(()=>resolve('late'),20000))]);
+  // A large ZIP (up to 2 GB on Android since Dec 12) goes on installing while the game starts; it loads next time.
+  if(folder==='late')state.problems.push('Mods folder: a large mod is still being installed. It is ready the next time the game starts.');
+  else if(folder){state.folder=folder.installed;state.problems.push(...folder.problems)}
  }
- const installed=await Promise.race([listMods().catch(()=>[]),new Promise(resolve=>setTimeout(()=>resolve([]),4000))]);
- const enabled=installed.filter(m=>m.enabled&&(!m.code.length||m.trusted));
+ // The list is small (mod-store.js meta records); then only the mods that are on are read with their files, one at a
+ // time. A device too slow to answer is told so: before, a 4-second limit on reading every mod's files quietly loaded
+ // none (Lezusia on Discord, Dec 12, 17 mods: "all my mods say 'on after restart' despite restarting").
+ const late=(ms,value)=>new Promise(resolve=>setTimeout(()=>resolve(value),ms));
+ const installed=await Promise.race([listMods().catch(()=>[]),late(10000,null)]);
+ if(!installed){state.problems.push('The installed mods could not be read in time, so they are off for this start. Restart the game to try again.');return}
+ installedMods=installed;
+ const listed=installed.filter(m=>m.enabled&&(!m.code.length||m.trusted));
+ if(!listed.length)return;
+ if(crashed){state.skipped=listed.map(m=>m.manifest.name);try{localStorage.removeItem(BOOTING)}catch{}return}
+ // Start modded or vanilla (below): vanilla plays this start without mods and leaves them as they are in Mods.
+ if(!await askStart(listed)){state.vanilla=true;state.problems.push('This start is vanilla: your mods are off until you restart the game.');return}
+ const enabled=[];
+ for(const m of listed){
+  const mod=await Promise.race([getMod(m.id).catch(()=>null),late(60000,null)]);
+  if(mod)enabled.push(mod);else{state.problems.push(`${m.manifest.name} could not be read, so it is off for this start. Restart the game to try again.`);continue}
+  if(!await storedFilesReadable(mod))state.problems.push(await import('./mod-folder.js').then(f=>f.installAgain(mod)).catch(()=>false)
+   ?`${m.manifest.name}: this device lost its pictures and sounds, so they do not show. It is installed again from the mods folder at the next start.`
+   :`${m.manifest.name}: this device lost its pictures and sounds, so they do not show. Install it again with "Install a mod…" in the Mods window.`);
+ }
  if(!enabled.length)return;
- if(crashed){state.skipped=enabled.map(m=>m.manifest.name);try{localStorage.removeItem(BOOTING)}catch{}return}
  await activate(enabled);
  if(state.active)try{localStorage.setItem(BOOTING,String(Date.now()))}catch{}
 }
+// A large mod's pictures and sounds are Blobs the browser keeps in files of its own (mod-zip.js readZipBlob). If the
+// device removed those files (storage cleanup, a full disk), every picture of the mod fails to load with nothing said
+// (Discord, Dec 13, Android: "card images stop loading ... the mod must be reinstalled after each restart"). One byte of
+// the first one is read at the start (one small read per mod); a mod that fails is named and, from the mods folder,
+// installed again. Never throws.
+export async function storedFilesReadable(mod){
+ for(const value of mod?.files?.values?.()||[]){
+  if(!(typeof Blob!=='undefined'&&value instanceof Blob)||!value.size)continue;
+  try{await value.slice(0,1).arrayBuffer();return true}catch{return false}
+ }
+ return true;
+}
+// "Start modded" or "Start vanilla" at every start with mods on (tKwNw on Discord, Dec 12: a "Safe mode" startup that
+// forces the game to start with all mods off; user: "Give the option to any game that has mods enabled on startup").
+// Plain DOM, as the game's screens are not up yet. Enter or a controller's A starts modded, Escape or B vanilla.
+// "?mods=on" starts modded and "?nomods" vanilla without asking (tests, the Mod Maker's test duels never ask).
+export function askStart(mods){
+ if(params.get('mods')==='on')return Promise.resolve(true);
+ const doc=globalThis.document;
+ if(!doc?.body||typeof doc.createElement!=='function')return Promise.resolve(true);
+ return new Promise(resolve=>{
+  let frame=0,box=null;
+  const done=modded=>{if(!box)return;box.remove();box=null;doc.removeEventListener('keydown',onKey,true);globalThis.cancelAnimationFrame?.(frame);resolve(modded)};
+  const onKey=event=>{if(event.key==='Enter'){event.preventDefault();done(true)}else if(event.key==='Escape'){event.preventDefault();done(false)}};
+  // A controller: A (button 0) or B (button 1), pressed after the window opened.
+  const held=new Set();
+  const poll=()=>{
+   for(const pad of navigator.getGamepads?.()||[])for(const [i,modded] of [[0,true],[1,false]]){
+    const id=`${pad?.index}:${i}`,down=!!pad?.buttons?.[i]?.pressed;
+    if(down&&!held.has(id)){done(modded);return}if(!down)held.delete(id);
+   }
+   if(box)frame=requestAnimationFrame(poll);
+  };
+  try{
+   for(const pad of navigator.getGamepads?.()||[])for(const i of [0,1])if(pad?.buttons?.[i]?.pressed)held.add(`${pad.index}:${i}`);
+   box=doc.createElement('div');
+   box.className='mod-start-choice';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-labelledby','mod-start-title');
+   box.style.cssText='position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(3,10,18,.86);font:16px system-ui,sans-serif;color:#fff';
+   const button='min-width:150px;padding:11px 18px;border-radius:9px;border:1px solid #bcdff6;font:600 16px system-ui,sans-serif;cursor:pointer';
+   box.innerHTML=`<div style="width:min(92vw,440px);padding:22px 24px;border:1px solid #bcdff6;border-radius:12px;background:#0f2133;text-align:center;box-sizing:border-box">
+<h2 id="mod-start-title" style="margin:0 0 8px;font-size:21px;color:#bcdff6">Start with mods?</h2><p style="margin:0 0 18px;line-height:1.45;color:#dfeaf3"></p>
+<div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button type="button" data-start="modded" style="${button};background:#bcdff6;color:#0f2133">Start modded</button>
+<button type="button" data-start="vanilla" style="${button};background:transparent;color:#bcdff6">Start vanilla</button></div></div>`;
+   const names=mods.map(m=>m.manifest.name),shown=names.slice(0,5).join(', ')+(names.length>5?` and ${names.length-5} more`:'');
+   box.querySelector('p').textContent=`On: ${shown}. Start vanilla plays this start without mods; they stay on in Mods for the next start.`;
+   box.addEventListener('click',event=>{const choice=event.target.closest?.('[data-start]')?.dataset.start;if(choice)done(choice==='modded')});
+   doc.addEventListener('keydown',onKey,true);
+   doc.body.append(box);box.querySelector('[data-start="modded"]').focus();
+   frame=requestAnimationFrame(poll);
+  }catch(error){console.warn('Mods',error);box?.remove();box=null;resolve(true)}
+ });
+}
+// Every installed mod without files (mod-store.js listMods): loadOrder names a required mod that is off or missing.
+let installedMods=[];
 async function activate(enabled){
- const {order,problems}=loadOrder(enabled);state.problems.push(...problems);
+ const {order,problems}=loadOrder(enabled,installedMods);state.problems.push(...problems);
  // Two mods adding the same new card ID: the later one is not loaded, and both are named.
  const seenCards=new Map();
  for(const mod of order){
@@ -82,11 +172,19 @@ async function activate(enabled){
  const ids=state.mods.map(m=>m.id+'@'+m.manifest.version+':'+m.hash+(m.manifest.options?.length?':'+JSON.stringify(optionValues(m)):'')).join('|');
  state.hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ids))),n=>n.toString(16).padStart(2,'0')).join('');
  for(const mod of state.mods)for(const [path,bytes] of mod.files){
-  const art=/^cards\/art\/(\d+)\.(jpe?g|png|webp)$/i.exec(path);
-  if(art){const url=URL.createObjectURL(new Blob([bytes],{type:mime(path)}));state.cardArt.set(Number(art[1]),url);state.assets.set(`assets/cards/${art[1]}.jpg`,url);continue}
-  if(ASSET.test(path))state.assets.set(path,URL.createObjectURL(new Blob([bytes],{type:mime(path)})));
+  // cards/art/<id>, the game's own path assets/cards/<id>.jpg and EDOPro's pics/<id>.jpg all replace a card's picture
+  // (masterkast39 on Discord, Dec 11: a mod's cards showed as text, its art in an EDOPro-style pics folder).
+  const art=/^(?:cards\/art|assets\/cards|(?:cards\/)?pics)\/(\d+)\.(jpe?g|png|webp)$/i.exec(path);
+  if(art){const key=`assets/cards/${art[1]}.jpg`;state.assets.set(key,{data:bytes,type:mime(path)});state.cardArt.set(Number(art[1]),()=>state.assets.get(key));continue}
+  if(ASSET.test(path))state.assets.set(path,{data:bytes,type:mime(path)});
+  // Every picture outside assets/ too (relics/storm.png beside relics/storm.lua...): modRelicArt looks there last.
+  else if(IMAGE.test(path))state.images.set(path,{data:bytes,type:mime(path)});
   else if(/^ui\/.+\.css$/i.test(path))state.css.push({mod:mod.id,text:utf8(bytes)});
   else if(path==='code/main.js'&&mod.trusted)state.js.push({mod,url:URL.createObjectURL(new Blob([bytes],{type:'text/javascript'}))});
+  // The deck builder's own code (mod-deck-builder.js): it gets only the deck builder's db, no other part of the game.
+  else if(path==='code/deck-builder.js'&&mod.trusted)state.deckJs.push({mod,url:URL.createObjectURL(new Blob([bytes],{type:'text/javascript'}))});
+  // The next-opponent screen's own code (mod-opponent-select.js): it gets only that screen's API.
+  else if(path==='code/opponent-select.js'&&mod.trusted)state.routeJs.push({mod,url:URL.createObjectURL(new Blob([bytes],{type:'text/javascript'}))});
   else if(/^menus\/[\w-]+\.js$/.test(path)&&mod.trusted)state.menuCode.set(`${mod.id}:${path}`,URL.createObjectURL(new Blob([bytes],{type:'text/javascript'})));
  }
  // New languages (i18n/<code>.json with a "language" entry): listed in the language picker beside the game's own.
@@ -96,6 +194,7 @@ async function activate(enabled){
   addLanguage(m[1],info.name,info.locale,info.flag?state.assets.get(String(info.flag).replace(/^\.\//,'')):null);
  }
  for(const [id,url] of state.cardArt)cardImages.set(id,url);
+ artCacheRules.modsOn=true;artCacheRules.modPath=path=>state.assets.has(path);
  installFetch();installStyles();if(state.assets.size){observing=true;installObserver()}
 }
 
@@ -173,6 +272,63 @@ export const modMenuCodeURL=(mod,path)=>state.menuCode.get(`${mod}:${path}`);
 // A curse's icon from a mod (curses.json "icon", mod_hooks.CURSE_ICONS): a file in assets/curses/ or a game icon name.
 export const modCurseIcon=key=>state.active?state.curseIcons?.[key]:undefined;
 export const modAssetURL=path=>state.active?state.assets.get(decodeURIComponent(String(path)).replace(/^\.\//,'').split('?')[0]):undefined;
+// A mod relic drawn with a card's art (a card name as its "art", or no picture: Pot of Greed) is shown from
+// assets/relics/<card id>.jpg, a crop of the card's illustration that tools/generate_art_crops.py makes for the game's
+// own relics only. Mod relics with other cards had a broken picture in the relic bar, so their activation flash
+// (pulseRelic) showed nothing either (Discord, Dec 12: a Lua relic's icon was missing in the Maker's test duel). The
+// same crop is made here once per card at start-up, from the card's picture (the mod's own for its cards).
+// A mod relic's own picture (user, Dec 12: "the relic icons of added relics sometimes don't show. Make sure that the
+// submitted images work for relics even if they are made with lua"). The picture is looked up in the mod's
+// assets/relics/ by its name whatever the letter case ("Storm.PNG" for "storm.png"), then by the same name with another
+// image type (a picture re-saved as .jpg); a relic that names no picture (artAuto, mod_hooks.relic_ui) takes the mod's
+// assets/relics/<key>.<png|jpg|...> instead of Pot of Greed. The found file is also stored under the exact path the
+// relic names, so every place that shows relic pictures (relicImage) finds it. Returns the new "art", or undefined.
+// Last, a picture anywhere else in the mod (user, Dec 12: "make triple sure the icons player submit show up"): only
+// assets/... files were pictures, so one saved beside a Lua relic (relics/storm.png), in assets/relic/ or in images/
+// left the relic without one. Those are found by their path, then by their name; a relic whose picture is nowhere in
+// the mod is reported with the mod's problems.
+const RELIC_DIR='assets/relics/',bare=name=>String(name).replace(IMAGE,'').toLowerCase();
+const fileName=p=>p.slice(p.lastIndexOf('/')+1),POT_OF_GREED=55144522;
+function modRelicArt(key,info){
+ if(!info)return;
+ const files=[...state.assets.keys()].filter(p=>p.toLowerCase().startsWith(RELIC_DIR)&&IMAGE.test(p));
+ // Pictures elsewhere: the rest of assets/, then the files outside it.
+ const others=[...[...state.assets.keys()].filter(p=>IMAGE.test(p)&&!p.toLowerCase().startsWith(RELIC_DIR)&&!p.startsWith('assets/cards/')),...state.images.keys()];
+ const source=file=>state.assets.has(file)?Map.prototype.get.call(state.assets,file):state.images.get(file);
+ const use=(file,name)=>{const path=RELIC_DIR+name;if(!state.assets.has(path))Map.prototype.set.call(state.assets,path,source(file));return name};
+ const art=info.art;
+ if(typeof art==='string'){
+  if(state.assets.has(RELIC_DIR+art))return;
+  const want=art.toLowerCase();
+  const hit=files.find(p=>p.slice(RELIC_DIR.length).toLowerCase()===want)||files.find(p=>bare(p.slice(RELIC_DIR.length))===bare(art))
+   ||others.find(p=>p.toLowerCase()===want||p.toLowerCase().endsWith('/'+want))
+   ||others.find(p=>fileName(p).toLowerCase()===fileName(want))||others.find(p=>bare(fileName(p))===bare(fileName(want)));
+  // Not in the mod: reported, and the relic shows Pot of Greed's art (as a relic with no picture) instead of a broken image.
+  if(!hit){state.problems.push(`The picture of the relic "${key}" (${art}) is not in the mod: put it in assets/relics/.`);return POT_OF_GREED}
+  // The same name (other letter case) keeps the relic's own name; another image type takes the file's.
+  const sameName=fileName(hit).toLowerCase()===fileName(want);
+  return use(hit,sameName?art:art.replace(/\.[^.]+$/,'')+hit.slice(hit.lastIndexOf('.')));
+ }
+ if(info.artAuto){
+  const k=String(key).toLowerCase();
+  const hit=files.find(p=>bare(p.slice(RELIC_DIR.length))===k)||others.find(p=>bare(fileName(p))===k);
+  if(hit)return use(hit,key+hit.slice(hit.lastIndexOf('.')).toLowerCase());
+ }
+}
+async function relicCardArt(ids){
+ for(const id of new Set(ids)){
+  const path=`assets/relics/${id}.jpg`;if(state.assets.has(path))continue;
+  let src=cardImages.get(id);if(typeof src==='function')src=src();src=src||modAssetURL(`assets/cards/${id}.jpg`)||`assets/cards/${id}.jpg`;
+  try{
+   const img=new Image();img.src=src;await img.decode();
+   const w=img.naturalWidth,h=img.naturalHeight,x=Math.round(w*.12),y=Math.round(h*.192),cw=Math.round(w*.88)-x,ch=Math.round(h*.70)-y,s=Math.min(1,512/Math.max(cw,ch));
+   const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(cw*s));canvas.height=Math.max(1,Math.round(ch*s));
+   canvas.getContext('2d').drawImage(img,x,y,cw,ch,0,0,canvas.width,canvas.height);
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.9));
+   state.assets.set(path,blob?URL.createObjectURL(blob):src);
+  }catch{state.assets.set(path,src)}  // the whole card rather than no picture
+ }
+}
 function rewriteCSS(text){return text.replace(/url\((['"]?)([^'")]+)\1\)/g,(all,q,path)=>{const url=modAssetURL(path.replace(/^(\.\.\/)+/,''));return url?`url("${url}")`:all})}
 function installStyles(){
  if(!state.css.length)return;
@@ -196,16 +352,25 @@ export const modFiles=path=>state.mods.filter(m=>m.files.has(path)).map(mod=>{tr
 export const modsActive=()=>state.active;
 // The player's options of a loaded mod ({id: value}, defaults when unset; mod-options.js).
 export const modOptionValues=id=>{const m=state.mods.find(x=>x.id===id);return m?optionValues(m):{}};
+// A mod's variables (mod.json "variables", mod-options.js), by its id or its name.
+export const modVariables=id=>(state.mods.find(x=>x.id===id||x.manifest.name===id)?.manifest.variables)||[];
+export const modIdOf=id=>state.mods.find(x=>x.id===id||x.manifest.name===id)?.id||id;
 // A loaded mod's place in the load order (in-duel event hints carry it; mod-events-merge.js writes the same index).
 export const modIndex=id=>state.mods.findIndex(m=>m.id===id);
 // The Mod Maker's "Test in a duel" setup for this test (mod-test.js), or null.
 export const modTestScenario=()=>state.test?.scenario||null;
-export const modsInfo=()=>({active:state.active,mods:state.mods.map(m=>({id:m.id,name:m.manifest.name,version:m.manifest.version,code:m.code.length>0})),problems:[...state.problems],folder:[...state.folder],skipped:state.skipped,separateSave:state.separateSave,hash:state.hash,test:state.test?{name:state.test.record.manifest.name,origin:state.test.origin}:null});
+export const modsInfo=()=>({active:state.active,restored:state.restored||null,mods:state.mods.map(m=>({id:m.id,name:m.manifest.name,version:m.manifest.version,code:m.code.length>0})),problems:[...state.problems],folder:[...state.folder],skipped:state.skipped,separateSave:state.separateSave,hash:state.hash,test:state.test?{name:state.test.record.manifest.name,origin:state.test.origin}:null});
 // Rooms pair only players with the same mods (developer, 2026-12-01). The rooms Worker accepts versions up to 24
 // characters (/^\d[\w.+-]{0,23}$/), so the mark is "+m" and 12 hex digits of the mod-set hash.
 export const roomVersion=version=>state.active?`${version}+m${state.hash.slice(0,12)}`:version;
-// Modded play uploads only global stats (developer, 2026-12-01); the rest stays on the device. A test uploads nothing.
-export const uploadAllowed=kind=>!state.test&&(!state.active||kind==='stats');
+// Modded play uploads global stats (developer, 2026-12-01) and, since 2026-12-12, its cloud save (user: "make cloud saves
+// work when modded too (but only if modded with the ingame modloader)"), which goes to its own cloud copy (cloudSlot). The
+// rest stays on the device. A Mod Maker test uploads nothing.
+export const uploadAllowed=kind=>!state.test&&(!state.active||kind==='stats'||kind==='backup');
+// The cloud copy modded play backs up to (device-backup.js setSlot): null without mods or in a Mod Maker test; else
+// "mods:normal" when the mods play on the normal save, or "mods:<ids>" for the set of mods on their own save (state.saveKey,
+// so a new mod version keeps its cloud copy). own and mods mark the copy for the restore and "saves are different" windows.
+export const cloudSlot=()=>state.test||!state.active?null:{key:state.separateSave?'mods:'+String(state.saveKey).replace(/^save:/,''):'mods:normal',own:!!state.separateSave,mods:state.mods.map(m=>({name:String(m.manifest.name||m.id),version:String(m.manifest.version||'')}))};
 // Results that name a duelist, an opponent or a relic (Character, CPU and relic stats) only when no mod changes play
 // (user, 2026-12-08: "anything related to specific opponents, duels, etc. should not merge with the vanilla stats",
 // except mods that don't touch duelists). Looks-only mods (mod-format.js looksOnly) keep them.
@@ -235,7 +400,11 @@ export async function refreshContentFromPython(py,content){
  // Mods' duel feats (feats.json, mod_feats.py) join the coin lists after the game's; hidden ones only once found.
  if(modCoinRules.length)content.battleCoinRules=[...(content.battleCoinRules||[]).filter(r=>!r.mod),...modCoinRules];
  // Relics mods added (at the end, as in Python) or changed; the rest of content.artifacts stays as built.
- Object.assign(content.artifacts,relicUi.artifacts||{});Object.assign(content.artifactInfo,relicUi.artifactInfo||{});
+ // A changed game relic comes without "art" unless the mod sets a picture, so it keeps the game's (mod_hooks.relic_ui).
+ const gameArts=new Set(Object.values(content.artifactInfo||{}).map(info=>info?.art));
+ Object.assign(content.artifacts,relicUi.artifacts||{});for(const [key,info] of Object.entries(relicUi.artifactInfo||{}))content.artifactInfo[key]={...(content.artifactInfo[key]||{}),...info};
+ for(const key of Object.keys(relicUi.artifactInfo||{})){const art=modRelicArt(key,content.artifactInfo[key]);if(art!==undefined)content.artifactInfo[key].art=art}
+ await relicCardArt(Object.keys(relicUi.artifactInfo||{}).map(key=>content.artifactInfo[key]?.art).filter(art=>typeof art==='number'&&!gameArts.has(art)));
  // Fused relics a mod adds: their Fusion Material (shown once fused) and the fused-relic list (user 2026-12-07).
  if(relicUi.fusions&&Object.keys(relicUi.fusions).length){content.fusionMaterials={...(content.fusionMaterials||{}),...relicUi.fusions};content.fusedRelics=[...new Set([...(content.fusedRelics||[]),...Object.keys(relicUi.fusions)])]}
  // Curses with mods' new and changed ones (names and texts on the boss screens).
@@ -263,12 +432,18 @@ export const modEvents={
  on(name,fn){if(!listeners.has(name))listeners.set(name,[]);listeners.get(name).push(fn)},
  emit(name,detail){for(const fn of listeners.get(name)||[])try{fn(detail)}catch(error){console.error('Mod event',name,error)}},
 };
-export async function startCodeMods(api){
+// api.scoped(modId) gives the calls that belong to one mod (pages and duels, mod-pages.js).
+export async function startCodeMods({scoped,...api}){
  for(const {mod,url} of state.js){
-  try{const module=await import(url);await module.default?.({...api,mod:{id:mod.id,name:mod.manifest.name,version:mod.manifest.version},on:modEvents.on,asset:path=>modAssetURL(path)||path})}
+  try{const module=await import(url);await module.default?.({...api,...(scoped?.(mod.id)||{}),mod:{id:mod.id,name:mod.manifest.name,version:mod.manifest.version},on:modEvents.on,asset:path=>modAssetURL(path)||path})}
   catch(error){console.error(error);state.problems.push(`${mod.manifest.name}: its code failed (${error.message}).`)}
  }
 }
+// Trusted mods' code/deck-builder.js files, for mod-deck-builder.js startDeckBuilderMods.
+export const deckBuilderCode=()=>[...state.deckJs];
+// Trusted mods' code/opponent-select.js files, for mod-opponent-select.js startRouteScreenMods.
+export const routeScreenCode=()=>[...state.routeJs];
+export const addModProblems=list=>{state.problems.push(...list)};
 // Called once the title screen is up: the start finished, so mods load normally next time.
 export function bootFinished(){try{localStorage.removeItem(BOOTING)}catch{}if(state.test)reportTest(state.test,[...state.problems])}
 export async function disableMod(id){await updateMod(id,{enabled:false})}

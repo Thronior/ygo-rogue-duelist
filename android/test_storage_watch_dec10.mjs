@@ -56,7 +56,7 @@ const w3=createStorageWatch({storage:()=>refuse});assert.equal(w3.arm(),false);a
 const mobile=fs.readFileSync(new URL('./web/mobile.js',import.meta.url),'utf8');
 assert.match(mobile,/import \{createStorageWatch\} from '\.\/storage-watch\.js';/);
 assert.match(mobile,/async function persist\(cloudCheckpoint=false\)\{storageWatch\.check\(\);/,'checked before every save');
-assert.match(mobile,/await py\.restoreSaves\(saved\);\n if\(!modSave\.active\(\)&&!window\.ShadowNative&&stored!=='\{\}'\)bootSave=stored;storageWatch\.arm\(\);/,'armed after the save loads');
+assert.match(mobile,/await py\.restoreSaves\(saved\);\r?\n if\(!modSave\.active\(\)&&!window\.ShadowNative&&!saveDamaged&&Object\.keys\(saved\)\.length\)bootSave=stored;storageWatch\.arm\(\);/,'armed after the save loads (a damaged save is never put back: save-files.js)');
 assert.match(mobile,/save:\(\)=>modSave\.active\(\)\|\|window\.ShadowNative\?null:lastPersistedData\?\?bootSave/,'mod and native saves are never written to the web key');
 assert.match(mobile,/visibilitychange',\(\)=>\{storageWatch\.check\(\);if\(document\.hidden\)storageWatch\.refresh\(\)\}/);
 for(const lang of ['de','es','fr','it','ja','ko','pt','zh']){

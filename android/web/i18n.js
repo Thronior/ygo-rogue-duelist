@@ -5,7 +5,7 @@
 // English installs no observer and costs nothing.
 export const LANGUAGES=[
  ['en','English','en-US'],['de','Deutsch','de-DE'],['es','Español','es-ES'],['fr','Français','fr-FR'],['it','Italiano','it-IT'],
- ['pt','Português','pt-BR'],['ja','日本語','ja-JP'],['ko','한국어','ko-KR'],['zh','简体中文','zh-CN'],['ar','العربية','ar']];
+ ['pt','Português','pt-BR'],['ja','日本語','ja-JP'],['ko','한국어','ko-KR'],['zh','简体中文','zh-CN'],['zh-tw','繁體中文','zh-TW'],['ar','العربية','ar']];
 const KEY='ygo-language',codes=new Set(LANGUAGES.map(l=>l[0]));
 // Languages a mod adds (user 2026-12-07; mod-loader.js, i18n/<code>.json with "language": {"name", "locale", "flag"}).
 // They have no official card database: cards stay English unless the mod translates them. Their flag is the mod's
@@ -17,9 +17,13 @@ export function addLanguage(code,name,locale,flag){
 }
 export const isModLanguage=code=>codes.has(code)&&!BUILT_IN.has(code);
 export function savedLanguage(){try{const v=localStorage.getItem(KEY);return codes.has(v)?v:null}catch{return null}}
-// The browser's preferred languages pick the default; Chinese variants all use Simplified Chinese.
+// The browser's preferred languages pick the default. Traditional Chinese (zh-Hant, Taiwan, Hong Kong, Macau) gets
+// zh-tw (冷到零度 C's translation, Discord 2026-12-11); every other Chinese variant Simplified Chinese.
 export function browserLanguage(){
- for(const tag of navigator.languages?.length?navigator.languages:[navigator.language||'en']){const code=String(tag).toLowerCase().split(/[-_]/)[0];if(codes.has(code))return code}
+ for(const tag of navigator.languages?.length?navigator.languages:[navigator.language||'en']){
+  const full=String(tag).toLowerCase().replace(/_/g,'-');if(/^zh-(hant|tw|hk|mo)\b/.test(full))return 'zh-tw';
+  const code=full.split('-')[0];if(codes.has(code))return code;
+ }
  return 'en';
 }
 let lang='en',locale='en-US',ui=new Map(),patterns=[],cards=null,cardMaps=null,memo=new Map(),observer=null,content=null,cleanText=s=>s;

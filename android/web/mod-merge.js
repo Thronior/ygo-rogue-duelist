@@ -5,6 +5,7 @@ import {applyPatch,readJSON} from './mod-format.js';
 import {patchEventFiles} from './mod-events-merge.js';
 import {attachCpuHints,cpuHintProblems} from './mod-cpu.js';
 import {patchSleeveFile,patchCosmeticsContent} from './mod-cosmetics.js';
+import {ARCHETYPES} from './archetype-names.js';
 
 const decoder=new TextDecoder(),utf8=b=>decoder.decode(b).replace(/^﻿/,'');
 
@@ -29,9 +30,57 @@ export function typeBits(card){
  return card.type==='Fusion Monster'&&(card.effects?.length||card.script)?base|0x20:base;
 }
 
+// ---- Archetypes -----------------------------------------------------------------------------------------------------
+// User, Dec 11: "archetypes should work with names only" (OCTO on Discord: a mod's "Red-Eyes" Fusion in the "Red-Eyes"
+// archetype) "it should also work with new archetypes". A mod card is in every archetype its name says (archetype-names.js,
+// tools/archetype_names.py: the EDOPro names real cards follow, like "Red-Eyes" or "Harpie"), every one it lists in
+// "archetypes" (set codes or names; "archetypes_by_name": false keeps it to those) and the mods' own archetypes:
+// cards/cards.json "archetypes" names, and names in a card's list that EDOPro does not have. A new name gets a set code
+// of its own (archetypeCode), the same in every mod, so relics, card effects and Lua scripts can name it.
+const isWord=ch=>!!ch&&/[\p{L}\p{N}]/u.test(ch);
+// The name as whole words: "Red-Eyes" is in "Red-Eyes Black Dragon", "Harpie" in "Harpie's Brother", "Cat" not in
+// "Catapult Turtle" (tools/archetype_names.py name_has, the same rule).
+export function nameHas(cardName,arch){
+ const name=String(cardName||'');if(!arch)return false;
+ for(let i=name.indexOf(arch);i>=0;i=name.indexOf(arch,i+1))
+  if((!isWord(name[i-1])||!isWord(arch[0]))&&(!isWord(name[i+arch.length])||!isWord(arch[arch.length-1])))return true;
+ return false;
+}
+const ARCHETYPE_CODES=new Map(),EDOPRO_BASES=new Set(ARCHETYPES.map(([code])=>code&0xfff));
+for(const [code,name] of ARCHETYPES)if(!ARCHETYPE_CODES.has(name.toLowerCase()))ARCHETYPE_CODES.set(name.toLowerCase(),code);
+// EDOPro's set code for a name it knows; a new name gets one from 0xa00 to 0xfff (EDOPro's own end near 0x600).
+export function archetypeCode(name){
+ const key=String(name).trim().toLowerCase();if(ARCHETYPE_CODES.has(key))return ARCHETYPE_CODES.get(key);
+ let h=0x811c9dc5;for(const ch of key){h^=ch.codePointAt(0);h=Math.imul(h,0x01000193)>>>0}
+ let code=0xa00+h%0x600;while(EDOPRO_BASES.has(code))code=0xa00+(code-0xa00+1)%0x600;
+ return code;
+}
+const isCode=a=>typeof a==='number'||/^\s*(0x[\da-f]+|\d+)\s*$/i.test(String(a));
+// The mods' own archetypes, [[set code, name]]: a card joins them by its name too.
+export function modArchetypes(mods){
+ const out=new Map(),add=name=>{const n=String(name??'').trim();if(n&&!out.has(n.toLowerCase()))out.set(n.toLowerCase(),[archetypeCode(n),n])};
+ for(const mod of mods){
+  const file=readJSON(mod.files,'cards/cards.json');if(!file)continue;
+  for(const name of Array.isArray(file.archetypes)?file.archetypes:[])add(name);
+  for(const card of file.add||[])for(const a of Array.isArray(card?.archetypes)?card.archetypes:[])if(!isCode(a)&&!ARCHETYPE_CODES.has(String(a).trim().toLowerCase()))add(a);
+ }
+ return [...out.values()];
+}
+const inSet=(base,code)=>(code&0xfff)===(base&0xfff)&&(code&base)===base;
+const BY_NAME=ARCHETYPES.filter(r=>r[2]).map(([code,name])=>[code,name]);
+// A card's set codes: its engine data's, the archetypes it lists, then those its name says (longest name first). A base
+// archetype goes when one of its sub-archetypes is there ("Elemental HERO" is a "HERO"). At most 4, as EDOPro keeps.
+export function cardSetcodes(card,own=[]){
+ const codes=(card.data?.setcodes||[]).map(Number);
+ for(const a of Array.isArray(card.archetypes)?card.archetypes:[])codes.push(isCode(a)?Number(a):archetypeCode(a));
+ if(card.archetypes_by_name!==false)codes.push(...[...BY_NAME,...own].filter(([,name])=>nameHas(card.name,name)).sort((a,b)=>b[1].length-a[1].length).map(r=>r[0]));
+ const valid=[...new Set(codes.filter(n=>Number.isInteger(n)&&n>0&&n<=0xffff))];
+ return valid.filter(c=>!valid.some(o=>o!==c&&inSet(c,o))).slice(0,4);
+}
+
 // A card as the game stores it (data/custom-cards.json shape), with its engine data filled in from the readable fields
 // when the mod leaves it out. Returns {card, placement}.
-export function normalizeCard(input){
+export function normalizeCard(input,own=[]){
  const id=Number(input.id);if(!Number.isInteger(id)||id<=0)throw Error(`a card needs a whole-number "id" (got ${input.id})`);
  // 191,000,000-200,999,999 are randomized cards (random_cards.py): the game drops them from collections and run history.
  if(id>=191000000&&id<201000000)throw Error(`card ${id}: IDs 191,000,000 to 200,999,999 belong to the game's randomized cards; use 201,000,000 to 299,999,999 (opening the mod in the Mod Maker moves them)`);
@@ -48,15 +97,19 @@ export function normalizeCard(input){
  }else{card.attribute='';card.level=0;card.atk=0;card.defense=0;card.race=card.race||'Normal'}
  const made={code:id,alias:0,setcodes:[],type:typeBits(card),level:card.level,attribute:monster?ATTRIBUTES[card.attribute]||0:0,race:String(monster?RACES[card.race]||0:0),attack:card.atk,defense:card.defense,lscale:0,rscale:0,link_marker:0};
  card.data={...made,...(card.data||{}),code:id};
+ // Its archetypes: listed ones and those its name says (cardSetcodes above).
+ card.data.setcodes=cardSetcodes(card,own);
+ // An archetype Fusion Material ("1 'Elemental HERO' monster") carries its set code for the Fusion procedure.
+ if(Array.isArray(card.materials))card.materials=card.materials.map(m=>m?.k==='arch'&&String(m.v??'').trim()?{...m,set:archetypeCode(m.v)}:m);
  return {card,placement};
 }
 
 // Every card a mod adds or changes, in load order: {mod, card, placement} and {mod, id, change}.
 export function modCards(mods,problems=[]){
- const added=[],changed=[];
+ const added=[],changed=[],own=modArchetypes(mods);
  for(const mod of mods){
   const file=readJSON(mod.files,'cards/cards.json');if(!file)continue;
-  for(const raw of file.add||[]){try{added.push({mod,raw,...normalizeCard(raw)})}catch(error){problems.push(`${mod.manifest.name}: ${error.message}`)}}
+  for(const raw of file.add||[]){try{added.push({mod,raw,...normalizeCard(raw,own)})}catch(error){problems.push(`${mod.manifest.name}: ${error.message}`)}}
   for(const [id,change] of Object.entries(file.change||{}))changed.push({mod,id:Number(id),change});
  }
  return {added,changed};
@@ -64,8 +117,12 @@ export function modCards(mods,problems=[]){
 // The cards made from effect blocks (code-free): Python writes their script and text at start (mod_hooks.py).
 // Also Fusion Monsters with Fusion Materials, Ritual Spells that name their monster and Ritual Monsters (mod_hooks.card_frame),
 // which need a script to be summoned properly even without an effect (Mod Maker, Dec 10).
-export const builtFromBlocks=card=>!isToken(card)&&(Array.isArray(card.effects)&&card.effects.length>0||/Fusion/.test(card.type||'')&&card.materials?.length>0
- ||card.type==='Spell Card'&&card.race==='Ritual'&&!!card.ritual_for||/Ritual/.test(card.type||'')&&card.type!=='Spell Card');
+// A real card (an EDOPro card's ID) with no effect blocks keeps its official script, which already has its Fusion
+// Materials, Ritual Summon and effects (itch.io, Dec 11: imported Elemental HERO Fusions "need manual fixing"; filling in
+// their materials made a script with the materials only, and every imported Ritual Monster lost its effects).
+export const isRealCardId=id=>Number(id)>0&&Number(id)<191000000;
+export const builtFromBlocks=card=>!isToken(card)&&(Array.isArray(card.effects)&&card.effects.length>0||!isRealCardId(card.id)&&(
+ /Fusion/.test(card.type||'')&&card.materials?.length>0||card.type==='Spell Card'&&card.race==='Ritual'&&!!card.ritual_for||/Ritual/.test(card.type||'')&&card.type!=='Spell Card'));
 export const blockCards=mods=>modCards(mods).added.filter(({card})=>builtFromBlocks(card)).map(({card})=>card.id);
 
 // ---- Packs ---------------------------------------------------------------------------------------------------------
@@ -202,17 +259,34 @@ export function patchCampaign(files,mods,problems=[],{trusted=m=>!!m.trusted}={}
  // of trusted mods are the Lua and Python their rules name (the Mod Maker's rule editor suggests rules/).
  files['mods/modes.json']=JSON.stringify(mods.map(mod=>({mod:mod.manifest.name,data:readJSON(mod.files,'modes.json'),
   lua:trusted(mod)?Object.fromEntries([...mod.files].filter(([p])=>/^(modes|rules)\/[\w-]+\.(lua|py)$/.test(p)).map(([p,b])=>[p,utf8(b)])):{}})).filter(e=>e.data));
+ // Run timelines (timeline.json, user 2026-12-13): the run's duels, their tiers, bosses and opponents, and the stops
+ // between them (run_timeline.py); timeline/*.lua|py and rules/*.lua|py of trusted mods are what its stops name.
+ files['mods/timeline.json']=JSON.stringify(mods.map(mod=>({mod:mod.manifest.name,id:mod.id,data:readJSON(mod.files,'timeline.json'),
+  lua:trusted(mod)?Object.fromEntries([...mod.files].filter(([p])=>/^(timeline|rules)\/[\w-]+\.(lua|py)$/.test(p)).map(([p,b])=>[p,utf8(b)])):{}})).filter(e=>e.data));
  // Characters (characters.json): mod_hooks.py adds and changes them while content.py loads.
  files['mods/characters.json']=JSON.stringify(mods.map(mod=>({mod:mod.manifest.name,data:readJSON(mod.files,'characters.json')})).filter(e=>e.data));
  // Python from trusted mods, and the list mod_hooks.py reads.
- for(const mod of mods)if(trusted(mod))for(const [path,bytes] of mod.files)if(/^code\/python\/[\w-]+\.py$/.test(path))files[`mods/${pythonPackage(mod.id)}/${path.slice(12)}`]=utf8(bytes);
+ // Its .py modules and the data they read (.json, .txt, .csv), also in subfolders (code/python/data/table.json is
+ // Path(__file__).parent / 'data' / 'table.json' from commands.py).
+ for(const mod of mods)if(trusted(mod))for(const [path,bytes] of mod.files)if(/^code\/python\/(?:[\w-]+\/){0,3}[\w-]+\.(?:py|json|txt|csv)$/.test(path))files[`mods/${pythonPackage(mod.id)}/${path.slice(12)}`]=utf8(bytes);
  files['mods/enabled.json']=JSON.stringify(mods.map(m=>({id:m.id,package:pythonPackage(m.id),name:m.manifest.name,version:m.manifest.version,trusted:trusted(m)})));
  files['mods/block-cards.json']=JSON.stringify(blockCards(mods));
  // The shop (shop.json, user 2026-12-10): items, prices and hooks in mod_shop_items.py; its "ui" in patchContent.
  files['mods/shop.json']=JSON.stringify(mods.map(mod=>({mod:mod.manifest.name,id:mod.id,data:readJSON(mod.files,'shop.json')})).filter(e=>e.data));
  // Events and menus (their rewards and in-duel events), duel feats and the players' mod options (mod-events-merge.js).
  patchEventFiles(files,mods);
+ edit('data/archetypes.json',value=>({...value,archetypes:withModArchetypes(value.archetypes||[],mods)}));
  return files;
+}
+// The game's archetype list (data/archetypes.json, content.archetypes) plus the mods' own archetypes and the EDOPro ones
+// mod cards are in: relic blocks ("set:<name>", mod_relic_blocks.py), effect texts and pack summaries then know them by
+// name. Name Changer never offers them (name_changer false).
+export function withModArchetypes(list,mods){
+ const have=new Set(list.map(a=>Number(a.setcode))),names=new Map(ARCHETYPES.map(([code,name])=>[code,name])),monsters=new Map(),own=modArchetypes(mods);
+ for(const [code,name] of own)names.set(code,name);
+ for(const {card} of modCards(mods).added)for(const code of card.data.setcodes||[])monsters.set(code,(monsters.get(code)||0)+(card.data.type&1?1:0));
+ const codes=[...new Set([...own.map(r=>r[0]),...monsters.keys()])].filter(code=>!have.has(code)&&names.has(code));
+ return [...list,...codes.map(code=>({setcode:code,name:names.get(code),monsters:monsters.get(code)||0,name_changer:false,mod:true}))];
 }
 export const pythonPackage=id=>'m_'+id.replace(/-/g,'_');
 
@@ -281,6 +355,7 @@ export function patchContent(content,mods,problems=[],cardArt=new Set()){
  const tokens=fresh.filter(isToken);if(tokens.length)content.tokenCards=[...(content.tokenCards||[]),...tokens];
  for(const {id,change} of changed)content.cards=applyPatch(content.cards,{change:{[id]:change}});
  if(content.preconstructedDecks)content.preconstructedDecks=starterDecks(content.preconstructedDecks,mods);
+ if(Array.isArray(content.archetypes))content.archetypes=withModArchetypes(content.archetypes,mods);
  // The shop screen's looks (shop.json "ui", mod-shop-ui.js).
  const shopLooks=mods.map(mod=>readJSON(mod.files,'shop.json')?.ui).filter(Boolean);
  if(shopLooks.length)content.modShop=mergeShopLooks(shopLooks);
@@ -335,12 +410,17 @@ export function patchEngineData(data,mods){
  return data;
 }
 // generated: {"c<id>.lua": text} written by Python for cards made from blocks.
+// The Mod Maker's example card script (card-studio.js LUA_TEMPLATE): left on an imported real card it replaced the card's
+// own effect (Kageaki on Discord, Dec 12: imported Mitsurugi Ritual Monsters were "bricks with no effect"), so such a
+// card keeps the game's official script.
+const MAKER_EXAMPLE=/-- Example: when this card is Normal Summoned, draw 1 card\./;
 export function patchScripts(scripts,mods,generated={},{trusted=m=>!!m.trusted}={}){
  Object.assign(scripts,generated);
  const global=[];
  for(const mod of mods)for(const [path,bytes] of mod.files){
   if(!trusted(mod))continue;
-  const card=/^cards\/scripts\/(c\d+\.lua)$/.exec(path);if(card)scripts[card[1]]=utf8(bytes);
+  const card=/^cards\/scripts\/(c(\d+)\.lua)$/.exec(path);
+  if(card){const text=utf8(bytes);if(!(isRealCardId(card[2])&&scripts[card[1]]&&MAKER_EXAMPLE.test(text)))scripts[card[1]]=text}
   const rule=/^code\/lua\/([\w-]+\.lua)$/.exec(path);
   if(rule){const name=`mod-${mod.id}-${rule[1]}`;scripts[name]=utf8(bytes);global.push(name)}
  }

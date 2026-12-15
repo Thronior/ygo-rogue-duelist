@@ -33,8 +33,9 @@ if code_file.exists():
 # ("no_monsters" is also the block "you control no monsters").
 # The relic group "last_stand" (shop weights, relics that work at low LP) shares the id of a hidden feat too.
 # The randomizer pages' block list (data['randomizer']['blocks']) holds the same block ids.
+# So does the relic Maker's list of card blocks (data['relicBlocks'], 36bdbb00).
 outside_blocks = json.dumps({k: ({**v, 'groups': None} if k == 'weights' else {**v, 'blocks': None} if k == 'randomizer' else v)
-                             for k, v in data.items() if k not in ('blocks', 'recreations')})
+                             for k, v in data.items() if k not in ('blocks', 'recreations', 'relicBlocks')})
 for metric, _, label, _ in duel_rewards.RULES:
     if metric in duel_rewards.SECRET:
         assert label not in text, f'the hidden coin feat "{label}" is in the Mod Maker data'

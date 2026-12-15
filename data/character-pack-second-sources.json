@@ -197,7 +197,7 @@
     },
     {
       "card": "Blue-Eyes Shining Dragon",
-      "pack": "Rebecca Hawkins",
+      "pack": "Seto Kaiba",
       "pool": "rare"
     },
     {
@@ -503,13 +503,13 @@
       "requiredBy": "Blue-Eyes Ultimate Dragon"
     },
     {
-      "pack": "Rebecca Hawkins",
+      "pack": "Seto Kaiba",
       "card": "Blue-Eyes Ultimate Dragon",
       "pool": "rare",
       "requiredBy": "Blue-Eyes Shining Dragon"
     },
     {
-      "pack": "Rebecca Hawkins",
+      "pack": "Seto Kaiba",
       "card": "Blue-Eyes White Dragon",
       "pool": "rare",
       "requiredBy": "Blue-Eyes Ultimate Dragon"

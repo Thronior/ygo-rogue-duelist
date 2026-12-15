@@ -77,15 +77,15 @@ const TURN3=on('EVENT_PHASE_START|PHASE_DRAW','SR_BEFORE=Duel.GetFieldGroupCount
  const one=field(['ojamagic']);
  same(one.length,1,'base: 1 Ojama Token in your first Standby Phase');
  ok(one.every(c=>c.position===0x4),'in face-up Defense Position: '+JSON.stringify(one.map(c=>c.position)));
- same(field(['ojamagic'],2).length,3,'amplified: 3 Tokens');
- // Amplified (Dec 10): the 3 Tokens come at the start of the Duel (on the field when turn 1's Draw Phase starts) and no
+ same(field(['ojamagic'],2).length,2,'amplified: 2 Tokens (3 before the user\'s nerf, Dec 12)');
+ // Amplified (Dec 10): the 2 Tokens come at the start of the Duel (on the field when turn 1's Draw Phase starts) and no
  // more come in later Standby Phases.
  start(W,W,script(['ojamagic'],2)+'\n'+on('EVENT_PHASE_START|PHASE_DRAW',`Duel.SetLP(1,1000+Duel.GetMatchingGroupCount(Card.IsCode,0,LOCATION_MZONE,0,nil,${OJAMA}))`,'Duel.GetTurnCount()==1'));
- until(1);same(e.lp[1],1003,'amplified: 3 Tokens already on the field before turn 1\'s Standby Phase');
- until(3);same([tokens(0).length,tokens(1).length],[3,0],'amplified: still 3 on turn 3, none in later Standby Phases; the opponent never gets one');
+ until(1);same(e.lp[1],1002,'amplified: 2 Tokens already on the field before turn 1\'s Standby Phase');
+ until(3);same([tokens(0).length,tokens(1).length],[2,0],'amplified: still 2 on turn 3, none in later Standby Phases; the opponent never gets one');
  start(W,W,script(['ojamagic'],2)+'\n'+on('EVENT_PHASE_START|PHASE_MAIN1',`Duel.Destroy(Duel.GetMatchingGroup(Card.IsCode,0,LOCATION_MZONE,0,nil,${OJAMA}),REASON_EFFECT)`,'Duel.GetTurnCount()==1'));
  until(3);same(tokens(0).length,0,'amplified: destroyed Tokens are not replaced in the next Standby Phase');
- same(field(['ojamagic','ojamagic'],2).length,5,'amplified, stacked twice: 6 Tokens, as many as fit (5)');
+ same(field(['ojamagic','ojamagic'],2).length,4,'amplified, stacked twice: 4 Tokens');
  same(field(['ojamagic','ojamagic']).length,2,'stacked twice: 2 Tokens');
  const full=on('EVENT_STARTUP',`for i=1,4 do Duel.MoveToField(Duel.CreateToken(0,${OX}),0,0,LOCATION_MZONE,POS_FACEUP_ATTACK,true) end`);
  start(W,W,full+'\n'+script(['ojamagic'],2));until(1);same(tokens(0).length,1,'amplified with 1 free zone: as many as fit (1)');
@@ -98,7 +98,7 @@ const TURN3=on('EVENT_PHASE_START|PHASE_DRAW','SR_BEFORE=Duel.GetFieldGroupCount
  same(leave(0,'Duel.Destroy(g,REASON_EFFECT)'),7500,'base: destroyed, 500 damage');
  same(leave(0,'Duel.Remove(g,POS_FACEUP,REASON_EFFECT)'),7500,'base: banished, 500 damage too');
  same(leave(0,'Duel.SendtoHand(g,nil,REASON_EFFECT)'),7500,'base: returned to the hand, 500 damage too');
- same(leave(2,'Duel.Destroy(g,REASON_EFFECT)'),5000,'amplified: 3 destroyed, 1000 each');
+ same(leave(2,'Duel.Destroy(g,REASON_EFFECT)'),6000,'amplified: 2 destroyed, 1000 each');
  same(leave(0,''),8000,'staying on the field costs nothing');
  // It cannot be Tributed for a Tribute Summon (Summoned Skull with only the Token to Tribute).
  const skull=(curses,pre)=>{start(W,W,script(curses)+'\n'+on('EVENT_STARTUP',`Duel.SendtoHand(Duel.CreateToken(0,${SKULL}),0,REASON_RULE) ${pre}`));return until(1)?.summons.some(x=>x.code===SKULL)};
@@ -106,7 +106,7 @@ const TURN3=on('EVENT_PHASE_START|PHASE_DRAW','SR_BEFORE=Duel.GetFieldGroupCount
  same(skull([],`Duel.MoveToField(Duel.CreateToken(0,${OX}),0,0,LOCATION_MZONE,POS_FACEUP_ATTACK,true)`),true,'(a Battle Ox can, so the check is fair)');
  // Seat 1 (Tag/Draft): the Token goes to seat 1's field in seat 1's Standby Phase.
  start(W,W,side1(['ojamagic']));until(2,1);same([tokens(0).length,tokens(1).length],[0,1],'seat 1 cursed: the Token is seat 1\'s');
- start(W,W,side1(['ojamagic'],2));until(2,1);same([tokens(0).length,tokens(1).length],[0,3],'seat 1 cursed, amplified: seat 1 gets the 3 at the start of the Duel');
+ start(W,W,side1(['ojamagic'],2));until(2,1);same([tokens(0).length,tokens(1).length],[0,2],'seat 1 cursed, amplified: seat 1 gets the 2 at the start of the Duel');
  same(e.errors,[],'Ojamagic runs cleanly');
 }
 e.destroy();
@@ -135,5 +135,5 @@ same(rows.rolled,keys,'both are rolled for bosses');
 same(rows.both,[],'Ojamagic never rolls with No Specials Allowed or Shield Breaker');
 same(rows.after,[],'nor joins them later (Challenge Level 6)');
 same(rows.rain,[],'Rain of Mercy and Effect Reverser still never roll together');
-same(meta.curses.ojamagic[1].includes('500 damage')&&curseDescription(meta,'ojamagic',2).startsWith('At the start of the Duel: Special Summon 3')&&!curseDescription(meta,'ojamagic',2).includes('Standby')&&curseDescription(meta,'ojamagic',2).includes('1000 damage'),true,'Ojamagic numbers: 1 / 500 each Standby Phase, amplified 3 at the start of the Duel / 1000');
+same(meta.curses.ojamagic[1].includes('500 damage')&&curseDescription(meta,'ojamagic',2).startsWith('At the start of the Duel: Special Summon 2')&&!curseDescription(meta,'ojamagic',2).includes('Standby')&&curseDescription(meta,'ojamagic',2).includes('1000 damage'),true,'Ojamagic numbers: 1 / 500 each Standby Phase, amplified 3 at the start of the Duel / 1000');
 console.log(`PASS 2026-12-09 curses: ${checks} checks`);

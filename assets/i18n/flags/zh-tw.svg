@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 30 20" role="img" aria-label="Flag">
+<svg x="0" y="0" width="30" height="20" viewBox="0 0 120 80">
+  <path fill="#fe0000" d="M0 0h120v80H0z"/>
+  <path fill="#000095" d="M0 0h60v40H0z"/>
+  <path id="tw-a" fill="#fff" d="M30 5l4 15-4 15-4-15zM15 20l15 4 15-4-15-4z"/>
+  <use transform="rotate(30 30 20)" xlink:href="#tw-a"/>
+  <use transform="rotate(60 30 20)" xlink:href="#tw-a"/>
+  <circle cx="30" cy="20" r="8" fill="#fff" stroke="#000095" stroke-width="1"/>
+</svg>
+</svg>

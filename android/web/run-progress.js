@@ -1,14 +1,15 @@
 // Run progress between duels (Discord request, 2026-11-03): the run card's VICTORIES row on the opponent and shop screens,
 // solo and Tag. One marker per duel of the current loop from runDuels(), so it always matches the card: won duels filled,
 // bosses as diamonds, the next duel ringed in gold, on a track filled up to the next duel.
-import {runDuels,bossDuel} from './run-card.js';
+import {runDuels} from './run-card.js';
+import {runLength,isBossDuel,nextBossRound} from './run-shape.js';
 import {curseDescription,curseIconFile} from './experience-ui.js';
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 export function runProgress(r,{content}){
  const round=r.round||0,{duels}=runDuels(r,{content,loop:(r.loop||0)+1,played:round});
- return duels.map((d,i)=>({n:i+1,boss:bossDuel(i+1),state:d?(d.won===false?'lost':'won'):i===round?'next':'ahead',name:d?.name||'',lp:d?.lp??null}));
+ return duels.map((d,i)=>({n:i+1,boss:isBossDuel(r,i+1),state:d?(d.won===false?'lost':'won'):i===round?'next':'ahead',name:d?.name||'',lp:d?.lp??null}));
 }
 const tip=x=>[`Duel ${x.n}`,x.name,{won:'Win',lost:'Loss',next:'Next duel'}[x.state],x.name&&x.lp!=null?`${x.lp.toLocaleString('en-US')} LP`:'',x.boss?'Boss':''].filter(Boolean).join(' · ');
 
@@ -34,7 +35,8 @@ export function mountRunProgress(page,r,deps,{shop=false}={}){
 // curses, rolled when the stretch began (boss_preview.py keeps it in run.next_boss). Tag passes its own dialog too (Teq, Discord 2026-11-27: the strip could not be tapped in Tag).
 export function nextBoss(r){
  const plan=r?.next_boss,round=r?.round||0;
- if(!plan||r.encore_active||round>=9||plan.loop!==(r.loop||0)||plan.round!==round-round%3+2)return null;
+ // A run timeline puts its bosses where it likes (run-shape.js nextBossRound).
+ if(!plan||r.encore_active||round>=runLength(r)||plan.loop!==(r.loop||0)||plan.round!==nextBossRound(r,round))return null;
  // LVL 6: the first boss's curse depends on the curse taken in Duel 1, so it follows the chosen opponent's.
  const pending=plan.curses==null,curses=pending?plan.variants?.[(r.route_curses?.[r.opponent]||[]).join(',')]:plan.curses;
  return Array.isArray(curses)?{opponent:plan.opponent,duel:plan.round+1,curses,pending}:null;

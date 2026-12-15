@@ -1,3 +1,4 @@
+import {runLength,isBossRound} from './run-shape.js';
 // Ritual Scar / Grand Ritual Altar count Ritual Summons across Duels. The run's count only grows when a Duel ends, so the
 // current Duel's own summons are added while it runs (DrogarMythos, 2026-11-26: the card said -300 while it had -200).
 let liveRitualSummons=0;
@@ -102,7 +103,7 @@ export function misprintBadges(c,run,index){
 export const STAT_CURSES=['frailty','hunger','brittle','mirror_stats','relic_seal'];
 export function bossStatCurses(run){
  const plan=run?.next_boss,round=run?.round||0;
- if(!plan||run.history_mode==='tag'||run.encore_active||run.stage==='duel'||run.challenge_level===-1||round>=9||(round+1)%3)return [];
+ if(!plan||run.history_mode==='tag'||run.encore_active||run.stage==='duel'||run.challenge_level===-1||round>=runLength(run)||!isBossRound(run,round))return [];
  if(plan.loop!==(run.loop||0)||plan.round!==round||!Array.isArray(plan.curses))return [];
  return plan.curses.filter(k=>STAT_CURSES.includes(k));
 }

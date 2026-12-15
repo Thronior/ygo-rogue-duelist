@@ -3,6 +3,7 @@
 import {CPUViewer} from './cpu-viewer.js';
 import {loadDuelResources} from './engine.js';
 import {MobileDuel} from './duel.js';
+import {installRandomCards} from './replays.js';
 import {replayVersion} from './replay-version.js';
 import {relicArtwork,relicImage} from './ui-art.js';
 import {curseIconFile,curseStacks,curseCountBadge} from './experience-ui.js';
@@ -16,6 +17,9 @@ export class ReplayViewer extends CPUViewer{
   const resources=await loadDuelResources();if(generation!==this.generation)return;
   const created=await new MobileDuel([...this.content.cards,...(this.content.tokenCards||[])]).init(resources);
   if(generation!==this.generation){created.destroy();return}this.engine=created;
+  // Randomized cards: from the replay (replays.js randomCardsUsed), else, for a replay recorded before they were kept,
+  // the current run's own when the duel is from it (options.prepare). Flag 10b84ca9 (Dec 13): playback stopped there.
+  if(!installRandomCards(this.engine,this.record))this.options?.prepare?.(this.engine);
   this.state=this.engine.start(...this.record.start);
   // Watching must never record over the stored duel.
   this.engine.replayRecord=null;this.capture();
@@ -27,7 +31,9 @@ export class ReplayViewer extends CPUViewer{
  modifiers(){try{const info=JSON.parse(String(this.record.start?.[8]||'').match(/SHADOW_RUN_AI (\{.*\})/)[1]);return {relics:[...new Set(info.activeRelics?.[0]||[])].filter(id=>this.content.artifacts?.[id]),curses:curseStacks(info.activeCurses).filter(({key})=>this.content.curses?.[key])}}catch{return {relics:[],curses:[]}}}
  modifiersMarkup(){const {relics,curses}=this.modifiers();if(!relics.length&&!curses.length)return '';return `<div class="replay-modifiers" aria-label="Relics and curses in this duel">${relics.map(id=>`<button data-cpu="relic" data-id="${esc(id)}" aria-label="${esc(this.content.artifacts[id][0])}">${relicArtwork(relicImage(this.content.artifactInfo[id].art))}</button>`).join('')}${curses.map(({key,count})=>`<button class="replay-curse" data-cpu="curse" data-id="${esc(key)}" aria-label="${esc(this.content.curses[key][0])}"><img src="${curseIconFile(key)}" alt="">${curseCountBadge(count)}</button>`).join('')}</div>`}
  done(){return !!this.state?.finished||this.decisions.length>=this.responses.length}
- fail(error){this.paused=true;this.error=this.record.build&&this.record.build!==replayVersion?`This duel was recorded in v${this.record.build} and cannot be fully replayed in v${replayVersion}.`:'Replay stopped: '+error.message;}
+ // A replay recorded before randomized cards were kept cannot get past one of them: say so (flag 10b84ca9, Dec 13).
+ fail(error){this.paused=true;const random=!this.record.randomCards&&[0,1,6,7].some(k=>(this.record.start?.[k]||[]).some(c=>c>=191000000&&c<201000000));
+  this.error=random?'This duel used randomized cards, which older replays do not keep, so it cannot be replayed past this point.':this.record.build&&this.record.build!==replayVersion?`This duel was recorded in v${this.record.build} and cannot be fully replayed in v${replayVersion}.`:'Replay stopped: '+error.message;}
  applyDecision(saved){const response=structuredClone(saved);this.decisions.push(response);this.state=this.engine.respond(response);this.capture();}
  canContinue(){return !this.paused&&!this.done()&&!!this.engine&&!this.error}
  playbackExit(){return this.exitToMenu()}

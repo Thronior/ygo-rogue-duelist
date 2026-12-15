@@ -6,7 +6,7 @@ const {chromium}=require('../tools/require-module.cjs').requireModule('playwrigh
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
 const web=process.argv.find(a=>a.startsWith('--web='))?.slice(6)||'http://127.0.0.1:4298';
 const sizes={phone:{width:924,height:416},desktop:{width:1280,height:720},portrait:{width:412,height:860}};
-const fixtures=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'tag-ui-')),'views.json');
+const fixtures=path.join(require('../tools/temp_folders.mjs').ownTempDir('tag-ui-'),'views.json');
 execFileSync(path.resolve('python/python.exe'),['tools/tag_ui_fixtures.py',fixtures],{stdio:'inherit'});
 const views=JSON.parse(fs.readFileSync(fixtures,'utf8'));
 (async()=>{const browser=await chromium.launch({headless:true,channel:'chrome'});try{

@@ -20,9 +20,16 @@ C = m.CATALOGUE
 def block(part, k):
     b = {'k': k}
     for key, kind in C[part][k]['params'].items():
-        b[key] = kind[1] if isinstance(kind, tuple) and kind[1] > 0 else (kind[2] if isinstance(kind, tuple) else {'whose': 'each', 'side': 'opponent', 'monster': 'any'}[kind])
+        if kind == 'to':  # the named-card blocks: where to send it (the first choice for each place)
+            b[key] = m.NAMED_TO[k][0]; continue
+        if kind == 'choice':  # menus of words ({mult}, {count}...): the first one
+            b[key] = m.PARAM_CHOICES[key][0][0]; continue
+        b[key] = kind[1] if isinstance(kind, tuple) and kind[1] > 0 else (kind[2] if isinstance(kind, tuple) else {'whose': 'each', 'side': 'opponent', 'monster': 'any', 'card': 'Blue-Eyes White Dragon', 'from': 'hand_deck', 'from_field': 'hand_field'}[kind])
     return b
-regular = [block('do', k) for k in C['do'] if k not in m.ALWAYS_ACTIONS | m.CAMPAIGN_ACTIONS]
+# Summon procedures, their costs and the "it" blocks have their own test (test_mod_relic_procedure.mjs), so has
+# redirect_attack (test_mod_redirect_attack.mjs: only at the opponent's attack declaration).
+# The blocks of the moment's monster, battle and amount (foe_move, *_event) run at their moments in test_relic_ideas.mjs.
+regular = [block('do', k) for k in C['do'] if k not in m.ALWAYS_ACTIONS | m.CAMPAIGN_ACTIONS | m.IT_ACTIONS | set(m.EVENT_AMOUNT) | {'redirect_attack', 'negate_attack', 'foe_move'}]
 # "your LP become 1" then "lose 1 LP" at every trigger would end the duel on turn 1.
 regular = [dict(b, n=8000) if b['k'] == 'set_lp' else b for b in regular] + [block('do', k) for k in ('boost_atk', 'weaken_def')]
 # Archetype monsters (player question, Dec 10): "set:<name>" checks the set code and quotes the name in the text.
@@ -31,10 +38,16 @@ assert m.text([{'do': [{'k': 'boost_atk', 'monster': 'set:Harpie', 'n': 300}]}])
 assert 'c:IsSetCard(0x64)' in m.lua([{'do': [{'k': 'boost_atk', 'monster': 'set:Harpie', 'n': 300}]}])
 assert 'Harpie' in m.catalogue()['archetypes']
 # Drawing, milling and searching at every trigger empties both Decks on turn 1: they run once, at the end of each turn.
-deck_actions = {'draw', 'opponent_draw', 'mill_self', 'mill_opponent', 'search_deck', 'search_spell', 'search_trap', 'search_deck_choose', 'set_spell_trap', 'summon_from_deck', 'gy_to_deck'}
-effects = [dict(when=block('when', k), do=[b for b in regular if b['k'] not in deck_actions]) for k in C['when'] if k not in m.CAMPAIGN_WHENS | {'always'}]
+deck_actions = {'draw', 'opponent_draw', 'mill_self', 'mill_opponent', 'search_deck', 'search_spell', 'search_trap', 'search_deck_choose', 'set_spell_trap', 'summon_from_deck', 'gy_to_deck', 'draw_until', 'search_choose', 'search_spell_choose', 'search_trap_choose'}
+effects = [dict(when=block('when', k), do=[b for b in regular if b['k'] not in deck_actions]) for k in C['when'] if k not in m.CAMPAIGN_WHENS | {'always'} | m.PROCEDURES]
 effects.append(dict(when={'k': 'end_phase', 'whose': 'each'}, do=[b for b in regular if b['k'] in deck_actions]))
-effects += [dict(when={'k': 'turn_start', 'whose': 'each'}, **{'if': [block('if', k)]}, do=[{'k': 'gain_lp', 'n': 1}]) for k in C['if']]
+# "negate the attack" only at attack moments (mod_relic_blocks.ATTACK_WHENS).
+effects += [dict(when={'k': k, 'side': 'opponent'}, do=[{'k': 'negate_attack'}]) for k in sorted(m.ATTACK_WHENS)]
+effects += [dict(when={'k': 'turn_start', 'whose': 'each'}, **{'if': [block('if', k)]}, do=[{'k': 'gain_lp', 'n': 1}]) for k in C['if'] if k not in m.COSTS | m.IT_CONDITIONS]
+# The moment's monster at every moment that has one, the opposing monster and the damage at battle moments.
+effects += [dict(when=block('when', k), **{'if': [{'k': 'it_level_at_least', 'n': 1}]}, do=[{'k': 'it_gain_lp', 'mult': 'half'}]) for k in sorted(m.IT_WHENS - m.PROCEDURES)]
+effects += [dict(when=block('when', k), do=[{'k': 'foe_move', 'foe': 'banish'}]) for k in sorted(m.FOE_WHENS)]
+effects += [dict(when={'k': 'battle_damage', 'side': 'opponent'}, do=[{'k': 'gain_lp_event', 'mult': 'half'}, {'k': 'damage_event', 'mult': 'half'}])]
 effects += [dict(when={'k': 'always'}, **{'if': [{'k': 'lp_at_least', 'n': 0}]}, do=[block('do', k) for k in sorted(m.ALWAYS_ACTIONS - set(m.PASSIVE_ACTIONS))])]
 # Shop and after-victory blocks (user 2026-12-07): no Lua, they add to the game's own relic totals and pay at shop moments.
 shop = [dict(when={'k': 'always'}, do=[block('do', k) for k in sorted(m.PASSIVE_ACTIONS)])] + [dict(when={'k': w}, do=[{'k': 'gain_coins', 'n': 2}]) for w in ('acquired', 'shop_opened', 'shop_rerolled', 'item_bought', 'relic_bought', 'pack_bought', 'single_bought')]
@@ -78,7 +91,7 @@ print(json.dumps(dict(nowhen=nowhen, more=more, passive_kinds=len(set(m.PASSIVE_
 `;
 const out=JSON.parse(execFileSync(path.join(ROOT,'python/python.exe'),['-B','-c',PY],{cwd:ROOT,encoding:'utf8',maxBuffer:1<<26}).trim().split('\n').pop());
 assert.equal(out.nowhen.lua,true,'no "when" block: the always-active Lua');
-assert.equal(out.nowhen.text,'Monsters you control lose 100 ATK. Shop prices are 10% lower.');
+assert.equal(out.nowhen.text,'Monsters you control lose 100 ATK. Shop prices are 10% lower.');   // sentence starts upper case
 assert.deepEqual(out.nowhen.passives,{discount:10});
 assert.match(out.nowhen.draw||'',/While you own this relic/,'no "when" block takes only always-active actions');
 assert.deepEqual(out.run,{gold:40,lp:1500},'After you win a duel: coins and healing');
@@ -87,7 +100,7 @@ assert.ok(Object.keys(out.added).length===out.passive_kinds&&Object.values(out.a
 assert.equal(out.shop_gold,10,'get the relic, shop opened, reroll, bought a pack: coins each time');
 assert.equal(out.shop_lua,'','shop blocks write no duel Lua');
 assert.ok(out.bad.every(Boolean),'continuous, campaign and regular blocks stay in their own kind of effect');
-assert.ok(!/\{(n|s|side|whose|monster)\}/.test(out.text),'every block text is filled in');
+assert.ok(!/\{(n|s|side|whose|monster|card|from|from_field)\}/.test(out.text),'every block text is filled in');
 assert.ok(out.counts.when>=20&&out.counts.if>=20&&out.counts.do>=30,'the bigger block set');
 
 const cards=readJson(path.join(ROOT,'data/era-cards.json'));

@@ -6,6 +6,7 @@
 import {drawLocalizedCard} from './localized-card-art.js';
 import {cardFacesReady} from './randomized-card-art.js';
 import {currentLanguage,currentLocale,localCardText,t} from './i18n.js';
+import {artCacheRules} from './card-assets.js';
 
 const RENDER=3;                    // raise when the drawing changes, so cached pictures are drawn again  (3: card typefaces, 2026-12-10)
 const SCALE=1.5;                   // 432x630 from the 288x420 scans: sharper text than the scan's, half the bytes of 2x
@@ -36,7 +37,10 @@ export function resetLocalizedCards(){
 
 let busy=0;                        // the card being drawn now, so a screen asking again does not queue it twice
 let priority=0;                    // the card the player just inspected: draw it before the collection's queue
-const eligible=id=>lang!=='en'&&id>0&&id<100000000&&!failed.has(id)&&id!==busy;
+// A card whose picture a mod replaces keeps the mod's picture (Dec 13): it was redrawn from the game's own scan, so in
+// another language the mod's art gave way to the original once the translated picture was ready, and was cached so.
+const modPicture=id=>artCacheRules.modsOn&&artCacheRules.modPath(`assets/cards/${id}.jpg`);
+const eligible=id=>lang!=='en'&&id>0&&id<100000000&&!failed.has(id)&&id!==busy&&!modPicture(id);
 
 // The picture for a card, or undefined (the caller shows the English scan); schedules the picture when it is missing.
 export function localizedImage(id){
@@ -79,7 +83,7 @@ function infoFor(c){
  const parts=[t(c.race)];
  for(const [bit,word] of [[0x40,'Fusion'],[0x80,'Ritual'],[0x400000,'Toon'],[0x200,'Spirit'],[0x400,'Union'],[0x200000,'Flip']])if(type&bit)parts.push(t(word));
  if(type&0x20)parts.push(t('Effect'));else if(parts.length===1)parts.push(t('Normal'));
- const cjk=['ja','zh'].includes(lang);
+ const cjk=['ja','zh','zh-tw'].includes(lang);
  return {kind:'monster',name:local.name,desc:local.desc,line:parts.join(cjk?'／':'/'),flavor:!(type&0x20)&&parts.length===2&&!(type&0xc0)};
 }
 // FNV-1a: a changed translation gets a new cache entry instead of the old picture.

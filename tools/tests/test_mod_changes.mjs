@@ -12,7 +12,8 @@ import {patchCampaign} from '../../android/web/mod-merge.js';
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),WEB=path.join(ROOT,'android/web');
 const readJson=file=>JSON.parse(fs.readFileSync(file,'utf8'));
 const enc=new TextEncoder();
-const characters={change:{0:{loadouts:{0:{name:'Magic Show',cards:['Dark Magician','Kuriboh']},
+// More starting relics (Dennis on Discord, Dec 11): a list in starting_relic, the first is the starting relic.
+const characters={change:{0:{loadouts:{0:{name:'Magic Show',cards:['Dark Magician','Kuriboh'],starting_relic:['dragon','ankh','random']},
  1:{cards:['Dark Magician','Polymerization'],starting_relic:'dragon',supporting_packs:['EN-LOB','EN-MRD']}}},
  1:{loadouts:{0:{cards:['A card that does not exist']}}}}};
 const relics={change:{seal:{blocks:[{when:{k:'duel_start'},do:[{k:'gain_lp',n:500}]}]},mage:{},urn:{replace:true}}};
@@ -34,6 +35,13 @@ assert.equal(out.problems.length,1,'only the unknown signature card is a problem
 assert.match(out.problems[0],/A card that does not exist/);
 assert.deepEqual(out.main,{name:'Magic Show',cards:['Dark Magician','Kuriboh']});
 assert.deepEqual(out.alternate.cards,['Dark Magician','Polymerization']);
+assert.deepEqual(out.more,['ankh','random'],'the rest of the list are more starting relics');
+assert.deepEqual(out.alternate.more_starting_relics,[],'a loadout with its own starting relic keeps only its own extras');
+assert.equal(out.run.artifacts.length,3,'the run starts with 3 relics: '+out.run.artifacts.join(', '));
+assert.deepEqual(out.run.artifacts.slice(0,2),['dragon','ankh']);
+assert.ok(!['dragon','ankh'].includes(out.run.artifacts[2]),'the random one is a different relic');
+assert.equal(out.run.starting_relic,'dragon');
+assert.equal(out.run.lp,out.plainLp+2000,'Ankh\'s 2000 LP');
 assert.equal(out.alternate.starting_relic,'dragon');
 assert.deepEqual(out.alternate.starting_packs.slice(2),['EN-LOB','EN-MRD']);
 assert.equal(out.effects.urn,'mod_lua','replace switches the game effect off');

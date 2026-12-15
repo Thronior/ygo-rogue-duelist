@@ -152,7 +152,9 @@ for card in cards:
         problems.append((card['id'], game['name'], kind, f'a {game.get("attribute")} monster that destroys itself for being non-{own.group(1)}'))
     if re.search(r'. Cannot be Normal Summoned/Set\.', text):
         problems.append((card['id'], game['name'], kind, '"Cannot be Normal Summoned/Set." not first'))
-    if card.get('slot') == 's_equip' and 'Equip only to' not in text:
+    # A card that revives or targets a monster and equips itself to it (Premature Burial) has no "Equip only to" line (Dec 12).
+    if card.get('slot') == 's_equip' and 'Equip only to' not in text \
+       and not any(R._equips_self('s_equip', e) for e in card.get('effects', [])):
         problems.append((card['id'], game['name'], kind, 'Equip Spell without "Equip only to"'))
     if kind.startswith('Trap') and 'while equipped' in text and not re.search(r'equip this card', text, re.I):
         problems.append((card['id'], game['name'], kind, '"while equipped" on a Trap that never equips'))

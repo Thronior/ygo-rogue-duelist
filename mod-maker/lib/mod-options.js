@@ -64,3 +64,25 @@ export function readOptionInputs(root,mod){
  }
  return out;
 }
+
+// Variables (电狗 on Discord, Dec 11: "Any chance for us to get \"variables\" for the modmaker?"): numbers a mod keeps,
+// declared in mod.json "variables": [{"id", "label", "keep": true (kept across runs on this device; else this run only),
+// "start", "min", "max"}]. Actions change them ({"var": {"name": "stars", "add": 1}}), conditions read them
+// ({"var": {"name": "stars", "min": 3}}) and texts show them ("{var:stars}"); mod_events.py keeps the values.
+export const VAR_ID=/^[a-z][a-z0-9_]{0,39}$/;
+export function cleanVariables(list){
+ if(!Array.isArray(list))return [];
+ const out=[],seen=new Set();
+ for(const v of list.slice(0,50)){
+  if(!v||typeof v!=='object'||!VAR_ID.test(String(v.id||''))||seen.has(v.id))continue;
+  const clean={id:v.id,label:String(v.label||v.id).slice(0,80),keep:v.keep===true,start:Number.isFinite(Number(v.start))?Number(v.start):0};
+  for(const k of ['min','max'])if(v[k]!==''&&v[k]!=null&&Number.isFinite(Number(v[k])))clean[k]=Number(v[k]);
+  seen.add(v.id);out.push(clean);
+ }
+ return out;
+}
+// A variable's value: the run's or the device's (profile) value, else its start. vars: the mod's cleaned list.
+export function variableValue(vars,run,profile,mod,name){
+ const spec=(vars||[]).find(v=>v.id===name),key=`${mod}:${name}`,store=spec?.keep?profile?.mod_vars:run?.mod_vars;
+ const value=Number(store?.[key]);return Number.isFinite(value)?value:spec?.start??0;
+}

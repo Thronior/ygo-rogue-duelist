@@ -1,11 +1,13 @@
 // Shareable end-of-run tablet, drawn on canvas so the on-screen card and the copied PNG are identical.
 // Stone and crack textures: Poly Haven "Grey Plaster 02" and "Cracked Concrete" (CC0), see assets/CREDITS.md.
+// Easy frame flowers: Microsoft Fluent Emoji "Cherry blossom" and "Blossom" (MIT), see assets/CREDITS.md.
 import {replayVersion} from './replay-version.js';
 import {t as tr,currentLocale} from './i18n.js';
 import {saveDeckImage} from './save-deck-image.js';
 import {curseIconFile} from './experience-ui.js';
 export const RUN_CARD_SIZE={width:1080,height:1350};
 const W=1080,H=1350,L=80,R=1000,BOSS_EVERY=3;// BOSS_EVERY mirrors content.py.
+import {runLength as runLengthOf,isBossDuel} from './run-shape.js';
 // Android has no Impact, so the card bundles Bebas Neue (SIL OFL 1.1, notice inside the font file) as the fallback.
 const DISPLAY='Impact,"YGO Display","Arial Black",sans-serif',UI='Arial,"Helvetica Neue",sans-serif',SERIF='Georgia,"Noto Serif",serif';
 // Challenge level colours from the level badges in mobile.css: [light, dark, edge].
@@ -23,6 +25,8 @@ const SPECIAL={
  relicless:{frame:[[0,'#2b2f33'],[.2,'#8d969e'],[.4,'#4a5157'],[.5,'#d6dde2'],[.6,'#4a5157'],[.8,'#8d969e'],[1,'#2b2f33']],metal:['#4a5157','#8d969e','#d6dde2'],flair:null,accent:'#d6dde2',good:'#d6dde2',soft:'#c3ccd2',line:'rgba(141,150,158,.6)',glow:'rgba(214,221,226,.12)'},
  champion:{frame:[[0,'#120d05'],[.18,'#b8862a'],[.34,'#2a1e0a'],[.5,'#ffe9a3'],[.66,'#2a1e0a'],[.84,'#b8862a'],[1,'#120d05']],metal:['#2a1e0a','#b8862a','#ffe9a3'],flair:'glitter',accent:'#ffd76e',good:'#ffd76e',soft:'#e8d7a8',line:'rgba(184,134,42,.6)',glow:'rgba(255,215,110,.16)',tint:'rgba(8,6,2,.62)',panel:'rgba(14,10,4,.88)',row:'rgba(34,26,12,.92)'},
  flawless:{frame:[[0,'#8fa5c9'],[.2,'#ffffff'],[.4,'#c9d8ee'],[.5,'#ffffff'],[.6,'#c9d8ee'],[.8,'#ffffff'],[1,'#8fa5c9']],metal:['#c9d8ee','#ffffff','#ffffff'],flair:'prism',accent:'#e6f0ff',good:'#bfe0ff',soft:'#dbe6f5',line:'rgba(201,216,238,.7)',glow:'rgba(255,255,255,.2)'},
+ // Easy mode clears (user, 2026-12-12): a bright pink frame with flower icons; before, they looked like a Level 0 clear.
+ easy:{frame:[[0,'#8a0f4f'],[.18,'#ff4fa3'],[.34,'#d61f7a'],[.5,'#ffd1ea'],[.66,'#d61f7a'],[.84,'#ff4fa3'],[1,'#8a0f4f']],metal:['#d61f7a','#ff4fa3','#ffd1ea'],flair:'flowers',accent:'#ff8cc6',good:'#ff9ccf',soft:'#ffd6ea',line:'rgba(255,79,163,.6)',glow:'rgba(255,79,163,.22)'},
  shadow:{frame:[[0,'#160622'],[.18,'#7a3fd1'],[.34,'#2a0f4a'],[.5,'#e6c8ff'],[.66,'#2a0f4a'],[.84,'#7a3fd1'],[1,'#160622']],metal:['#2a0f4a','#7a3fd1','#e6c8ff'],flair:'prism',accent:'#d9b0ff',good:'#d9b0ff',soft:'#d8c6ec',line:'rgba(122,63,209,.65)',glow:'rgba(166,107,255,.2)',tint:'rgba(14,4,24,.6)',panel:'rgba(16,6,28,.88)',row:'rgba(34,16,54,.92)'}
 };
 // Beating the optional champion (Obelisk, 2004 World Champion) keeps the challenge level's colour: a gold champion frame
@@ -87,7 +91,7 @@ function tablet(ctx,d,t,shape,tex){
  if(d.won){
   const s=gradient(ctx,[[0,'rgba(255,255,255,0)'],[.4,'rgba(255,255,255,0)'],[.47,'rgba(255,255,255,.75)'],[.54,'rgba(255,255,255,0)'],[.78,'rgba(255,255,255,0)'],[.82,'rgba(255,255,255,.5)'],[.86,'rgba(255,255,255,0)']],0,0,W,H*.7);
   ctx.globalCompositeOperation='screen';ctx.fillStyle=s;ctx.fillRect(0,0,W,H);
-  if(t.flair)frameFoil(ctx,t,f)
+  if(t.flair)frameFoil(ctx,t,f,tex)
  }else{
   if(tex.stone){ctx.globalCompositeOperation='overlay';ctx.globalAlpha=.35;ctx.drawImage(tex.stone,0,0,W,H);ctx.globalAlpha=1}
   if(tex.cracks){ctx.globalCompositeOperation='multiply';ctx.drawImage(tex.cracks,0,0,W,H)}
@@ -103,7 +107,7 @@ function tablet(ctx,d,t,shape,tex){
  ctx.save();path(ctx,field);ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.55)';ctx.stroke();ctx.translate(-1.5,-1.5);path(ctx,field);ctx.lineWidth=1.5;ctx.strokeStyle=d.won?'rgba(255,255,255,.7)':'rgba(220,230,236,.35)';ctx.stroke();ctx.restore()
 }
 function sparkle(ctx,x,y,r){ctx.beginPath();ctx.moveTo(x,y-r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.quadraticCurveTo(x,y,x,y+r);ctx.quadraticCurveTo(x,y,x-r,y);ctx.quadraticCurveTo(x,y,x,y-r);ctx.fill()}
-function frameFoil(ctx,t,f){
+function frameFoil(ctx,t,f,tex={}){
  let s=0x5eed;const rand=()=>{s^=s<<13;s>>>=0;s^=s>>>17;s^=s<<5;s>>>=0;return s/4294967296};
  ctx.save();
  if(t.flair==='prism'){
@@ -113,17 +117,35 @@ function frameFoil(ctx,t,f){
   ctx.globalCompositeOperation='screen';ctx.globalAlpha=1;ctx.strokeStyle='rgba(255,255,255,.22)';ctx.lineWidth=1.5;ctx.beginPath();
   for(let k=-H;k<W;k+=7){ctx.moveTo(k,0);ctx.lineTo(k+H,H)}ctx.stroke()
  }
+ if(t.flair==='flowers'){blossoms(ctx,f,rand,tex.flowers||[]);ctx.restore();return}
  // Glitter scattered over the frame band.
  ctx.globalCompositeOperation='source-over';ctx.fillStyle=t.flair==='prism'?'#f2fdff':'#fff6d2';
  for(let i=0;i<1400;i++){const x=14+rand()*(W-28),y=14+rand()*(H-28);if(x>f&&x<W-f&&y>f&&y<H-f)continue;ctx.globalAlpha=.35+rand()*.65;ctx.fillRect(x,y,1.2+rand()*2,1.2+rand()*2)}
  for(let i=0;i<120;i++){const x=14+rand()*(W-28),y=14+rand()*(H-28);if(x>f&&x<W-f&&y>f&&y<H-f)continue;ctx.globalAlpha=.6+rand()*.4;sparkle(ctx,x,y,4+rand()*rand()*17)}
  ctx.restore()
 }
+// Easy frame flowers: the two flower icons all around the band, turned and sized a little differently each, with a
+// bigger one over each corner. Without the icons (offline, failed load) the pink frame is drawn plain.
+function blossoms(ctx,f,rand,icons){
+ if(!icons.length)return;
+ const mid=(14+f)/2,band=f-14,spots=[];
+ for(let x=90;x<W-60;x+=62+rand()*26)spots.push([x,mid],[x+20,H-mid]);
+ for(let y=100;y<H-60;y+=62+rand()*26)spots.push([mid,y],[W-mid,y+20]);
+ const draw=(x,y,size)=>{const img=icons[Math.floor(rand()*icons.length)];
+  ctx.save();ctx.translate(x,y);ctx.rotate((rand()-.5)*1.2);ctx.shadowColor='rgba(90,0,40,.45)';ctx.shadowBlur=size*.18;ctx.shadowOffsetY=size*.05;
+  ctx.drawImage(img,-size/2,-size/2,size,size);ctx.restore()};
+ for(const [x,y] of spots)draw(x+(rand()-.5)*10,y+(rand()-.5)*8,band*(.85+rand()*.3));
+ for(const [x,y] of [[mid+4,mid+4],[W-mid-4,mid+4],[mid+4,H-mid-4],[W-mid-4,H-mid-4]])draw(x,y,band*1.45);
+}
 function fieldFoil(ctx,t,field){
  ctx.save();
  if(t.flair==='glitter'){
   // Faint rays of light fanning out from behind the title.
   ctx.fillStyle=rgba(t.accent,.07);for(let i=0;i<32;i++){const a=i/32*Math.PI*2;ctx.beginPath();ctx.moveTo(W/2,140);ctx.arc(W/2,140,1700,a,a+Math.PI/64);ctx.fill()}
+ }else if(t.flair==='flowers'){
+  // A soft pink bloom over the field instead of the rainbow foil.
+  const g=ctx.createRadialGradient(W/2,200,40,W/2,500,1100);g.addColorStop(0,'rgba(255,120,190,.16)');g.addColorStop(1,'rgba(255,120,190,.04)');
+  ctx.globalCompositeOperation='screen';ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.globalCompositeOperation='source-over'
  }else{
   const g=gradient(ctx,[[0,'rgba(255,80,140,.16)'],[.18,'rgba(255,170,70,.14)'],[.34,'rgba(255,230,90,.12)'],[.5,'rgba(90,240,150,.14)'],[.66,'rgba(70,200,255,.16)'],[.82,'rgba(145,110,255,.16)'],[1,'rgba(255,95,210,.16)']],0,0,W,H);
   ctx.globalCompositeOperation='screen';ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.globalCompositeOperation='source-over'
@@ -147,7 +169,40 @@ function edges(ctx,d,t,shape){
 
 function header(ctx,d,t){
  if(d.eyebrow)text(ctx,t,d.eyebrow,W/2,104,{size:22,spacing:3,align:'center',color:d.won?t.accent:t.bad});
- text(ctx,t,d.title,W/2,d.eyebrow?166:150,{upper:true,size:62,family:DISPLAY,weight:'normal',spacing:1,fit:R-L,min:36,align:'center',color:d.won?'#ffe066':t.ink,glow:t.flair&&rgba(t.accent,.85)});
+ const o={upper:true,size:62,family:DISPLAY,weight:'normal',spacing:1,fit:R-L,min:36,align:'center',color:d.won?'#ffe066':t.ink,glow:t.flair&&rgba(t.accent,.85)};
+ if(d.won&&d.easy&&!d.variant)rainbowWord(ctx,t,d.title,tr('Easy'),W/2,d.eyebrow?166:150,o);else text(ctx,t,d.title,W/2,d.eyebrow?166:150,o);
+}
+// "EASY RUN CLEARED" (user, 2026-12-12): the word "Easy" in bold rainbow colours, the rest as every won title. In other
+// languages the translated word is looked up in the translated title; without it the whole title is drawn as usual.
+// Bright tones and a dark outline keep the word readable on any frame (user: too hard to read without them).
+const RAINBOW=['#ff6b78','#ffad5c','#ffeb66','#7cf28a','#66d0ff','#b99bff','#ff8be6'];
+function rainbowWord(ctx,t,title,word,x,y,o){
+ const str=String(tr(title)).toLocaleUpperCase(currentLocale()),key=String(word).toLocaleUpperCase(currentLocale()),at=str.indexOf(key);
+ if(!key||at<0)return text(ctx,t,title,x,y,o);
+ ctx.save();let size=o.size;const f=(s,w='normal')=>`${w} ${s}px ${o.family}`;
+ if('letterSpacing' in ctx)ctx.letterSpacing=o.spacing+'px';ctx.font=f(size);
+ while(size>o.min&&ctx.measureText(str).width>o.fit){size-=2;ctx.font=f(size)}
+ const parts=[[str.slice(0,at),false],[str.slice(at,at+key.length),true],[str.slice(at+key.length),false]].filter(p=>p[0]);
+ // The bold word gets a little more letter spacing, so its outlined letters do not touch.
+ const style=p=>{ctx.font=f(size,p[1]?'bold':'normal');if('letterSpacing' in ctx)ctx.letterSpacing=(o.spacing+(p[1]?Math.round(size/9):0))+'px'};
+ const width=p=>(style(p),ctx.measureText(p[0]).width);
+ const widths=parts.map(width),total=widths.reduce((a,b)=>a+b,0);let left=x-total/2;
+ ctx.textAlign='left';ctx.textBaseline='alphabetic';
+ parts.forEach((p,i)=>{
+  style(p);
+  ctx.shadowBlur=0;ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillText(p[0],left,y+Math.max(1.5,size/20));
+  if(p[1]){
+   // One solid rainbow colour per letter, spread over the whole rainbow.
+   const letters=Array.from(p[0]),n=letters.length;let lx=left;
+   letters.forEach((ch,k)=>{
+    ctx.lineJoin='round';ctx.lineWidth=Math.max(4,size/8);ctx.strokeStyle='#1c0612';ctx.strokeText(ch,lx,y);
+    ctx.fillStyle=RAINBOW[n>1?Math.round(k*(RAINBOW.length-1)/(n-1)):0];ctx.fillText(ch,lx,y);
+    lx+=ctx.measureText(ch).width;
+   });
+  }else{if(o.glow){ctx.shadowColor=o.glow;ctx.shadowBlur=26}ctx.fillStyle=o.color;ctx.fillText(p[0],left,y)}
+  left+=widths[i];
+ });
+ ctx.restore()
 }
 
 function niche(c,x,y,w,h){const a=64;c.moveTo(x,y+a);c.quadraticCurveTo(x,y,x+w/2,y);c.quadraticCurveTo(x+w,y,x+w,y+a);c.lineTo(x+w,y+h);c.lineTo(x,y+h);c.closePath()}
@@ -162,9 +217,9 @@ function portrait(ctx,d,t,x,y,w,h){
 
 function victories(ctx,d,t,x,ty,w){
  text(ctx,t,'VICTORIES',x,ty,{size:19,spacing:2,color:t.soft});text(ctx,t,`${d.victories} / ${d.runLength}`,x+w,ty+1,{size:28,align:'right'});
- const step=w/d.runLength;
+ const step=w/d.runLength,size=Math.min(1,step/30);
  for(let i=0;i<d.runLength;i++){
-  const duel=d.duels[i]?.name?d.duels[i]:null,boss=bossDuel(i+1),cx=x+step*(i+.5),cy=ty+30,r=boss?13:9;
+  const duel=d.duels[i]?.name?d.duels[i]:null,boss=bossAt(d,i),cx=x+step*(i+.5),cy=ty+30,r=(boss?13:9)*Math.max(.35,size);
   ctx.save();path(ctx,boss?c=>addPoly(c,[[cx,cy-r],[cx+r,cy],[cx,cy+r],[cx-r,cy]]):c=>addCircle(c,cx,cy,r));
   if(duel){ctx.fillStyle=duel.won?t.good:t.bad;ctx.shadowColor=duel.won?t.good:t.bad;ctx.shadowBlur=d.won?10:0;ctx.fill()}
   else{ctx.lineWidth=2;ctx.strokeStyle=t.line;ctx.stroke()}ctx.restore()
@@ -295,8 +350,10 @@ const BOSS_TINT='#ffd76e';
 function duelRecord(ctx,d,t,x,y,w){
  heading(ctx,t,d.recordTitle,x+w/2,y);
  const gap=10,tw=(w-gap*2)/3,th=64,top=y+16;
- for(let i=0;i<d.runLength;i++){
-  const entry=d.duels[i],duel=entry?.name?entry:null,boss=bossDuel(i+1),tx=x+(i%3)*(tw+gap),ty=top+Math.floor(i/3)*(th+gap);
+ // The card has room for 9 duels: a longer run timeline shows the 9 up to the last one played.
+ const played=d.duels.reduce((n,x,i)=>x?i+1:n,0),first=Math.max(0,Math.min(d.runLength,Math.max(9,played))-9);
+ for(let i=first;i<Math.min(d.runLength,first+9);i++){
+  const entry=d.duels[i],duel=entry?.name?entry:null,boss=bossAt(d,i),tx=x+((i-first)%3)*(tw+gap),ty=top+Math.floor((i-first)/3)*(th+gap);
   ctx.save();if(!duel)ctx.globalAlpha=.55;path(ctx,c=>addRR(c,tx,ty,tw,th,4));ctx.fillStyle=t.row;ctx.fill();
   // Boss rows carry the card's accent colour.
   if(boss){ctx.fillStyle=rgba(BOSS_TINT,.2);ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle=rgba(BOSS_TINT,.75);ctx.stroke()}
@@ -318,7 +375,7 @@ function duelRecord(ctx,d,t,x,y,w){
 
 export function drawRunCard(canvas,d){
  canvas.width=W;canvas.height=H;
- const ctx=canvas.getContext('2d'),t=d.won?winStyle(d.challengeLevel,d.variant):LOSS,tex=d.textures||{};
+ const ctx=canvas.getContext('2d'),t=d.won?winStyle(d.challengeLevel,d.variant||(d.easy?'easy':null)):LOSS,tex=d.textures||{};
  let seed=(d.seed>>>0)||1;const rand=()=>{seed^=seed<<13;seed>>>=0;seed^=seed>>>17;seed^=seed<<5;seed>>>=0;return seed/4294967296};
  const shape=slabShape(d.won,rand),top=206;
  ctx.fillStyle='#030a0f';ctx.fillRect(0,0,W,H);
@@ -328,7 +385,7 @@ export function drawRunCard(canvas,d){
  header(ctx,d,t);
  if(d.tag){duo(ctx,d,t,L,top+8,356,414);tagIdentity(ctx,d,t,L+380,top,R-L-380)}
  else{portrait(ctx,d,t,L,top+8,356,414);identity(ctx,d,t,L+380,top,R-L-380)}
- (d.won?finalDeck:defeat)(ctx,d,t,L,top+430,356,336);
+ (d.won||d.showDeck?finalDeck:defeat)(ctx,d,t,L,top+430,356,336);
  drawRelics(ctx,d,t,relicGrid(ctx,d,t,L+380,top+430,R-L-380,336));
  duelRecord(ctx,d,t,L,top+804,R-L);
  text(ctx,t,d.footerLeft,L,H-t.rim-34,{size:18,weight:'normal',color:t.soft});
@@ -354,6 +411,8 @@ function deckOrder(ids,card){const kind=id=>{const c=card(id);return c.data.type
 // Copies of a card sit together (user, 2026-11-18: Spell and Trap copies were scattered in pool order): ties go by name, then id.
 
 export const bossDuel=n=>n%BOSS_EVERY===0;
+// A run timeline's own bosses (run-shape.js); d.bosses holds them for the drawing.
+const bossAt=(d,i)=>d.bosses?.[i]??bossDuel(i+1);
 // A Tag run's teammate: a history row keeps mode/partner, the live run history_mode/history_partner.
 // A live run's "mode" may be a mod mode's id (mod_modes.py), so its history_mode is read first; history rows keep "mode".
 export const tagPartner=r=>(r?.history_mode??r?.mode)==='tag'?(r.partner??r.history_partner??null):null;
@@ -364,7 +423,7 @@ export function runCardName(r,content){
 // One entry per duel of a loop from the run timeline, null where not reached. The card and the between-duel run progress
 // strip (run-progress.js) both draw from it. The loop defaults to the latest one recorded.
 export function runDuels(r,{content,assetURL=p=>p,loop,played}){
- const runLength=content.runLength||9,timeline=r.timeline||[],names=id=>content.characters[id]?.name||'Unknown duelist';
+ const runLength=r?.journey?.duels?.length?runLengthOf(r):content.runLength||9,timeline=r.timeline||[],names=id=>content.characters[id]?.name||'Unknown duelist';
  loop??=Math.max(1,...timeline.map(x=>x.loop||1));const latest=timeline.filter(x=>(x.loop||1)===loop);
  // Runs that started before the timeline existed still show which duels were played.
  const duels=Array.from({length:runLength},(_,i)=>{const x=latest.find(x=>x.duel===i+1);return x?{name:names(x.opponent),sprite:content.characters[x.opponent]?.sprite?assetURL(`assets/${content.characters[x.opponent].sprite}`):null,won:!!x.won,lp:+x.lp_after_healing||0}:i<played?{missing:true}:null});
@@ -373,7 +432,7 @@ export function runDuels(r,{content,assetURL=p=>p,loop,played}){
 
 // Everything the card shows, as plain data with image URLs; deps come from the client (mobile.js).
 export function runCardData(r,{content,character,card,cardImage,relicImage,assetURL=p=>p,finalChallengeName=()=>''}){
- const won=r.stage==='complete',level=r.challenge_level??0,runLength=content.runLength||9,names=id=>content.characters[id]?.name||'Unknown duelist';
+ const won=r.stage==='complete',level=r.challenge_level??0,runLength=r?.journey?.duels?.length?runLengthOf(r):content.runLength||9,names=id=>content.characters[id]?.name||'Unknown duelist';
  const played=won?runLength:Math.min(runLength,(r.round||0)+1),{loop,latest,duels}=runDuels(r,{content,assetURL,played});
  const lost=latest.find(x=>!x.won),lostDuel=lost?.duel||played;
  const counts=new Map();for(const id of r.artifacts||[])counts.set(id,(counts.get(id)||0)+1);
@@ -387,22 +446,27 @@ export function runCardData(r,{content,character,card,cardImage,relicImage,asset
   // Tag leaves out coins earned: each teammate's run counts its own payout, which can differ from the team's.
   :[['DAMAGE DEALT',s.damage_dealt],['ATTACKS',s.attacks_declared],['SUMMONS',s.monsters_summoned],['ACTIVATIONS',s.cards_activated],['BOSSES',s.bosses_defeated],['COINS LEFT',r.gold]]).map(([k,v])=>[k,count(v)]);
  const when=new Date((+r.finished_at||Date.now()/1000)*1000).toLocaleDateString(currentLocale()==='en-US'?'en-GB':currentLocale(),{day:'numeric',month:'short',year:'numeric'}),time=runTime(r);
- const variant=runCardVariant(r,level),d={won,variant,seed:Math.floor(+r.started_at||1),challengeLevel:level,name:character.name,portrait:assetURL(`assets/${character.sprite}`),victories:r.round||0,runLength,duels,relics,curses,stats,
+ const variant=runCardVariant(r,level),d={won,variant,easy:!!r.easy,seed:Math.floor(+r.started_at||1),challengeLevel:level,name:character.name,portrait:assetURL(`assets/${character.sprite}`),victories:r.round||0,runLength,bosses:Array.from({length:runLength},(_,i)=>isBossDuel(r,i+1)),duels,relics,curses,stats,
   recordTitle:mate!=null?`DUEL RECORD · ${tr(character.name).toLocaleUpperCase(currentLocale())}’S OPPONENTS`:loop>1?`DUEL RECORD · LOOP ${loop}`:'DUEL RECORD',footerLeft:time?`${when} · Run time ${time}`:when,footerRight:`YGO ROGUE DUELIST · v${replayVersion}`,
-  textures:{backdrop:assetURL('assets/character-select-background.png'),stone:assetURL('assets/ui/run-card-stone.jpg'),cracks:assetURL('assets/ui/run-card-cracks.jpg')}};
+  textures:{backdrop:assetURL('assets/character-select-background.png'),stone:assetURL('assets/ui/run-card-stone.jpg'),cracks:assetURL('assets/ui/run-card-cracks.jpg'),
+  flowers:won&&r.easy&&!variant?[assetURL('assets/ui/flower-cherry-blossom.svg'),assetURL('assets/ui/flower-blossom.svg')]:[]}};
  if(mate!=null){
   // Only this player's deck, shopping and opponents are saved on their device; the teammate is a character.
   const other=content.characters[mate],deckSize=(r.selected||[]).filter(i=>r.pool?.[i]!=null).length;
   d.tag={name:other?.name||'Teammate',portrait:other?.sprite?assetURL(`assets/${other.sprite}`):null,own:[['PACKS BOUGHT',count(s.packs_bought)],['COINS SPENT',count(s.coins_spent)],['DECK',deckSize?`${deckSize} cards`:'—']]};
  }
+ // Card artwork is already cached by the startup preload, so the deck uses the same images as the rest of the game.
+ const ids=(r.selected||[]).map(i=>r.pool?.[i]).filter(id=>card(id)),isExtra=id=>card(id).data.type&64;
+ const deck={main:deckOrder(ids.filter(id=>!isExtra(id)),card).map(cardImage),extra:deckOrder(ids.filter(isExtra),card).map(cardImage)};
+ // Discord Dec 11 (Iceberg): a lost run keeps its final deck too, shown in place of the cause of defeat on request
+ // (showRunCardDeck); its artwork loads only then.
+ if(!won&&ids.length)d.lostDeck=deck;
  if(won){
   if(variant==='flawless')d.eyebrow=d.tag?'FLAWLESS TAG RUN · NO DAMAGE TAKEN':'FLAWLESS RUN · NO DAMAGE TAKEN';
   else if(d.tag)d.eyebrow='TAG RUN';
   else if(r.easy)d.eyebrow='EASY MODE';
   d.title=r.secret_challenge?'SECRET CHALLENGE CLEARED':r.encore_won?`${finalChallengeName(r)} DEFEATED`:r.easy?'EASY RUN CLEARED':level<0?'RELICLESS RUN CLEARED':`CHALLENGE LEVEL ${level} CLEARED`;
-  // Card artwork is already cached by the startup preload, so the deck uses the same images as the rest of the game.
-  const ids=(r.selected||[]).map(i=>r.pool?.[i]).filter(id=>card(id)),extra=id=>card(id).data.type&64;
-  d.deck={main:deckOrder(ids.filter(id=>!extra(id)),card).map(cardImage),extra:deckOrder(ids.filter(extra),card).map(cardImage)};
+  d.deck=deck;
   d.label=`${d.tag?`${d.name} and ${d.tag.name} won the Tag run`:`${d.name} won the run`} ${r.easy?'in Easy mode':`at Challenge Level ${level}`} with ${d.victories} of ${runLength} victories: ${d.title.toLowerCase()}.`
  }else{
   d.eyebrow=`${d.tag?'TAG RUN':'RUN'} LOST · DUEL ${lostDuel} OF ${runLength}`;d.title='THE SHADOWS CLAIM THIS RUN';d.subtitle=r.easy?'Easy mode':`${d.tag?'Tag · ':''}Challenge LVL ${level}`;
@@ -419,9 +483,10 @@ const load=src=>src?new Promise(resolve=>{const img=new Image(),done=v=>{clearTi
 async function withImages(d){
  const [portrait,stone,cracks,backdrop,relics,main,extra,card]=await Promise.all([load(d.portrait),load(d.textures.stone),load(d.textures.cracks),load(d.textures.backdrop),
   Promise.all(d.relics.map(async r=>({...r,img:await load(r.src)}))),Promise.all((d.deck?.main||[]).map(load)),Promise.all((d.deck?.extra||[]).map(load)),load(d.outcome?.card)]);
+ const flowers=(await Promise.all((d.textures.flowers||[]).map(load))).filter(Boolean);
  const curses=await Promise.all((d.curses||[]).map(async c=>({...c,img:await load(c.src)}))),duels=await Promise.all(d.duels.map(async x=>x?.sprite?{...x,img:await load(x.sprite)}:x));
  const tag=d.tag&&{...d.tag,portrait:await load(d.tag.portrait)};
- return {...d,tag,duels,portrait,textures:{stone,cracks,backdrop},relics,curses,deck:d.deck&&{main,extra},outcome:d.outcome&&{...d.outcome,card}}
+ return {...d,tag,duels,portrait,textures:{stone,cracks,backdrop,flowers},relics,curses,deck:d.deck&&{main,extra},outcome:d.outcome&&{...d.outcome,card}}
 }
 
 let displayFace=null;
@@ -433,11 +498,32 @@ export function displayFont(){
 export async function mountRunCard(canvas,run,deps){
  const data=runCardData(run,deps);canvas.setAttribute('aria-label',data.label);
  const [ready]=await Promise.all([withImages(data),displayFont()]);if(!canvas.isConnected)return;
- drawRunCard(canvas,ready);canvas.dataset.ready='1';
+ drawRunCard(canvas,ready);canvas.dataset.ready='1';canvas.runCard=ready;
  // The finished card is shown as an <img>, so the browser's own "Copy image" works even where scripts may not copy (itch.io's embed).
  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
  if(blob&&canvas.isConnected){const img=new Image();img.className='run-card-image';img.alt=data.label;img.src=URL.createObjectURL(blob);await img.decode().catch(()=>{});if(canvas.isConnected){canvas.style.display='none';canvas.after(img)}}
  return ready
+}
+// Discord Dec 11 (Iceberg): "Can the decklist be shown on the game loss screen?" A lost run's card swaps its cause of
+// defeat for the final deck, drawn exactly as a won run's card draws it. Copy and Download take the card as shown.
+// The deck's artwork loads on the first swap only; each swap is one redraw.
+export const runCardHasDeck=canvas=>!!canvas?.runCard?.lostDeck;
+export async function showRunCardDeck(canvas,show){
+ const d=canvas?.runCard;if(!d?.lostDeck)return false;
+ if(show&&!d.lostDeckImages){const {main,extra}=d.lostDeck;d.lostDeckImages={main:await Promise.all(main.map(load)),extra:await Promise.all(extra.map(load))}}
+ if(!canvas.isConnected)return false;
+ d.showDeck=!!show;drawRunCard(canvas,{...d,deck:d.lostDeckImages});
+ const img=canvas.nextElementSibling?.classList.contains('run-card-image')?canvas.nextElementSibling:null;
+ if(img){const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(blob){const old=img.src;img.src=URL.createObjectURL(blob);await img.decode().catch(()=>{});URL.revokeObjectURL(old)}}
+ return d.showDeck
+}
+// The swap button for the share row, hidden until the card is drawn and has a lost deck (offerRunCardDeck).
+// Tag's screen (tag-ui.js) reads its own data-tag actions.
+export const runCardDeckButton=(attr='data-do')=>`<button class="run-card-copy run-card-deck" ${attr}="run-card-deck" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="8" y="3" width="12" height="16" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h9"/></svg><span>Decklist</span></button>`;
+export function offerRunCardDeck(root){const b=root?.querySelector('.run-card-deck');if(b)b.hidden=!runCardHasDeck(root.querySelector('.run-card-canvas'))}
+export async function toggleRunCardDeck(root){
+ const b=root?.querySelector('.run-card-deck');if(!b||b.disabled)return;
+ b.disabled=true;try{const shown=await showRunCardDeck(root.querySelector('.run-card-canvas'),b.getAttribute('aria-pressed')!=='true');b.setAttribute('aria-pressed',String(shown));b.querySelector('span').textContent=tr(shown?'Cause of defeat':'Decklist')}finally{b.disabled=false}
 }
 
 const base64=blob=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=()=>reject(Error('Could not prepare the image.'));r.readAsDataURL(blob)});

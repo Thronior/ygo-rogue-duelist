@@ -6,7 +6,7 @@
 import {project,CHECKS} from '../store.js';
 import {el} from '../form.js';
 import {assetURL,moveAsset} from '../assets.js';
-import {allCards,cardPicker} from '../card-picker.js';
+import {allCards,cardPicker,addCopy} from '../card-picker.js';
 import {readDeckText} from '../deck-rules.js';
 import {icon} from '../icons.js';
 import {toast} from '../ui.js';
@@ -47,7 +47,7 @@ function deckCards(deck,rerender,changed){
  const group={label:'Cards',short:'D',max:MAX,ids:()=>deck.cards||[],
   add:id=>{const n=(deck.cards||[]).filter(x=>Number(x)===id).length;
    if(n>=COPIES){toast(`${name(id)}: a deck holds ${COPIES} copies at most.`,{level:'error'});return}
-   deck.cards=[...(deck.cards||[]),id];changed()},
+   deck.cards=addCopy(deck.cards,id);changed()},
   remove:id=>{const l=[...(deck.cards||[])],i=l.map(Number).lastIndexOf(id);if(i>=0)l.splice(i,1);deck.cards=l;changed()}};
  const n=(deck.cards||[]).length;
  const paste=el('textarea',{rows:3,placeholder:'Paste a .ydk file or a card list ("3x Dark Magician [46986414]") to use as the cards','aria-label':'Deck text'});

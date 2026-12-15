@@ -432,7 +432,7 @@ export class MatchHub extends Hub {
  // Room tool (admin.mjs). A duel change joins the event list like an answer (seat -1, no response), so both clients
  // apply it at the same step; it leaves the actor, turn and clock alone. Text and emotes are only shown.
  async admin(action){
-  const m=this.meta,online=[this.online(0),this.online(1)];
+  const m=this.meta,online=seatList(this.size()).map(seat=>this.online(seat));
   if(!m)return reply(404,{error:'This match has no hub state yet.',online});
   if(action.kind==='text'||action.kind==='emote'){this.broadcast({t:'admin',action});return reply(200,{ok:true,online})}
   if(m.phase!=='duel')return reply(409,{error:'No duel is running in this match.',online});

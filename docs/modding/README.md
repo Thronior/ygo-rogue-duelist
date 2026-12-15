@@ -9,6 +9,7 @@ Windows and Linux apps and the Android app.
 
 The full file format is in [MODDING.md](MODDING.md). Finished mods to copy from are in [examples/](examples); the
 one this page builds, step by step, is [examples/first-mod](examples/first-mod).
+Card and relic effects the blocks cannot make are written in Lua: see [LUA.md](LUA.md).
 
 ## What you need
 

@@ -13,6 +13,8 @@ function hintsIn(data){
  return v;
 }
 // ctx: the smart_policy view {e,p,L,q,name,data,atk,face,own,enemy,hand,back,theirBack,prompt,planDamage}.
+// Whether the duel data holds any mod hint (one cached lookup per duel data).
+export const hasCpuHints=hintsIn;
 export function cpuHints(ctx){
  const {e,p,L,face,own,enemy,hand,back,theirBack,prompt}=ctx;
  if(!hintsIn(e.data))return NONE;
@@ -120,7 +122,10 @@ export function cpuHints(ctx){
   sets.summonUtility=c=>{const h=hintOf(c);if(h&&!held(h,c)&&(h.summon==='attack'||comboTurn(c)))return true;return api.summonUtility(c)};
   sets.tributeWorth=(c,setting)=>{const h=hintOf(c);if(h&&held(h,c))return false;return api.tributeWorth(c,setting)};
   sets.position=(n,c)=>{const h=hintOf(c);if(h?.summon==='attack')return true;if(h?.summon==='defense'||h?.summon==='set')return false;return api.position(n,c)};
-  sets.targetScore=(fxN,cand,info)=>targetScore(api.targetScore,fxN,cand,info);
+  // remove_it on a face-up card of the opponent's: our effects pick it last (never) or first (first), whatever picks them.
+  sets.targetScore=(fxN,cand,info)=>{const v=targetScore(api.targetScore,fxN,cand,info);
+   const h=cand&&(cand.controller??p)!==p&&face(cand)&&[L.MZONE,L.SZONE].includes(cand.location)?hintOf(cand)?.remove_it:null;
+   return !h||v===null||v===undefined?v:h==='never'?v-100000:v+50000};
   sets.tributeAdj=c=>{const h=hintOf(c),base=api.tributeAdj(c);if(!h)return base;return h.keep||h.fodder==='never'?base-100000:h.fodder==='first'?base+5000:base};
   sets.expendable=c=>keepCost(c,api.expendable(c));
   sets.handLoss=c=>keepCost(c,api.handLoss(c));

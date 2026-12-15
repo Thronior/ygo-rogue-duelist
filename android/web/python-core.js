@@ -30,7 +30,9 @@ export function pythonCore({stderr=line=>console.warn(line),remember=()=>{}}={})
   },
   // Campaign files ({path: text} under /game) and the stored save files (names only, under /game/saves).
   files(files){for(const [name,text] of Object.entries(files))write('/game/'+name,text)},
-  restoreSaves(saved){for(const [name,text] of Object.entries(saved))if(/^[\w-]+\.(json|bak)$/.test(name))py.FS.writeFile(SAVES+'/'+name,text)},
+  // A save that read back as null (itch.io, 2026-12-13: "Cannot convert undefined or null to object" on every start after
+  // a power cut) restores nothing, and a file that is not text is skipped: Python then reads that file's .bak copy.
+  restoreSaves(saved){for(const [name,text] of Object.entries(saved||{}))if(/^[\w-]+\.(json|bak)$/.test(name)&&typeof text==='string')py.FS.writeFile(SAVES+'/'+name,text)},
   // Every save file as the JSON text the page stores (persist, cloud save).
   saves(){const files={};for(const name of py.FS.readdir(SAVES))if(name.endsWith('.json')||name.endsWith('.bak'))files[name]=py.FS.readFile(SAVES+'/'+name,{encoding:'utf8'});return JSON.stringify(files)},
   // Runs code with the given globals set first. Results are plain values (the game's calls return JSON text).

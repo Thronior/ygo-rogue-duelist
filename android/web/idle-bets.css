@@ -116,6 +116,7 @@
 .db-vs{position:absolute;left:50%;top:42%;translate:-50% -50%;font-weight:900;color:#ffffff;font-size:clamp(14px,9cqh,34px);text-shadow:0 2px 6px #000;pointer-events:none}
 .db-place{position:absolute;left:50%;top:4%;translate:-50% 0;width:min(70%,360px);text-align:center;padding:4px;background:var(--db-accent);color:#111;font-weight:900;border-radius:var(--db-radius);font-size:clamp(10px,5cqh,15px);pointer-events:none}
 .db-wait{color:var(--db-text);display:flex;align-items:center;gap:8px;font-size:13px;padding:6px 12px;background:#000b;border-radius:var(--db-radius)}
+.db-fail{flex-wrap:wrap;justify-content:center;max-width:min(92%,340px);text-align:center}.db-fail span{display:grid;gap:3px}.db-fail small{opacity:.75;font-size:11px;overflow-wrap:anywhere}.db-fail button{font:inherit;color:var(--db-text);background:#bcdff622;border:1px solid #bcdff6;border-radius:var(--db-radius);padding:4px 14px;cursor:pointer}
 .db-spinner{width:14px;height:14px;border-radius:50%;border:2px solid var(--db-line);border-top-color:var(--db-accent);animation:db-spin 1s linear infinite}
 @keyframes db-spin{to{transform:rotate(1turn)}}
 :root.db-perf .db-spinner{animation-duration:2s}

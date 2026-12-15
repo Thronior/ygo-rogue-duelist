@@ -18,6 +18,13 @@ def references(card):
   result.update(g.BY_NAME['Spirit Message "'+letter+'"']['id'] for letter in 'INAL')
  return result
 
+def alternatives(card):
+ """Names joined by "or" ('Equip only to "Dark Magician" or "Dark Magician Girl"'): one of them in the pack is enough
+ (Magic Formula after Dark Magician Girl left Pegasus's pack, user Dec 13)."""
+ by_name={c['name'].casefold():c['id'] for c in g.CARDS}
+ return [{by_name[a.casefold()],by_name[b.casefold()]} for a,b in re.findall(r'"([^"\r\n]+)" or "([^"\r\n]+)"',card['desc'])
+         if a.casefold() in by_name and b.casefold() in by_name]
+
 def complete(packs):
  preference={}
  for c in g.CARDS:
@@ -29,8 +36,9 @@ def complete(packs):
   present=set(p['common']+p['rare']+p.get('starter_support',[]));queue=list(sorted(present))
   while queue:
    cid=queue.pop(0)
+   satisfied={x for group in alternatives(g.BY_ID[cid]) if group&present for x in group}
    for ref in sorted(references(g.BY_ID[cid])):
-    if ref in present:continue
+    if ref in present or ref in satisfied:continue
     pool=preference[ref];p[pool].append(ref);present.add(ref);queue.append(ref)
     changes.append(dict(pack=p['name'],card=g.BY_ID[ref]['name'],pool=pool,requiredBy=g.BY_ID[cid]['name']))
  return changes

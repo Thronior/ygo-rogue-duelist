@@ -20,6 +20,8 @@ supply.spawn();supply.initMessage={type:'init',cards:[],deckList:supply.deckList
 assert.equal(supply.worker.sent.length,0,'nothing is posted before the worker is listening');checks++;
 supply.message({type:'loaded'});
 assert.deepEqual(supply.worker.sent.map(m=>m.type),['init']);checks++;
+// Duels go out only after the worker says 'ready' (Dec 13, "Shuffling decks..." fix; test_idle_bets_supply_dec13.mjs).
+supply.message({type:'ready'});
 const first=supply.worker;
 const stuckDuel=supply.record(pool,true);
 assert.equal(supply.busy,1);const id=supply.busyId;assert.ok(id!=null);checks++;
@@ -32,6 +34,7 @@ const second=workers.at(-1);assert.notEqual(second,first);assert.ok(!second.sent
 supply.worker===second&&supply.message({type:'loaded'});
 assert.equal(second.sent.filter(m=>m.type==='init').length,1,'the new worker gets the same start, once');assert.equal(second.sent[0].type,'init');checks++;
 assert.equal(supply.failures,1);checks++;
+supply.message({type:'ready'});
 // The board's next duel goes to the new worker and finishes normally.
 const next=supply.record(pool,true);
 const nid=supply.busyId;assert.ok(second.sent.some(m=>m.type==='sim'&&m.id===nid));checks++;

@@ -99,7 +99,8 @@ def prepare_decks(run, count, rng=random):
     if run.get('variant'):
         return prepare_structure_decks(run, count, rng)
     from content import eligible_opponents, opponent_record, CHARACTERS
-    round_index=run['round'];loop=run.get('loop',0)
+    import content
+    round_index=content.deck_round(run);loop=run.get('loop',0)
     source=[]
     for opponent in eligible_opponents(round_index,loop):
         record=opponent_record(round_index,opponent,loop)

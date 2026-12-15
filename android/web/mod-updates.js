@@ -16,13 +16,13 @@
 // blocks the start. A newer version is offered in the Mod Manager ("Update to v1.2.0"), or installed straight away when
 // the player turned on "Update automatically" for that mod. The ZIP goes through the normal readZip -> inspectMod ->
 // install path; an update that adds or changes code is not trusted until the player trusts it again.
-import {readZip} from './mod-zip.js';
-import {inspectMod,readJSON,CODE_FILE} from './mod-format.js';
+import {readZip,MAX_MOD_BYTES} from './mod-zip.js';
+import {inspectMod,readJSON,CODE_FILE,sha256Hex} from './mod-format.js';
 import {listMods,getMod,installMod,updateMod} from './mod-store.js';
 import {modsReleased,modsInfo} from './mod-loader.js';
 
 export const NEWS_KEY='ygo-mod-news-v1',CHECKS_KEY='ygo-mod-update-checks-v1',OFFERS_KEY='ygo-mod-update-offers-v1';
-const DAY=86400000,TIMEOUT=10000,MAX_ZIP=64*1024*1024,MAX_INDEX=65536;
+const DAY=86400000,TIMEOUT=10000,MAX_INDEX=65536;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(key){try{return JSON.parse(globalThis.localStorage?.getItem(key)||'{}')||{}}catch{return {}}},set(key,value){try{globalThis.localStorage?.setItem(key,JSON.stringify(value))}catch{}}};
 // Tests replace fetch (a fake update server); the game uses the browser's.
@@ -82,7 +82,9 @@ export async function showModNews({dialog},{wait=true}={}){
  const sections=[];
  for(const id of ids){
   const mod=mods.get(id),n=news[id];if(!mod||mod.manifest.version!==n.to||compareVersions(n.to,n.from)<=0){delete news[id];continue}
-  const entries=notesBetween(changelog(mod.files,mod.manifest),n.from,n.to);
+  // The list has no files (mod-store.js meta records): this mod's are read for its changelog.
+  const files=(await getMod(id).catch(()=>null))?.files||new Map();
+  const entries=notesBetween(changelog(files,mod.manifest),n.from,n.to);
   sections.push({mod,entries,extra:!entries.length?String(n.notes||''):''});
  }
  if(!sections.length){store.set(NEWS_KEY,news);return false}
@@ -105,7 +107,7 @@ async function fetchWithTimeout(url,ms=TIMEOUT){
  try{return await fetcher(url,{cache:'no-store',credentials:'omit',redirect:'follow',referrerPolicy:'no-referrer',...(ctrl?{signal:ctrl.signal}:{})})}
  finally{if(timer)clearTimeout(timer)}
 }
-const PROXY='https://gh-proxy.org/',GITHUB_HOSTS=/^(github\.com|[\w-]+\.githubusercontent\.com)$/i;
+export const PROXY='https://gh-proxy.org/',GITHUB_HOSTS=/^(github\.com|[\w-]+\.githubusercontent\.com)$/i;
 // Where a mod's updates come from: {kind: 'release', api} for a GitHub repository (or its releases/latest API address),
 // {kind: 'file', url} for an update file on GitHub. Anything else is refused with a plain-language reason.
 export function updateSource(address){
@@ -172,8 +174,8 @@ export async function checkModUpdates({force=false,now=Date.now()}={}){
  out.offers=store.get(OFFERS_KEY);
  return out;
 }
-// The first address that answers (the API directly, then through gh-proxy.org), as JSON.
-async function getJSON(urls,limit){
+// The first address that answers (the API directly, then through gh-proxy.org), as JSON. Also for mod links (mod-link.js).
+export async function getJSON(urls,limit){
  let last;
  for(const url of urls){
   try{const response=await fetchWithTimeout(url);if(!response.ok)throw Error(`GitHub answered ${response.status}`);
@@ -185,18 +187,22 @@ async function getJSON(urls,limit){
 export const updateOffers=()=>store.get(OFFERS_KEY);
 export const updateOffer=id=>store.get(OFFERS_KEY)[id]||null;
 
-const hex=buffer=>Array.from(new Uint8Array(buffer),n=>n.toString(16).padStart(2,'0')).join('');
+// A mod ZIP on GitHub, read: {files, info}. Updates and mod links (mod-link.js) download through it.
+export async function downloadModZip(address,sha256=''){
+ const url=downloadURL(address);if(!url)throw Error('the mod is not on GitHub');
+ const response=await fetchWithTimeout(url,60000);
+ if(!response.ok)throw Error(`the download answered ${response.status}`);
+ // A Blob, not bytes: a large mod (up to 2 GB, mod-zip.js) stays on disk while it is checked and read.
+ const zip=typeof response.blob==='function'?await response.blob():new Blob([await response.arrayBuffer()]);
+ if(zip.size>MAX_MOD_BYTES)throw Error('the mod is larger than 2 GB');
+ if(sha256&&await sha256Hex(zip)!==String(sha256).toLowerCase())throw Error('the download does not match its sha256');
+ const files=await readZip(zip);return {files,info:await inspectMod(files)};
+}
 // Downloads and reads the offered ZIP: {files, info, old, offer}. Nothing is installed yet.
 export async function downloadUpdate(id){
  const old=await getMod(id),offer=updateOffer(id);
  if(!old||!offer)throw Error('No update is waiting for this mod.');
- const url=downloadURL(offer.url);if(!url)throw Error('the update is not on GitHub');
- const response=await fetchWithTimeout(url,60000);
- if(!response.ok)throw Error(`the download answered ${response.status}`);
- const bytes=new Uint8Array(await response.arrayBuffer());
- if(bytes.length>MAX_ZIP)throw Error('the update is larger than 64 MB');
- if(offer.sha256&&hex(await crypto.subtle.digest('SHA-256',bytes))!==offer.sha256)throw Error('the download does not match the update file\'s sha256');
- const files=await readZip(bytes),info=await inspectMod(files);
+ const {files,info}=await downloadModZip(offer.url,offer.sha256);
  if(info.manifest.id!==id)throw Error(`the download is the mod "${info.manifest.id}", not "${id}"`);
  if(compareVersions(info.manifest.version,old.manifest.version)<=0)throw Error(`the download is v${info.manifest.version}, not newer than v${old.manifest.version}`);
  return {files,info,old,offer};

@@ -1,0 +1,144 @@
+<style>@font-face{font-family:Bebas;src:url('assets/fonts/BebasNeue-Regular.ttf')}
+.patch-notes-sheet.pn0_2_58,.patch-notes-sheet.pn0_2_58 *{box-sizing:border-box}
+.patch-notes-sheet.pn0_2_58{width:1400px;margin-bottom:40px;color:#eef3f0;font-family:Arial,sans-serif;background:linear-gradient(#061419d9,#061419f2 300px,#061419),url('assets/character-select-background.png') top/cover;padding:44px 48px 48px}
+.patch-notes-sheet.pn0_2_58 h1{font:400 104px/0.95 Bebas;margin:0;letter-spacing:2px;color:#f3d78e}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-kick{font:400 34px Bebas;letter-spacing:5px;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_58 h2{font:400 38px Bebas;letter-spacing:3px;color:#f3d78e;margin:0 0 14px;border-bottom:2px solid #b5824a;padding-bottom:4px}
+.patch-notes-sheet.pn0_2_58 section{margin-top:30px}
+.patch-notes-sheet.pn0_2_58 b{color:#ffe7a8;font-weight:700}
+.patch-notes-sheet.pn0_2_58 ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.patch-notes-sheet.pn0_2_58 li{display:flex;align-items:flex-start;gap:12px;font-size:18px;line-height:1.3}
+.patch-notes-sheet.pn0_2_58 li>span:first-child{font-size:22px;width:30px;text-align:center;flex:none}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-big{position:relative;background:#10232d;border:1px solid #b5824a;border-radius:12px;padding:20px 22px;overflow:hidden}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-big .pn0_2_58-bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.14}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-big>*{position:relative}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-big h3{font:400 50px Bebas;letter-spacing:2px;margin:0;color:#fff}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-big em{font:400 22px Bebas;letter-spacing:2px;color:#8fd8d2;font-style:normal}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-big p.pn0_2_58-lead{font-size:20px;margin:4px 0 0;line-height:1.3}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-small li{font-size:17px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-ways{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:16px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-way{display:flex;gap:14px;align-items:flex-start;background:#0b1a22cc;border:1px solid #b5824a77;border-radius:10px;padding:12px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-way img,.patch-notes-sheet.pn0_2_58 .pn0_2_58-way .pn0_2_58-art{width:110px;height:110px;object-fit:cover;border-radius:8px;border:2px solid #b5824a;flex:none}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-way .pn0_2_58-art{background-size:136% auto;background-position:50% 27%;background-repeat:no-repeat;background-color:#0b1a22}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-way .pn0_2_58-sprite{object-fit:contain;background:radial-gradient(#2a3f4c,#0b1a22)}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-way p{margin:0;font-size:16px;line-height:1.32}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-way p b:first-child{font-size:21px;display:block;margin-bottom:4px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-way p i{color:#8fd8d2;font-style:normal}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-relics .pn0_2_58-way p{font-size:15px;line-height:1.3}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-packs .pn0_2_58-way p{font-size:16.5px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-marks{display:inline-flex;gap:8px;vertical-align:middle;margin:0 4px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-mark{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 17px/1 Arial,sans-serif;background:#07171acc;border:2px solid #9fb4ba;color:#9fb4ba}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-mark.pn0_2_58-yes{background:#3a2a07ee;border-color:#ffd76a;color:#ffd76a;box-shadow:0 0 12px #ffd76a88}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-mark.pn0_2_58-no{background:#3a0b0bee;border-color:#ff6b6b;color:#ff8a8a}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-gear{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:8px;background:#0d2028;border:2px solid #ffe3af;vertical-align:middle;margin:0 4px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-chip{display:inline-block;font:700 15px/1 Arial,sans-serif;padding:4px 8px;border-radius:12px;background:#2a1406;border:1px solid #ffb24a;color:#ffd38a;vertical-align:middle}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-fixhi{background:#2a1416;border-color:#d0675e}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-bal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:12px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-bal h4{font:400 26px Bebas;letter-spacing:2px;margin:0 0 8px;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-bal ul{gap:6px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-bal li{font-size:17px;gap:8px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-bal li>span:first-child{font-size:16px;width:auto;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-trade{display:inline-block;font:700 16px/1 Arial,sans-serif;padding:7px 12px;border-radius:6px;background:linear-gradient(#ffd86e,#f0a23a);border:1px solid #fff0b8;color:#2a1600;box-shadow:0 0 10px #ffb84a66;vertical-align:middle}
+.patch-notes-sheet.pn0_2_58 h1,.patch-notes-sheet.pn0_2_58 h2{color:#bcdff6}
+.patch-notes-sheet.pn0_2_58 h2{border-bottom-color:#bcdff633}
+.patch-notes-sheet.pn0_2_58 b{color:#fff}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-gold{color:#efca79}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-big,.patch-notes-sheet.pn0_2_58 .pn0_2_58-way,.patch-notes-sheet.pn0_2_58 .pn0_2_58-way img,.patch-notes-sheet.pn0_2_58 .pn0_2_58-way .pn0_2_58-art{border-color:transparent}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-big{background:#0a1e27b3}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-row2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:22px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-row2 .pn0_2_58-big{margin:0}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-bul{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-bul li{display:block;background:#ffffff0d;border-radius:10px;padding:9px 13px;font-size:16.5px;line-height:1.35}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-two{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin-top:10px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-two .pn0_2_58-bul{margin:0}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-url{font:400 30px Bebas;letter-spacing:1.5px;color:#bcdff6;margin-top:14px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-lead{font-size:17px;color:#dfe9ec;margin:8px 0 0;line-height:1.35}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:12px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-tiles div{background:#ffffff0d;border-radius:12px;padding:12px 14px;font-size:15.5px;line-height:1.35;color:#dfe9ec}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-tiles div b{display:block;font:400 26px/1.05 Bebas;letter-spacing:1.3px;color:#bcdff6;margin-bottom:5px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-art{display:grid;grid-template-columns:repeat(8,1fr);gap:10px;margin-top:12px}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-art img{width:100%;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 6px 10px #000c)}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-mm{background:#0b2419c7!important;box-shadow:inset 0 0 0 1px #6fe3a033}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-mm em{color:#7ee8a8}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-mm h3{color:#c9f7dc}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-mm b{color:#a8f0c6}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-mm .pn0_2_58-bul li{background:#6fe3a014;color:#e4f7ec}
+.patch-notes-sheet.pn0_2_58 .pn0_2_58-mm .pn0_2_58-url{color:#7ee8a8}</style><div class="patch-notes-sheet pn0_2_58"><div class="pn0_2_58-kick">YGO Rogue Duelist</div><h1>アップデート 0.2.58</h1>
+
+<section class="pn0_2_58-big"><em>デュエル</em><h3>手札が正しく表示されるようになりました</h3>
+<p class="pn0_2_58-lead">0.2.57以降、手札に空白のカードや同じカードが2枚表示されたり、何かをプレイするまで相手の手札が1枚に見えたりすることがありました。これを修正し、17,000件のリプレイを確認して見つけた手札の不具合もすべて直しました。</p>
+<div class="pn0_2_58-tiles">
+<div><b>複数枚ドロー</b>強欲な壺や手札抹殺など複数枚を引く効果で、すべてのカードが表向きで表示されます。</div>
+<div><b>手札から出るカード</b>プレイや捨てたカードは、残らずに飛びながら手札から離れます。</div>
+<div><b>シャッフル</b>追い剥ぎゴブリンや世紀の大泥棒の後、正しいカードが消えます。</div>
+<div><b>レリックとタッグ</b>レリックが加えたカードはすぐに表示され、フリーデュエルのタッグでは手札がパートナーと入れ替わります。</div>
+</div></section>
+
+<section class="pn0_2_58-big pn0_2_58-mm"><em>MOD</em><h3>Mod MakerとMOD</h3>
+<div class="pn0_2_58-two">
+<ul class="pn0_2_58-bul">
+<li>MODウィンドウで、.zipファイルだけでなく<b>GitHubリンク</b>からもMODをインストールできます。</li>
+<li><b>変数</b>と、カードやレリック用の<b>フォルダー</b>。</li>
+<li>カードは本物と同じく<b>名前でカテゴリー</b>に属し、MODは<b>新しいカテゴリー</b>も作れます。</li>
+<li>新しいブロック：<b>カード名で検索</b>、一部<b>以外</b>のカードをすべて破壊、レリック用の召喚手順とコスト（Blue-Eyes Radianceを作れます）、<b>攻撃を移し替える</b>レリック。</li>
+<li>デュエリストは<b>複数のレリック</b>で開始でき、シグネチャーカードを複数枚入れられます。</li>
+<li><b>Luaとして編集</b>：ブロックのカードをスクリプトにしたり、インポートしたカードの公式スクリプトを編集したりできます。</li>
+<li>Luaのレリックは、発動時にアイコンを表示して光らせられます。</li>
+</ul>
+<ul class="pn0_2_58-bul">
+<li><b>EDOProインポート</b>：融合と儀式モンスターは公式スクリプトと素材を保ち、本物のカードは画像を自動で取得します。</li>
+<li>ショップの商品で<b>メニュー</b>を無料で開け、メニューのボタンで<b>カードを交換</b>できます。編集中に16:9と縦画面のショップを確認できます。</li>
+<li>ユベルのようなカード向けのCPUヒント：<b>攻撃する</b>か<b>除去する</b>。</li>
+<li>MODは独自の<b>ページとデュエル</b>を追加でき、最大<b>2 GB</b>まで扱えます。</li>
+<li>MODをオフにすると、必ず<b>元のゲーム</b>に戻ります。</li>
+<li>各機能に説明が付き、<b>ガイド</b>でLuaのカードスクリプトを一歩ずつ学べます。</li>
+</ul>
+</div>
+<div class="pn0_2_58-url">mod-maker.ygo-rogue.pages.dev</div></section>
+<div style="height:18px"></div>
+
+<div class="pn0_2_58-row2">
+<section class="pn0_2_58-big"><em>新機能</em><h3>コミュニティからの追加</h3>
+<ul class="pn0_2_58-bul">
+<li><b>繁體中文</b>：<b>冷到零度 C</b>さんの翻訳で、繁体字中国語が標準の言語になりました。</li>
+<li><b>長押しでカードを確認</b>：タッチ画面でデュエル中のカードを長押しすると読めます。冷到零度 CさんのMODより（設定 › ゲームプレイ）。</li>
+<li>設定 › このゲームについて・チュートリアルに<b>クレジット</b>ウィンドウを追加しました。</li>
+<li>ランダム化されたカードが、ときどき<b>海賊版の名前</b>になります（LittleFadeleafさんとMax!さんのリストより）。</li>
+</ul></section>
+
+<section class="pn0_2_58-big"><em>CPUデュエルを観戦</em><h3>トーナメント設定</h3>
+<ul class="pn0_2_58-bul">
+<li>シングルまたは<b>ダブルエリミネーション</b>、<b>1・3・5本勝負</b>、初期LP、ターン制限など。</li>
+<li>手動で埋めたトーナメント表がスマホでも開始でき、デュエリスト選択画面がスクロールします。</li>
+</ul></section>
+</div>
+
+<section class="pn0_2_58-big"><em>レリック</em><h3>NoriさんとDedsさんの新しいレリックアート</h3>
+<div class="pn0_2_58-art"><img src="assets/relics/Court%20Audience.png" alt=""><img src="assets/relics/Solar%20Covenant.png" alt=""><img src="assets/relics/Sacred%20Phoenix.png" alt=""><img src="assets/relics/Bond%20of%20Egypt.png" alt=""><img src="assets/relics/Field%20of%20Attraction.png" alt=""><img src="assets/relics/Storm%20Conduit.png" alt=""><img src="assets/relics/Toon%20Kingdom.png" alt=""><img src="assets/relics/Dark%20Lotus.png" alt=""></div>
+<p class="pn0_2_58-lead">宮廷の謁見、太陽の契約、聖なる鳳凰、エジプトの絆など、24個のレリックに新しい切り抜きイラスト。NoriさんとDedsさん、ありがとう！</p></section>
+
+<section class="pn0_2_58-cols">
+<div><h2>変更点</h2><ul class="pn0_2_58-small">
+<li><span>⚙️</span><span><b>機械王の装甲</b>はメタルコーティングと同じく、初手に「メタル化・魔法反射装甲」1枚を加えます。</span></li>
+<li><span>🤖</span><span><b>機械複製術</b>の機械クローントークンに専用の画像が付きました。</span></li>
+<li><span>📋</span><span><b>懸賞リスト</b>は、実際に出せる融合・儀式の賞金だけを提示します。</span></li>
+<li><span>🧬</span><span><b>遺伝子支配</b>で相手の属性に神属性を選べます。</span></li>
+<li><span>🕯️</span><span><b>千手の儀</b>：EXデッキの山で、モンスターの儀式召喚の方法と手持ちの儀式魔法が確認できます。</span></li>
+<li><span>❔</span><span>空のままにできるレリックの選択をキャンセルすると、何も選ばない前に確認されます。</span></li>
+<li><span>🧠</span><span>CPUが新しいレリックを理解し、上手に使うようになりました。</span></li>
+<li><span>✨</span><span>カードの移動とドローの文字表示をなくしました。飛ぶ動きで分かります。</span></li>
+<li><span>🃏</span><span>負けたランのカードに、最後のデッキを見られる<b>デッキリスト</b>ボタンが付きました。</span></li>
+<li><span>🛒</span><span>エンドレスの<b>すべて購入</b>で、ショップのストラクチャーデッキも買えます。</span></li>
+<li><span>📱</span><span>折りたたみスマホを開いても、ゲームが再読み込みされなくなりました。</span></li>
+<li><span>🪟</span><span>Windowsアプリ：グラフィックドライバーのクラッシュでメニューに戻されなくなり、アプリ内に「アプリをダウンロード」が出なくなりました。</span></li>
+</ul></div>
+<div><h2>修正</h2><ul class="pn0_2_58-small">
+<li><span>🖐️</span><span>画面の回転やサイズ変更の後、チェーンとログのボタンが手札を隠さなくなりました。</span></li>
+<li><span>🔗</span><span><b>時々チェーン</b>で、ドローフェイズ以外のドロー後に便乗を発動できます。</span></li>
+<li><span>🎲</span><span>ランダマイザー：魔力カウンターのコストを払えるようになり、黒板消しの罠が再びダメージを止めます。</span></li>
+<li><span>👥</span><span><b>タッグ</b>：新しいループ最初のショップのリロールが、両プレイヤーで使えます。</span></li>
+<li><span>🦊</span><span>Firefoxのお知らせに「今後は表示しない」が付きました。</span></li>
+<li><span>🤖</span><span>CPU：攻撃前に闇の呪縛、ハーピィの狩場の前にハーピィ・レディ、絶対魔法禁止区域や海竜神の加護に魔法を撃たない、破壊予定のモンスターに月の書を使わない、異次元の女戦士・儀式素材・昇天の角笛の判断が向上、自分のフィールド魔法を上書きしない、カイザー・シーホースで固まらない。</span></li>
+</ul></div>
+</section></div>

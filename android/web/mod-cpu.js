@@ -6,6 +6,8 @@
 //   hint: activate (auto | always | when | never), when ([conditions], all must hold), priority (1-10), set (auto |
 //   always | never), targets (auto | strongest | weakest | face_down | face_up | spell_trap | monster), summon (auto |
 //   attack | defense | set), keep (true: stays in hand until "when" holds), fodder (auto | first | never).
+//   While the other side controls it face-up (Sairox, Discord Dec 2026: the CPU attacked Yubel as a 0/0): attack_it (auto |
+//   never | first) and remove_it (auto | never | first), read in smart_policy.js attackScore and targetValue.
 import {readJSON} from './mod-format.js';
 
 export const CPU_FILE='cpu.json';
@@ -14,6 +16,7 @@ export const SET=['auto','always','never'];
 export const TARGETS=['auto','strongest','weakest','face_down','face_up','spell_trap','monster'];
 export const SUMMON=['auto','attack','defense','set'];
 export const FODDER=['auto','first','never'];
+export const AGAINST=['auto','never','first'];
 // Conditions ("when"): k plus its numbers. Every condition takes "not": true to mean the opposite.
 export const CONDITIONS={
  opp_monsters:['min','max'],own_monsters:['min','max'],opp_backrow:['min','max'],own_backrow:['min','max'],hand:['min','max'],
@@ -49,7 +52,7 @@ export function normalizeHint(raw,where,problems=[]){
  if(!plain(raw)){problems.push(`${where}: a CPU hint must be an object.`);return null}
  const out={};
  const pick=(key,list)=>{if(raw[key]===undefined)return;if(list.includes(raw[key])){if(raw[key]!=='auto')out[key]=raw[key]}else problems.push(`${where}: ${key} "${raw[key]}" is not one of ${list.join(', ')}.`)};
- pick('activate',ACTIVATE);pick('set',SET);pick('targets',TARGETS);pick('summon',SUMMON);pick('fodder',FODDER);
+ pick('activate',ACTIVATE);pick('set',SET);pick('targets',TARGETS);pick('summon',SUMMON);pick('fodder',FODDER);pick('attack_it',AGAINST);pick('remove_it',AGAINST);
  if(raw.keep===true)out.keep=true;
  if(raw.priority!==undefined){const n=Number(raw.priority);if(!Number.isFinite(n)||n<1||n>10)problems.push(`${where}: priority must be 1 to 10.`);else out.priority=Math.round(n)}
  out.score=priorityScore(out.priority);
@@ -58,7 +61,7 @@ export function normalizeHint(raw,where,problems=[]){
   else{const when=[];for(const [i,c] of raw.when.entries()){const [ok,bad]=condition(c,`${where}, condition ${i+1}`);if(bad)problems.push(bad);else when.push(ok)}if(when.length)out.when=when}
  }
  if(out.activate==='when'&&!out.when)problems.push(`${where}: activate "when" needs at least one condition in "when".`);
- for(const key of Object.keys(raw))if(!['activate','when','priority','set','targets','summon','keep','fodder','note'].includes(key))problems.push(`${where}: "${key}" is not a CPU hint field.`);
+ for(const key of Object.keys(raw))if(!['activate','when','priority','set','targets','summon','keep','fodder','attack_it','remove_it','note'].includes(key))problems.push(`${where}: "${key}" is not a CPU hint field.`);
  return out;
 }
 function normalizeCombo(raw,where,problems){

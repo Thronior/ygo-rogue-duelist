@@ -1,18 +1,24 @@
 // YGO Rogue Duelist Mod Maker: makes mod ZIPs the game's Mod Manager installs (docs/modding/MODDING.md in the game).
-import {project,file,load,save,saveSoon,onSaved,exportZip,importZip,blank,check,prune,LANGUAGES,allLanguages,TEXT_FILE,renumbered} from './store.js';
+import {project,file,load,save,saveSoon,onSaved,exportZip,importZip,blank,check,prune,LANGUAGES,allLanguages,TEXT_FILE,renumbered,byteSize} from './store.js';
 import {form,onChange,el,codeEditor,reveal,isCode,LANG} from './form.js';
 import {EDITORS,CATEGORIES,TEMPLATES,setGame,game,onSchemaChange,setForm,setBlockEditor,cardId,setDeckToast,setDuelTester,modDecks,changedGameDecks,migrateStartingPacks} from './schemas.js';
 import {drawMissingBoxes} from './pages/starter-decks.js';
 import {testDuelSetup} from './test-duel.js';
 import {setupBlocks,openBlockEditor,relicText} from './blocks-editor.js';
 import {testInGame,testState,onTestChange,gameURL,setGameURL} from './test-in-game.js';
-import {renderCards,addCard,setCardChanged,selectCard,cardArtURL,effectText,cardText,cardCanvas,storeAllCardImages} from './card-studio.js';
+import {renderCards,addCard,setCardChanged,selectCard,cardArtURL,effectText,cardText,cardCanvas,storeAllCardImages,fetchRealPictures,fetchRealPicturesSoon} from './card-studio.js';
 import {icon} from './icons.js';
+import {installCardPeek,peekable} from './card-peek.js';
 import {ask,toast} from './ui.js';
 import {assetURL,addAsset,removeAsset,forgetURLs,isImage,isAudio,FOLDERS,squareImage} from './assets.js';
 import {renderDeckBuilder} from './deck-builder.js';
+// What each feature does (user, Dec 11): page intros, field help, the guide, search by what a field does.
+import {INTROS,SEARCH_EXTRA,helpFor} from './help.js';
+import {watch,withTerms,openGuide} from './explain.js';
+import {setArchetypeRows} from './archetypes.js';
 
 const main=document.querySelector('#main'),nav=document.querySelector('#nav');
+watch(main);
 let page='home';
 const PAGES=CATEGORIES.flatMap(c=>c.pages.map(p=>({...p,category:c.title})));
 const pageOf=id=>PAGES.find(p=>p.id===id);
@@ -54,7 +60,7 @@ function navBody(errors){
 // Everything the maker can look for: pages, and the named things of the mod.
 function find(t){
  const out=[],add=(title,where,iconName,open)=>{if(String(title).toLowerCase().includes(t)||where.toLowerCase().includes(t))out.push({title,where,icon:iconName,open})};
- for(const p of PAGES)add(p.title,p.category,p.icon,()=>go(p.id));
+ for(const p of PAGES){const before=out.length;add(p.title,p.category,p.icon,()=>go(p.id));if(out.length===before&&t.length>=4&&(INTROS[p.id]||'').toLowerCase().includes(t))out.push({title:p.title,where:p.category,icon:p.icon,open:()=>go(p.id)})}
  const files=project.files;
  (files['cards/cards.json']?.add||[]).forEach((c,i)=>add(c.name||'New card',`Card ${c.id||''}`,'card',()=>{selectCard({kind:'add',index:i});go('cards')}));
  for(const id of Object.keys(files['cards/cards.json']?.change||{}))add(game.cards.find(c=>c[0]===Number(id))?.[1]||id,`Changed card ${id}`,'card',()=>{selectCard({kind:'change',id});go('cards')});
@@ -67,7 +73,43 @@ function find(t){
  item('events.json','events','events','event','Event',e=>e.on||'Event');
  for(const p of Object.keys(project.text))add(p,'Code file','code',()=>{codePath=p;go('code')});
  for(const p of Object.keys(project.assets))add(p.split('/').pop(),p,isAudio(p)?'sound':'image',()=>go('assets'));
+ // Settings found by what they do ("heal", "banner", "cpu"...), after the pages and the mod's own things.
+ const seen=new Set(out.map(h=>h.title+'|'+h.where));let n=0;
+ for(const f of fieldIndex()){
+  if(n>=15)break;
+  if(!(f.label.toLowerCase().includes(t)||(t.length>=3&&f.words.includes(t))))continue;
+  const pg=pageOf(f.page);if(!pg)continue;
+  const title=f.label===pg.title?pg.title:f.label,where=f.label===pg.title?pg.category:`${pg.title} · setting`,key=title+'|'+where;
+  if(seen.has(key))continue;seen.add(key);n++;
+  out.push({title,where,icon:pg.icon,open:()=>{go(f.page);focusField(f.label)}});
+ }
  return out;
+}
+// Every labelled field of the page forms, with its hint and help, for the search. Built once.
+let fields=null;
+function fieldIndex(){
+ if(fields)return fields;fields=[];
+ const walk=(list,page)=>{
+  if(typeof list==='function')try{list=list('')}catch{return}
+  for(const f of list||[]){
+   if(!f||typeof f!=='object')continue;
+   if(f.label&&f.type!=='section')fields.push({label:String(f.label),page,words:(String(f.label)+' '+helpFor(f.label,page)+' '+(typeof f.hint==='string'?f.hint:'')).toLowerCase()});
+   if(f.fields)walk(f.fields,page);
+  }
+ };
+ for(const e of EDITORS){walk(e.fields,e.id);if(e.rootMap)walk(e.rootMap.fields,e.id);if(e.rootList)walk(e.rootList.fields,e.id)}
+ for(const [words,page,label] of SEARCH_EXTRA)fields.push({label,page,words:words+' '+label.toLowerCase()});
+ return fields;
+}
+// After a jump from the search: the field, opened and in view.
+function focusField(label){
+ requestAnimationFrame(()=>{
+  const l=[...main.querySelectorAll('label,.list-head > strong')].find(x=>(x.dataset.text??x.textContent.trim())===label);if(!l)return;
+  for(let d=l.closest('details');d;d=d.parentElement?.closest('details'))d.open=true;
+  const f=l.closest('.field')||l.closest('fieldset')||l;f.scrollIntoView({block:'center'});
+  f.classList.add('found');setTimeout(()=>f.classList.remove('found'),1600);
+  f.querySelector('input,select,textarea')?.focus({preventScroll:true});
+ });
 }
 // Each page is a browser history entry (#cards, #relics...), so Back and Forward move between pages (Discord feedback,
 // 2026-12-08: "you can't go back and forth in pages").
@@ -76,24 +118,6 @@ const hashPage=()=>{const id=decodeURIComponent(location.hash.slice(1));return i
 addEventListener('popstate',e=>go(e.state?.page||hashPage(),{push:false}));
 
 // ---- Pages -------------------------------------------------------------------------------------------------------------
-const INTROS={
- mod:'The mod\'s name, icon and ID. Players see the name, version, author and description when they install it.',
- cards:'New cards and changes to the game\'s cards. Pick a card on the left; the preview on the right follows your changes.',
- packs:'New boosters and changes to the game\'s packs. Cards can also be put in packs from the Cards tab.',
- duelists:'New playable duelists with their portrait, loadouts and unlock rule, loadouts 3 and 4 for the game\'s duelists, and the roster.',
- opponents:'New opponents with their portrait and a deck per tier, and decks of your own (.ydk files).',
- decks:'Build the mod\'s opponent decks or change the game\'s, with the deck rules checked as you go, test a deck against any other in quick CPU duels, and tell the CPU how to play cards.',
- relics:'New relics with their picture and effect (blocks, an effect kind or Lua), changes to relics, and relics taken out of the shop.',
- weights:'How the shop weighs relics and cards by the Deck and the duelist: card categories and the relics that follow them, per-relic settings, loadout relics, card weights, shop categories, rules and every number.',
- run:'Rules for runs and duels, and who comes in which duel.',
- bosses:'Rules for one opponent.',levels:'Change the Challenge Levels of the game or add new ones after Level 6: their text, effects for you and the opponent, and rules.',achievements:'New achievements, with their picture.',
- events:'What happens when: banners, bubbles, sounds, pictures, menus. Emotes for duels.',menus:'Windows of text, pictures and buttons, and main-menu cards.',
- layout:'Hide, retext or restyle parts of any screen, and styles for every screen.',
- assets:'Every picture and sound of the mod, and what uses each one. Upload here, then press "Use for…" to give a file to a card, relic, duelist, pack, emote or event. Every picture field can also pick from these files ("From the mod\'s files…"). A file at the same path as a game file replaces it.',
- texts:'Translations of your texts and cards, per language. Card translations can also be written on each card.',
- code:'Every code and style file of the mod in one place. Each file is also shown where it is used (a card, a relic, a rule).',
- check:'Fix every error, try the mod in the game, then export the ZIP. Players install it from the Mods icon under the Discord icon on the main menu.',
-};
 const SEE_ALSO={cards:['packs','texts'],packs:['cards'],duelists:['opponents','packs'],opponents:['duelists','run'],relics:['curses','weights','code'],curses:['relics','code'],weights:['relics'],run:['bosses','levels'],bosses:['run'],levels:['run'],achievements:['run'],events:['menus','assets'],menus:['events','assets'],layout:['assets'],assets:['code'],texts:['cards'],code:['assets']};
 
 function render(){
@@ -103,7 +127,8 @@ function render(){
  main.replaceChildren();main.className=page==='cards'?'wide':'';
  if(page!=='home')main.append(el('div',{class:'page-head'},
   el('div',{class:'crumbs'},el('span',{text:p.category})),
-  el('h2',{},icon(p.icon),el('span',{text:p.title})),el('p',{class:'intro',text:INTROS[page]||p.intro||''}),
+  el('h2',{},icon(p.icon),el('span',{text:p.title}),el('button',{type:'button',class:'guide-btn',title:'Open the guide at this page',onclick:()=>openGuide(page)},icon('file'),el('span',{text:'Guide'}))),
+  el('p',{class:'intro'},...withTerms(INTROS[page]||p.intro||'',p.title)),
   SEE_ALSO[page]?el('div',{class:'see-also'},el('small',{class:'muted',text:'See also'}),...SEE_ALSO[page].map(id=>el('button',{type:'button',class:'chip-link',onclick:()=>go(id)},icon(pageOf(id).icon),el('span',{text:pageOf(id).title})))):null));
  onChange(changed);
  const editor=EDITORS.find(e=>e.id===page);
@@ -158,7 +183,7 @@ function renderHome(){
    el('button',{type:'button',onclick:()=>test()},icon('play'),el('span',{text:'Test in game'})),
    el('button',{type:'button',class:'primary',onclick:download},icon('export'),el('span',{text:'Export ZIP'}))));
  if(cards.length)main.append(el('section',{class:'shelf'},el('div',{class:'shelf-head'},icon('card'),el('strong',{text:'Your cards'})),
-  el('div',{class:'shelf-cards'},...cards.slice(0,8).map((c,i)=>el('button',{type:'button',class:'shelf-card',title:c.name||'',onclick:()=>{selectCard({kind:'add',index:i});go('cards')}},project.assets[`cards/art/${c.id}.jpg`]?el('img',{class:'card-canvas',src:assetURL(`cards/art/${c.id}.jpg`),alt:c.name||''}):cardCanvas(c,{text:c.desc||cardText(c)}))))));
+  el('div',{class:'shelf-cards'},...cards.slice(0,8).map((c,i)=>peekable(el('button',{type:'button',class:'shelf-card',title:c.name||'',onclick:()=>{selectCard({kind:'add',index:i});go('cards')}},project.assets[`cards/art/${c.id}.jpg`]?el('img',{class:'card-canvas',src:assetURL(`cards/art/${c.id}.jpg`),alt:c.name||''}):cardCanvas(c,{text:c.desc||cardText(c)})),c.id)))));
  // Parts the mod has get a tile; empty ones become one "Add more" row of buttons below (UX pass, Dec 10: most tiles
  // said "Nothing yet" and pushed the real ones apart).
  const empty=[];
@@ -182,7 +207,7 @@ function renderHome(){
    return el('button',{type:'button',class:'add',onclick:run},icon(p.icon),el('span',{text:label}))})):null,
   el('section',{class:'example-base'},icon('open','tile-icon'),el('div',{class:'grow'},el('strong',{text:'Start from the full example'}),el('small',{text:'A mod with one thing on every page of the Mod Maker (a card, a pack, a duelist, a relic, a rule, a sleeve, a Look, a mode…), to see how each tool works and build on it.'})),
    el('button',{type:'button',class:'primary',onclick:()=>openExample('everything-sample')},icon('open'),el('span',{text:'Use it as the base'}))),
-  el('div',{class:'row wrap home-foot'},el('button',{type:'button',class:'primary',onclick:()=>openExample()},icon('open'),el('span',{text:'Open an example mod…'})),el('button',{type:'button',onclick:openMod},icon('open'),el('span',{text:'Open a mod ZIP…'})),el('button',{type:'button',class:'danger',onclick:newMod},icon('new'),el('span',{text:'Start a new mod'}))));
+  el('div',{class:'row wrap home-foot'},el('button',{type:'button',class:'primary',onclick:()=>openExample()},icon('open'),el('span',{text:'Open an example mod…'})),el('button',{type:'button',onclick:()=>openGuide('home')},icon('file'),el('span',{text:'Read the guide'})),el('button',{type:'button',onclick:openMod},icon('open'),el('span',{text:'Open a mod ZIP…'})),el('button',{type:'button',class:'danger',onclick:newMod},icon('new'),el('span',{text:'Start a new mod'}))));
 }
 
 // ---- Pictures & sounds ---------------------------------------------------------------------------------------------------
@@ -248,7 +273,7 @@ function renderAssets(rerender){
  if(!groups.size)main.append(el('p',{class:'muted',text:'No pictures or sounds yet.'}));
  for(const [g,paths] of groups)main.append(el('h3',{class:'folder-title'},icon('folder'),el('span',{text:g}),el('small',{class:'muted',text:` ${paths.length}`})),el('div',{class:'assets'},...paths.map(p=>{const a=project.assets[p],url=assetURL(p),uses=usedByList(p),used=uses.length;
   return el('div',{class:'asset'+(used?'':' unused')},isImage(p)?el('img',{src:url,alt:''}):isAudio(p)?el('div',{class:'asset-audio'},icon('sound','big'),el('audio',{src:url,controls:true,preload:'none'})):el('div',{class:'asset-audio'},icon('file','big')),
-   el('span',{class:'asset-name',text:p.split('/').pop(),title:p}),el('small',{class:'muted',text:`${Math.max(1,Math.round(a.bytes.length/1024))} KB`}),
+   el('span',{class:'asset-name',text:p.split('/').pop(),title:p}),el('small',{class:'muted',text:`${Math.max(1,Math.round(byteSize(a.bytes)/1024))} KB`}),
    used?el('small',{class:'uses'},...uses.slice(0,3).map(u=>el('span',{text:u}))):el('small',{class:'warn-text',text:'Not used yet'}),
    el('div',{class:'row'},el('button',{type:'button',class:'primary',title:'Use this file for a card, relic, duelist, emote…',onclick:()=>useFor(p,rerender)},icon('plus'),el('span',{text:'Use for…'})),el('button',{type:'button',title:'Copy the path',onclick:async()=>{try{await navigator.clipboard.writeText(p);toast('Path copied.',{level:'ok'})}catch{toast(p)}}},icon('copy')),
     el('button',{type:'button',class:'danger',title:'Remove',onclick:()=>{const old=removeAsset(p);changed();rerender();toast(`Removed ${p}.`,{action:{label:'Undo',icon:'undo',run:()=>{project.assets[p]=old;changed();rerender()}}})}},icon('trash'))))})));
@@ -289,7 +314,7 @@ function renderTexts(rerender){
   const cur=data.cards?.[id]||[],set=(i,v)=>{const c=data.cards??={},row=[...(c[id]||['',''])];row[i]=v;if(row.every(x=>!x))delete c[id];else c[id]=row;changed()};
   const n=el('input',{type:'text',value:cur[0]||'',placeholder:name||'','aria-label':`${name} name in ${lang}`}),t=el('textarea',{rows:2,placeholder:text||'','aria-label':`${name} text in ${lang}`});t.value=cur[1]||'';
   n.oninput=()=>set(0,n.value);t.oninput=()=>set(1,t.value);
-  box.append(el('div',{class:'tr-card'},el('img',{class:'thumb',src:cardArtURL(id)||'',alt:''}),el('div',{class:'grow'},el('small',{class:'muted',text:`${name||'Card'} · ${id}`}),n,t)));
+  box.append(el('div',{class:'tr-card'},peekable(el('img',{class:'thumb',src:cardArtURL(id)||'',alt:''}),id),el('div',{class:'grow'},el('small',{class:'muted',text:`${name||'Card'} · ${id}`}),n,t)));
  }
  main.append(box);
 }
@@ -297,7 +322,7 @@ function renderTexts(rerender){
 // ---- All code files ----------------------------------------------------------------------------------------------------
 let codePath=null;
 const CODE_GROUPS=[[/^cards\/scripts\//,'Card scripts','card'],[/^relics\//,'Relic scripts','relic'],[/^curses\//,'Curse scripts','curse'],[/^rules\//,'Rule scripts','rule'],[/^code\/lua\//,'Lua for every duel','code'],[/^code\/python\//,'Python','code'],[/^code\//,'JavaScript','code'],[/\.css$/,'Styles','screen'],[/./,'Other','file']];
-const KINDS=[['code/main.js','JavaScript: runs when the game starts'],['code/python/hooks.py','Python hooks'],['code/lua/global.lua','Lua: every duel'],['ui/style.css','Styles (CSS)'],['rules/my-rule.lua','Lua: a duel rule'],['relics/my_relic.lua','Lua: a relic'],['cards/scripts/c201000001.lua','Lua: a card script']];
+const KINDS=[['code/main.js','JavaScript: runs when the game starts'],['code/deck-builder.js','JavaScript: the deck builder screen'],['code/opponent-select.js','JavaScript: the next-opponent screen'],['code/python/hooks.py','Python hooks'],['code/lua/global.lua','Lua: every duel'],['ui/style.css','Styles (CSS)'],['rules/my-rule.lua','Lua: a duel rule'],['relics/my_relic.lua','Lua: a relic'],['cards/scripts/c201000001.lua','Lua: a card script']];
 function usedOf(p){
  let m=/^cards\/scripts\/c(\d+)\.lua$/.exec(p);if(m){const c=(project.files['cards/cards.json']?.add||[]).find(c=>String(c.id)===m[1]);return c?`Card ${c.name||m[1]}`:project.files['cards/cards.json']?.change?.[m[1]]?`Changed card ${m[1]}`:'No card with this ID'}
  m=/^relics\/(.+)\.(lua|py)$/.exec(p);if(m)return (project.files['relics.json']?.add||[]).some(r=>r.key===m[1])?`Relic ${m[1]}`:project.files['relics.json']?.change?.[m[1]]?`Changed relic ${m[1]}`:'No relic with this key';
@@ -352,7 +377,7 @@ const testStatus=document.querySelector('#test-status');
 onTestChange(()=>{testStatus.hidden=!testState.text;testStatus.textContent=testState.text;testStatus.className='test-status '+testState.level;if(page==='check')render()});
 async function download(){
  if(!await errorsOK('Export'))return;
- await storeAllCardImages();await drawMissingBoxes();await save();
+ await fetchRealPictures();await storeAllCardImages();await drawMissingBoxes();await save();
  const blob=await exportZip(),m=project.files['mod.json']||{},name=`${m.id||'mod'}-${m.version||'1.0.0'}.zip`;
  const a=el('a',{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove();
  toast(`Exported ${name}.`,{level:'ok'});
@@ -392,12 +417,14 @@ async function loadExample(id,name){
  try{const blob=await fetch(`examples/${x.id}.zip`).then(r=>{if(!r.ok)throw Error('The example could not be loaded.');return r.blob()});
   // Its cards come with their art only (cards/art-source): the pictures are drawn here, as for a card made in the Maker
   // (user, 2026-12-09: "the images should be generated on the spot to show players how it usually works").
-  await importZip(new File([blob],x.id+'.zip'));migrateStartingPacks();await storeAllCardImages();forgetURLs();selectCard(null);changed();go('home');toast(`Opened the example ${x.name}.`,{level:'ok'})}
+  await importZip(new File([blob],x.id+'.zip'));migrateStartingPacks();await storeAllCardImages();forgetURLs();selectCard(null);changed();go('home');fetchRealPicturesSoon(render);toast(`Opened the example ${x.name}.`,{level:'ok'})}
  catch(error){toast(error.message,{level:'error'})}
 }
 document.querySelector('#import-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  const v=await ask({title:`Open ${f.name}?`,icon:'open',text:'It replaces the mod you are making. Export that one first to keep a copy.',buttons:[{label:'Open it',value:true,kind:'primary'},{label:'Cancel',value:null}]});if(!v)return;
- try{await importZip(f);const moved=migrateStartingPacks();await storeAllCardImages();if(moved)toast(`${moved} duelist starting pack${moved===1?'':'s'} moved from the Packs page to Playable duelists, where starting packs are now edited.`,{seconds:8});forgetURLs();selectCard(null);changed();go('home');toast(renumbered.length?`Opened ${f.name}. Card IDs moved to 201,000,000 and up: ${renumbered.map(([a,b])=>a+' → '+b).join(', ')}. Export it again for the game.`:`Opened ${f.name}.`,{level:'ok',seconds:renumbered.length?12:3.5})}catch(error){toast(error.message,{level:'error'})}};
+ try{await importZip(f);const moved=migrateStartingPacks();await storeAllCardImages();fetchRealPicturesSoon(render);if(moved)toast(`${moved} duelist starting pack${moved===1?'':'s'} moved from the Packs page to Playable duelists, where starting packs are now edited.`,{seconds:8});forgetURLs();selectCard(null);changed();go('home');toast(renumbered.length?`Opened ${f.name}. Card IDs moved to 201,000,000 and up: ${renumbered.map(([a,b])=>a+' → '+b).join(', ')}. Export it again for the game.`:`Opened ${f.name}.`,{level:'ok',seconds:renumbered.length?12:3.5})}catch(error){toast(error.message,{level:'error'})}};
+// Right-click any card to read it (card-peek.js).
+installCardPeek();
 addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save();toast('Saved on this device.',{level:'ok'})}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();document.querySelector('#nav-search')?.focus()}
@@ -405,7 +432,10 @@ addEventListener('keydown',e=>{
 
 // ---- Start -------------------------------------------------------------------------------------------------------------
 const data=await (await fetch('data/game-data.json')).json();
-setGame(data);setupBlocks(data);setBlockEditor(openBlockEditor,relicText);await load();if(migrateStartingPacks())saveSoon();header();page=hashPage();history.replaceState({page},'',page==='home'?location.pathname+location.search:'#'+page);render();
+// EDOPro's archetype names and set codes for a card's "Archetypes" (tools/export_mod_maker_data.py archetype_names).
+data.archetypes=await fetch('data/archetypes.json').then(r=>r.ok?r.json():[]).catch(()=>[]);
+setArchetypeRows(data.archetypes);
+setGame(data);setupBlocks(data);setBlockEditor(openBlockEditor,relicText);await load();if(migrateStartingPacks())saveSoon();header();fetchRealPicturesSoon(()=>render());page=hashPage();history.replaceState({page},'',page==='home'?location.pathname+location.search:'#'+page);render();
 if(renumbered.length)toast(`Card IDs moved to 201,000,000 and up (the old ones belong to the game's randomized cards): ${renumbered.map(([a,b])=>a+' → '+b).join(', ')}.`,{seconds:12});
 saveState.replaceChildren(icon('check'),el('span',{text:'Saved on this device'}));saveState.className='save-state saved';
 globalThis.modMaker={project,game:()=>game,render,cardId,go};

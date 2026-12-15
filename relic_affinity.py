@@ -100,7 +100,7 @@ RULES={
  'small':(('level:low',),COMMON),'cursed_ashen_nursery':(('level:low',),COMMON),'village_banner':(('level:4',),BROAD),
  'ritual_vestment':(('ritual',),NARROW),'corpse_ritual':(('ritual',),NARROW),'ritual_incense':(('ritual',),NARROW),'ritual_dagger':(('ritual',),NARROW),
  'ten_thousand_hands':(('ritual',),NARROW),'cursed_ritual_scar':(('ritual',),NARROW),
- 'fusion_insignia':(('fusion',),NARROW),'fusion_time':(('fusion',),NARROW),'machine_foundry':(('fusion',),NARROW),
+ 'fusion_time':(('fusion',),NARROW),'machine_foundry':(('fusion',),NARROW),
  'cursed_fusion_fever':(('fusion',),NARROW),
  'trap_weaver':(('trap_monster',),NARROW),'cursed_trapbound_idol':(('trap_monster',),NARROW),
  'good_spirits':(('spirit',),NARROW),'union_hangar':(('union',),NARROW),'jar_of_echoes':(('flip',),NARROW),

@@ -1,6 +1,6 @@
 // A character's loadouts (2026-12-07): 0 is the main loadout, 1 the alternate, 2 and 3 the extra loadouts mods add
 // (c.extra_loadouts, character_variants.py). Shared by the solo and Tag character screens.
-import {alternateUnlocked} from './difficulty-preference.js';
+import {alternateUnlocked,unlockedLevel} from './difficulty-preference.js';
 
 const UNLOCK_LEVEL=2;
 export function loadoutList(c){
@@ -36,4 +36,14 @@ export function loadoutSelector({profile,character,base,variant,attr,esc,skip=()
  const locked=list.filter(l=>!loadoutUnlocked(profile,character,l.variant,base));
  const buttons=list.map(l=>{const open=!locked.includes(l);return `<button ${attr(l.variant)} class="${l.variant===variant?'active':''}" ${open?'':`disabled title="${esc(loadoutLockText(base,l.variant,profile,character))}"`}>${esc(l.name)}</button>`}).join('');
  return `<div class="variant-selector${list.length>2?' variant-selector-many':''}">${buttons}${locked.length?`<small>${esc(loadoutLockText(base,locked[0].variant,profile,character))}</small>`:''}</div>`;
+}
+// The character screen's Random button (itch, thornwhip, Dec 12: "a button that picks a random duelist with a random deck,
+// on the highest challenge level unlocked"; user: "the random button exists, just make it work as described"): another
+// unlocked duelist, one of its unlocked loadouts, and the highest Challenge Level that duelist can start.
+export function randomDuelist(profile,content,current,random=Math.random){
+ const pool=content.playable.filter(i=>profile.unlocked.includes(i)),others=pool.filter(i=>i!==current),list=others.length?others:pool;
+ if(!list.length)return null;
+ const character=list[Math.floor(random()*list.length)],base=content.characters[character];
+ const decks=loadoutList(base).filter(l=>loadoutUnlocked(profile,character,l.variant,base));
+ return {character,variant:decks.length?decks[Math.floor(random()*decks.length)].variant:0,level:unlockedLevel(profile,character)};
 }

@@ -659,6 +659,7 @@ export class DuelBets{
    if(r.kind==='board'||r.kind==='bracket'){this.sound('assets/sfx/rare-shimmer.wav',1);this.layout();this.arrive(r.kind==='bracket'?`.db-bracket[data-b="${this.state.brackets}"]`:`.db-board[data-slot="${this.state.boards}"]`);const label=r.kind==='bracket'?(this.state.brackets===1?M.bracketName(1)+'!':M.bracketName(this.state.brackets)+' open!'):'Board '+this.state.boards+' open!';this.banner(label)}
    this.save();return}
   if(a==='pick'){const board=this.boards[Number(el.dataset.slot)-1];return board?.bet(Number(el.dataset.seat))}
+  if(a==='duel-retry'){this.supply.retry();for(const b of this.boards)if(b.phase==='error'){b.fetch();b.paint()}return}
   if(a==='open-bracket'){const b=this.brackets[Number(el.dataset.b)-1];if(b){this.openBracket=b;this.layout()}return}
   // The standings panel in an open bracket hides behind a burger button (remembered while the screen is open).
   if(a==='toggle-standings'){this.sideOpen=!this.sideOpen;el.setAttribute('aria-expanded',this.sideOpen);this.el.stage.querySelector('.db-bk-open')?.classList.toggle('side-open',this.sideOpen);if(this.sideOpen)this.openBracket?.table?.update(null,null,false);return}
@@ -1220,9 +1221,12 @@ class Board{
   return winText(M.boardStake(this.level),pick!=null&&seats?[M.winValue(g.state,seats[pick],this.level,this.slot)]:M.winRange(g.state,seats,this.level,this.slot))}
  attach(grid){this.view=new BoardView(this.game,grid,{title:`Board ${this.slot} · ${M.LEAGUES[this.slot-1]}`,stakes:this.stakeText(),slot:this.slot});this.paint()}
  detach(){this.view?.remove();this.view=null}
- fetch(){this.phase='load';this.game.supply.take().then(tl=>{if(this.dead)return;this.next=tl;this.phase='bet';this.betSince=this.game.clock;this.paint()}).catch(()=>{if(!this.dead)setTimeout(()=>this.fetch(),3000)})}
+ // A real failure (DuelSupply.fail: the engine or the duel data could not load, duels keep failing) shows the error and a
+ // Retry button instead of "Shuffling decks…" forever (Discord #betting-bugs, Dec 13); anything else tries again in 3 s.
+ fetch(){this.phase='load';this.error=null;this.game.supply.take().then(tl=>{if(this.dead)return;this.next=tl;this.phase='bet';this.betSince=this.game.clock;this.paint()}).catch(e=>{if(this.dead||e?.message==='closed')return;if(e?.failed){this.phase='error';this.error=e.message;this.paint();return}setTimeout(()=>{if(!this.dead)this.fetch()},3000)})}
  paint(){const v=this.view;if(!v)return;v.setStakes(this.stakeText());
   if(this.phase==='load'){v.clear();v.show('<div class="db-wait"><span class="db-spinner"></span>Shuffling decks…</div>');return}
+  if(this.phase==='error'){v.clear();v.show(`<div class="db-wait db-fail" role="alert"><span>${esc('The duels could not start.')}<small>${esc(this.error||'')}</small></span><button type="button" data-db="duel-retry">${esc('Retry')}</button></div>`);return}
   if(this.phase==='bet'){const seats=this.next.seats.map(s=>this.game.seatOf(s)),stake=M.boardStake(this.level),afford=M.canAfford(this.game.state,stake);
    this.game.tierTip();
    v.betView(seats,p=>`data-db="pick" data-slot="${this.slot}" data-seat="${p}"`,afford,(afford?'Place your bets':'Need '+M.fmt(stake)+' to bet')+` · ${this.secondsLeft()}`);return}

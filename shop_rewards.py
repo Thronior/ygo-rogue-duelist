@@ -597,7 +597,7 @@ CATEGORY_TIERS={
  'toon':(('toon_world','toon_premiere'),('this_life_mine',),()),
  'spirit':(('good_spirits','spiritual_retribution'),('deep_pockets',),()),
  'union':(('union_dock','union_hangar','unionize'),('gear',),('armory_crest',)),
- 'fusion':(('fusion_chamber','fusion_insignia','fusion_time','machine_foundry','soul_fusion','tainted_goddess_blessing'),('dragon_blood_fusion','dark_lotus'),()),
+ 'fusion':(('fusion_chamber','fusion_time','machine_foundry','soul_fusion','tainted_goddess_blessing'),('dragon_blood_fusion','dark_lotus'),()),
  'ritual':(('ritual_dagger','ritual_vestment','ritual_incense','ten_thousand_hands','corpse_ritual','silent_rite','ritual_archive'),(),()),
  'flip':(('jar_of_echoes','disturbed_sleep'),('buckler',),('substitution_jutsu',)),
  'normal':(('normal','epitaph','normal_barrier','tenacity_of_the_weak'),('ojama_gang',),()),
@@ -799,6 +799,22 @@ def guarantee_exodia(offers,pool,rng,slots=None):
  available=[c for c in pieces if c['id'] not in {offer['id'] for offer in offers}] or pieces
  pick=rng.choice(available)
  if slots:offers[slots[0]]=pick
+ return offers
+
+# Discord Dec 12 (Dragunfire): a "Spirit monsters" shelf showed Witch of the Black Forest, Sangan, Book of Taiyou, Giant Rat
+# and Ceasefire, all Spirit support (SPIRIT_SUPPORT) and not one Spirit monster. A Spirit or Union shelf now always holds at
+# least one monster of that kind, like the Exodia shelf holds a Forbidden One piece.
+SHELF_MONSTER_TYPE={'spirit':0x200,'union':0x400}
+def guarantee_type(offers,pool,key,rng,slots=None):
+ """Put one monster of a Spirit or Union shelf's kind in place of its last other card when the shelf has none."""
+ bit=SHELF_MONSTER_TYPE.get(RETIRED_THEMES.get(key,key))
+ kind=lambda c:bool(bit) and bool(c['data']['type']&1) and bool(c['data']['type']&bit)
+ slots=list(range(len(offers))) if slots is None else [i for i in slots if i<len(offers)]
+ if not bit or not slots or any(kind(offers[i]) for i in slots):return offers
+ taken={offer['id'] for offer in offers}
+ candidates=[c for c in pool if kind(c) and c['id'] not in taken]
+ if not candidates:return offers
+ offers[slots[-1]]=rng.choice(candidates)
  return offers
 
 # Shop categories from mods (weights.json "shop_categories", user 2026-12-07): a mod may rename a category, add or remove

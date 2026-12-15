@@ -125,7 +125,7 @@ e:SetTarget(function(e,c) return c:IsCode({','.join(map(str,KNIGHTS))}) end) Due
  local p=Effect.CreateEffect(c) p:SetDescription(90) p:SetType(EFFECT_TYPE_SINGLE) p:SetCode(EFFECT_SUMMON_PROC) p:SetProperty(EFFECT_FLAG_UNCOPYABLE)
  p:SetCondition(function(e,c,minc) if c==nil then return true end local tp=c:GetControler()
   return minc==0 and c:IsLevelAbove(5) and Duel.GetLocationCount(tp,LOCATION_MZONE)>0 and Duel.GetFlagEffect(tp,0x7f34c1)==0 end)
- p:SetOperation(function(e,tp,eg,ep,ev,re,r,rp,c) Duel.RegisterFlagEffect(tp,0x7f34c1,RESET_PHASE|PHASE_END,0,1) end)
+ p:SetOperation(function(e,tp,eg,ep,ev,re,r,rp,c) --[[relic-hint]] Duel.RegisterFlagEffect(tp,0x7f34c1,RESET_PHASE|PHASE_END,0,1) end)
  c:RegisterEffect(p){finish} end'''
 
 def crump_card():

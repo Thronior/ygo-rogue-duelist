@@ -10,6 +10,7 @@
 // Several mods: later mods' values win, "hide" lists add up (mod-merge.js mergeShopLooks).
 import {modAssetURL,modEvents} from './mod-loader.js';
 import {setLines} from './shopkeeper-talk.js';
+import {openModMenu} from './mod-events.js';
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PAGE='.page.shop-compact';
@@ -39,6 +40,31 @@ function looksStyle(looks){
  return rules.join('\n');
 }
 
+// Items that open a mod menu (shop.json "menu"; mod_shop_items.stock gives them price 0 and "menu"/"button"), user Dec 11:
+// "added items in the shop can also open a menu and be free to access". A tile says Open instead of a price and is not
+// selected for BUY; a "button" item is a button beside Coin scorecard instead of a tile.
+function menuItems(root,run,buttons){
+ let tiles=0,shown=0;
+ (run?.shop||[]).forEach((x,i)=>{
+  if(x.kind!=='mod')return;tiles++;
+  if(!x.menu){shown++;return}
+  const tile=root.querySelector(`.mod-shop-items [data-shop-item="${i}"]`)?.closest('.shop-product');if(!tile)return;
+  tile.dataset.modMenu=x.menu;tile.classList.add('mod-menu-item');tile.classList.remove('sold','fx-cant-afford','chosen');
+  const badge=tile.querySelector('.price-badge');if(badge)badge.textContent='Open';
+  if(x.button){tile.style.display='none';if(buttons&&!buttons.querySelector(`[data-mod-menu-button="${CSS.escape(x.menu)}"]`)){
+   const b=document.createElement('button');b.type='button';b.className='mod-shop-button';b.dataset.modMenuButton=x.menu;b.textContent=String(x.name||'Open');
+   if(x.text)b.title=String(x.text);buttons.prepend(b)}}
+  else shown++;
+ });
+ // Only buttons: no empty Specials row.
+ if(tiles&&!shown)for(const el of root.querySelectorAll('.mod-shop-heading,.mod-shop-items'))el.style.display='none';
+}
+document.addEventListener('click',e=>{
+ const el=e.target?.closest?.('.mod-menu-item,[data-mod-menu-button]');if(!el)return;
+ // Before the shop's own handlers (they would select the tile for BUY or show its info).
+ e.preventDefault();e.stopImmediatePropagation();openModMenu(el.dataset.modMenu||el.dataset.modMenuButton);
+},true);
+
 // After each draw of the shop (renderShop): looks, then the code mods' "shop" event.
 export function decorateShop(root,run,content){
  const looks=content?.modShop;
@@ -54,6 +80,7 @@ export function decorateShop(root,run,content){
   if(looks.keeper_name){const k=page.querySelector('.shop-counter .keeper');k?.setAttribute('aria-label',looks.keeper_name);k?.querySelector('img')?.setAttribute('alt',looks.keeper_name)}
  }
  const buttons=root.querySelector('.shop-reference-buttons');
+ menuItems(root,run,buttons);
  modEvents.emit('shop',{root,run,content,
   // addButton('Label', () => ...): a button beside the shop's Relics / Coin scorecard buttons, for this draw.
   addButton(label,onclick){if(!buttons)return null;const b=document.createElement('button');b.type='button';b.className='mod-shop-button';b.textContent=String(label);b.onclick=onclick;buttons.append(b);return b}});

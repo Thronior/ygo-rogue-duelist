@@ -64,7 +64,8 @@ try{
  assert.deepEqual([named('Armed Ninja',0,L.HAND).length,named('Strike Ninja').map(c=>c.position)],[1,[8]],'Substitution Jutsu: back to the hand, Strike Ninja face-down');
 
  // Feral Instinct: Mother Grizzly 1400 + 300 attacks face-up Defense Position Kuriboh (200 DEF): 1500 piercing damage.
- play('feral_instinct',{setup:at(id('Mother Grizzly'))+' '+at(id('Kuriboh'),1,'POS_FACEUP_DEFENSE'),plan:attackOn(3)});
+ // The opponent's deck has no hand effects: the CPU now discards Kuriboh from its hand to take no battle damage.
+ play('feral_instinct',{enemy:fill('Blue-Eyes White Dragon'),setup:at(id('Mother Grizzly'))+' '+at(id('Kuriboh'),1,'POS_FACEUP_DEFENSE'),plan:attackOn(3)});
  assert.equal(e.lp[1],8000-1500,'Feral Instinct: +300 in your Battle Phase and piercing');
 
  // Territory: 2 Beasts: a Battle Ox they Special Summon loses 500 ATK/DEF; with 1 Beast nothing happens.

@@ -268,7 +268,7 @@
    "setcode": 68,
    "name": "The Agent",
    "monsters": 4,
-   "name_changer": false
+   "name_changer": true
   },
   {
    "setcode": 284,

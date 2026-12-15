@@ -117,7 +117,8 @@ CHARACTERS.append(dict(name='Copycat',pack='COPY',sprite='copycat-portrait.png',
 CHARACTERS.append(dict(name='Dueling Engine',pack='ENGINE',sprite='dueling-engine-portrait.png',race='Machine',cards=[],type=0,bonus='',color='#8fa3bf',engine_deck=True,starting_relic='none',attribute='DARK',theme='Start with a random starter deck. After each victory, choose a random opponent deck from your next duel tier. Reroll each offer for 15 coins. Extra-card reward relics add more deck choices.'))
 
 # Retain definitions for existing saves; exclude these from new offers and the collection.
-RETIRED_ARTIFACTS=frozenset({'feather'})
+# Fusion Weapon (fusion_insignia) removed from the game by the user, 2026-12-13 (and from Fusion Gate's recipe).
+RETIRED_ARTIFACTS=frozenset({'feather','fusion_insignia'})
 ARTIFACTS={}
 ART_INFO={}
 def artifact(key,name,price,desc,art,effect='',amount=0,tag='economy',filter=''):
@@ -256,8 +257,9 @@ OPPONENT_TIERS=FIXED_OPPONENTS
 def opponent_record(round_index,index,loop=0):
  from deck_files import read
  # A deck a mod gives this opponent in this duel (mod_hooks.py run.json duels.<n>.decks).
- import mod_hooks
- override=None if loop else mod_hooks.deck_override(round_index,index)
+ import mod_hooks,run_timeline
+ # A duel stop of a run timeline names the deck first ("decks"; run_timeline.deck_for).
+ override=None if loop else run_timeline.deck_for(round_index,index) or mod_hooks.deck_override(run_timeline.duel_round(round_index),index)
  if override:
   rows=OPPONENT_TIERS.get(str(index))
   return read(override,dict(rows[min(2,round_index//3)] if rows else {},tier=min(3,round_index//3+1)))
@@ -380,9 +382,13 @@ TUTORIAL_OPPONENTS={int(k):v for k,v in json.loads((Path(__file__).parent/'data/
 
 def deck_round(run):
  """The round whose opponents and decks this duel uses. Solo Copycat skips the tutorial decks (user, 2026-11-07): its first duel reads Tier 1, as round 1 does.
- Tag keeps the shared tutorial opener; Tag Copycat mirrors its partner's deck anyway."""
- if run['round']==0 and not run.get('loop') and run.get('history_mode')!='tag' and copies_deck(run):return 1
- return run['round']
+ Tag keeps the shared tutorial opener; Tag Copycat mirrors its partner's deck anyway.
+ A mod's run timeline (run_timeline.py, 2026-12-13) plays each duel at its own tier: the game round with that tier."""
+ import run_timeline
+ run_timeline.note(run)
+ rd=run_timeline.tier_round(run)
+ if rd==0 and not run.get('loop') and run.get('history_mode')!='tag' and copies_deck(run):return 1
+ return rd
 
 def eligible_opponents(round_index,loop=0):
  if round_index==0 and not loop:return list(TUTORIAL_OPPONENTS)

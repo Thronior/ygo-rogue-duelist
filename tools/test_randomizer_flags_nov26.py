@@ -28,7 +28,9 @@ assert not R._deal_ok(parts([{'k': 'battle_phase'}]), 's_cont', 'continuous'), '
 assert R._deal_ok(parts([]), 's_cont', 'continuous'), 'Kaiser Colosseum alone is still dealt'; checks += 1
 
 lua = (ROOT / 'data/randomizer/randomizer.lua').read_text(encoding='utf8')
-strict = re.findall(r'if a\.check and not a\.check\(e,tp,eg,ep,ev,re,r,rp,p\)', lua)
+# Randomizer.RelicAct (mod relics, Dec 12) runs one relic action on its own, so checking that one action is fine there.
+cards_lua = re.sub(r'function Randomizer\.RelicAct\(.*?\nend\n', '', lua.replace('\r\n', '\n'), flags=re.S)
+strict = re.findall(r'if a\.check and not a\.check\(e,tp,eg,ep,ev,re,r,rp,p\)', cards_lua)
 assert not strict, 'every later action no longer has to be possible'; checks += 1
 assert lua.count('if a.check and (i==1 or a.target) and not a.check(') == 2; checks += 1
 print(f'PASS randomizer flags nov26 ({checks} checks): Standby burn keeps its counter, Kaiser Colosseum takes no condition, "then" actions do not block activation')

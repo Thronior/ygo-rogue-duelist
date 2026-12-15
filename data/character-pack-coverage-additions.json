@@ -3,13 +3,10 @@
     "rare": [
       "Cybernetic Fusion Support",
       "Cybernetic Zone",
-      "Proton Blast",
-      "Red-Eyes Black Dragon",
-      "Red-Eyes Black Metal Dragon"
+      "Proton Blast"
     ],
     "common": [
       "Karakuri Spider",
-      "Electromagnetic Bagworm",
       "Woodborg Inpachi",
       "Red Gadget",
       "Green Gadget",
@@ -74,7 +71,12 @@
   "Tristan Taylor": {
     "common": [
       "Hidden Soldiers",
-      "Relieve Monster"
+      "Relieve Monster",
+      "Gigobyte",
+      "Giga Gagagigo"
+    ],
+    "rare": [
+      "Gogiga Gagagigo"
     ]
   },
   "Yami Yugi": {
@@ -87,7 +89,6 @@
       "Makiu, the Magical Mist",
       "Unity",
       "Yu-Jo Friendship",
-      "Silent Swordsman LV7",
       "Gemini Elf",
       "Neo the Magic Swordsman",
       "Rogue Doll",

@@ -23,7 +23,7 @@ assert.match(src,/data-do="difficulty-level"/,'the Normal button level badge ope
 assert.match(src,/if\(a==='choose-level-start'\)\{[^\n]*newRunEasy=false;(?:newRunMode='';)?return showRunSlots\(true\)\}/,'picking a level there starts the run at Normal');
 assert.match(src,/data-do="\$\{start\?'choose-level-start':'choose-level'\}"/);
 // Dec 1: with Boss Duel Music off (Settings > Effects), boss duels use your picks too, else the normal duel music.
-assert.match(src,/yours=state\.settings\?\.characterMusic\?\.\[run\?\.character\],mine=state\.settings\?\.opponentMusic\?\.\[musicKey\(opponent\)\];const bossDuel=\(\(run\?\.round\?\?0\)\+1\)%3===0;if\(!bossDuel\|\|!effectOn\('bossMusic'\)\)\{if\(has\(yours\)\)return yours;if\(has\(mine\)\)return mine\}/,'your duelist\'s track, then the opponent\'s pick, except in boss duels (unless Boss Duel Music is off)');
+assert.match(src,/yours=state\.settings\?\.characterMusic\?\.\[run\?\.character\],mine=state\.settings\?\.opponentMusic\?\.\[musicKey\(opponent\)\];const bossDuel=!!run&&isBossRound\(run\);if\(!bossDuel\|\|!effectOn\('bossMusic'\)\)\{if\(has\(yours\)\)return yours;if\(has\(mine\)\)return mine\}/,'your duelist\'s track, then the opponent\'s pick, except in boss duels (unless Boss Duel Music is off)');
 assert.match(src,/function screenMusic\(\)\{if\(musicPreview\)return musicPreview;/,'previews play over everything');
 for(const a of ['music-roster','music-opponent','music-play','music-pick','music-all','music-reset','character-music'])assert.match(src,new RegExp(`if\\(a==='${a}'\\)`),a);
 assert.doesNotMatch(src,/data-duel-music|data-music-opponent/,'the old dropdowns are gone');

@@ -38,7 +38,29 @@ export class MobileDuel extends DuelEngine {
  constructor(cards){super(cards);this.fieldKnowledge=new FieldKnowledge();this.rebornMonsters=new Map();this.resolvingChain=0}
  trackFusionMaterial(c,{selected=false,moved=false}={}){if(!c?.code||!(Number(this.data[Number(c.code)]?.type)&1))return;const key=[c.controller,c.location,c.sequence,c.code].join(':');let item=this.fusionMaterialCandidates.find(x=>x.key===key);if(!item){item={code:Number(c.code),key,selected:false,moved:false};this.fusionMaterialCandidates.push(item);this.fusionMaterialCandidateKeys.add(key)}item.selected||=selected;item.moved||=moved;}
  unknownDefense(c){return this.tributeSets?.has(this.fieldKnowledge.key(c))?2000:1000}
- knownFieldCard(viewer,c){return this.fieldKnowledge?.known(viewer,c)||c?.rememberedCode||0}
+ knownFieldCard(viewer,c){return c?.unseen?0:this.fieldKnowledge?.known(viewer,c)||c?.rememberedCode||0}
+ // Hidden information (user, Dec 12: "The CPU should not be able to see any stats of facedown monsters unless they were
+ // turned face up before being face down again"). While auto() decides for `viewer`, a card of the other side it has not
+ // seen reads as an unknown card: a face-down field card FieldKnowledge does not remember (face-up earlier, flipped,
+ // activated, or looked at by its own effect), an unrevealed hand card, a face-down Deck, Extra Deck or banished card.
+ hiddenFrom(viewer,c){
+  if(!c||c.controller===undefined||c.controller===viewer)return false;
+  if(c.location===L.MZONE||c.location===L.SZONE)return !(c.position&5)&&!this.fieldKnowledge.known(viewer,c);
+  if(c.location===L.HAND)return !this.handRevealed(viewer,c);
+  return [L.DECK,L.EXTRA,L.REMOVED].includes(c.location)&&!(c.position&5);
+ }
+ // What is public of an unseen card: where it is, its position, counters, attacks and negation. A Set monster's ATK and
+ // DEF read as the usual estimate (unknownDefense: 1000, 2000 after a Tribute Set), never its own.
+ unseenCard(c){
+  const guess=c.location===L.MZONE?this.unknownDefense(c):undefined;
+  return {controller:c.controller,location:c.location,sequence:c.sequence,position:c.position,owner:c.owner,counters:c.counters,attack_count:c.attack_count,is_disabled:c.is_disabled,code:0,type:c.location===L.MZONE?1:0,attack:guess,defense:guess,level:0,unseen:true};
+ }
+ // The prompt's cards as the deciding side sees them (a target list shows the real codes of face-down cards).
+ promptView(m){
+  if(!m||m.player==null)return m;const p=m.player,hide=list=>Array.isArray(list)&&list.some(c=>this.hiddenFrom(p,c))?list.map(c=>this.hiddenFrom(p,c)?{...c,code:0,unseen:true}:c):list;
+  const selects=hide(m.selects),unselects=hide(m.unselects),cards=hide(m.cards);
+  return selects===m.selects&&unselects===m.unselects&&cards===m.cards?m:{...m,selects,unselects,cards};
+ }
  wasReborn(c){return this.rebornMonsters.get(this.fieldKnowledge.key(c))===c.code}
  // A monster Summoned onto its zone that has not changed control since (trackReborn summonedMonsters).
  summonedHere(c){return !!c&&this.summonedMonsters?.get(this.fieldKnowledge.key(c))===c.code}
@@ -109,6 +131,25 @@ export class MobileDuel extends DuelEngine {
   const probe=m.attacks[keep[next.index]];
   if(!(power(probe)<power(chosen)))return (this.expertTarget=target,r);
   return {...next,index:keep[next.index]};
+ }
+ // The player's Straw Doll (Discord Dec 12, Liliana: the CPU does not play around it; user: "if the relic is in effect it
+ // should attack with it's weaker monster first and then the strong one"). It nullifies the first battle damage the player
+ // would take in our turn, once per turn: with only direct attacks left, the weakest planned attack goes first and uses it up.
+ strawDollProbeFirst(m,r){
+  const p=m.player,foe=1-p;
+  if(foe!==0||m.attacks.length<2||this.strawDollTurn===this.presentationDuel+':'+this.turn||!(this.aiModifiers?.activeRelics?.[foe]||[]).includes('straw_doll'))return r;
+  if(this.query(foe,L.MZONE).some(Boolean)||this.battleProtected?.[foe])return r;
+  const power=c=>{const live=this.query(p,L.MZONE)[c.sequence];return live?.attack??c.attack??0};
+  const target=this.expertTarget;let pick=r.index,left=m.attacks.map((_,i)=>i).filter(i=>i!==r.index);
+  // Only attacks the plan makes anyway: ask it again without each attacker it has picked.
+  while(left.length){
+   const next=this.chooseDecision({...m,attacks:left.map(i=>m.attacks[i])});
+   if(next?.action!==B.SELECT_BATTLE)break;
+   const i=left[next.index];left=left.filter(x=>x!==i);
+   if(power(m.attacks[i])>0&&power(m.attacks[i])<power(m.attacks[pick]))pick=i;
+  }
+  this.expertTarget=target;
+  return pick===r.index?r:{...r,index:pick};
  }
  // The opponent's hand codes the CPU has seen through Ordeal, when they account for every card in it.
  ordealHand(side){const known=this.ordealKnown?.[side]||[];const n=this.query(side,L.HAND).filter(Boolean).length;return n&&known.length===n?known:null;}
@@ -197,6 +238,8 @@ export class MobileDuel extends DuelEngine {
   // A mandatory effect names its card before the choice it asks for; the Battle Phase lock is named on a tap (prompt-sources.js).
   if(m.type===M.HINT&&m.hint_type===2){const code=forcedSourceCode(m.hint);if(code)this.visuals.push({kind:'forced-source',code,player:m.player});const lock=m.player===0&&battleLockState(m.hint);if(lock)this.battleLock=lock.kind?lock:null;}
   this.trackReborn(m);
+  // Straw Doll's hint: the player's once-per-turn battle damage shield is used up this turn (strawDollProbeFirst).
+  if(m.type===M.HINT&&m.hint_type===2&&this.aiModifiers?.relicFeedback?.[Number(m.hint)-1800000000]==='straw_doll')this.strawDollTurn=this.presentationDuel+':'+this.turn;
   // flag Dec 7 (05f83c7b2d): the cue says whose relic acted. Relic Mirror gives the CPU copies of the player's relics and their
   // hints go to player 1; the player's own Solemn relic used to flash (and count as spent) when the CPU's copy negated a card.
   if(m.type===M.HINT&&m.hint_type===2){const id=Number(m.hint)-1800000000,relic=this.aiModifiers?.relicFeedback?.[id];if(relic)this.visuals.push({kind:'relic',relic,player:m.player});const asking=this.aiModifiers?.relicFeedback?.[Number(m.hint)-1850000000];if(asking)this.visuals.push({kind:'relic-ask',relic:asking,player:m.player});}
@@ -319,6 +362,9 @@ export class MobileDuel extends DuelEngine {
   if(m.type===M.CHAIN_END)this.chainedSinceAttack=false;
   if(m.type===M.NEW_PHASE){this.battleOpen=false;this.chainedSinceAttack=false;}
   if(m.type===M.CHAIN_SOLVED){const x=this.activeChain?.find(c=>c.link===m.chain_size);if(x&&!x.inactive&&this.name(x.code)==='Cybernetic Fusion Support')(this.fusionSupport??={})[x.player]=this.turn;if(x&&!x.inactive&&['Waboku','Threatening Roar','Negate Attack'].includes(this.name(x.code)))(this.battleProtected??=[false,false])[x.player]=true;}
+  // flag Dec 12 (6ae9e3e3): Aegis of the Ocean Dragon Lord leaves its activator's face-up Level 3 or lower WATER monsters
+  // indestructible until the End Phase. Stamped with the turn and duel, so smart_policy's removalAffects and battleProof see it.
+  if(m.type===M.CHAIN_SOLVED){const x=this.activeChain?.find(c=>c.link===m.chain_size);if(x&&!x.inactive&&this.name(x.code)==='Aegis of the Ocean Dragon Lord')(this.oceanAegis??=[null,null])[x.player]=`${this.turn}/${this.presentationDuel}`;}
   if(m.type===M.HINT&&m.player===0&&Number(m.hint)===900000003)this.events.push({kind:'fusion_dividend'});
   if(m.type===M.HINT&&Number(m.hint)===900000002)this.events.push({kind:'tribute_dividend'});
   if(m.type===M.HINT&&Number(m.hint)===900000001)this.events.push({kind:'relic_used',relic:'phoenix_rebirth'});
@@ -352,6 +398,8 @@ export class MobileDuel extends DuelEngine {
    this.solvingMoves=null;}
   // Boss Monster (player relic, once per Duel) spent: the CPU's link on their Level 7+ monster was negated (flag Nov 30).
   if([M.CHAIN_NEGATED,M.CHAIN_DISABLED].includes(m.type)&&!this.bossMonsterSpent&&(this.aiModifiers?.activeRelics?.[0]||[]).includes('boss_monster')){const link=this.activeChain?.find(c=>c.link===m.chain_size);if(link&&link.player===1&&(link.targets||[]).some(t=>t&&t.controller===0&&t.location===L.MZONE&&(this.query(0,L.MZONE)[t.sequence]?.level??0)>=7))this.bossMonsterSpent=true;}
+  // Overwhelming Power (fused relic, once per turn) spent the same way: smart_policy's relicWarded reads overwhelmingTurn (CPU sees the new relics, Dec 12).
+  if([M.CHAIN_NEGATED,M.CHAIN_DISABLED].includes(m.type)){const link=this.activeChain?.find(c=>c.link===m.chain_size),side=link?1-link.player:-1;if(side>=0&&(this.aiModifiers?.activeRelics?.[side]||[]).includes('overwhelming_power')&&(link.targets||[]).some(t=>t&&t.controller===side&&t.location===L.MZONE&&(this.query(side,L.MZONE)[t.sequence]?.level??0)>=7))(this.overwhelmingTurn||={})[side]=this.turn;}
   if([M.CHAIN_NEGATED,M.CHAIN_DISABLED,M.CHAIN_SOLVED].includes(m.type)){
    const link=this.activeChain?.find(c=>c.link===m.chain_size);if(link)link.inactive=true;
   }
@@ -369,6 +417,10 @@ export class MobileDuel extends DuelEngine {
   // How far the final blow went past the opponent's remaining LP (Overkill Bounty, approved_relics.rewards).
   if(m.type===M.DAMAGE&&m.player===1&&this.lp[1]>0&&m.amount>this.lp[1])this.events.push({kind:'overkill',amount:m.amount-this.lp[1]});
   if(m.type===M.DAMAGE&&m.player===1&&m.amount>0&&m.amount===this.lp[1]){this.events.push({kind:'exact_lethal'});this.visuals.push({kind:'lethal-hit',player:m.player});}
+  // The card that dealt the opponent's final blow, for mods' "final_blow" condition (mod_hooks.py, user Dec 12: "if a player
+  // used blue eyes to deal the final blow, the next opponent is kisara"): in battle, the player's monster in it; else the
+  // effect resolving. Taken back with exact_lethal when the LP comes back (below).
+  if(blowToZero&&m.player===1)this.events.push(this.finalBlow());
   if(m.type===M.TOSS_DICE)this.visuals.push({kind:'dice',results:m.results,player:m.player});
   // Time Wizard's toss is shown as its roulette wheel (time-wizard-wheel.js); the result is the same coin.
   // The last coin toss and coin call, for Second Coin Toss's redo choice (smart.coinRedo).
@@ -383,10 +435,15 @@ export class MobileDuel extends DuelEngine {
   // flag Dec 9 (fc57eb9ee3): which monster the Normal Summon or Set put down this turn (smart_policy: no Dark Hole on it).
   if((m.type===M.SUMMONING||m.type===M.SET&&m.location===L.MZONE)&&m.controller!==undefined)(this.normalSummoned??=[null,null])[m.controller]={turn:this.turn,code:m.code,sequence:m.sequence};
   if(m.type===M.SET)this.visuals.push({kind:'set',card:{controller:m.controller,location:m.location,sequence:m.sequence},text:m.controller===0?'You set a card':'Opponent sets a card'});
-  if(m.type===M.MOVE&&m.from.location){const reason=m.reason??(m.wire?.length>=29?new DataView(Uint8Array.from(m.wire).buffer).getUint32(25,true):0);
+  // A card made out of nothing straight into a hand (a relic's added cards: Guardian Ceal and its Bow) gets its cue too, so
+  // it shows as it lands rather than at the redraw after the step (Dec 12 hand audit).
+  if(m.type===M.MOVE&&(m.from.location||m.to.location===L.HAND)){const reason=m.reason??(m.wire?.length>=29?new DataView(Uint8Array.from(m.wire).buffer).getUint32(25,true):0);
    // A token leaving the field has no destination; only its destruction or Tribute is shown.
-   if(m.to.location||(m.from.location===L.MZONE&&(reason&3))){if(m.card&&(reason&0x8)&&[L.HAND,L.MZONE,L.GRAVE,L.REMOVED].includes(m.from.location)&&[L.GRAVE,L.REMOVED,L.EXTRA,L.DECK].includes(m.to.location))this.trackFusionMaterial({code:Number(m.card),controller:m.from.controller,location:m.from.location,sequence:m.from.sequence},{moved:true});this.visuals.push({kind:'move',reason,from:m.from,to:m.to,code:(m.from.controller===0||m.to.controller===0||((m.from.location&12)&&(m.from.position&5))||((m.to.location&12)&&(m.to.position&5))||m.to.location===L.GRAVE)?m.card:0});if(m.from.location===L.EXTRA&&m.to.location===L.MZONE&&m.to.controller===0&&(Number(this.data[Number(m.card)]?.type)&0x40)){const moved=this.fusionMaterialCandidates.filter(c=>c.moved),selected=moved.filter(c=>c.selected),materialCards=(selected.length>=2?selected:moved).slice(0,5).map(({code,controller,location,sequence})=>({code,controller,location,sequence}));this.visuals.push({kind:'fusion-summon',code:Number(m.card),materials:materialCards.map(c=>Number(c.code)),materialCards,card:{controller:m.to.controller,location:m.to.location,sequence:m.to.sequence}});this.fusionMaterialCandidates=[];this.fusionMaterialCandidateKeys.clear();}}}
-  if(m.type===M.DRAW)this.visuals.push({kind:'draw',from:{controller:m.player,location:L.DECK},to:{controller:m.player,location:L.HAND},code:0});
+   if(m.to.location||(m.from.location===L.MZONE&&(reason&3))){if(m.card&&(reason&0x8)&&[L.HAND,L.MZONE,L.GRAVE,L.REMOVED].includes(m.from.location)&&[L.GRAVE,L.REMOVED,L.EXTRA,L.DECK].includes(m.to.location))this.trackFusionMaterial({code:Number(m.card),controller:m.from.controller,location:m.from.location,sequence:m.from.sequence},{moved:true});this.visuals.push({kind:'move',reason,from:m.from,to:m.to,code:((m.from.location&&m.from.controller===0)||m.to.controller===0||((m.from.location&12)&&(m.from.position&5))||((m.to.location&12)&&(m.to.position&5))||m.to.location===L.GRAVE)?m.card:0});if(m.from.location===L.EXTRA&&m.to.location===L.MZONE&&m.to.controller===0&&(Number(this.data[Number(m.card)]?.type)&0x40)){const moved=this.fusionMaterialCandidates.filter(c=>c.moved),selected=moved.filter(c=>c.selected),materialCards=(selected.length>=2?selected:moved).slice(0,5).map(({code,controller,location,sequence})=>({code,controller,location,sequence}));this.visuals.push({kind:'fusion-summon',code:Number(m.card),materials:materialCards.map(c=>Number(c.code)),materialCards,card:{controller:m.to.controller,location:m.to.location,sequence:m.to.sequence}});this.fusionMaterialCandidates=[];this.fusionMaterialCandidateKeys.clear();}}}
+  // One cue per draw message, which can draw several cards (Pot of Greed 2, Card Destruction 5): count says how many, so
+  // the hand row (mobile.js patchHand) gains each of them (Dec 12 hand audit). Your own cards' codes ride along
+  // non-enumerable, so they never reach another seat (Tag cues are copied or sent as JSON).
+  if(m.type===M.DRAW){const cue={kind:'draw',from:{controller:m.player,location:L.DECK},to:{controller:m.player,location:L.HAND},code:0,count:m.drawn?.length||1};if(m.player===0)Object.defineProperty(cue,'codes',{value:(m.drawn||[]).map(d=>Number(d.code)||0)});this.visuals.push(cue)}
   if(m.type===M.NEW_TURN)this.visuals.push({kind:'turn',player:m.player});
   if(m.type===M.NEW_PHASE)this.visuals.push({kind:'phase',phase:m.phase,cpuBattleEntry:this.player===1&&this.phase===4&&m.phase===8});
   if(m.type===M.ATTACK)this.visuals.push({kind:'attack',card:m.card,target:m.target,text:m.target?'ATTACK!':'DIRECT ATTACK!'});
@@ -410,7 +467,7 @@ export class MobileDuel extends DuelEngine {
   if(m.type===M.RECOVER&&m.player===0)add('recover',{amount:m.amount});
   if(m.type===M.DRAW&&m.player===0)add('draw',{amount:m.drawn?.length??m.cards?.length??m.count??1});
   if(m.type===M.SET&&m.controller===0)add('set',{card:m.code});
-  if(blowToZero)(this.zeroBlows??=[null,null])[m.player]={events:this.events.slice(blowEvents).filter(x=>x.kind==='exact_lethal'||x.kind==='overkill'),visuals:this.visuals.slice(blowVisuals).filter(v=>v.kind==='lethal-hit'||v.kind==='lp')};
+  if(blowToZero)(this.zeroBlows??=[null,null])[m.player]={events:this.events.slice(blowEvents).filter(x=>x.kind==='exact_lethal'||x.kind==='overkill'||x.kind==='final_blow'),visuals:this.visuals.slice(blowVisuals).filter(v=>v.kind==='lethal-hit'||v.kind==='lp')};
   // That player is back above 0 LP (Phoenix Feather's Duel.SetLP, or any gain at 0): the blow did not end the duel.
   // this.lp is still the LP before this message here (engine.advance applies it after onMessage).
   const blow=this.zeroBlows?.[m.player];
@@ -442,6 +499,10 @@ for(const side of s.players)for(const c of [...side.monsters,...side.spells])if(
  effectYesRepeats(m){return this.lastEffectYes?.key===this.effectYesKey(m)&&this.lastEffectYes.board===this.effectYesBoard()}
  attackBoardKey(){return JSON.stringify([this.turn,this.phase,this.lp,[0,1].map(p=>[L.MZONE,L.SZONE].map(loc=>this.query(p,loc).map(c=>c?[c.code,c.position,c.attack,c.defense,c.status,c.equipTarget,c.counters]:null)))]);}
  attackWasCancelled(p,c){const previous=this.cancelledAttacks?.get(p+':'+c.sequence);return previous!==undefined&&previous===this.attackBoardKey();}
+ // flags Dec 12 (1eca0464 and ~20 more, v0.2.58+): auto() reads the board as the deciding side sees it (the other side's
+ // Set cards are unknown), so keys stored here in respond() must be read the same way, or a cancelled attack or a repeated
+ // "yes" never matches and the CPU repeats it forever (it attacked into a monster it could not target, again and again).
+ viewedBy(p,read){const viewer=this.decisionViewer,queries=this.decisionQueries;this.decisionViewer=p;this.decisionQueries=null;try{return read()}finally{this.decisionViewer=viewer;this.decisionQueries=queries}}
  respond(r){const m=this.pending;
   if(m?.type===M.SELECT_IDLECMD){const lists={[I.SELECT_SPELL_SET]:m.spell_sets,[I.SELECT_ACTIVATE]:m.activates,[I.SELECT_SUMMON]:m.summons,[I.SELECT_SPECIAL_SUMMON]:m.special_summons,[I.SELECT_MONSTER_SET]:m.monster_sets};this.placementCode=lists[r.action]?.[r.index]?.code||0;
    // The Normal Summons still open when a card was activated, for target prompts that need them (Brain Control, flag c9299a1c2a).
@@ -450,8 +511,8 @@ for(const side of s.players)for(const c of [...side.monsters,...side.spells])if(
   else if(m?.type===M.SELECT_CHAIN)this.placementCode=m.selects?.[r.index]?.code||0;
 
   if(m&&!(m.type===M.SELECT_OPTION&&this.name(this.effect?.code)==='Ordeal of a Traveler')){const feedback=effectChoiceCue(this,m,r,M);if(feedback){this.visuals.push(feedback);this.logs.unshift((m.player===0?'You · ':'Opponent · ')+feedback.text);}}
-  if(m?.type===M.SELECT_CHAIN&&r.index!==null&&r.index!==undefined){this.effect={code:m.selects[r.index]?.code,player:m.player};this.lastEffectYes={key:this.effectYesKey(this.effect),board:this.effectYesBoard()};}
-  if(m?.type===M.SELECT_EFFECTYN&&r.yes){this.effect={code:m.code,player:m.player};this.lastEffectYes={key:this.effectYesKey(m),board:this.effectYesBoard()};}
+  if(m?.type===M.SELECT_CHAIN&&r.index!==null&&r.index!==undefined){this.effect={code:m.selects[r.index]?.code,player:m.player};this.lastEffectYes={key:this.effectYesKey(this.effect),board:this.viewedBy(m.player,()=>this.effectYesBoard())};}
+  if(m?.type===M.SELECT_EFFECTYN&&r.yes){this.effect={code:m.code,player:m.player};this.lastEffectYes={key:this.effectYesKey(m),board:this.viewedBy(m.player,()=>this.effectYesBoard())};}
   if(m?.type===M.SELECT_OPTION&&this.name(this.effect?.code)==='Ordeal of a Traveler'){
    const text=(m.player===0?'You':'Opponent')+' guessed '+(['Monster','Spell','Trap'][r.index]||this.description(m.options[r.index]));
    this.logs.unshift(text);this.visuals.push({kind:'announcement',text});
@@ -466,13 +527,18 @@ for(const side of s.players)for(const c of [...side.monsters,...side.spells])if(
   if(m?.type===M.SELECT_IDLECMD&&r.action===I.SELECT_ACTIVATE&&m.activates[r.index]?.location===L.MZONE&&this.name(m.activates[r.index]?.code)==='Stealth Bird')(this.stealthSetTurn??=new Map()).set(m.player+':'+m.activates[r.index].sequence,this.turn);
   if(m?.type===M.SELECT_BATTLECMD&&r.action===B.SELECT_BATTLE){const c=m.attacks[r.index];this.attacker={...c,player:m.player,canStop:!!(m.to_m2||m.to_ep),attack:this.query(m.player,L.MZONE)[c.sequence]?.attack||0};if(m.player===0)this.events.push({kind:'attack',card:c.code})}
   if(m?.type===M.SELECT_BATTLECMD&&r.action===B.SELECT_CHAIN)this.effect={code:m.chains[r.index]?.code,player:m.player};
-  if(m?.type===M.SELECT_CARD&&r.indicies===null&&this.selectionHint===549&&this.attacker?.player===m.player&&m.selects.every(c=>c.controller!==m.player&&c.location===L.MZONE))this.cancelledAttacks.set(m.player+':'+this.attacker.sequence,this.attackBoardKey());
+  if(m?.type===M.SELECT_CARD&&r.indicies===null&&this.selectionHint===549&&this.attacker?.player===m.player&&m.selects.every(c=>c.controller!==m.player&&c.location===L.MZONE))this.cancelledAttacks.set(m.player+':'+this.attacker.sequence,this.viewedBy(m.player,()=>this.attackBoardKey()));
   if(m?.type===M.SELECT_OPTION&&Number.isInteger(r.index)){const options=[...(m.options||[])].map(Number);if(options.includes(60)&&options.includes(61))this.coinCall={heads:options[r.index]===60,code:this.resolvingChain||0,turn:this.turn,player:m.player}}
   this.selectionHint=null;return super.respond(r);
  }
  summary(){return [...this.events,sleeveMetricsEvent(this),{kind:'duel_metrics',grave_monsters:this.query(0,L.GRAVE).filter(c=>c&&(this.data[c.code]?.type&1)).length,...this.peak,banished_count:this.core.duelQueryCount(this.h,0,L.REMOVED)+this.core.duelQueryCount(this.h,1,L.REMOVED)}]}
  // Engine queries cross the WASM boundary and allocate card records. A decision
  // sees an immutable board; share each zone read only until auto() returns.
+ finalBlow(){
+  const a=this.attackCard,t=this.attackTarget;
+  if(this.inDamageStep&&a&&!this.chainedSinceAttack&&!this.effect){const mine=a.controller===0?a:t?.controller===0?t:null,code=mine?this.query(0,L.MZONE)[mine.sequence]?.code:0;if(code)return {kind:'final_blow',card:code,battle:true}}
+  return {kind:'final_blow',card:this.resolvingChain||this.effect?.code||this.resolutionSource||0,battle:false};
+ }
  query(player,location){
   const key=player+':'+location;
   if(this.decisionQueries?.has(key))return this.decisionQueries.get(key);
@@ -486,6 +552,9 @@ for(const side of s.players)for(const c of [...side.monsters,...side.spells])if(
   // The CPU rules read is_disabled, which nothing filled, so ~80 "is this effect live" checks were always true in real
   // duels (found in the Sergei T3 deck review, 2026-11-30).
   if(location===L.MZONE||location===L.SZONE)for(const c of rows)if(c)c.is_disabled=!!((c.status||0)&1);
+  // Hidden information Dec 12: the deciding side reads the other side's unseen cards as unknown (hiddenFrom).
+  const viewer=this.decisionViewer;
+  if(viewer!=null&&player!==viewer)for(let i=0;i<rows.length;i++)if(rows[i]&&this.hiddenFrom(viewer,rows[i]))rows[i]=this.unseenCard(rows[i]);
   this.decisionQueries?.set(key,rows);return rows;
  }
  // Deck size without building ~40 card records; a replaced query() or core (tests, tag facade) answers itself.
@@ -495,7 +564,9 @@ for(const side of s.players)for(const c of [...side.monsters,...side.spells])if(
  deckCount(player){return this.query===MobileDuel.prototype.query&&this.core?.duelQueryCount?this.core.duelQueryCount(this.h,player,L.DECK):this.query(player,L.DECK).filter(Boolean).length}
 
  auto(m=this.pending){
-  const previous=this.decisionQueries;this.decisionQueries=new Map();
+  const previous=this.decisionQueries,previousViewer=this.decisionViewer;this.decisionQueries=new Map();
+  // Hidden information Dec 12: decide from what m.player can see (query and promptView hide the other side's unseen cards).
+  this.decisionViewer=m?.player;m=this.promptView(m);
   try{
    let r=this.chooseDecision(m);
    // Nuvia the Wicked and Boar Soldier destroy themselves when Normal Summoned; they can still be Set (behaviour flag 2026-11-06).
@@ -518,6 +589,7 @@ for(const side of s.players)for(const c of [...side.monsters,...side.spells])if(
    // Their face-up Ordeal of a Traveler with one or two unseen cards in hand: send the weakest planned direct attack
    // first, so its reveal tells the stronger attacks what to call (user, 2026-11-10).
    if(m?.type===M.SELECT_BATTLECMD&&r?.action===B.SELECT_BATTLE)r=this.ordealProbeFirst(m,r);
+   if(m?.type===M.SELECT_BATTLECMD&&r?.action===B.SELECT_BATTLE)r=this.strawDollProbeFirst(m,r);
    // Kuriboh is worth more in the hand, where its discard stops lethal battle damage (Discord 2026-11-08: summoned at
    // 1100 LP beside Destiny Board, then pierced). It still comes out with Multiply ready.
    if(m?.type===M.SELECT_IDLECMD&&[I.SELECT_SUMMON,I.SELECT_MONSTER_SET].includes(r?.action)&&this.keptInHand(r.action===I.SELECT_SUMMON?m.summons[r.index]:m.monster_sets[r.index],m.player)){
@@ -530,8 +602,14 @@ for(const side of s.players)for(const c of [...side.monsters,...side.spells])if(
    if(m?.type===M.SELECT_IDLECMD&&r?.action===I.SELECT_MONSTER_SET&&this.name(m.monster_sets[r.index]?.code)==='Mushroom Man #2'&&this.cpuReviewRules?.mushroom!==false&&this.query(m.player,L.MZONE).some(x=>x&&this.name(x.code)!=='Mushroom Man #2')){
     const index=m.summons.findIndex(c=>this.name(c.code)==='Mushroom Man #2');if(index>=0)r={...r,action:I.SELECT_SUMMON,index};
    }
+   // flag Dec 12 (8f64fc8e): the CPU never takes back a card it picked. Kaiser Sea Horse alone pays both Tributes for
+   // Blue-Eyes White Dragon, so its pick left only "Unselect" and "Finish"; no rule matched an empty pick list, the first
+   // choice (Unselect) went, and Select / Unselect repeated forever. Finish when it can, else pick a card.
+   if(m?.type===M.SELECT_UNSELECT_CARD&&r?.index!=null&&r.index>=(m.select_cards?.length||0)){
+    if(m.can_finish)r={type:R.SELECT_UNSELECT_CARD,index:null};else if(m.select_cards?.length)r={type:R.SELECT_UNSELECT_CARD,index:0};
+   }
    return r;
-  }finally{this.decisionQueries=previous;}
+  }finally{this.decisionQueries=previous;this.decisionViewer=previousViewer;}
  }
  // Dice Jar flips when attacked: not Set or summoned while its roll is likelier to finish us than them. Set at 2800 LP
  // against 7200 beside a monster, it was attacked and dealt us 6000 (Lamp deck review, 2026-11-22). An empty field takes
@@ -664,7 +742,8 @@ for(const side of s.players)for(const c of [...side.monsters,...side.spells])if(
   }
   // Monster Gate's Tribute (Gatling Hex deck review, 2026-11-30): a Token first, then the cheapest, as its rule assumed. The
   // first card listed was paid: a 1600 Breaker beside a Set Spirit Reaper.
-  if(m.type===M.SELECT_UNSELECT_CARD&&m.player===p&&this.name(this.effect?.code)==='Monster Gate'){
+  // flag Dec 11 (503b1087): Horn of Heaven's Tribute the same way; it paid a Set Botanical Lion beside two Lamb Tokens.
+  if(m.type===M.SELECT_UNSELECT_CARD&&m.player===p&&['Monster Gate','Horn of Heaven'].includes(this.name(this.effect?.code))){
    if(m.can_finish)return {type:R.SELECT_UNSELECT_CARD,index:null};
    const cost=c=>(stat(c).type&0x4000?-1:smart.expendable(c))-smart.tributeAdj(c),choices=(m.select_cards||[]).map((c,i)=>({c:live(c)||c,i})).sort((a,b)=>cost(a.c)-cost(b.c));
    if(choices.length)return {type:R.SELECT_UNSELECT_CARD,index:choices[0].i};
@@ -869,7 +948,10 @@ for(const side of s.players)for(const c of [...side.monsters,...side.spells])if(
    // Soul Hunter deck review, 2026-12-08 (Xaddgx): our Set Morphing Jar discards our whole hand when it flips, so every
    // Spell still in hand is Set too (the Spells it threw away were the ones never Set), with no slot kept free.
    const jarSet=!this.pvp&&this.query(p,L.MZONE).some(x=>x&&!visible(x)&&this.name(x.code)==='Morphing Jar');
-   const sanctuary=(this.aiModifiers?.activeRelics?.[p]||[]).includes('cursed_spell_sanctuary'),backrowFree=backrowCount<(this.aiModifiers?.spellTrapZones??5)-(sanctuary||jarSet||!handSpell?0:1);
+   // flag Dec 13 (d8139945, watched duel): a face-up Anti-Spell Fragrance (either side) works the same way: Spells must be
+   // Set first and can be activated from the next turn on. The CPU kept its Spells in hand for 20 turns and discarded them.
+   const fragrance=[p,1-p].some(s=>this.query(s,L.SZONE).some(x=>x&&visible(x)&&!x.is_disabled&&this.name(x.code)==='Anti-Spell Fragrance'));
+   const sanctuary=fragrance||(this.aiModifiers?.activeRelics?.[p]||[]).includes('cursed_spell_sanctuary'),backrowFree=backrowCount<(this.aiModifiers?.spellTrapZones??5)-(sanctuary||jarSet||!handSpell?0:1);
    const setCandidates=m.spell_sets.map((c,index)=>({c,index})).filter(x=>smart.setAllowed(x.c)&&(stat(x.c).type&4||stat(x.c).type&0x10000||(sanctuary||jarSet&&!(stat(x.c).type&0x80000))&&stat(x.c).type&2)&&(backrowFree||sanctuary&&stat(x.c).type&0x80000&&!this.query(p,L.SZONE)[5])).sort((a,b)=>smart.setScore(b.c)-smart.setScore(a.c));const set=!holdHand?(setCandidates[0]?.index??-1):-1;if(set>=0)return idle(I.SELECT_SPELL_SET,set);
    // Never switch an attacker to Defense when the board already has lethal through the blockers.
    const boardLethal=m.to_bp&&!this.battleProtected?.[1-p]&&!theyPickTargets&&smart.planDamage()>=this.lp[1-p];
@@ -881,7 +963,7 @@ for(const side of s.players)for(const c of [...side.monsters,...side.spells])if(
    // Defense saves nothing when every visible attacker that beats its ATK also beats its DEF and pierces: it only adds
    // the piercing damage (flag e287cd5e: Nin-Ken Dog 1800/1000 went to Defense before a piercing 2300 Luster Dragon).
    const piercedAnyway=f=>{const beats=enemy.filter(x=>visible(x)&&(x.position&1)&&atk(x)>atk(f));return beats.length>0&&beats.every(x=>atk(x)>def(f)&&smart.pierce(x,1-p,true))};
-   const defend=boardLethal||attackPlan?-1:m.pos_changes.findIndex(c=>{const f=this.query(p,L.MZONE)[c.sequence];return f&&(f.position&1)&&smart.saferPosition(f)!==true&&!clearedFirst(f)&&!piercedAnyway(f)&&/* Guarded by our back row (Paul McGregor deck review, 2026-11-28). */!smart.guardedRaider({controller:p,location:L.MZONE,...f,sequence:c.sequence})&&/* Overpowering Eye let it attack directly (Ethan Shark T1 deck review, 2026-11-29). */!(m.to_bp&&!(f.attack_count>0)&&!smart.attackBlocked(f,p)&&this.directAttackers?.has(`${p}:${c.sequence}`))&&(/* flag/Discord Nov 30b (flag 06172016): a 0-ATK monster with DEF never wins a battle in Attack Position (Ojama Yellow took 1,500 for lethal), even before the opponent has a monster out. */(atk(f)<=0&&def(f)>0&&!/(declares an attack|this card attacks|attacks directly)/i.test(desc(f)))||(this.name(f.code)==='Spirit Reaper'&&!smart.reaperDirectReady(f))||(smart.attackBlocked(f,p)&&def(f)>atk(f))||enemy.some(x=>(x.position&1)&&atk(x)>atk(f)))&&(this.name(f.code)==='Spirit Reaper'?!smart.reaperBattleReady(f):!(m.to_bp&&!smart.attackBlocked(f,p)&&enemy.some(x=>atk(f)>strength(x))));});
+   const defend=boardLethal||attackPlan?-1:m.pos_changes.findIndex(c=>{const f=this.query(p,L.MZONE)[c.sequence];return f&&(f.position&1)&&smart.saferPosition(f)!==true&&!clearedFirst(f)&&!piercedAnyway(f)&&/* Guarded by our back row (Paul McGregor deck review, 2026-11-28). */!smart.guardedRaider({controller:p,location:L.MZONE,...f,sequence:c.sequence})&&/* Overpowering Eye let it attack directly (Ethan Shark T1 deck review, 2026-11-29). */!(m.to_bp&&!(f.attack_count>0)&&!smart.attackBlocked(f,p)&&this.directAttackers?.has(`${p}:${c.sequence}`))&&(/* flag/Discord Nov 30b (flag 06172016): a 0-ATK monster with DEF never wins a battle in Attack Position (Ojama Yellow took 1,500 for lethal), even before the opponent has a monster out. */(atk(f)<=0&&def(f)>0&&!/(declares an attack|this card attacks|attacks directly)/i.test(desc(f)))||(this.name(f.code)==='Spirit Reaper'&&!smart.reaperDirectReady(f))||(smart.attackBlocked(f,p)&&def(f)>atk(f))||/* flag Dec 13 (6a11e486): a stronger monster of theirs that cannot attack (our Messenger of Peace stops 1500+ ATK) is no reason to defend; Shining Angel and Fire Princess went Defense and back to Attack every turn for 25 turns. */enemy.some(x=>(x.position&1)&&atk(x)>atk(f)&&!smart.attackBlocked(x,1-p,true)))&&(this.name(f.code)==='Spirit Reaper'?!smart.reaperBattleReady(f):!(m.to_bp&&!smart.attackBlocked(f,p)&&enemy.some(x=>atk(f)>strength(x))));});
    // Gaia's Bulwark / Barbarian's Rage on the player's side (user, 2026-12-10): our Attack Position monsters must attack. One
    // whose forced attack loses goes to Defense first; then we skip the Battle Phase when the forced attacks (and the Bulwark's
    // switch of one of our Defense Position monsters) cost more than our attacks win (smart.forcedBattle).
@@ -989,6 +1071,9 @@ for(const side of s.players)for(const c of [...side.monsters,...side.spells])if(
     else x.score=(unseenFoe(field)?1000:atk(c))+(c.controller===p?200:0);
    }
    candidates.sort(rank);if(targetAttack&&m.can_cancel&&this.attacker.canStop!==false&&candidates.every(x=>x.score===-Infinity))return {type:R.SELECT_CARD,indicies:null};
+   // flag Dec 11 (556a5b17): a forced attack (Barbarian's Rage, Gaia's Bulwark) where every target wins went into the 2150 ATK
+   // Crass Clown, not the 1600 ATK Mystic Tomato: the cheapest loss then, a Defense Position target first (our monster lives).
+   if(targetAttack&&candidates.every(x=>x.score===-Infinity)){const attacker=this.query(p,L.MZONE)[this.attacker.sequence]||this.attacker,power=smart.combatPower(attacker);for(const x of candidates){const f=this.query(x.c.controller,L.MZONE)[x.c.sequence];if(!f)continue;const opposing=strength(f),attackPos=visible(f)&&(f.position&1);x.loss=(attackPos&&opposing>power?100000:0)+Math.max(0,opposing-power);}candidates.sort((a,b)=>(a.loss??Infinity)-(b.loss??Infinity));}
    // Face-down monsters it cannot tell apart (Magical Hats; user, 2026-11-23, after idkjustputagoodname on Discord): when the
    // chosen attack target is a face-down card the CPU has not seen, it attacks a random one of the face-down cards that
    // look the same to it (same public DEF guess), so the decoys' real stats never steer it. Seeded like its other guesses.

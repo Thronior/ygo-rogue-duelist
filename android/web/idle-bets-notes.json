@@ -2,6 +2,147 @@
  "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: the public Shadow Betting version this entry ships in (1.0, 1.1...; tools/shadow_betting_version.py); tools/publish_shadow_betting.py refuses to publish a version without its entry.",
  "entries": [
   {
+   "version": "1.12",
+   "date": "2026-12-13",
+   "notes": {
+    "en": [
+     "No more endless \"Shuffling decks...\": duels wait until the game is ready, and a real failure shows a Retry button.",
+     "Updated to YGO Rogue Duelist 0.2.61: reworked packs and loadouts for Bandit Keith, Mokuba, Rebecca and more, the new fused relic Grandmaster's Scroll, Nori's relic cutouts and CPU fixes."
+    ],
+    "de": [
+     "Kein endloses „Decks werden gemischt ...“ mehr: Duelle warten, bis das Spiel bereit ist, und ein echter Fehler zeigt eine Schaltfläche zum Wiederholen.",
+     "Aktualisiert auf YGO Rogue Duelist 0.2.61: überarbeitete Packs und Loadouts für Bandit Keith, Mokuba, Rebecca und andere, das neue Fusionsrelikt Schriftrolle des Großmeisters, Noris Relikt-Bilder und CPU-Verbesserungen."
+    ],
+    "es": [
+     "Se acabó el «Barajando mazos...» infinito: los duelos esperan a que el juego esté listo, y un fallo real muestra un botón para reintentar.",
+     "Actualizado a YGO Rogue Duelist 0.2.61: sobres y loadouts renovados para Bandit Keith, Mokuba, Rebecca y más, la nueva reliquia fusionada Pergamino del Gran Maestro, recortes de reliquias de Nori y correcciones de la CPU."
+    ],
+    "fr": [
+     "Fini le « Mélange des decks... » sans fin : les duels attendent que le jeu soit prêt, et une vraie erreur affiche un bouton Réessayer.",
+     "Mis à jour vers YGO Rogue Duelist 0.2.61 : paquets et loadouts revus pour Bandit Keith, Mokuba, Rebecca et d'autres, la nouvelle relique fusionnée Parchemin du Grand Maître, les découpes de reliques de Nori et des corrections du CPU."
+    ],
+    "it": [
+     "Niente più «Mescolo i mazzi...» infinito: i duelli aspettano che il gioco sia pronto, e un vero errore mostra un pulsante Riprova.",
+     "Aggiornato a YGO Rogue Duelist 0.2.61: buste e loadout rivisti per Bandit Keith, Mokuba, Rebecca e altri, la nuova reliquia fusa Pergamena del Gran Maestro, i ritagli delle reliquie di Nori e correzioni della CPU."
+    ],
+    "ja": [
+     "「デッキをシャッフル中...」が終わらない問題を修正：ゲームの準備ができるまでデュエルが待ち、本当にエラーが起きたときは再試行ボタンが表示されます。",
+     "YGO Rogue Duelist 0.2.61 に更新：Bandit Keith、Mokuba、Rebecca などのパックとロードアウトを刷新、新しい融合レリック、Nori によるレリックの切り抜きアート、CPU の修正。"
+    ],
+    "ko": [
+     "\"덱 섞는 중...\"이 끝나지 않던 문제 수정: 게임이 준비될 때까지 듀얼이 기다리고, 실제 오류가 나면 다시 시도 버튼이 나옵니다.",
+     "YGO Rogue Duelist 0.2.61로 업데이트: Bandit Keith, Mokuba, Rebecca 등의 팩과 로드아웃 개편, 새 융합 유물, Nori의 유물 컷아웃 그림, CPU 수정."
+    ],
+    "pt": [
+     "Chega de \"Embaralhando decks...\" sem fim: os duelos esperam o jogo ficar pronto, e uma falha real mostra um botão Tentar de novo.",
+     "Atualizado para YGO Rogue Duelist 0.2.61: pacotes e loadouts renovados para Bandit Keith, Mokuba, Rebecca e outros, a nova relíquia fundida Pergaminho do Grão-Mestre, recortes de relíquias de Nori e correções da CPU."
+    ],
+    "zh": [
+     "不再无限显示“正在洗牌……”：对决会等待游戏准备就绪，真正出错时会显示重试按钮。",
+     "更新至 YGO Rogue Duelist 0.2.61：Bandit Keith、Mokuba、Rebecca 等角色的卡包和套组调整，新的融合遗物，Nori 绘制的遗物抠图，以及 CPU 修正。"
+    ]
+   }
+  },
+  {
+   "version": "1.11",
+   "date": "2026-12-13",
+   "notes": {
+    "en": [
+     "Updated to YGO Rogue Duelist 0.2.60: new relic art by Nori, every relic shows its picture when it acts, new starting relics for Arkana and the Dueling Engine, and CPU fixes."
+    ],
+    "de": [
+     "Aktualisiert auf YGO Rogue Duelist 0.2.60: neue Relikt-Bilder von Nori, jedes Relikt zeigt sein Bild, wenn es wirkt, neue Start-Relikte für Arkana und die Dueling Engine und CPU-Verbesserungen."
+    ],
+    "es": [
+     "Actualizado a YGO Rogue Duelist 0.2.60: nuevo arte de reliquias de Nori, cada reliquia muestra su imagen cuando actúa, nuevas reliquias iniciales para Arkana y la Dueling Engine, y correcciones de la CPU."
+    ],
+    "fr": [
+     "Mis à jour vers YGO Rogue Duelist 0.2.60 : nouvelles images de reliques par Nori, chaque relique montre son image quand elle agit, nouvelles reliques de départ pour Arkana et la Dueling Engine, et corrections du CPU."
+    ],
+    "it": [
+     "Aggiornato a YGO Rogue Duelist 0.2.60: nuove immagini delle reliquie di Nori, ogni reliquia mostra la sua immagine quando si attiva, nuove reliquie iniziali per Arkana e la Dueling Engine e correzioni della CPU."
+    ],
+    "ja": [
+     "YGO Rogue Duelist 0.2.60 に更新：Nori による新しいレリックアート、発動するたびにレリックの画像を表示、Arkana とDueling Engineの新しい初期レリック、CPU の修正。"
+    ],
+    "ko": [
+     "YGO Rogue Duelist 0.2.60으로 업데이트: Nori의 새 유물 그림, 유물이 발동할 때마다 그림 표시, Arkana와 Dueling Engine의 새 시작 유물, CPU 수정."
+    ],
+    "pt": [
+     "Atualizado para YGO Rogue Duelist 0.2.60: nova arte de relíquias de Nori, cada relíquia mostra sua imagem quando age, novas relíquias iniciais para Arkana e a Dueling Engine e correções da CPU."
+    ],
+    "zh": [
+     "更新至 YGO Rogue Duelist 0.2.60：Nori 绘制的新遗物图，每个遗物发动时都会显示图片，Arkana 和Dueling Engine的新初始遗物，以及 CPU 修复。"
+    ]
+   }
+  },
+  {
+   "version": "1.10",
+   "date": "2026-12-12",
+   "notes": {
+    "en": [
+     "Updated to YGO Rogue Duelist 0.2.59: New Run works again and the main menu answers clicks again."
+    ],
+    "de": [
+     "Aktualisiert auf YGO Rogue Duelist 0.2.59: Neuer Lauf funktioniert wieder und das Hauptmenü reagiert wieder auf Klicks."
+    ],
+    "es": [
+     "Actualizado a YGO Rogue Duelist 0.2.59: Nueva partida vuelve a funcionar y el menú principal responde de nuevo a los clics."
+    ],
+    "fr": [
+     "Mis à jour vers YGO Rogue Duelist 0.2.59 : Nouvelle partie fonctionne à nouveau et le menu principal répond de nouveau aux clics."
+    ],
+    "it": [
+     "Aggiornato a YGO Rogue Duelist 0.2.59: Nuova run funziona di nuovo e il menu principale risponde di nuovo ai clic."
+    ],
+    "ja": [
+     "YGO Rogue Duelist 0.2.59 に更新：ニューランが再び使え、メインメニューがクリックに反応するようになりました。"
+    ],
+    "ko": [
+     "YGO Rogue Duelist 0.2.59로 업데이트: 새 런이 다시 되고 메인 메뉴가 다시 클릭에 반응합니다."
+    ],
+    "pt": [
+     "Atualizado para YGO Rogue Duelist 0.2.59: Nova run funciona de novo e o menu principal volta a responder aos cliques."
+    ],
+    "zh": [
+     "更新至 YGO Rogue Duelist 0.2.59：新的一局恢复正常，主菜单也重新响应点击。"
+    ]
+   }
+  },
+  {
+   "version": "1.9",
+   "date": "2026-12-12",
+   "notes": {
+    "en": [
+     "Updated to YGO Rogue Duelist 0.2.58: hands show the right cards again, Traditional Chinese, new relic art by Nori and Deds, and many fixes."
+    ],
+    "de": [
+     "Aktualisiert auf YGO Rogue Duelist 0.2.58: Hände zeigen wieder die richtigen Karten, Traditionelles Chinesisch, neue Relikt-Bilder von Nori und Deds und viele Fehlerbehebungen."
+    ],
+    "es": [
+     "Actualizado a YGO Rogue Duelist 0.2.58: las manos vuelven a mostrar las cartas correctas, chino tradicional, nuevo arte de reliquias de Nori y Deds y muchas correcciones."
+    ],
+    "fr": [
+     "Mis à jour vers YGO Rogue Duelist 0.2.58 : les mains montrent à nouveau les bonnes cartes, chinois traditionnel, nouvelles images de reliques par Nori et Deds et beaucoup de corrections."
+    ],
+    "it": [
+     "Aggiornato a YGO Rogue Duelist 0.2.58: le mani mostrano di nuovo le carte giuste, cinese tradizionale, nuove immagini delle reliquie di Nori e Deds e tante correzioni."
+    ],
+    "ja": [
+     "YGO Rogue Duelist 0.2.58に更新：手札が正しく表示されるようになり、繁体字中国語、NoriさんとDedsさんの新しいレリックアート、多数の修正。"
+    ],
+    "ko": [
+     "YGO Rogue Duelist 0.2.58로 업데이트: 손패가 다시 올바르게 보이고, 번체 중국어, Nori와 Deds의 새 유물 그림, 많은 수정 사항."
+    ],
+    "pt": [
+     "Atualizado para YGO Rogue Duelist 0.2.58: as mãos mostram as cartas certas de novo, chinês tradicional, nova arte de relíquias por Nori e Deds e muitas correções."
+    ],
+    "zh": [
+     "更新至 YGO Rogue Duelist 0.2.58：手牌重新显示正确的卡、繁体中文、Nori 与 Deds 的新遗物图，以及大量修复。"
+    ]
+   }
+  },
+  {
    "version": "1.8",
    "date": "2026-12-11",
    "notes": {

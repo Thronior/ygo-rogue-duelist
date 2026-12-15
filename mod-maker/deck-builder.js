@@ -7,9 +7,10 @@
 import {project,saveSoon,exportZip,renameDeck,deckUsers} from './store.js';
 import {el} from './form.js';
 import {icon} from './icons.js';
+import {peekable} from './card-peek.js';
 import {toast} from './ui.js';
 import {game,cardId} from './schemas.js';
-import {cardPicker} from './card-picker.js';
+import {cardPicker,addCopy} from './card-picker.js';
 import {testInGame,gameURL} from './test-in-game.js';
 import {storeAllCardImages} from './card-studio.js';
 import {pickFiles,readDeckFiles,deckImportText} from './edopro.js';
@@ -149,7 +150,7 @@ function deckEditor(name,rerender){
    list.length?el('ul',{class:'checks'},...list.map(t=>el('li',{class:'warning'},icon('warn'),el('span',{text:t})))):'');
   ydk.value=writeYdk(deck)};
  const group=(key,label,max)=>({label,max,badge:key==='main'?'M':'E',ids:()=>deck[key],
-  add:id=>{const r=placeCard(deck,id,key,opts);if(r.error){toast(r.error,{level:'error'});return}deck[r.section].push(id);if(r.section!==key)toast(`${opts.name(id)} went to the Extra Deck.`);save()},
+  add:id=>{const r=placeCard(deck,id,key,opts);if(r.error){toast(r.error,{level:'error'});return}deck[r.section]=addCopy(deck[r.section],id);if(r.section!==key)toast(`${opts.name(id)} went to the Extra Deck.`);save()},
   remove:id=>{const i=deck[key].lastIndexOf(id);if(i>=0)deck[key].splice(i,1);save()}});
  const picker=cardPicker({groups:[group('main','Main Deck',RULES.mainMax),group('extra','Extra Deck',RULES.extraMax)],empty:'No cards yet: add some from All cards.'});
  const ydk=el('textarea',{rows:8,'aria-label':'The deck as .ydk text',spellcheck:'false'});
@@ -197,7 +198,7 @@ function hintsPanel(rerender){
  const add=()=>{const id=cardId(pick.value);if(!id){toast('Pick a card from the list.',{level:'error'});return}openHint=id;rerender()};
  pick.onchange=add;
  const rows=[...new Set([...ids,...(openHint&&!ids.includes(openHint)?[openHint]:[])])].map(id=>id===openHint?cpuSection(id,rerender,{open:true}):
-  el('div',{class:'row wrap'},el('strong',{text:cardInfo(id)?.name||`Card ${id}`}),el('span',{class:'muted grow',text:hintSummary(hintOf(id))}),
+  el('div',{class:'row wrap'},peekable(el('strong',{text:cardInfo(id)?.name||`Card ${id}`}),id),el('span',{class:'muted grow',text:hintSummary(hintOf(id))}),
    el('button',{type:'button',onclick:()=>{openHint=id;rerender()}},icon('rule'),el('span',{text:'Edit'}))));
  return el('section',{class:'panel'},el('h4',{class:'section'},icon('rule'),el('span',{text:`How the CPU plays cards (${ids.length} hint${ids.length===1?'':'s'}${combos?`, ${combos} combo${combos===1?'':'s'}`:''})`})),
   el('p',{class:'hint',text:'Tell the CPU when to activate a card, how to Summon it, what its effect picks, what to keep, and combo lines. The same section is on every card of the Cards page; here you can also give one to any of the game\'s cards.'}),

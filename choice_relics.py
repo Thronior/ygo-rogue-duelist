@@ -35,10 +35,23 @@ def queue_relic_pick(run,rng=random):
  run['relic_picks']=run.get('relic_picks',0)+1
  if not run.get('relic_offer'):_offer(run,rng)
 
+def relic_gained(run,key,rng=random):
+ """A relic gained while a Relic Picker offer waits leaves the offer, and another unowned relic takes its place (Discord,
+ Dec 12: Relic Picker bought together with another relic still offered that relic, a second Millennium Eye). The offer is
+ drawn when the Picker is acquired, before the rest of the same purchase."""
+ offer=run.get('relic_offer')
+ if not offer or key not in offer['options']:return
+ at=offer['options'].index(key);rest=[k for k in offer['options'] if k!=key]
+ pool=relic_pool(run,rest)
+ if pool:offer['options'][at]=archetype_relics.sample(pool,1,run,rng)[0]
+ else:offer['options'].pop(at)
+ if not offer['options']:_offer(run,rng)
+
 def choose_relic(run,key,rng=random):
  import campaign as g
  offer=run.get('relic_offer')
  if not offer or key not in offer['options']:raise ValueError('That relic is not on offer.')
+ if key in run.get('artifacts',[]):raise ValueError('You already own that relic.')
  run['relic_offer']=None;run['relic_picks']=max(0,run.get('relic_picks',1)-1)
  run['pool']+=g.acquire_relic(run,key,rng)
  if run['relic_picks']:_offer(run,rng)

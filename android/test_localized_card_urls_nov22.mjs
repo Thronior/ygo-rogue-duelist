@@ -14,6 +14,8 @@ const imports=[
  [/import \{drawLocalizedCard\} from '\.\/localized-card-art\.js';/,'const {drawLocalizedCard}=globalThis.__localizedStubs;'],
  [/import \{cardFacesReady\} from '\.\/randomized-card-art\.js';/,'const {cardFacesReady}=globalThis.__localizedStubs;'],
  [/import \{currentLanguage,currentLocale,localCardText,t\} from '\.\/i18n\.js';/,'const {currentLanguage,currentLocale,localCardText,t}=globalThis.__localizedStubs;'],
+ // Mod pictures keep their art (Dec 13): no mods here.
+ [/import \{artCacheRules\} from '\.\/card-assets\.js';/,'const artCacheRules={modsOn:false,modPath:()=>null};'],
 ];
 for(const [from,to] of imports){assert.match(source,from,'localized-cards.js imports changed; update this test');source=source.replace(from,to)}
 

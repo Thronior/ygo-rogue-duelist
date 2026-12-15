@@ -2,6 +2,12 @@
 from content import ART_INFO
 from artifact_effects import effect as expanded_effect
 RACES={'Warrior':'RACE_WARRIOR','Spellcaster':'RACE_SPELLCASTER','Dragon':'RACE_DRAGON','Winged Beast':'RACE_WINGEDBEAST','Machine':'RACE_MACHINE','Aqua':'RACE_AQUA','Aqua/Fish':'RACE_AQUA|RACE_FISH','Aqua/Fish/Sea Serpent':'RACE_AQUA|RACE_FISH|RACE_SEASERPENT','Insect/Plant':'RACE_INSECT|RACE_PLANT','Pyro/Thunder':'RACE_PYRO|RACE_THUNDER','Dinosaur':'RACE_DINOSAUR','Reptile':'RACE_REPTILE','Dinosaur/Reptile':'RACE_DINOSAUR|RACE_REPTILE','Divine-Beast':'RACE_DIVINE','Insect':'RACE_INSECT','Zombie':'RACE_ZOMBIE','Fairy':'RACE_FAIRY','Beast':'RACE_BEAST','Fiend':'RACE_FIEND','Rock':'RACE_ROCK'}
+def _copycat_stats(run):
+ # Copycat Mirror (relics_dec10_b) runs the relic it copies as well (script() below); the CPU's stat forecasts see it too,
+ # as Magic Mirror's copy (CPU sees the new relics, Dec 12).
+ copy=run.get('mirror_copy');arts=run.get('artifacts',[])
+ if 'copycat_mirror' not in arts or 'magic_mirror' in arts or copy not in ART_INFO or copy in ('magic_mirror','copycat_mirror'):return []
+ return [dict(ART_INFO[copy],key='copycat_mirror')]
 def ai_modifiers(run):
  from approved_relics import duel_run
  run=duel_run(run)
@@ -12,7 +18,7 @@ def ai_modifiers(run):
  from approved_relics import mirror_view
  rivals=([enemy] if enemy else [])+mirror_view(run)['artifacts']
  # nameChanges: Name Changer's archetypes per side, for the client's stat forecasts (flag Dec 7, a9b1a82b74).
- return {'relicFeedback':list(ART_INFO),'ritualScar':run.get('ritual_scar_count',0),'expertOpponent':bool(run.get('encore_active') or run.get('secret_challenge')),'firstPlayer':run.get('first_player',0),'statRelics':[[dict(info,key=key) for key in run.get('artifacts',[]) for info in [ART_INFO.get(run.get('mirror_copy') if key=='magic_mirror' else key,{})]],[dict(ART_INFO[key],key=key) for key in rivals]],'activeRelics':[run.get('artifacts',[])+([run['mirror_copy']] if run.get('mirror_copy') else []),rivals],'activeCurses':list(run.get('curses',[])),'nameChanges':[[int(x) for x in run.get('name_changes',[])[:run.get('artifacts',[]).count('name_changer')]],[]],'challengeLevel':run.get('challenge_level',0),'spellTrapZones':3 if has(run,'cursed_narrow_gate') else 5,'enemyAttack':(300 if has(run,'cursed_champions_burden') and (run.get('round',0)+1)%3==0 else 0)+int(run.get('loop',0))*LOOP['attack']+(200*(2 if run.get('challenge_level',0)>=2 else 1)*run.get('curses',[]).count('enemy_power'))}
+ return {'relicFeedback':list(ART_INFO),'ritualScar':run.get('ritual_scar_count',0),'expertOpponent':bool(run.get('encore_active') or run.get('secret_challenge')),'firstPlayer':run.get('first_player',0),'statRelics':[[dict(info,key=key) for key in run.get('artifacts',[]) for info in [ART_INFO.get(run.get('mirror_copy') if key=='magic_mirror' else key,{})]]+_copycat_stats(run),[dict(ART_INFO[key],key=key) for key in rivals]],'activeRelics':[run.get('artifacts',[])+([run['mirror_copy']] if run.get('mirror_copy') else []),rivals],'activeCurses':list(run.get('curses',[])),'nameChanges':[[int(x) for x in run.get('name_changes',[])[:run.get('artifacts',[]).count('name_changer')]],[]],'challengeLevel':run.get('challenge_level',0),'spellTrapZones':3 if has(run,'cursed_narrow_gate') else 5,'enemyAttack':(300 if has(run,'cursed_champions_burden') and __import__('run_timeline').is_boss(run) else 0)+int(run.get('loop',0))*LOOP['attack']+(200*(2 if run.get('challenge_level',0)>=2 else 1)*run.get('curses',[]).count('enemy_power'))}
 
 def script(run,telemetry=True):
  from approved_relics import duel_run
@@ -69,7 +75,7 @@ local t=r:Clone() t:SetCode(EFFECT_CHANGE_ATTRIBUTE) t:SetValue({attribute}) if 
   # trackPromptRelic; Discord, Deds, 2026-11-21). Prompts follow a selection hint or are a yes/no in an if.
   label=f'Duel.Hint(HINT_MESSAGE,0,{1860000000+list(ART_INFO).index(current_relic)}) '
   text=re.sub(r'(?<!'+re.escape(label)+r')(?:Duel\.Hint\(HINT_SELECTMSG,0,|(?<![\w.])if (?:not )?Duel\.Select(?:YesNo|EffectYesNo|Option)\(0,|(?<![\w.])local [\w,]+=Duel\.(?:AnnounceCoin|AnnounceNumber|SelectOption)\(0\b)',lambda m:label+m.group(0),text)
-  text=re.sub(r'(?<!return )Duel\.(Draw|Recover|Damage|NegateEffect|SendtoHand|SetLP)\(',lambda m:hint+m.group(0),text)
+  text=re.sub(r'(?<!return )Duel\.(Draw|Recover|Damage|NegateEffect|SendtoHand|SetLP|PayLPCost|SpecialSummonComplete)\(',lambda m:hint+m.group(0),text)
   # These are often used as values, where a statement can't go: only mark the ones that stand alone.
   def alone(m):
    before=text[:m.start()].rstrip()
@@ -100,7 +106,7 @@ Duel.RegisterEffect(e,0) end''')
   kind=info['effect'];amount=info['amount'];filter=info['filter'];condition='true';params=info.get('parameters',{})
   # Code a mod added to a game relic (mod_hooks.py: a changed relic's relics/<key>.lua or blocks), beside its own effect.
   import mod_hooks
-  if mod_hooks.EXTRA_RELIC_LUA.get(key) and pos!=copycat_copy:lines.append(mod_hooks.EXTRA_RELIC_LUA[key])
+  if mod_hooks.EXTRA_RELIC_LUA.get(key) and pos!=copycat_copy:lines.append(mod_hooks.relic_block(key,mod_hooks.EXTRA_RELIC_LUA[key]))
   if kind=='attribute':surgery.append(filter);continue
   if filter in RACES:condition=f"c:IsRace({RACES[filter] + ('|RACE_BEASTWARRIOR' if filter in ('Warrior','Beast') else '')})"
   elif filter:condition=f'c:IsAttribute(ATTRIBUTE_{filter})'
@@ -166,10 +172,11 @@ e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_CHAIN_SOLVIN
 e:SetCondition(function(e,tp,eg,ep,ev,re) return re:IsActiveType(TYPE_{target}) end)
 e:SetOperation(function(e,tp,eg,ep,ev,re) Duel.NegateEffect(ev) end)
 Duel.RegisterEffect(e,0) end''')
-  # A mod relic's own Lua (relics/<key>.lua in a trusted mod, mod_hooks.py), written for the owner as player 0.
+  # A mod relic's own Lua (relics/<key>.lua in a trusted mod, mod_hooks.py), written for the owner as player 0, with
+  # Relic.Flash() / Relic.Show() for its activation (mod_hooks.relic_block). Magic Mirror runs the copied relic's code.
   elif kind=='mod_lua':
    import mod_hooks
-   lines.append(mod_hooks.relic_lua(key))
+   lines.append(mod_hooks.relic_block(key,mod_hooks.relic_lua(copy if info is not ART_INFO[key] else key)))
   elif kind=='phoenix':
    lines.append(f'''do local used=false local shield=Effect.GlobalEffect()
 shield:SetType(EFFECT_TYPE_FIELD) shield:SetCode(EFFECT_CANNOT_LOSE_LP) shield:SetProperty(EFFECT_FLAG_PLAYER_TARGET) shield:SetTargetRange(1,0) shield:SetCondition(function() return not used end) Duel.RegisterEffect(shield,0)
@@ -178,6 +185,11 @@ e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_ADJUST)
 e:SetOperation(function() if not used and Duel.GetLP(0)<=0 then Duel.SetLP(0,{int(amount)}) used=true {('Duel.Hint(HINT_MESSAGE,0,900000001) ' if telemetry else '')}end end)
 Duel.RegisterEffect(e,0) end''')
   for pos in range(line_start,len(lines)):lines[pos]=feedback(lines[pos])
+ # With Berserker's Pact Scapegoat Pasture's Sheep Token comes in Attack Position
+ # (user, 2026-12-12). Decided here, per player, since both players' scripts share one Lua state.
+ if 'cursed_berserkers_pact' in owned and 'scapegoat_pasture' in owned:
+  sheep='Duel.SpecialSummon(Duel.CreateToken(0,73915052),0,0,0,false,false,POS_FACEUP_DEFENSE)'
+  lines=[l.replace(sheep,sheep.replace('POS_FACEUP_DEFENSE','POS_FACEUP_ATTACK')) for l in lines]
  current_relic=None
  if misprints:lines.append('do local misprinted={} local previous={{},{}}')
  for mod in misprints:
@@ -279,7 +291,7 @@ Duel.RegisterEffect(e,0) end''')
  if 'time_limit' in run.get('curses',[]):lines.append(time_limit(scale))
  if 'junk' in run.get('curses',[]):lines.append(junk(run,scale))
  if 'tribute_payment' in run.get('curses',[]):lines.append(tribute_payment(scale,run['curses'].count('tribute_payment')))
- # Ashen Droll (never stacks) and Ojamagic (stacks: 1 Token per copy each Standby Phase; amplified 3 per copy once, at
+ # Ashen Droll (never stacks) and Ojamagic (stacks: 1 Token per copy each Standby Phase; amplified 2 per copy once, at
  # the start of the Duel), 2026-12-09 / Dec 10.
  from approved_relic_effects import ashen_droll,ojamagic
  if 'ashen_droll' in run.get('curses',[]):lines.append(ashen_droll(scale))
