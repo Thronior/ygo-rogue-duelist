@@ -1,0 +1,14 @@
+[tool.ruff]
+# Pyodide in the app runs Python 3.12 (android/web/pyodide/pyodide-lock.json), the same as the tools.
+target-version = "py312"
+# Vendored and generated Python is never reformatted.
+extend-exclude = ["_legacy", "third_party", "dependencies", "runtime", "temp", "android/web/pyodide", "node_modules"]
+
+[tool.pytest.ini_options]
+# Python tests: pytest from the project root. Old standalone scripts are archived in _legacy/ and never collected.
+testpaths = ["tests/python"]
+# Campaign modules use flat imports (import campaign, import storage), as under Pyodide; tools/ holds helpers.
+pythonpath = ["game", "tools"]
+addopts = ["-ra", "--strict-markers", "--strict-config", "-p", "no:cacheprovider"]
+markers = ["slow: takes more than a few seconds (deselect with -m 'not slow')"]
+xfail_strict = true

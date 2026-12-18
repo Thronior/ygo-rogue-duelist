@@ -15,10 +15,10 @@ Supported clients: shared Android/web interface only.
 
 ## Validation
 
-- `tools/test_collector.mjs`: restrictions, progression, siding, prizes, timer budgets, durable restoration.
-- `tools/test_collector_storage.py`: transactional save movement, Copycat exclusion, removal from backups, interrupted-move handling.
-- `tools/test_collector_browser.cjs`: isolated two-client full MR2 match, engine reconstruction, prizes and elimination.
-- `tools/test_collector_main.cjs`: actual app boot, nine-slot roster, collapsible guide, save import, disabled actions and responsive editor.
+- `_legacy/tests/frontend/test_collector.mjs`: restrictions, progression, siding, prizes, timer budgets, durable restoration.
+- `_legacy/tests/game/test_collector_storage.py`: transactional save movement, Copycat exclusion, removal from backups, interrupted-move handling.
+- `_legacy/tests/frontend/test_collector_browser.cjs`: isolated two-client full MR2 match, engine reconstruction, prizes and elimination.
+- `_legacy/tests/frontend/test_collector_main.cjs`: actual app boot, nine-slot roster, collapsible guide, save import, disabled actions and responsive editor.
 - Existing multiplayer registry tests and solo/tag CPU parity check remain passing.
 
 ## Service

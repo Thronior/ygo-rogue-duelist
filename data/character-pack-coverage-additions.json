@@ -1,10 +1,6 @@
 {
   "Bandit Keith": {
-    "rare": [
-      "Cybernetic Fusion Support",
-      "Cybernetic Zone",
-      "Proton Blast"
-    ],
+    "rare": ["Cybernetic Fusion Support", "Cybernetic Zone", "Proton Blast"],
     "common": [
       "Karakuri Spider",
       "Woodborg Inpachi",
@@ -20,25 +16,14 @@
       "Fiend's Sanctuary",
       "Spell Shattering Arrow"
     ],
-    "common": [
-      "Silent Doom"
-    ]
+    "common": ["Silent Doom"]
   },
   "Espa Roba": {
-    "rare": [
-      "Emes the Infinity",
-      "Fiendish Engine Ω",
-      "Satellite Cannon"
-    ],
-    "common": [
-      "Fruits of Kozaky's Studies"
-    ]
+    "rare": ["Emes the Infinity", "Fiendish Engine Ω", "Satellite Cannon"],
+    "common": ["Fruits of Kozaky's Studies"]
   },
   "Joey Wheeler": {
-    "rare": [
-      "Maximum Six",
-      "Sixth Sense"
-    ],
+    "rare": ["Maximum Six", "Sixth Sense"],
     "common": [
       "Exarion Universe",
       "Twinheaded Beast",
@@ -54,19 +39,11 @@
     ]
   },
   "Mako Tsunami": {
-    "rare": [
-      "Fish and Kicks",
-      "Orca Mega-Fortress of Darkness"
-    ],
-    "common": [
-      "Hydro Pressure Cannon",
-      "Neo Aqua Madoor"
-    ]
+    "rare": ["Fish and Kicks", "Orca Mega-Fortress of Darkness"],
+    "common": ["Hydro Pressure Cannon", "Neo Aqua Madoor"]
   },
   "Mokuba Kaiba": {
-    "common": [
-      "Charcoal Inpachi"
-    ]
+    "common": ["Charcoal Inpachi"]
   },
   "Tristan Taylor": {
     "common": [
@@ -75,9 +52,7 @@
       "Gigobyte",
       "Giga Gagagigo"
     ],
-    "rare": [
-      "Gogiga Gagagigo"
-    ]
+    "rare": ["Gogiga Gagagigo"]
   },
   "Yami Yugi": {
     "rare": [
@@ -96,15 +71,8 @@
     ]
   },
   "Yami Marik": {
-    "rare": [
-      "The Wicked Dreadroot",
-      "The Wicked Eraser"
-    ],
-    "common": [
-      "Soul Taker",
-      "Spell of Pain",
-      "Malevolent Catastrophe"
-    ]
+    "rare": ["The Wicked Dreadroot", "The Wicked Eraser"],
+    "common": ["Soul Taker", "Spell of Pain", "Malevolent Catastrophe"]
   },
   "Serenity Wheeler": {
     "rare": [
@@ -290,9 +258,7 @@
     ]
   },
   "PaniK": {
-    "common": [
-      "Sword of Dark Destruction"
-    ]
+    "common": ["Sword of Dark Destruction"]
   },
   "Solomon Muto": {
     "common": [
@@ -316,10 +282,7 @@
     ]
   },
   "Rex Raptor": {
-    "common": [
-      "Big-Tusked Mammoth",
-      "The Trojan Horse"
-    ]
+    "common": ["Big-Tusked Mammoth", "The Trojan Horse"]
   },
   "Duke Devlin": {
     "common": [
@@ -375,10 +338,7 @@
     ]
   },
   "Tea Gardner": {
-    "common": [
-      "Cyber Harpie Lady",
-      "Harpies' Hunting Ground"
-    ]
+    "common": ["Cyber Harpie Lady", "Harpies' Hunting Ground"]
   },
   "Arkana": {
     "common": [
@@ -413,20 +373,13 @@
     ]
   },
   "Weevil Underwood": {
-    "common": [
-      "Rafflesia Seduction"
-    ]
+    "common": ["Rafflesia Seduction"]
   },
   "Noah Kaiba": {
-    "common": [
-      "Shadow Spell",
-      "Van'Dalgyon the Dark Dragon Lord"
-    ]
+    "common": ["Shadow Spell", "Van'Dalgyon the Dark Dragon Lord"]
   },
   "Rafael": {
-    "rare": [
-      "Soul Charge"
-    ],
+    "rare": ["Soul Charge"],
     "common": []
   },
   "Paradox Brothers": {

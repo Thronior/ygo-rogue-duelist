@@ -7,10 +7,11 @@
       "type": "Spell Card",
       "race": "Normal",
       "desc": "",
-      "effects": [
-        {"kind": "activated", "acts": [{"k": "draw", "n": 2}]}
-      ],
-      "packs": [{"pack": "MOD-SKY", "rarity": "Super Rare"}, {"pack": "EN-LOB", "rarity": "Rare"}]
+      "effects": [{ "kind": "activated", "acts": [{ "k": "draw", "n": 2 }] }],
+      "packs": [
+        { "pack": "MOD-SKY", "rarity": "Super Rare" },
+        { "pack": "EN-LOB", "rarity": "Rare" }
+      ]
     },
     {
       "id": 201100002,
@@ -23,11 +24,24 @@
       "defense": 400,
       "frame": "effect",
       "effects": [
-        {"kind": "activated", "conds": [{"k": "flip"}],
-         "acts": [{"k": "move_target", "side": "both", "zone": "field", "kind": "monster", "n": 1, "to": "hand", "filter": "1 monster on the field"}]}
+        {
+          "kind": "activated",
+          "conds": [{ "k": "flip" }],
+          "acts": [
+            {
+              "k": "move_target",
+              "side": "both",
+              "zone": "field",
+              "kind": "monster",
+              "n": 1,
+              "to": "hand",
+              "filter": "1 monster on the field"
+            }
+          ]
+        }
       ],
       "packs": ["MOD-SKY"],
-      "decks": [{"deck": "opponent-22-tier-1", "copies": 2}]
+      "decks": [{ "deck": "opponent-22-tier-1", "copies": 2 }]
     },
     {
       "id": 201100003,
@@ -43,6 +57,6 @@
     }
   ],
   "change": {
-    "40640057": {"atk": 500, "data": {"attack": 500}}
+    "40640057": { "atk": 500, "data": { "attack": 500 } }
   }
 }

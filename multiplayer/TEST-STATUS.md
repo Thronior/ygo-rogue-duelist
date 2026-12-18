@@ -3,6 +3,7 @@
 > **Platform status:** The native Windows desktop edition is deprecated and is no longer maintained or distributed. Desktop-native client checks below are historical; supported clients are the webapp (including desktop browsers) and Android app.
 
 ## Passed
+
 - Shared campaign tests: independent decks, distinct opponents, shared relics and currency, host-first purchases, ownership and duplicate-request protection.
 - Signaling persistence, original-seat recovery and stale-generation rejection.
 - Real EDOPro WASM four-seat play, hidden enemy cards, response ownership and exact journal replay.
@@ -15,6 +16,7 @@
 - A Set command entered through the actual native desktop EDOPro window reached the shared engine and continued play.
 
 ## Hardware / deployment limits
+
 - Separate `com.shadowrun.crossplaytest` installed successfully on the authorized phone. Normal app and saves were not replaced.
 - First device attempt used a mobile-data address and no TURN server; signaling worked but direct ICE failed.
 - After unlocking and connecting to Wi-Fi, the physical phone passed the complete duel/shop/reconnect flow both as guest and as host. A physical Android-host reload mid-duel restored the exact engine snapshot and continued through the shop.
@@ -25,6 +27,7 @@
 - Long-run progression, every relic combination and tag-specific endgame options need additional coverage. This is not a release certification.
 
 ## User settings and artifacts
+
 - Desktop runtime sound/music muted at the user's request; previous config in `temp/tag-audio-settings-before-mute.conf`.
 - Test browser/phone audio suppressed independently. System/meeting volume unchanged.
 - Source bundles synchronized; no normal APK or desktop installer exported.
@@ -34,6 +37,7 @@
 Menu update: Tag Duels now uses Yu-Jo Friendship (81332143) on desktop and mobile; mobile uses the existing card image with a CSS art crop and Spell frame.
 
 ## Cellular hardware test — 2026-09-23
+
 - Confirmed phone default route uses cellular (`rmnet_data3`), with only room signaling on USB reverse port 8765. No TURN or game-data port forwarded over USB.
 - With STUN configured, actual Android guest / desktop host completed a full four-seat duel, host purchase, guest skip, shared-gold and separate-card assertions, same-code reconnect and next draft.
 - Android host / desktop guest passed the same full flow, including five consecutive shop reconnects. Desktop host / Android guest then repeated the full flow with five successful shop reconnects too.
@@ -42,6 +46,7 @@ Menu update: Tag Duels now uses Yu-Jo Friendship (81332143) on desktop and mobil
 - Testing remained muted. Normal app saves and release packages were not changed.
 
 ## Simplified multiplayer entry
+
 - Shared desktop/mobile UI now has character selection with Host and Join; Join opens a code-only screen, Host opens a two-slot portrait lobby with room code and live connected-player count.
 - Host-only Start run uses a persisted campaign lobby phase. Returning to an existing active run does not reset it to the lobby.
 - Removed URL input. A bundled multiplayer-config.json supplies the signaling address, with an existing HTTPS preference as migration fallback. Public service deployment remains outstanding; missing configuration produces a clear unavailable message.
@@ -50,6 +55,7 @@ Menu update: Tag Duels now uses Yu-Jo Friendship (81332143) on desktop and mobil
 - Source only: no APK, iOS archive or setup rebuilt for this UI change.
 
 ## Embedded desktop and hosted room service preparation
+
 - Real Edge HWND is now a child of the main Tk game window; title/resize insets are clipped, native EDOPro uses that exact parent, and toolbar offset follows viewport size.
 - Real Windows checks passed at 1280x720, 1024x768 and 1600x720, including Menu cleanup and reopening twice. Screenshot: temp/tag-embedded-desktop.png.
 - Cloudflare Worker / SQLite Durable Object room-service implementation prepared. Registry unit tests, Wrangler deployment dry-run and real WebRTC direct/guest/host/simultaneous reconnect tests against local workerd passed. Public deployment and managed TURN still await account authorization/configuration.

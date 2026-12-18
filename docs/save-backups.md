@@ -14,4 +14,4 @@ Recover only the intended person's data. A Collector name is a search aid, not p
 
 ## Verification
 
-Run `node android/test_device_backup.mjs` and `npm test` in multiplayer/cloudflare. Tests cover authorization, large/chunked saves, Collector credentials, historical snapshots, rate/deduplication behavior, retry and disposal, restore validation and rollback. Do not test by uploading actual player saves.
+Run `node _legacy/tests/android/test_device_backup.mjs` and `npm test` in multiplayer/cloudflare. Tests cover authorization, large/chunked saves, Collector credentials, historical snapshots, rate/deduplication behavior, retry and disposal, restore validation and rollback. Do not test by uploading actual player saves.

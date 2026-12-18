@@ -2,37 +2,77 @@
    immediately when the companion closes, the user changes tabs, or a prompt opens. */
 @media (orientation: landscape) and (min-height: 501px) {
   :root.dual-screen-card-reader #app .duel:not(.cpu-watch) {
-    grid-template-columns: minmax(0,1fr) !important;
+    grid-template-columns: minmax(0, 1fr) !important;
   }
   :root.dual-screen-card-reader #app .duel:not(.cpu-watch) > .inspection {
-    position: absolute !important; width: 1px !important; height: 1px !important;
-    overflow: hidden !important; clip-path: inset(50%); pointer-events: none;
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    overflow: hidden !important;
+    clip-path: inset(50%);
+    pointer-events: none;
   }
   :root.dual-screen-card-reader #app .duel:not(.cpu-watch) > .duel-main {
-    grid-column: 1 / -1 !important; min-width: 0;
+    grid-column: 1 / -1 !important;
+    min-width: 0;
   }
 }
-.dual-screen-export { width:min(850px,90vw); max-height:85vh; padding:20px;
-  background:#172634; color:#eef7ff; border:1px solid #55758c; border-radius:12px; }
-.dual-screen-export textarea { width:100%;height:min(42vh,340px);box-sizing:border-box;
-  font:14px monospace;padding:12px;background:#0a1520;color:#f0f7ff; }
-.dual-screen-export button { margin:10px 10px 0 0; }
+.dual-screen-export {
+  width: min(850px, 90vw);
+  max-height: 85vh;
+  padding: 20px;
+  background: #172634;
+  color: #eef7ff;
+  border: 1px solid #55758c;
+  border-radius: 12px;
+}
+.dual-screen-export textarea {
+  width: 100%;
+  height: min(42vh, 340px);
+  box-sizing: border-box;
+  font: 14px monospace;
+  padding: 12px;
+  background: #0a1520;
+  color: #f0f7ff;
+}
+.dual-screen-export button {
+  margin: 10px 10px 0 0;
+}
 /* Copy snapshot adds a fifth header icon on solo draft, shop and routes. On narrow portrait screens the icons get a
    little smaller so the title keeps its two lines (412 px: "Build your deck") and the shop bar stays on one row; the
    route map's one-line title ("Loop 1 · Duel 1 / 9") wraps instead of being cut off, and a long Life Points word
    (Arabic, Chinese) goes under the number. */
 @media (max-width: 480px) {
-  .page.has-run-snapshot > header h2 { white-space: normal; text-overflow: clip; }
+  .page.has-run-snapshot > header h2 {
+    white-space: normal;
+    text-overflow: clip;
+  }
   /* Wrap between words only: the short route title ("L1·D2/9") broke into one letter per line (Discord Dec 16). */
-  .page.has-run-snapshot > header h2 { overflow-wrap: normal; word-break: normal; min-width: min-content; }
+  .page.has-run-snapshot > header h2 {
+    overflow-wrap: normal;
+    word-break: normal;
+    min-width: min-content;
+  }
   .page.has-run-snapshot > header .deck-lp,
   .page.has-run-snapshot > header .route-lp {
-    flex-wrap: wrap; max-width: 64px; justify-content: flex-end; row-gap: 0; line-height: 1.15;
+    flex-wrap: wrap;
+    max-width: 64px;
+    justify-content: flex-end;
+    row-gap: 0;
+    line-height: 1.15;
   }
-  .page.has-run-snapshot > header .tools { gap: 4px; }
+  .page.has-run-snapshot > header .tools {
+    gap: 4px;
+  }
   .page.has-run-snapshot > header .tools > button.navigation-icon-button {
-    width: 40px; height: 40px; min-width: 0; min-height: 0; padding: 0;
+    width: 40px;
+    height: 40px;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
   }
 }
 /* Settings › Gameplay › Dual screens: the wrapper only lets the switch be redrawn in place. */
-.dual-screen-setting { display: contents; }
+.dual-screen-setting {
+  display: contents;
+}

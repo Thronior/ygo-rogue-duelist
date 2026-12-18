@@ -33,24 +33,25 @@ card that destroyed this card"), this card's current controller.
 
 **SELECTOR**: which cards an action, cost or condition talks about.
 
-| field | values |
-|---|---|
-| side | a PLAYER |
-| zones | hand, deck, deck top N, deck bottom, extra, GY, GY bottom card, banished, monster zone, S/T zone, field zone, field (any), a specific zone or column, "face-up in the Deck" |
-| kind | monster, Spell, Trap, Spell/Trap, any card, token, a Trap Card treated as a monster |
-| filter | any AND / OR / **NOT** of the terms below, plus **"other than" a REF** ("except this card", "another monster", "non-Token", "only EARTH, WATER or FIRE") |
-| filter terms | Type, Attribute, Level (=, <=, >=), ATK/DEF (=, <=, >=, original or current), name, "name includes" (archetype, including cards **treated as** that archetype), frame (Normal / Effect / Fusion / Ritual / Flip / Spirit / Union / Toon / Gemini), Spell/Trap sub-type, face-up / face-down, Attack / Defense Position, original owner, has a counter / **can have a counter of type X placed**, equipped / not equipped / **equipped with a named card**, can be Normal Summoned, lists this card's name, **is named in a REF's text**, **is a listed material of a REF**, **has an effect of a category (negates Trap effects, destroys, draws...)** |
-| compare to | any term compared to a **REF** or an **AMOUNT**: same name / Type / Attribute / kind as REF, Level higher or lower than REF, ATK <= the opponent's LP. Non-monsters count as Level 0 |
-| summon method | Normal, Tribute, Special, Flip, Fusion, Ritual Summoned, **Summoned by the effect of a named card**, Summoned this turn |
-| history | **this turn / last turn / since this card was activated or turned face-up**: sent to the GY (by battle / effect / cost / as Fusion Material / by an opponent's effect), destroyed by battle, has attacked, battled with REF, was involved in damage calculation, was moved by this effect |
-| refs | this card; the target(s); the event card(s) (attacker, attack target, summoned / destroyed / activated / negated card); the equipped monster; the equip card; the card(s) moved by the previous action; **the monsters Tributed for this card's Summon**; **the Fusion Materials of this card or of a REF**; **the monster this card destroyed**; **the card that destroyed this card**; a card of the declared name / Type / Attribute / category |
-| count | exactly N, up to N, all, X (an AMOUNT), **with different names**, **whose total Levels are =, >= N** |
-| pick | chosen by a PLAYER, random, all matching, **the highest / lowest ATK, DEF or Level (ties: all or choose one)**, in the order the cards entered the zone |
-| targets | yes / no / "targets exactly N" |
+| field         | values                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| side          | a PLAYER                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| zones         | hand, deck, deck top N, deck bottom, extra, GY, GY bottom card, banished, monster zone, S/T zone, field zone, field (any), a specific zone or column, "face-up in the Deck"                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| kind          | monster, Spell, Trap, Spell/Trap, any card, token, a Trap Card treated as a monster                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| filter        | any AND / OR / **NOT** of the terms below, plus **"other than" a REF** ("except this card", "another monster", "non-Token", "only EARTH, WATER or FIRE")                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| filter terms  | Type, Attribute, Level (=, <=, >=), ATK/DEF (=, <=, >=, original or current), name, "name includes" (archetype, including cards **treated as** that archetype), frame (Normal / Effect / Fusion / Ritual / Flip / Spirit / Union / Toon / Gemini), Spell/Trap sub-type, face-up / face-down, Attack / Defense Position, original owner, has a counter / **can have a counter of type X placed**, equipped / not equipped / **equipped with a named card**, can be Normal Summoned, lists this card's name, **is named in a REF's text**, **is a listed material of a REF**, **has an effect of a category (negates Trap effects, destroys, draws...)** |
+| compare to    | any term compared to a **REF** or an **AMOUNT**: same name / Type / Attribute / kind as REF, Level higher or lower than REF, ATK <= the opponent's LP. Non-monsters count as Level 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| summon method | Normal, Tribute, Special, Flip, Fusion, Ritual Summoned, **Summoned by the effect of a named card**, Summoned this turn                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| history       | **this turn / last turn / since this card was activated or turned face-up**: sent to the GY (by battle / effect / cost / as Fusion Material / by an opponent's effect), destroyed by battle, has attacked, battled with REF, was involved in damage calculation, was moved by this effect                                                                                                                                                                                                                                                                                                                                                              |
+| refs          | this card; the target(s); the event card(s) (attacker, attack target, summoned / destroyed / activated / negated card); the equipped monster; the equip card; the card(s) moved by the previous action; **the monsters Tributed for this card's Summon**; **the Fusion Materials of this card or of a REF**; **the monster this card destroyed**; **the card that destroyed this card**; a card of the declared name / Type / Attribute / category                                                                                                                                                                                                     |
+| count         | exactly N, up to N, all, X (an AMOUNT), **with different names**, **whose total Levels are =, >= N**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| pick          | chosen by a PLAYER, random, all matching, **the highest / lowest ATK, DEF or Level (ties: all or choose one)**, in the order the cards entered the zone                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| targets       | yes / no / "targets exactly N"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 **AMOUNT**: a fixed N; half / double; a card's ATK, DEF, Level or original ATK/DEF; LP (yours, the opponent's,
 combined, the difference); the damage or LP from the event; the number of counters; the coin or die result; a
 declared number; the number of cards matching a SELECTOR. Also:
+
 - **sums over a SELECTOR**: total ATK, DEF or Level
 - **what was paid**: the LP paid as a cost, the number of cards paid as a cost, the Tributes used for this Summon, the LP paid by a REF's upkeep, the LP paid last turn
 - **this-turn tallies**: cards drawn, discarded, Tributed or destroyed this turn
@@ -70,6 +71,7 @@ opponent's / each); after N turns. Delayed actions are an OTHER block that wraps
 ## 2. CONDITION blocks
 
 EVENT (the timing; one per effect):
+
 - `summoned` {how: Normal / Tribute (**with N Tributes**) / Flip / Special / Fusion / Ritual / any, **from: zone**, **by the effect of: a named card**, whose: this card / SELECTOR}
 - `flipped` (FLIP:), `set`
 - `sent_to` {zone: GY / hand / deck / banished, from: zone(s), reason: destroyed / battle / effect / cost / discarded / Tributed / **used as a Tribute for the Summon of a SELECTOR** / **as Fusion Material** / any, **by: a PLAYER's card / a card kind (Spell, Trap, Continuous Spell, monster) / a named card**, whose: this card / SELECTOR, **several at once: N or more matching cards at the same time**}
@@ -91,6 +93,7 @@ EVENT (the timing; one per effect):
 - `quick` (free chain on either turn), `none` (ignition / plain activation)
 
 STATE (any number, joined by AND / OR / NOT):
+
 - `count` {SELECTOR} {op N / op another count}: covers "you control a Dragon", "no cards in hand", "3+ monsters in GY", "your opponent controls more monsters"
 - `all` {SELECTOR} {filter}: **every matching card satisfies the filter** ("all are in Attack Position")
 - `lp` {who} {op N / op the opponent's LP **+ or − N**}
@@ -103,7 +106,9 @@ STATE (any number, joined by AND / OR / NOT):
 - `field_card` {a named card is on the field}, `flag` {**a REF fulfilled its Summon condition** (Fushioh Richie)}
 
 ## 3. COST blocks
+
 Any `move`, `tribute`, `pay` or `reveal` applied to your own cards, paid on activation:
+
 - `pay_lp` {AMOUNT incl. half}, `pay_lp_each` (per card etc.)
 - `move_cost` {SELECTOR, to: GY / banished / hand / deck / discard}: discard N, banish N from the GY, send the top N, return a card, send this card
 - `tribute_cost` {SELECTOR, count, **or total Levels >= N**}
@@ -114,6 +119,7 @@ Any `move`, `tribute`, `pay` or `reveal` applied to your own cards, paid on acti
 - `attack_cost` {**pay LP / Tribute / discard / send cards to declare an attack, for this card or for a SELECTOR (Toll, Dark Elf, Toons)**}
 
 ## 4. ACTION blocks
+
 - `move` {SELECTOR, to: hand / deck (top / bottom / shuffle / **face-up**) / extra / GY / banished face-up / banished face-down / field (Set, **or face-up in the S/T zone, in a fixed order**) / another player's side, reason: effect / destroy, **as: Tribute (by an effect, or the opponent's monster for your Tribute Summon)**}: destroy, banish, bounce, spin, mill, search, recycle, discard, Set S/T
 - `banish_return` {**SELECTOR, return at WHEN**}: temporary banish
 - `special_summon` {SELECTOR, position (**or "as before"**), side: yours / the opponent's / **its former controller's**, ignoring conditions?, as: Fusion / Ritual / normal, **as a Normal Monster with given stats (Spell/Trap cards, Magical Hats)**}
@@ -149,7 +155,9 @@ Any `move`, `tribute`, `pay` or `reveal` applied to your own cards, paid on acti
 - `rule` {named special rule}: see section 7
 
 ## 5. CONTINUOUS (always-on) blocks
+
 The same verbs as ACTION, with an always-on duration and a range (this card's zone):
+
 - `aura_stat` (**including reversing stat changes**), `aura_change`, `aura_protect`, `aura_restrict`, `aura_battle`, `aura_damage`, `aura_disable` (**with exceptions by owner**, **or keyed on the effect: effects that target a card in a zone, or that activate in a zone**), `aura_position` (**monsters are changed to a position while this is on the field**), `aura_reveal` (**a hand or drawn cards stay revealed**)
 - `replace` {if SELECTOR would be destroyed / sent to the GY / **banished** / take damage: instead do ACTION}
 - `redirect_zone` {cards that would go to the GY are banished instead, etc.}
@@ -166,6 +174,7 @@ The same verbs as ACTION, with an always-on duration and a range (this card's zo
 - `suppress_rule` {**a named rule block does not apply** (spirit_return under Spiritual Energy Settle Machine)}
 
 ## 6. LIMIT blocks
+
 - `once_per_turn` {soft / hard (card name) / once per Duel / once per Chain / **once per battle** / **once while this card is face-up** / **only the first time**}
 - `oath` {for the rest of the turn you cannot ...}
 - `only_during` {phase (**Main Phase 1 or 2**) / a PLAYER's turn / Damage Step ok}
@@ -175,6 +184,7 @@ The same verbs as ACTION, with an always-on duration and a range (this card's zo
 - `placement` {**this card can only be placed by the effect of a named card** (Spirit Message, Sarcophagus)}
 
 ## 7. OTHER blocks
+
 - `coin` / `call` / `dice` / `dice_mult` / `dice_branch` / `multi_coin` {N coins: per Heads / all Heads / **at least K Heads**} / `dice_pick` {**roll N dice and choose one result**} / `dice_duel` {**both players roll; compare; reroll on a tie**}
 - `choose` {apply 1 of these sub-effects, **or "1 or both"**, chosen by a PLAYER or at random}
 - `branch` {**if / otherwise on a property of a moved, revealed, random or negated card, a stat comparison, or whether the previous action happened; "apply every matching branch"**}
@@ -213,5 +223,5 @@ on `Randomizer.Act` / `.Cost` / `.Event` / `.State` / `.Aura` (`R` in randomizer
    box by themselves. Re-export (`python/python.exe -B tools/export_mod_maker_data.py <out.json>`, a few minutes) and
    put the block's row in `mod-maker/data/game-data.json` (main and the mod-maker branch).
 4. **Check:** `randomizer.effect_texts(card)` writes the text you expect; play the modder's test card, or a card of the
-   new block, in a duel (`tools/tests/test_mod_lua_guide.mjs` and `test_mod_redirect_attack.mjs` show how); run
-   `tools/tests/test_mod_cards.mjs` and `test_mod_maker_data.py` on the export. Credit the modder in the patch notes.
+   new block, in a duel (`_legacy/tests/tools/test_mod_lua_guide.mjs` and `test_mod_redirect_attack.mjs` show how); run
+   `_legacy/tests/tools/test_mod_cards.mjs` and `test_mod_maker_data.py` on the export. Credit the modder in the patch notes.

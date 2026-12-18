@@ -1,14 +1,17 @@
 **YGO Rogue Duelist v0.2.46**
 
 ## New mode: Free Duels
+
 - Pick any deck, yours or a CPU's, against any CPU deck from every tier, and give relics to both sides. Build your own with + New Deck. Restart or rematch anytime. Nothing is saved. Unlocks once you have won a run.
 
 ## Tag Duels
+
 - The host can pick Easy in the Challenge Level list.
 - Trades have a Cancel button.
 - Two players with the same duelist each get that duelist's pack, and Duelist's Catalogue keeps your partner's pack.
 
 ## New relics
+
 - Ra support: Sun's Judgment burns half of every LP you pay, Desert Sunlight heals for your Divine-Beasts, and Seal of the Sun protects them when they're Summoned.
 - Sanctuary Hymn: with The Sanctuary in the Sky up, each time your Fairy heals you, your opponent takes the same damage.
 - Parasite Infestation: each Duel starts with a face-up Parasite Paracide shuffled into your opponent's Deck.
@@ -16,16 +19,19 @@
 - Plus 2 new fused relics to discover. The relic ideas came from your survey answers.
 
 ## New cards from your survey
+
 - The Seal of Orichalcos: in Dartz's pack and Nightmare Legion.
 - Raiza the Storm Monarch and Caius the Shadow Monarch: in the Paradox Brothers' and Yami Marik's packs, Heaven's Wrath and Nightmare Legion.
 - Red-Eyes Wyvern: in Joey's pack and Heaven's Wrath.
 - Joey's pack now has removal: Fissure, Trap Hole, Dust Tornado, Sakuretsu Armor, Mystical Space Typhoon and Mirror Force.
 
 ## Stats and relic shop
+
 - CPU Stats and Character Stats are now a list you can search and sort, next to the picked one's page: win rate by Challenge Level, toughest CPUs and every record.
 - Banishing a relic costs 20 coins, then 10 more each time (up to 60), and its slot stays empty. Champion Trophy's second pick shows 3 fresh relics.
 
 ## Changes
+
 - Draft Duels: in a Copycat mirror match, every pack you can pick is a Randomized pack.
 - Deck editor (Free Duels and Watch CPU duel): a Save deck button, copies stack as ×2 / ×3, Monster / Spell / Trap counts, and a Custom decks tab showing each deck's first card.
 - Free Duels and Watch CPU duel: bigger portraits in a scrolling list.
@@ -42,6 +48,7 @@
 - Import save file is also in Settings › Devices & App.
 
 ## Fixes
+
 - Ultimate Collector no longer shows an error when opened with no match in progress.
 - Infinite Cards also lifts relic and curse hand limits.
 - Conscription Drum only stops monsters that were Normal Summoned, not Flip Summoned ones.

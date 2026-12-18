@@ -58,13 +58,13 @@ __pycache__/
 !/runtime/lflists/
 
 # Recreated by the Android/web build from shared source and assets
-/android/web/assets/
-/android/web/sound/
-/android/web/textures/
-/android/web/campaign-files.json
-/android/web/content.json
-/android/web/build.json
-/android/web/system-strings.js
+/android/web/public/assets/
+/android/web/public/sound/
+/android/web/public/textures/
+/android/web/public/campaign-files.json
+/android/web/public/content.json
+/android/web/public/build.json
+/android/web/src/generated/system-strings.js
 
 # Editor / OS files
 .DS_Store
@@ -81,6 +81,13 @@ Thumbs.db
 # databases and the duel engine package.
 /runtime/script/
 /runtime/expansions/
-/android/web/scripts.json
+/android/web/public/scripts.json
 /android/web/vendor/
 /third_party/.cache/
+
+# Ignore python virtual environments
+.venv/
+venv/
+
+# Snapshots and screenshots of the Playwright MCP browser
+/.playwright-mcp/

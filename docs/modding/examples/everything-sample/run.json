@@ -23,9 +23,7 @@
   ],
   "duels": {
     "2": {
-      "add": [
-        "storm_warden"
-      ]
+      "add": ["storm_warden"]
     }
   }
 }

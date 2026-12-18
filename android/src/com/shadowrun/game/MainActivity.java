@@ -157,7 +157,7 @@ public final class MainActivity extends Activity {
         try{bytes=android.util.Base64.decode(base64,android.util.Base64.DEFAULT);}catch(IllegalArgumentException e){return null;}
         return bytes.length<8 || bytes[0]!=(byte)137 || bytes[1]!=80 || bytes[2]!=78 || bytes[3]!=71 ? null : bytes;
     }
-    // Mod ZIPs exported from the Mod Manager (android/web/mod-manager.js): up to about 96 MB, must start with "PK".
+    // Mod ZIPs exported from the Mod Manager (android/web/src/mods/mod-manager.js): up to about 96 MB, must start with "PK".
     private static byte[] zip(String base64) {
         if(base64==null || base64.length()>128000000)return null;
         final byte[] bytes;

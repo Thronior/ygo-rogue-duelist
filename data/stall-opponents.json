@@ -1,251 +1,183 @@
 {
- "_comment": [
-  "Stall opponents appear half as often (Thronior, Discord 2026-12-15; user, Dec 15: \"put a 0.5x weight on the stall decks so they only appear half as often\").",
-  "A stall deck wins by locking, burning, decking out or an alternate win rather than by attacking. A duelist's deck changes by tier, so each row names the tiers whose deck stalls (4 = later loops). Read by stall_weights.py."
- ],
- "weight": 0.5,
- "decks": [
-  {
-   "opponent": 11,
-   "name": "Yami Marik",
-   "tiers": [
-    1,
-    2,
-    3,
-    4
-   ],
-   "why": "burn (Ookazi, Hinotama, Sparks, Bowganian) behind walls, then Gravity Bind and Level Limit - Area B locks"
-  },
-  {
-   "opponent": 27,
-   "name": "Marik Ishtar",
-   "tiers": [
-    4
-   ],
-   "why": "Messenger of Peace, Nightmare Wheel, Gravity Bind and Level Limit locks with burn"
-  },
-  {
-   "opponent": 140,
-   "name": "Mushroom Man",
-   "tiers": [
-    3
-   ],
-   "why": "Level Limit - Area B, Gravity Bind, Swords, Ojama Trio and Mask of Restrict lock"
-  },
-  {
-   "opponent": 22,
-   "name": "Tea Gardner",
-   "tiers": [
-    1,
-    2,
-    3,
-    4
-   ],
-   "why": "Fire Princess life gain burn behind Waboku and Messenger of Peace"
-  },
-  {
-   "opponent": 126,
-   "name": "MarlonX",
-   "tiers": [
-    4
-   ],
-   "why": "Des Koala and Nightmare Wheel burn behind Gravity Bind"
-  },
-  {
-   "opponent": 129,
-   "name": "MarlonX",
-   "tiers": [
-    4
-   ],
-   "why": "Needle Worm and Morphing Jar deck-out"
-  },
-  {
-   "opponent": 136,
-   "name": "MarlonX",
-   "tiers": [
-    4
-   ],
-   "why": "Nightmare Wheel, Marshmallon and Wave-Motion Cannon burn"
-  },
-  {
-   "opponent": 121,
-   "name": "MarlonX",
-   "tiers": [
-    4
-   ],
-   "why": "Nimble Momonga, Gravekeeper's Guard and Solar Flare Dragon burn behind Gravity Bind"
-  },
-  {
-   "opponent": 107,
-   "name": "MarlonX Exodia",
-   "tiers": [
-    4
-   ],
-   "why": "Gravity Bind, Spirit Reaper and Waboku stall for Exodia"
-  },
-  {
-   "opponent": 114,
-   "name": "MarlonX Exo",
-   "tiers": [
-    4
-   ],
-   "why": "Gravity Bind, Level Limit and Waboku stall for Exodia"
-  },
-  {
-   "opponent": 105,
-   "name": "CITENDRIVEN",
-   "tiers": [
-    4
-   ],
-   "why": "Messenger of Peace and Threatening Roar stall for Exodia"
-  },
-  {
-   "opponent": 127,
-   "name": "Opa",
-   "tiers": [
-    4
-   ],
-   "why": "Giant Soldier of Stone and Waboku stall for Exodia"
-  },
-  {
-   "opponent": 120,
-   "name": "CITYs last Message",
-   "tiers": [
-    4
-   ],
-   "why": "Destiny Board behind Pyramid Turtle, Threatening Roar and Waboku"
-  },
-  {
-   "opponent": 15,
-   "name": "Odion",
-   "tiers": [
-    4
-   ],
-   "why": "Nightmare Wheel, Ojama Trio, Gravity Bind and Wall of Revealing Light lock"
-  },
-  {
-   "opponent": 10,
-   "name": "Weevil Underwood",
-   "tiers": [
-    4
-   ],
-   "why": "Wave-Motion Cannon behind Nightmare Wheel, Level Limit and Gravity Bind"
-  },
-  {
-   "opponent": 60,
-   "name": "Strings",
-   "tiers": [
-    2,
-    3,
-    4
-   ],
-   "why": "deck-out (Strings Endless): Muka Muka, Gravekeeper's Servant, Fairy Box, Needle Worm"
-  },
-  {
-   "opponent": 143,
-   "name": "Shadi",
-   "tiers": [
-    4
-   ],
-   "why": "Threatening Roar and Wall of Revealing Light with Level Limit and Gravity Bind"
-  },
-  {
-   "opponent": 225,
-   "name": "Ultimate Baseball Kid",
-   "tiers": [
-    3
-   ],
-   "why": "Scapegoat, Gravity Bind, Level Limit and Ojama Trio lock"
-  },
-  {
-   "opponent": 75,
-   "name": "Obelisk the Tormentor",
-   "tiers": [
-    4
-   ],
-   "why": "Marshmallon, Spirit Reaper, Swords and Waboku stall for the Egyptian Gods"
-  },
-  {
-   "opponent": 66,
-   "name": "Millerino",
-   "tiers": [
-    4
-   ],
-   "why": "Needle Worm, Morphing Jar and Fairy Box deck-out"
-  },
-  {
-   "opponent": 108,
-   "name": "Burnage",
-   "tiers": [
-    4
-   ],
-   "why": "Bowganian, Solar Flare Dragon, Chain Energy and Lava Golem burn"
-  },
-  {
-   "opponent": 58,
-   "name": "Shimon Muran / Simon",
-   "tiers": [
-    1,
-    2,
-    3
-   ],
-   "why": "walls, Waboku and Nightmare's Steelcage stall for Exodia"
-  },
-  {
-   "opponent": 232,
-   "name": "The Bistro Butcher",
-   "tiers": [
-    2
-   ],
-   "why": "Butcher's Greed: Greed with Negate Attack and Disturbance Strategy (cpu-decks forum stall group)"
-  },
-  {
-   "opponent": 216,
-   "name": "Shadow Coliseum Manager",
-   "tiers": [
-    1
-   ],
-   "why": "Kaiser Colosseum, Negate Attack and Dark Spirit of the Silent (cpu-decks forum stall group)"
-  },
-  {
-   "opponent": 208,
-   "name": "Jafar Shin",
-   "tiers": [
-    1
-   ],
-   "why": "Satyr Spirit Caller (cpu-decks forum stall group)"
-  },
-  {
-   "opponent": 212,
-   "name": "Blast Magician",
-   "tiers": [
-    2
-   ],
-   "why": "Messenger of Peace with Blast Magician burn (cpu-decks forum stall group)"
-  },
-  {
-   "opponent": 162,
-   "name": "Dandylion",
-   "tiers": [
-    3
-   ],
-   "why": "Dandylion, Stray Lambs and Scapegoat token walls with Share the Pain and Creature Swap (user, Dec 15)"
-  },
-  {
-   "opponent": 106,
-   "name": "CITYDRIVER",
-   "tiers": [
-    4
-   ],
-   "why": "Fire Princess life gain burn behind Waboku and Cure Mermaid"
-  },
-  {
-   "opponent": 187,
-   "name": "Numinex",
-   "tiers": [
-    4
-   ],
-   "why": "Fire Princess life gain burn with Cure Mermaid and Spellbinding Circle"
-  }
- ]
+  "_comment": [
+    "Stall opponents appear half as often (Thronior, Discord 2026-12-15; user, Dec 15: \"put a 0.5x weight on the stall decks so they only appear half as often\").",
+    "A stall deck wins by locking, burning, decking out or an alternate win rather than by attacking. A duelist's deck changes by tier, so each row names the tiers whose deck stalls (4 = later loops). Read by stall_weights.py."
+  ],
+  "weight": 0.5,
+  "decks": [
+    {
+      "opponent": 11,
+      "name": "Yami Marik",
+      "tiers": [1, 2, 3, 4],
+      "why": "burn (Ookazi, Hinotama, Sparks, Bowganian) behind walls, then Gravity Bind and Level Limit - Area B locks"
+    },
+    {
+      "opponent": 27,
+      "name": "Marik Ishtar",
+      "tiers": [4],
+      "why": "Messenger of Peace, Nightmare Wheel, Gravity Bind and Level Limit locks with burn"
+    },
+    {
+      "opponent": 140,
+      "name": "Mushroom Man",
+      "tiers": [3],
+      "why": "Level Limit - Area B, Gravity Bind, Swords, Ojama Trio and Mask of Restrict lock"
+    },
+    {
+      "opponent": 22,
+      "name": "Tea Gardner",
+      "tiers": [1, 2, 3, 4],
+      "why": "Fire Princess life gain burn behind Waboku and Messenger of Peace"
+    },
+    {
+      "opponent": 126,
+      "name": "MarlonX",
+      "tiers": [4],
+      "why": "Des Koala and Nightmare Wheel burn behind Gravity Bind"
+    },
+    {
+      "opponent": 129,
+      "name": "MarlonX",
+      "tiers": [4],
+      "why": "Needle Worm and Morphing Jar deck-out"
+    },
+    {
+      "opponent": 136,
+      "name": "MarlonX",
+      "tiers": [4],
+      "why": "Nightmare Wheel, Marshmallon and Wave-Motion Cannon burn"
+    },
+    {
+      "opponent": 121,
+      "name": "MarlonX",
+      "tiers": [4],
+      "why": "Nimble Momonga, Gravekeeper's Guard and Solar Flare Dragon burn behind Gravity Bind"
+    },
+    {
+      "opponent": 107,
+      "name": "MarlonX Exodia",
+      "tiers": [4],
+      "why": "Gravity Bind, Spirit Reaper and Waboku stall for Exodia"
+    },
+    {
+      "opponent": 114,
+      "name": "MarlonX Exo",
+      "tiers": [4],
+      "why": "Gravity Bind, Level Limit and Waboku stall for Exodia"
+    },
+    {
+      "opponent": 105,
+      "name": "CITENDRIVEN",
+      "tiers": [4],
+      "why": "Messenger of Peace and Threatening Roar stall for Exodia"
+    },
+    {
+      "opponent": 127,
+      "name": "Opa",
+      "tiers": [4],
+      "why": "Giant Soldier of Stone and Waboku stall for Exodia"
+    },
+    {
+      "opponent": 120,
+      "name": "CITYs last Message",
+      "tiers": [4],
+      "why": "Destiny Board behind Pyramid Turtle, Threatening Roar and Waboku"
+    },
+    {
+      "opponent": 15,
+      "name": "Odion",
+      "tiers": [4],
+      "why": "Nightmare Wheel, Ojama Trio, Gravity Bind and Wall of Revealing Light lock"
+    },
+    {
+      "opponent": 10,
+      "name": "Weevil Underwood",
+      "tiers": [4],
+      "why": "Wave-Motion Cannon behind Nightmare Wheel, Level Limit and Gravity Bind"
+    },
+    {
+      "opponent": 60,
+      "name": "Strings",
+      "tiers": [2, 3, 4],
+      "why": "deck-out (Strings Endless): Muka Muka, Gravekeeper's Servant, Fairy Box, Needle Worm"
+    },
+    {
+      "opponent": 143,
+      "name": "Shadi",
+      "tiers": [4],
+      "why": "Threatening Roar and Wall of Revealing Light with Level Limit and Gravity Bind"
+    },
+    {
+      "opponent": 225,
+      "name": "Ultimate Baseball Kid",
+      "tiers": [3],
+      "why": "Scapegoat, Gravity Bind, Level Limit and Ojama Trio lock"
+    },
+    {
+      "opponent": 75,
+      "name": "Obelisk the Tormentor",
+      "tiers": [4],
+      "why": "Marshmallon, Spirit Reaper, Swords and Waboku stall for the Egyptian Gods"
+    },
+    {
+      "opponent": 66,
+      "name": "Millerino",
+      "tiers": [4],
+      "why": "Needle Worm, Morphing Jar and Fairy Box deck-out"
+    },
+    {
+      "opponent": 108,
+      "name": "Burnage",
+      "tiers": [4],
+      "why": "Bowganian, Solar Flare Dragon, Chain Energy and Lava Golem burn"
+    },
+    {
+      "opponent": 58,
+      "name": "Shimon Muran / Simon",
+      "tiers": [1, 2, 3],
+      "why": "walls, Waboku and Nightmare's Steelcage stall for Exodia"
+    },
+    {
+      "opponent": 232,
+      "name": "The Bistro Butcher",
+      "tiers": [2],
+      "why": "Butcher's Greed: Greed with Negate Attack and Disturbance Strategy (cpu-decks forum stall group)"
+    },
+    {
+      "opponent": 216,
+      "name": "Shadow Coliseum Manager",
+      "tiers": [1],
+      "why": "Kaiser Colosseum, Negate Attack and Dark Spirit of the Silent (cpu-decks forum stall group)"
+    },
+    {
+      "opponent": 208,
+      "name": "Jafar Shin",
+      "tiers": [1],
+      "why": "Satyr Spirit Caller (cpu-decks forum stall group)"
+    },
+    {
+      "opponent": 212,
+      "name": "Blast Magician",
+      "tiers": [2],
+      "why": "Messenger of Peace with Blast Magician burn (cpu-decks forum stall group)"
+    },
+    {
+      "opponent": 162,
+      "name": "Dandylion",
+      "tiers": [3],
+      "why": "Dandylion, Stray Lambs and Scapegoat token walls with Share the Pain and Creature Swap (user, Dec 15)"
+    },
+    {
+      "opponent": 106,
+      "name": "CITYDRIVER",
+      "tiers": [4],
+      "why": "Fire Princess life gain burn behind Waboku and Cure Mermaid"
+    },
+    {
+      "opponent": 187,
+      "name": "Numinex",
+      "tiers": [4],
+      "why": "Fire Princess life gain burn with Cure Mermaid and Spellbinding Circle"
+    }
+  ]
 }

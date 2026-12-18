@@ -35,9 +35,7 @@
       "atk": 1600,
       "defense": 1200,
       "desc": "It rides the first gust of every storm and never lands until the storm is over.",
-      "packs": [
-        "MOD-TEMPEST"
-      ]
+      "packs": ["MOD-TEMPEST"]
     }
   ],
   "change": {

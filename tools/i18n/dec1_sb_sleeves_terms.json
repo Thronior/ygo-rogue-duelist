@@ -1,7 +1,52 @@
 {
-  "Sleeve": {"de":"Kartenhülle","es":"Funda","fr":"Protège-cartes","it":"Bustina","pt":"Capa","ja":"スリーブ","ko":"슬리브","zh":"卡套"},
-  "Normal card back": {"de":"Normale Kartenrückseite","es":"Reverso normal","fr":"Dos de carte normal","it":"Dorso normale","pt":"Verso normal","ja":"通常のカード裏面","ko":"기본 카드 뒷면","zh":"普通卡背"},
-  "In use": {"de":"Aktiv","es":"En uso","fr":"Utilisé","it":"In uso","pt":"Em uso","ja":"使用中","ko":"사용 중","zh":"使用中"},
-  "Choose the card sleeve for {0}.": {"de":"Wähle die Kartenhülle für {0}.","es":"Elige la funda de cartas para {0}.","fr":"Choisissez le protège-cartes de {0}.","it":"Scegli la bustina delle carte per {0}.","pt":"Escolha a capa de carta para {0}.","ja":"{0}のカードスリーブを選ぶ。","ko":"{0}의 카드 슬리브를 고른다.","zh":"为{0}选择卡套。"},
-  "A bought sleeve is yours for good: every roster duelist can use it, even after a Regress.": {"de":"Eine gekaufte Kartenhülle gehört dir für immer: Jeder Duellant in deinem Kader kann sie nutzen, auch nach einem Neustart.","es":"Una funda comprada es tuya para siempre: todos los duelistas de tu plantilla pueden usarla, incluso después de Retroceder.","fr":"Un protège-cartes acheté vous appartient pour de bon : tous les duellistes de votre grille peuvent l'utiliser, même après avoir régressé.","it":"Una bustina comprata resta tua per sempre: tutti i duellanti della tua rosa possono usarla, anche dopo aver regredito.","pt":"Uma capa comprada é sua para sempre: todos os duelistas do seu elenco podem usá-la, mesmo depois de Regredir.","ja":"買ったスリーブはずっと自分のもの。名簿のデュエリスト全員が使え、リグレスしても消えない。","ko":"구매한 슬리브는 영원히 당신의 것이다. 명단의 모든 듀얼리스트가 쓸 수 있고, 회귀해도 남는다.","zh":"买下的卡套永久归你：名册里的每位决斗者都能使用，回溯后也不会消失。"}
+  "Sleeve": {
+    "de": "Kartenhülle",
+    "es": "Funda",
+    "fr": "Protège-cartes",
+    "it": "Bustina",
+    "pt": "Capa",
+    "ja": "スリーブ",
+    "ko": "슬리브",
+    "zh": "卡套"
+  },
+  "Normal card back": {
+    "de": "Normale Kartenrückseite",
+    "es": "Reverso normal",
+    "fr": "Dos de carte normal",
+    "it": "Dorso normale",
+    "pt": "Verso normal",
+    "ja": "通常のカード裏面",
+    "ko": "기본 카드 뒷면",
+    "zh": "普通卡背"
+  },
+  "In use": {
+    "de": "Aktiv",
+    "es": "En uso",
+    "fr": "Utilisé",
+    "it": "In uso",
+    "pt": "Em uso",
+    "ja": "使用中",
+    "ko": "사용 중",
+    "zh": "使用中"
+  },
+  "Choose the card sleeve for {0}.": {
+    "de": "Wähle die Kartenhülle für {0}.",
+    "es": "Elige la funda de cartas para {0}.",
+    "fr": "Choisissez le protège-cartes de {0}.",
+    "it": "Scegli la bustina delle carte per {0}.",
+    "pt": "Escolha a capa de carta para {0}.",
+    "ja": "{0}のカードスリーブを選ぶ。",
+    "ko": "{0}의 카드 슬리브를 고른다.",
+    "zh": "为{0}选择卡套。"
+  },
+  "A bought sleeve is yours for good: every roster duelist can use it, even after a Regress.": {
+    "de": "Eine gekaufte Kartenhülle gehört dir für immer: Jeder Duellant in deinem Kader kann sie nutzen, auch nach einem Neustart.",
+    "es": "Una funda comprada es tuya para siempre: todos los duelistas de tu plantilla pueden usarla, incluso después de Retroceder.",
+    "fr": "Un protège-cartes acheté vous appartient pour de bon : tous les duellistes de votre grille peuvent l'utiliser, même après avoir régressé.",
+    "it": "Una bustina comprata resta tua per sempre: tutti i duellanti della tua rosa possono usarla, anche dopo aver regredito.",
+    "pt": "Uma capa comprada é sua para sempre: todos os duelistas do seu elenco podem usá-la, mesmo depois de Regredir.",
+    "ja": "買ったスリーブはずっと自分のもの。名簿のデュエリスト全員が使え、リグレスしても消えない。",
+    "ko": "구매한 슬리브는 영원히 당신의 것이다. 명단의 모든 듀얼리스트가 쓸 수 있고, 회귀해도 남는다.",
+    "zh": "买下的卡套永久归你：名册里的每位决斗者都能使用，回溯后也不会消失。"
+  }
 }

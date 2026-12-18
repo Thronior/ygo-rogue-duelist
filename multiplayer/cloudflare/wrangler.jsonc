@@ -5,7 +5,7 @@
   "compatibility_date": "2026-09-23",
   "workers_dev": true,
   "observability": {
-    "enabled": false
+    "enabled": false,
   },
   // "block" refuses online play (426) from clients that predate the /v2 multiplayer paths.
   // Blocked since v0.2.3 (the first /v2 release) was published on 2026-10-26.
@@ -18,108 +18,89 @@
     "DAILY_REQUEST_CAP": "1000000",
     // Only official releases (signed build IDs) may use this Worker: multiplayer/shared/official-build.mjs. Self-hosters: remove BUILD_PUBLIC_KEY (or set your own), see SELF-HOSTING.md. UNSIGNED_UNTIL (ISO time) lets older unsigned releases in while players update; set it at release.
     "BUILD_PUBLIC_KEY": "c-59GAosQ5eN_O1ad3ZyC0jSrQYkzhxvWB4SQVrooso",
-    "UNSIGNED_UNTIL": "2026-12-01T23:00:00Z"
+    "UNSIGNED_UNTIL": "2026-12-01T23:00:00Z",
   },
   "durable_objects": {
     "bindings": [
       {
         "name": "ROOMS",
-        "class_name": "RoomRegistry"
+        "class_name": "RoomRegistry",
       },
       {
         "name": "RELAY",
-        "class_name": "GameRelay"
+        "class_name": "GameRelay",
       },
       {
         "name": "COLLECTOR",
-        "class_name": "CollectorRegistry"
+        "class_name": "CollectorRegistry",
       },
       {
         "name": "PROGRESS",
-        "class_name": "ProgressRegistry"
+        "class_name": "ProgressRegistry",
       },
       {
         "name": "DRAFT",
-        "class_name": "DraftRegistry"
+        "class_name": "DraftRegistry",
       },
       {
         "name": "BACKUP",
-        "class_name": "BackupRegistry"
+        "class_name": "BackupRegistry",
       },
       {
         "name": "TAG_HUB",
-        "class_name": "TagHub"
+        "class_name": "TagHub",
       },
       {
         "name": "MATCH_HUB",
-        "class_name": "MatchHub"
+        "class_name": "MatchHub",
       },
       {
         "name": "METER",
-        "class_name": "RequestMeter"
+        "class_name": "RequestMeter",
       },
       // Quick Match queues (queue.mjs, 2026-12-10): one object per mode, hibernating sockets, no storage.
       {
         "name": "QUEUE",
-        "class_name": "MatchQueue"
-      }
-    ]
+        "class_name": "MatchQueue",
+      },
+    ],
   },
   "migrations": [
     {
       "tag": "v1",
-      "new_sqlite_classes": [
-        "RoomRegistry"
-      ]
+      "new_sqlite_classes": ["RoomRegistry"],
     },
     {
       "tag": "v2",
-      "new_sqlite_classes": [
-        "GameRelay"
-      ]
+      "new_sqlite_classes": ["GameRelay"],
     },
     {
       "tag": "v3",
-      "new_sqlite_classes": [
-        "CollectorRegistry"
-      ]
+      "new_sqlite_classes": ["CollectorRegistry"],
     },
     {
       "tag": "v4",
-      "new_sqlite_classes": [
-        "ProgressRegistry"
-      ]
+      "new_sqlite_classes": ["ProgressRegistry"],
     },
     {
       "tag": "v5",
-      "new_sqlite_classes": [
-        "DraftRegistry"
-      ]
+      "new_sqlite_classes": ["DraftRegistry"],
     },
     {
       "tag": "v6",
-      "new_sqlite_classes": [
-        "BackupRegistry"
-      ]
+      "new_sqlite_classes": ["BackupRegistry"],
     },
     {
       "tag": "v7",
-      "new_sqlite_classes": [
-        "TagHub",
-        "MatchHub"
-      ]
+      "new_sqlite_classes": ["TagHub", "MatchHub"],
     },
     {
       "tag": "v8",
-      "new_sqlite_classes": [
-        "RequestMeter"
-      ]
+      "new_sqlite_classes": ["RequestMeter"],
     },
     {
       "tag": "v9",
-      "new_sqlite_classes": [
-        "MatchQueue"
-      ]
-    }
-  ]
+      "new_sqlite_classes": ["MatchQueue"],
+    },
+  ],
 }

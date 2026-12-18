@@ -88,7 +88,5 @@
       "price": 70
     }
   },
-  "remove": [
-    "rulebook"
-  ]
+  "remove": ["rulebook"]
 }

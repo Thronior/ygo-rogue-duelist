@@ -1,0 +1,7 @@
+# Archived old tests: never reformatted.
+_legacy/
+# Vendored or generated: kept byte-for-byte as shipped (Black excludes the same).
+third_party/
+runtime/
+android/web/pyodide/
+android/web/vendor/

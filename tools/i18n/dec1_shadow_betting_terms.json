@@ -1,8 +1,62 @@
 {
-  "Coin sounds": {"de":"Münzgeräusche","es":"Sonidos de monedas","fr":"Sons des pièces","it":"Suoni delle monete","pt":"Sons de moedas","ja":"コインの音","ko":"코인 소리","zh":"金币音效"},
-  "Fair Fight": {"de":"Fairer Kampf","es":"Duelo justo","fr":"Combat loyal","it":"Scontro leale","pt":"Luta justa","ja":"フェアファイト","ko":"공정한 대결","zh":"公平对决"},
-  "In a duel you bet on, the duelist you did not back plays without their character upgrades.": {"de":"In einem Duell, auf das du setzt, spielt der Duellant, auf den du nicht gesetzt hast, ohne seine Charakter-Upgrades.","es":"En un duelo en el que apuestas, el duelista al que no respaldaste juega sin sus mejoras de personaje.","fr":"Dans un duel sur lequel vous pariez, le duelliste que vous n'avez pas soutenu joue sans ses améliorations de personnage.","it":"In un duello su cui scommetti, il duellante che non hai sostenuto gioca senza i suoi potenziamenti personaggio.","pt":"Num duelo em que você aposta, o duelista que você não apoiou joga sem as melhorias de personagem.","ja":"ベットしたデュエルでは、ベットしなかったデュエリストはキャラクター強化なしで戦う。","ko":"베팅한 듀얼에서 응원하지 않은 듀얼리스트는 캐릭터 강화 없이 싸운다.","zh":"在你下注的决斗中，你没有支持的决斗者不带角色强化出战。"},
-  "Champion's Stage": {"de":"Bühne des Champions","es":"Escenario del campeón","fr":"Scène du champion","it":"Palco del campione","pt":"Palco do campeão","ja":"チャンピオンの舞台","ko":"챔피언의 무대","zh":"冠军舞台"},
-  "In a bracket with a champion bet, only your champion pick plays with their character upgrades.": {"de":"In einem Turnier mit Champion-Wette spielt nur dein Champion-Tipp mit seinen Charakter-Upgrades.","es":"En un torneo con apuesta de campeón, solo tu elegido para campeón juega con sus mejoras de personaje.","fr":"Dans un tournoi avec un pari sur le champion, seul votre favori joue avec ses améliorations de personnage.","it":"In un torneo con una scommessa sul campione, solo il tuo campione scelto gioca con i suoi potenziamenti personaggio.","pt":"Num torneio com aposta de campeão, só o seu escolhido para campeão joga com as melhorias de personagem.","ja":"チャンピオンにベットしたトーナメントでは、選んだチャンピオンだけがキャラクター強化ありで戦う。","ko":"챔피언 베팅을 한 토너먼트에서는 고른 챔피언만 캐릭터 강화를 갖고 싸운다.","zh":"在下了冠军注的锦标赛中，只有你选的冠军带角色强化出战。"},
-  "Bet {0} · win {1}–{2}": {"de":"Einsatz {0} · Gewinn {1}–{2}","es":"Apuesta {0} · gana {1}–{2}","fr":"Mise {0} · gain {1}–{2}","it":"Puntata {0} · vinci {1}–{2}","pt":"Aposta {0} · ganha {1}–{2}","ja":"ベット {0} · 獲得 {1}～{2}","ko":"베팅 {0} · 획득 {1}~{2}","zh":"下注 {0} · 赢得 {1}–{2}"}
+  "Coin sounds": {
+    "de": "Münzgeräusche",
+    "es": "Sonidos de monedas",
+    "fr": "Sons des pièces",
+    "it": "Suoni delle monete",
+    "pt": "Sons de moedas",
+    "ja": "コインの音",
+    "ko": "코인 소리",
+    "zh": "金币音效"
+  },
+  "Fair Fight": {
+    "de": "Fairer Kampf",
+    "es": "Duelo justo",
+    "fr": "Combat loyal",
+    "it": "Scontro leale",
+    "pt": "Luta justa",
+    "ja": "フェアファイト",
+    "ko": "공정한 대결",
+    "zh": "公平对决"
+  },
+  "In a duel you bet on, the duelist you did not back plays without their character upgrades.": {
+    "de": "In einem Duell, auf das du setzt, spielt der Duellant, auf den du nicht gesetzt hast, ohne seine Charakter-Upgrades.",
+    "es": "En un duelo en el que apuestas, el duelista al que no respaldaste juega sin sus mejoras de personaje.",
+    "fr": "Dans un duel sur lequel vous pariez, le duelliste que vous n'avez pas soutenu joue sans ses améliorations de personnage.",
+    "it": "In un duello su cui scommetti, il duellante che non hai sostenuto gioca senza i suoi potenziamenti personaggio.",
+    "pt": "Num duelo em que você aposta, o duelista que você não apoiou joga sem as melhorias de personagem.",
+    "ja": "ベットしたデュエルでは、ベットしなかったデュエリストはキャラクター強化なしで戦う。",
+    "ko": "베팅한 듀얼에서 응원하지 않은 듀얼리스트는 캐릭터 강화 없이 싸운다.",
+    "zh": "在你下注的决斗中，你没有支持的决斗者不带角色强化出战。"
+  },
+  "Champion's Stage": {
+    "de": "Bühne des Champions",
+    "es": "Escenario del campeón",
+    "fr": "Scène du champion",
+    "it": "Palco del campione",
+    "pt": "Palco do campeão",
+    "ja": "チャンピオンの舞台",
+    "ko": "챔피언의 무대",
+    "zh": "冠军舞台"
+  },
+  "In a bracket with a champion bet, only your champion pick plays with their character upgrades.": {
+    "de": "In einem Turnier mit Champion-Wette spielt nur dein Champion-Tipp mit seinen Charakter-Upgrades.",
+    "es": "En un torneo con apuesta de campeón, solo tu elegido para campeón juega con sus mejoras de personaje.",
+    "fr": "Dans un tournoi avec un pari sur le champion, seul votre favori joue avec ses améliorations de personnage.",
+    "it": "In un torneo con una scommessa sul campione, solo il tuo campione scelto gioca con i suoi potenziamenti personaggio.",
+    "pt": "Num torneio com aposta de campeão, só o seu escolhido para campeão joga com as melhorias de personagem.",
+    "ja": "チャンピオンにベットしたトーナメントでは、選んだチャンピオンだけがキャラクター強化ありで戦う。",
+    "ko": "챔피언 베팅을 한 토너먼트에서는 고른 챔피언만 캐릭터 강화를 갖고 싸운다.",
+    "zh": "在下了冠军注的锦标赛中，只有你选的冠军带角色强化出战。"
+  },
+  "Bet {0} · win {1}–{2}": {
+    "de": "Einsatz {0} · Gewinn {1}–{2}",
+    "es": "Apuesta {0} · gana {1}–{2}",
+    "fr": "Mise {0} · gain {1}–{2}",
+    "it": "Puntata {0} · vinci {1}–{2}",
+    "pt": "Aposta {0} · ganha {1}–{2}",
+    "ja": "ベット {0} · 獲得 {1}～{2}",
+    "ko": "베팅 {0} · 획득 {1}~{2}",
+    "zh": "下注 {0} · 赢得 {1}–{2}"
+  }
 }

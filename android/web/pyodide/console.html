@@ -269,9 +269,8 @@
         let idbkvPromise;
         async function getIDBKV() {
           if (!idbkvPromise) {
-            idbkvPromise = await import(
-              "https://unpkg.com/idb-keyval@5.0.2/dist/esm/index.js"
-            );
+            idbkvPromise =
+              await import("https://unpkg.com/idb-keyval@5.0.2/dist/esm/index.js");
           }
           return idbkvPromise;
         }

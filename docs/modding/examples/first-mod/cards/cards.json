@@ -18,13 +18,11 @@
       "type": "Spell Card",
       "race": "Normal",
       "desc": "",
-      "effects": [
-        {"kind": "activated", "acts": [{"k": "draw", "n": 1}]}
-      ],
-      "packs": [{"pack": "MOD-FIRST", "rarity": "Rare"}]
+      "effects": [{ "kind": "activated", "acts": [{ "k": "draw", "n": 1 }] }],
+      "packs": [{ "pack": "MOD-FIRST", "rarity": "Rare" }]
     }
   ],
   "change": {
-    "40640057": {"atk": 500, "data": {"attack": 500}}
+    "40640057": { "atk": 500, "data": { "attack": 500 } }
   }
 }

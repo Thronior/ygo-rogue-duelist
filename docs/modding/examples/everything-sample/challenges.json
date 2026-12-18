@@ -16,9 +16,7 @@
         }
       ],
       "curses": {
-        "forced": [
-          "howling_gale"
-        ]
+        "forced": ["howling_gale"]
       }
     }
   }

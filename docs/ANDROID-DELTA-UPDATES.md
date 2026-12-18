@@ -26,7 +26,7 @@ Any unsupported/missing/broken patch falls back to the verified full download.
 Cancellation stops work. Patch files are removed before installation; APK cleanup
 and Android installation confirmation continue to work as before.
 
-Run `python tools/test_android_delta.py` for generator/Java-reader compatibility,
+Run `python _legacy/tests/game/test_android_delta.py` for generator/Java-reader compatibility,
 added/deleted entries, cancellation, corrupt input, bounds, and partial-file cleanup.
 A code-only signed-APK fixture measured 637,802 patch bytes against 307,911,601
 full APK bytes. Savings vary with changed assets and compression settings.

@@ -10,16 +10,8 @@
       "wins": 266,
       "games": 410,
       "changes": [
-        [
-          "Dark Hole",
-          "Tribute to the Doomed",
-          1
-        ],
-        [
-          "Monster Reborn",
-          "Monster Recovery",
-          1
-        ]
+        ["Dark Hole", "Tribute to the Doomed", 1],
+        ["Monster Reborn", "Monster Recovery", 1]
       ],
       "winPercent": 64.9
     },
@@ -29,26 +21,10 @@
       "wins": 239,
       "games": 410,
       "changes": [
-        [
-          "Dark Hole",
-          "Tribute to the Doomed",
-          1
-        ],
-        [
-          "Monster Reborn",
-          "Monster Recovery",
-          1
-        ],
-        [
-          "Fissure",
-          "Castle Walls",
-          1
-        ],
-        [
-          "Trap Hole",
-          "Reinforcements",
-          1
-        ]
+        ["Dark Hole", "Tribute to the Doomed", 1],
+        ["Monster Reborn", "Monster Recovery", 1],
+        ["Fissure", "Castle Walls", 1],
+        ["Trap Hole", "Reinforcements", 1]
       ],
       "winPercent": 58.3
     },
@@ -58,31 +34,11 @@
       "wins": 237,
       "games": 410,
       "changes": [
-        [
-          "Dark Hole",
-          "Tribute to the Doomed",
-          1
-        ],
-        [
-          "Monster Reborn",
-          "Monster Recovery",
-          1
-        ],
-        [
-          "Fissure",
-          "Castle Walls",
-          1
-        ],
-        [
-          "Trap Hole",
-          "Reinforcements",
-          1
-        ],
-        [
-          "Hane-Hane",
-          "Mysterious Puppeteer",
-          2
-        ]
+        ["Dark Hole", "Tribute to the Doomed", 1],
+        ["Monster Reborn", "Monster Recovery", 1],
+        ["Fissure", "Castle Walls", 1],
+        ["Trap Hole", "Reinforcements", 1],
+        ["Hane-Hane", "Mysterious Puppeteer", 2]
       ],
       "winPercent": 57.8
     },
@@ -92,16 +48,8 @@
       "wins": 302,
       "games": 410,
       "changes": [
-        [
-          "Manju of the Ten Thousand Hands",
-          "Rogue Doll",
-          1
-        ],
-        [
-          "Magician of Faith",
-          "Old Vindictive Magician",
-          1
-        ]
+        ["Manju of the Ten Thousand Hands", "Rogue Doll", 1],
+        ["Magician of Faith", "Old Vindictive Magician", 1]
       ],
       "winPercent": 73.7
     },
@@ -111,26 +59,10 @@
       "wins": 291,
       "games": 410,
       "changes": [
-        [
-          "Manju of the Ten Thousand Hands",
-          "Rogue Doll",
-          1
-        ],
-        [
-          "Magician of Faith",
-          "Old Vindictive Magician",
-          1
-        ],
-        [
-          "Shinato, King of a Higher Plane",
-          "Chakra",
-          1
-        ],
-        [
-          "Shinato's Ark",
-          "Resurrection of Chakra",
-          1
-        ]
+        ["Manju of the Ten Thousand Hands", "Rogue Doll", 1],
+        ["Magician of Faith", "Old Vindictive Magician", 1],
+        ["Shinato, King of a Higher Plane", "Chakra", 1],
+        ["Shinato's Ark", "Resurrection of Chakra", 1]
       ],
       "winPercent": 71.0
     },
@@ -140,36 +72,12 @@
       "wins": 274,
       "games": 410,
       "changes": [
-        [
-          "Manju of the Ten Thousand Hands",
-          "Rogue Doll",
-          1
-        ],
-        [
-          "Magician of Faith",
-          "Old Vindictive Magician",
-          1
-        ],
-        [
-          "Shinato, King of a Higher Plane",
-          "Chakra",
-          1
-        ],
-        [
-          "Shinato's Ark",
-          "Resurrection of Chakra",
-          1
-        ],
-        [
-          "Manju of the Ten Thousand Hands",
-          "Rogue Doll",
-          1
-        ],
-        [
-          "Call of the Haunted",
-          "Monster Recovery",
-          1
-        ]
+        ["Manju of the Ten Thousand Hands", "Rogue Doll", 1],
+        ["Magician of Faith", "Old Vindictive Magician", 1],
+        ["Shinato, King of a Higher Plane", "Chakra", 1],
+        ["Shinato's Ark", "Resurrection of Chakra", 1],
+        ["Manju of the Ten Thousand Hands", "Rogue Doll", 1],
+        ["Call of the Haunted", "Monster Recovery", 1]
       ],
       "winPercent": 66.8
     },
@@ -179,26 +87,10 @@
       "wins": 299,
       "games": 410,
       "changes": [
-        [
-          "Dark Master - Zorc",
-          "The Masked Beast",
-          1
-        ],
-        [
-          "Contract with the Dark Master",
-          "Curse of the Masked Beast",
-          1
-        ],
-        [
-          "Magician of Faith",
-          "Skelengel",
-          1
-        ],
-        [
-          "Don Zaloog",
-          "White Magical Hat",
-          1
-        ]
+        ["Dark Master - Zorc", "The Masked Beast", 1],
+        ["Contract with the Dark Master", "Curse of the Masked Beast", 1],
+        ["Magician of Faith", "Skelengel", 1],
+        ["Don Zaloog", "White Magical Hat", 1]
       ],
       "winPercent": 72.9
     },
@@ -208,36 +100,12 @@
       "wins": 283,
       "games": 410,
       "changes": [
-        [
-          "Dark Master - Zorc",
-          "The Masked Beast",
-          1
-        ],
-        [
-          "Contract with the Dark Master",
-          "Curse of the Masked Beast",
-          1
-        ],
-        [
-          "Magician of Faith",
-          "Skelengel",
-          1
-        ],
-        [
-          "Don Zaloog",
-          "White Magical Hat",
-          1
-        ],
-        [
-          "Shinato, King of a Higher Plane",
-          "Chakra",
-          1
-        ],
-        [
-          "Shinato's Ark",
-          "Resurrection of Chakra",
-          1
-        ]
+        ["Dark Master - Zorc", "The Masked Beast", 1],
+        ["Contract with the Dark Master", "Curse of the Masked Beast", 1],
+        ["Magician of Faith", "Skelengel", 1],
+        ["Don Zaloog", "White Magical Hat", 1],
+        ["Shinato, King of a Higher Plane", "Chakra", 1],
+        ["Shinato's Ark", "Resurrection of Chakra", 1]
       ],
       "winPercent": 69.0
     },
@@ -247,46 +115,14 @@
       "wins": 265,
       "games": 410,
       "changes": [
-        [
-          "Dark Master - Zorc",
-          "The Masked Beast",
-          1
-        ],
-        [
-          "Contract with the Dark Master",
-          "Curse of the Masked Beast",
-          1
-        ],
-        [
-          "Magician of Faith",
-          "Skelengel",
-          1
-        ],
-        [
-          "Don Zaloog",
-          "White Magical Hat",
-          1
-        ],
-        [
-          "Shinato, King of a Higher Plane",
-          "Hungry Burger",
-          1
-        ],
-        [
-          "Shinato's Ark",
-          "Hamburger Recipe",
-          1
-        ],
-        [
-          "Spirit Reaper",
-          "Spirit of the Harp",
-          1
-        ],
-        [
-          "Old Vindictive Magician",
-          "Hane-Hane",
-          1
-        ]
+        ["Dark Master - Zorc", "The Masked Beast", 1],
+        ["Contract with the Dark Master", "Curse of the Masked Beast", 1],
+        ["Magician of Faith", "Skelengel", 1],
+        ["Don Zaloog", "White Magical Hat", 1],
+        ["Shinato, King of a Higher Plane", "Hungry Burger", 1],
+        ["Shinato's Ark", "Hamburger Recipe", 1],
+        ["Spirit Reaper", "Spirit of the Harp", 1],
+        ["Old Vindictive Magician", "Hane-Hane", 1]
       ],
       "winPercent": 64.6
     },
@@ -296,46 +132,14 @@
       "wins": 276,
       "games": 410,
       "changes": [
-        [
-          "Manju of the Ten Thousand Hands",
-          "Rogue Doll",
-          1
-        ],
-        [
-          "Magician of Faith",
-          "Old Vindictive Magician",
-          1
-        ],
-        [
-          "Shinato, King of a Higher Plane",
-          "Chakra",
-          1
-        ],
-        [
-          "Shinato's Ark",
-          "Resurrection of Chakra",
-          1
-        ],
-        [
-          "Manju of the Ten Thousand Hands",
-          "Rogue Doll",
-          1
-        ],
-        [
-          "Call of the Haunted",
-          "Monster Recovery",
-          1
-        ],
-        [
-          "Dark Master - Zorc",
-          "The Masked Beast",
-          1
-        ],
-        [
-          "Contract with the Dark Master",
-          "Curse of the Masked Beast",
-          1
-        ]
+        ["Manju of the Ten Thousand Hands", "Rogue Doll", 1],
+        ["Magician of Faith", "Old Vindictive Magician", 1],
+        ["Shinato, King of a Higher Plane", "Chakra", 1],
+        ["Shinato's Ark", "Resurrection of Chakra", 1],
+        ["Manju of the Ten Thousand Hands", "Rogue Doll", 1],
+        ["Call of the Haunted", "Monster Recovery", 1],
+        ["Dark Master - Zorc", "The Masked Beast", 1],
+        ["Contract with the Dark Master", "Curse of the Masked Beast", 1]
       ],
       "winPercent": 67.3
     },
@@ -345,46 +149,14 @@
       "wins": 272,
       "games": 410,
       "changes": [
-        [
-          "Manju of the Ten Thousand Hands",
-          "Rogue Doll",
-          1
-        ],
-        [
-          "Magician of Faith",
-          "Old Vindictive Magician",
-          1
-        ],
-        [
-          "Shinato, King of a Higher Plane",
-          "Chakra",
-          1
-        ],
-        [
-          "Shinato's Ark",
-          "Resurrection of Chakra",
-          1
-        ],
-        [
-          "Manju of the Ten Thousand Hands",
-          "Rogue Doll",
-          1
-        ],
-        [
-          "Call of the Haunted",
-          "Monster Recovery",
-          1
-        ],
-        [
-          "Dark Master - Zorc",
-          "Hungry Burger",
-          1
-        ],
-        [
-          "Contract with the Dark Master",
-          "Hamburger Recipe",
-          1
-        ]
+        ["Manju of the Ten Thousand Hands", "Rogue Doll", 1],
+        ["Magician of Faith", "Old Vindictive Magician", 1],
+        ["Shinato, King of a Higher Plane", "Chakra", 1],
+        ["Shinato's Ark", "Resurrection of Chakra", 1],
+        ["Manju of the Ten Thousand Hands", "Rogue Doll", 1],
+        ["Call of the Haunted", "Monster Recovery", 1],
+        ["Dark Master - Zorc", "Hungry Burger", 1],
+        ["Contract with the Dark Master", "Hamburger Recipe", 1]
       ],
       "winPercent": 66.3
     }

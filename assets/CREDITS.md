@@ -17,7 +17,6 @@ Existing artwork is used. Anubis’s background removal and square portrait crop
 
 - Advanced opponent deck quantities: World Championship 2005 (7 Trials to Glory) FAQ, https://gamefaqs.gamespot.com/gba/925904-yu-gi-oh-7-trials-to-glory-world-championship-tournament/faqs/46689 . Six factual card/count lists with source provenance are stored in data/expert-opponents.json; listed quantities are preserved, including documented deck oddities.
 
-
 Additional original-series character portraits: Aigami, Sera, Scud and Ryou from the official Konami Duel Links gallery (`https://www.konami.com/yugioh/duel_links/en/series/images/character/dsod06.png`, `dsod07.png`, `dsod09.png`, `dsod15.png`). Dartz: `https://www.pngfind.com/pngs/m/675-6751212_villains-wiki-yu-gi-oh-duel-monsters-dartz.png`; Rafael: `https://image.pngaaa.com/212/2801212-middle.png`. Menu artwork and all token variants reuse card database artwork (YGOPRODeck). Copyright remains with the original owners. No AI-generated images.
 
 Transparent replacement portraits: Dartz original download https://www.pngfind.com/pngs/b/675-6751212_duel-disk-png.png ; Rafael https://static.zerochan.net/Rafael.full.2503090.png (https://www.zerochan.net/2503090). Original alpha channels retained, no generated imagery.

@@ -14,56 +14,80 @@ Never overwrites an existing card, translation or picture; re-running changes no
 tools/build_android.py --sync-only (content.json, campaign files, Draft/collector catalogs, language bundles), which
 means a rooms Worker deploy at release.
 """
-import json, runpy, sys
+
+import json
+import runpy
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-toon = runpy.run_path(str(ROOT / 'tools/add_nov23_toon_cards.py'), run_name='wicked_avatar')
+toon = runpy.run_path(
+    str(ROOT / "tools/add_nov23_toon_cards.py"), run_name="wicked_avatar"
+)
 AVATAR, ERASER, DREADROOT = 21208154, 57793869, 62180201
 IDS = (AVATAR,)
-ARABIC = ['الأفاتار الشرير',
-          'لا يمكن استدعاء هذه البطاقة بشكل خاص. لا يمكن استدعاء هذه البطاقة بشكل عادي أو محجوب إلا بالتضحية بـ3 وحوش. '
-          'إذا تم استدعاء هذه البطاقة بشكل عادي: لا يمكن لخصمك تفعيل بطاقات السحر والفخ حتى نهاية دوره الثاني بعد تفعيل '
-          'هذا التأثير. تصبح نقاط هجوم ودفاع هذه البطاقة مساوية لأعلى نقاط هجوم في الملعب +100، باستثناء "الأفاتار الشرير".',
-          ['متأثر بـ"الأفاتار الشرير"', 'متأثر بـ"الأفاتار الشرير": لا يمكن تفعيل بطاقات السحر والفخ'] + [''] * 14]
+ARABIC = [
+    "الأفاتار الشرير",
+    "لا يمكن استدعاء هذه البطاقة بشكل خاص. لا يمكن استدعاء هذه البطاقة بشكل عادي أو محجوب إلا بالتضحية بـ3 وحوش. "
+    "إذا تم استدعاء هذه البطاقة بشكل عادي: لا يمكن لخصمك تفعيل بطاقات السحر والفخ حتى نهاية دوره الثاني بعد تفعيل "
+    'هذا التأثير. تصبح نقاط هجوم ودفاع هذه البطاقة مساوية لأعلى نقاط هجوم في الملعب +100، باستثناء "الأفاتار الشرير".',
+    [
+        'متأثر بـ"الأفاتار الشرير"',
+        'متأثر بـ"الأفاتار الشرير": لا يمكن تفعيل بطاقات السحر والفخ',
+    ]
+    + [""] * 14,
+]
 
 
 def add_to_packs():
-    path = ROOT / 'data/packs.json'
-    packs = json.loads(path.read_text(encoding='utf8'))
+    path = ROOT / "data/packs.json"
+    packs = json.loads(path.read_text(encoding="utf8"))
     changed = False
     for pack in packs:
-        siblings = [cid for cid in (ERASER, DREADROOT) if cid in pack['common'] or cid in pack['rare']]
-        if not siblings or AVATAR in pack['common'] or AVATAR in pack['rare']:
+        siblings = [
+            cid
+            for cid in (ERASER, DREADROOT)
+            if cid in pack["common"] or cid in pack["rare"]
+        ]
+        if not siblings or AVATAR in pack["common"] or AVATAR in pack["rare"]:
             continue
         model = siblings[0]
-        pool = 'rare' if model in pack['rare'] else 'common'
+        pool = "rare" if model in pack["rare"] else "common"
         pack[pool].append(AVATAR)
-        if str(model) in pack.get('rarities', {}):
-            pack['rarities'][str(AVATAR)] = list(pack['rarities'][str(model)])
-        if model in pack.get('rare_display', []):
-            pack['rare_display'].append(AVATAR)
-        if str(model) in pack.get('rarity_weights', {}):
-            pack['rarity_weights'][str(AVATAR)] = pack['rarity_weights'][str(model)]
+        if str(model) in pack.get("rarities", {}):
+            pack["rarities"][str(AVATAR)] = list(pack["rarities"][str(model)])
+        if model in pack.get("rare_display", []):
+            pack["rare_display"].append(AVATAR)
+        if str(model) in pack.get("rarity_weights", {}):
+            pack["rarity_weights"][str(AVATAR)] = pack["rarity_weights"][str(model)]
         changed = True
-        print('pack', pack['id'], pool, pack.get('rarities', {}).get(str(AVATAR), '(pack default)'))
+        print(
+            "pack",
+            pack["id"],
+            pool,
+            pack.get("rarities", {}).get(str(AVATAR), "(pack default)"),
+        )
     if changed:
-        path.write_text(json.dumps(packs, ensure_ascii=False, indent=2) + '\n', encoding='utf8')
+        path.write_text(
+            json.dumps(packs, ensure_ascii=False, indent=2) + "\n", encoding="utf8"
+        )
 
 
 def add_arabic():
-    path = ROOT / 'data/i18n/cards/ar.json'
-    table = json.loads(path.read_text(encoding='utf8'))
+    path = ROOT / "data/i18n/cards/ar.json"
+    table = json.loads(path.read_text(encoding="utf8"))
     if str(AVATAR) in table:
         return
     table[str(AVATAR)] = ARABIC
-    path.write_text(json.dumps(table, ensure_ascii=False, indent=1) + '\n', encoding='utf8')
-    print('ar', AVATAR, ARABIC[0])
+    path.write_text(
+        json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf8"
+    )
+    print("ar", AVATAR, ARABIC[0])
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     # The Toon script's functions read its own IDS global: point it at this card.
-    toon['main'].__globals__['IDS'] = IDS
-    toon['main'](*sys.argv[1:3])
+    toon["main"].__globals__["IDS"] = IDS
+    toon["main"](*sys.argv[1:3])
     add_arabic()
     add_to_packs()

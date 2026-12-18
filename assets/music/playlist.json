@@ -1,39 +1,14 @@
 {
-  "title": [
-    "ygo-tf3-03"
-  ],
-  "characters": [
-    "ygo-tf3-05"
-  ],
-  "draft": [
-    "ygo-tf3-04"
-  ],
-  "shop": [
-    "ygo-tf3-11"
-  ],
-  "victory": [
-    "ygo-tf3-19"
-  ],
-  "defeat": [
-    "ygo-tf3-38"
-  ],
-  "duel": [
-    "ygo-tf3-08",
-    "ygo-wc11-06"
-  ],
-  "boss": [
-    "ygo-tf3-17"
-  ],
-  "champion": [
-    "ygo-tf3-22"
-  ],
-  "packs": [
-    "ygo-wc11-30"
-  ],
-  "summon-cute": [
-    "ygo-tf3-35"
-  ],
-  "summon-epic": [
-    "ygo-tf3-22"
-  ]
+  "title": ["ygo-tf3-03"],
+  "characters": ["ygo-tf3-05"],
+  "draft": ["ygo-tf3-04"],
+  "shop": ["ygo-tf3-11"],
+  "victory": ["ygo-tf3-19"],
+  "defeat": ["ygo-tf3-38"],
+  "duel": ["ygo-tf3-08", "ygo-wc11-06"],
+  "boss": ["ygo-tf3-17"],
+  "champion": ["ygo-tf3-22"],
+  "packs": ["ygo-wc11-30"],
+  "summon-cute": ["ygo-tf3-35"],
+  "summon-epic": ["ygo-tf3-22"]
 }

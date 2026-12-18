@@ -17,19 +17,19 @@ Every language was checked against the words players see in official Yu-Gi-Oh! l
 
 ## Changed
 
-| Lang | Term | Old → new | Why |
-|---|---|---|---|
-| de | Reroll | Neu würfeln / Neuwurf → Aktualisieren / Aktualisierung | Balatro DE "Aktualisierungsüberschuss"; Hearthstone DE "aktualisiert Bobs Gasthaus" |
-| it | Reroll | Rinnova / rinnovo → Cambia / cambio | Balatro IT "Cambi in surplus" |
-| pt | Reroll | Renovar / renovação → Atualizar / atualização | Balatro PT-BR "Excesso de Atualizações"; TFT PT-BR "atualização" |
-| ko | Relic | 렐릭 → 유물 (also cursed, fused and starting relics) | Slay the Spire KR: '유물'이라고 불리는 강력한 물건들 |
-| es | Tag Duel | Duelo en Pareja → Duelo Tag | Konami ES keeps "Tag Dueling"; matches de and it |
-| fr | Tag Duel | Duel en Équipe → Duel Tag | Konami FR keeps "Tag Dueling" |
-| pt | Tag Duel | Duelo em Dupla → Duelo Tag | Konami PT-BR: "Regras de Tag Dueling" |
-| fr | Lock in | Valider → Verrouiller | VALORANT FR "verrouillé votre agent"; the unlock button already said Déverrouiller |
-| it, pt | Lock in | Blocca / Trave / travada, mixed with Conferma / Confirmar → always Conferma / Confirmar | One word per language |
-| es, it, pt, ja, ko | Undo lock-in | Desbloquear, Sblocca, Desbloquear, 選択を解除, 선택 잠금 해제 → Cancelar confirmación, Annulla conferma, Cancelar confirmação, 確定を取り消す, 확정 취소 | Pairs with the lock-in word |
-| de, fr, ja, ko | Loadout | Ausrüstung, configuration, 構成, 로드아웃 → the Variant word (Variante, バリアント, 변형) | The game calls the second loadout a variant everywhere else |
+| Lang               | Term         | Old → new                                                                                                                                                | Why                                                                                 |
+| ------------------ | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| de                 | Reroll       | Neu würfeln / Neuwurf → Aktualisieren / Aktualisierung                                                                                                   | Balatro DE "Aktualisierungsüberschuss"; Hearthstone DE "aktualisiert Bobs Gasthaus" |
+| it                 | Reroll       | Rinnova / rinnovo → Cambia / cambio                                                                                                                      | Balatro IT "Cambi in surplus"                                                       |
+| pt                 | Reroll       | Renovar / renovação → Atualizar / atualização                                                                                                            | Balatro PT-BR "Excesso de Atualizações"; TFT PT-BR "atualização"                    |
+| ko                 | Relic        | 렐릭 → 유물 (also cursed, fused and starting relics)                                                                                                     | Slay the Spire KR: '유물'이라고 불리는 강력한 물건들                                |
+| es                 | Tag Duel     | Duelo en Pareja → Duelo Tag                                                                                                                              | Konami ES keeps "Tag Dueling"; matches de and it                                    |
+| fr                 | Tag Duel     | Duel en Équipe → Duel Tag                                                                                                                                | Konami FR keeps "Tag Dueling"                                                       |
+| pt                 | Tag Duel     | Duelo em Dupla → Duelo Tag                                                                                                                               | Konami PT-BR: "Regras de Tag Dueling"                                               |
+| fr                 | Lock in      | Valider → Verrouiller                                                                                                                                    | VALORANT FR "verrouillé votre agent"; the unlock button already said Déverrouiller  |
+| it, pt             | Lock in      | Blocca / Trave / travada, mixed with Conferma / Confirmar → always Conferma / Confirmar                                                                  | One word per language                                                               |
+| es, it, pt, ja, ko | Undo lock-in | Desbloquear, Sblocca, Desbloquear, 選択を解除, 선택 잠금 해제 → Cancelar confirmación, Annulla conferma, Cancelar confirmação, 確定を取り消す, 확정 취소 | Pairs with the lock-in word                                                         |
+| de, fr, ja, ko     | Loadout      | Ausrüstung, configuration, 構成, 로드아웃 → the Variant word (Variante, バリアント, 변형)                                                                | The game calls the second loadout a variant everywhere else                         |
 
 ## Fixed (wrong text, not wording)
 

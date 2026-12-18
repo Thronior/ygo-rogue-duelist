@@ -1,200 +1,55 @@
 {
-  "0": [
-    "DRAFT-YAMI-YUGI",
-    "DRAFT-YAMI-YUGI",
-    "EN-MFC",
-    "WC4-16"
-  ],
-  "1": [
-    "DRAFT-SETO-KAIBA",
-    "DRAFT-SETO-KAIBA",
-    "EN-LOB",
-    "EN-MFC"
-  ],
-  "2": [
-    "DRAFT-JOEY-WHEELER",
-    "DRAFT-JOEY-WHEELER",
-    "EN-MRD",
-    "EN-LOD"
-  ],
-  "3": [
-    "DRAFT-MAI-VALENTINE",
-    "DRAFT-MAI-VALENTINE",
-    "EN-MFC",
-    "EN-MRD"
-  ],
-  "4": [
-    "DRAFT-BANDIT-KEITH",
-    "DRAFT-BANDIT-KEITH",
-    "EN-PSV",
-    "EN-MRD"
-  ],
-  "5": [
-    "DRAFT-LUMIS-AND-UMBRA",
-    "DRAFT-LUMIS-AND-UMBRA",
-    "EN-DCR",
-    "EN-MRD"
-  ],
-  "6": [
-    "DRAFT-YAMI-BAKURA",
-    "DRAFT-YAMI-BAKURA",
-    "EN-LON",
-    "EN-PGD"
-  ],
+  "0": ["DRAFT-YAMI-YUGI", "DRAFT-YAMI-YUGI", "EN-MFC", "WC4-16"],
+  "1": ["DRAFT-SETO-KAIBA", "DRAFT-SETO-KAIBA", "EN-LOB", "EN-MFC"],
+  "2": ["DRAFT-JOEY-WHEELER", "DRAFT-JOEY-WHEELER", "EN-MRD", "EN-LOD"],
+  "3": ["DRAFT-MAI-VALENTINE", "DRAFT-MAI-VALENTINE", "EN-MFC", "EN-MRD"],
+  "4": ["DRAFT-BANDIT-KEITH", "DRAFT-BANDIT-KEITH", "EN-PSV", "EN-MRD"],
+  "5": ["DRAFT-LUMIS-AND-UMBRA", "DRAFT-LUMIS-AND-UMBRA", "EN-DCR", "EN-MRD"],
+  "6": ["DRAFT-YAMI-BAKURA", "DRAFT-YAMI-BAKURA", "EN-LON", "EN-PGD"],
   "7": [
     "DRAFT-MAXIMILLION-PEGASUS",
     "DRAFT-MAXIMILLION-PEGASUS",
     "EN-MRL",
     "EN-LON"
   ],
-  "8": [
-    "DRAFT-REX-RAPTOR",
-    "DRAFT-REX-RAPTOR",
-    "EN-LOB",
-    "EN-IOC"
-  ],
-  "9": [
-    "DRAFT-BONZ",
-    "DRAFT-BONZ",
-    "EN-PGD",
-    "EN-MRD"
-  ],
+  "8": ["DRAFT-REX-RAPTOR", "DRAFT-REX-RAPTOR", "EN-LOB", "EN-IOC"],
+  "9": ["DRAFT-BONZ", "DRAFT-BONZ", "EN-PGD", "EN-MRD"],
   "10": [
     "DRAFT-WEEVIL-UNDERWOOD",
     "DRAFT-WEEVIL-UNDERWOOD",
     "EN-MRD",
     "EN-IOC"
   ],
-  "11": [
-    "DRAFT-YAMI-MARIK",
-    "DRAFT-YAMI-MARIK",
-    "EN-LON",
-    "EN-IOC"
-  ],
-  "12": [
-    "DRAFT-TRISTAN-TAYLOR",
-    "DRAFT-TRISTAN-TAYLOR",
-    "EN-LOD",
-    "EN-MFC"
-  ],
-  "13": [
-    "DRAFT-YUGI-MUTO",
-    "DRAFT-YUGI-MUTO",
-    "EN-MFC",
-    "WC4-16"
-  ],
-  "14": [
-    "DRAFT-ISHIZU-ISHTAR",
-    "DRAFT-ISHIZU-ISHTAR",
-    "JP-308",
-    "EN-MRL"
-  ],
-  "15": [
-    "DRAFT-ODION",
-    "DRAFT-ODION",
-    "EN-PSV",
-    "EN-PGD"
-  ],
-  "16": [
-    "DRAFT-ESPA-ROBA",
-    "DRAFT-ESPA-ROBA",
-    "EN-PSV",
-    "EN-MFC"
-  ],
-  "17": [
-    "DRAFT-ARKANA",
-    "DRAFT-ARKANA",
-    "EN-MFC",
-    "JP-303"
-  ],
-  "18": [
-    "DRAFT-MAKO-TSUNAMI",
-    "DRAFT-MAKO-TSUNAMI",
-    "EN-IOC",
-    "EN-MRL"
-  ],
-  "19": [
-    "DRAFT-DUKE-DEVLIN",
-    "DRAFT-DUKE-DEVLIN",
-    "EN-LOD",
-    "EN-MRD"
-  ],
-  "20": [
-    "DRAFT-NOAH-KAIBA",
-    "DRAFT-NOAH-KAIBA",
-    "EN-DCR",
-    "JP-308"
-  ],
+  "11": ["DRAFT-YAMI-MARIK", "DRAFT-YAMI-MARIK", "EN-LON", "EN-IOC"],
+  "12": ["DRAFT-TRISTAN-TAYLOR", "DRAFT-TRISTAN-TAYLOR", "EN-LOD", "EN-MFC"],
+  "13": ["DRAFT-YUGI-MUTO", "DRAFT-YUGI-MUTO", "EN-MFC", "WC4-16"],
+  "14": ["DRAFT-ISHIZU-ISHTAR", "DRAFT-ISHIZU-ISHTAR", "JP-308", "EN-MRL"],
+  "15": ["DRAFT-ODION", "DRAFT-ODION", "EN-PSV", "EN-PGD"],
+  "16": ["DRAFT-ESPA-ROBA", "DRAFT-ESPA-ROBA", "EN-PSV", "EN-MFC"],
+  "17": ["DRAFT-ARKANA", "DRAFT-ARKANA", "EN-MFC", "JP-303"],
+  "18": ["DRAFT-MAKO-TSUNAMI", "DRAFT-MAKO-TSUNAMI", "EN-IOC", "EN-MRL"],
+  "19": ["DRAFT-DUKE-DEVLIN", "DRAFT-DUKE-DEVLIN", "EN-LOD", "EN-MRD"],
+  "20": ["DRAFT-NOAH-KAIBA", "DRAFT-NOAH-KAIBA", "EN-DCR", "JP-308"],
   "21": [
     "DRAFT-PARADOX-BROTHERS",
     "DRAFT-PARADOX-BROTHERS",
     "EN-MRD",
     "EN-LOB"
   ],
-  "22": [
-    "DRAFT-TEA-GARDNER",
-    "DRAFT-TEA-GARDNER",
-    "JP-308",
-    "EN-MRL"
-  ],
-  "23": [
-    "DRAFT-SOLOMON-MUTO",
-    "DRAFT-SOLOMON-MUTO",
-    "EN-LOB",
-    "EN-MRL"
-  ],
-  "28": [
-    "DRAFT-REBECCA-HAWKINS",
-    "DRAFT-REBECCA-HAWKINS",
-    "EN-PGD",
-    "EN-MRL"
-  ],
+  "22": ["DRAFT-TEA-GARDNER", "DRAFT-TEA-GARDNER", "JP-308", "EN-MRL"],
+  "23": ["DRAFT-SOLOMON-MUTO", "DRAFT-SOLOMON-MUTO", "EN-LOB", "EN-MRL"],
+  "28": ["DRAFT-REBECCA-HAWKINS", "DRAFT-REBECCA-HAWKINS", "EN-PGD", "EN-MRL"],
   "29": [
     "DRAFT-SERENITY-WHEELER",
     "DRAFT-SERENITY-WHEELER",
     "EN-MRD",
     "EN-FET"
   ],
-  "30": [
-    "DRAFT-MARIK-ISHTAR",
-    "DRAFT-MARIK-ISHTAR",
-    "EN-LON",
-    "EN-PSV"
-  ],
-  "31": [
-    "DRAFT-ANUBIS",
-    "DRAFT-ANUBIS",
-    "EN-PGD",
-    "EN-LOB"
-  ],
-  "32": [
-    "DRAFT-SHADI",
-    "DRAFT-SHADI",
-    "EN-LOB",
-    "EN-MFC"
-  ],
-  "33": [
-    "DRAFT-PANIK",
-    "DRAFT-PANIK",
-    "EN-MRD",
-    "EN-LON"
-  ],
-  "34": [
-    "DRAFT-DARTZ",
-    "DRAFT-DARTZ",
-    "EN-IOC",
-    "EN-MRL"
-  ],
-  "35": [
-    "DRAFT-RAFAEL",
-    "DRAFT-RAFAEL",
-    "EN-DCR",
-    "EN-MRL"
-  ],
-  "24": [
-    "DRAFT-MOKUBA-KAIBA",
-    "DRAFT-MOKUBA-KAIBA",
-    "EN-LOB",
-    "EN-LOD"
-  ]
+  "30": ["DRAFT-MARIK-ISHTAR", "DRAFT-MARIK-ISHTAR", "EN-LON", "EN-PSV"],
+  "31": ["DRAFT-ANUBIS", "DRAFT-ANUBIS", "EN-PGD", "EN-LOB"],
+  "32": ["DRAFT-SHADI", "DRAFT-SHADI", "EN-LOB", "EN-MFC"],
+  "33": ["DRAFT-PANIK", "DRAFT-PANIK", "EN-MRD", "EN-LON"],
+  "34": ["DRAFT-DARTZ", "DRAFT-DARTZ", "EN-IOC", "EN-MRL"],
+  "35": ["DRAFT-RAFAEL", "DRAFT-RAFAEL", "EN-DCR", "EN-MRL"],
+  "24": ["DRAFT-MOKUBA-KAIBA", "DRAFT-MOKUBA-KAIBA", "EN-LOB", "EN-LOD"]
 }

@@ -2,4 +2,4 @@
 
 
 def on_content_loaded(content):
-    content.PACK_BY_ID['EN-LOB']['name'] += ' (modded)'
+    content.PACK_BY_ID["EN-LOB"]["name"] += " (modded)"

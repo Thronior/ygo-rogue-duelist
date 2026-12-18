@@ -24,26 +24,10 @@
         }
       ],
       "tuning": [
-        [
-          "Dark Hole",
-          "Tribute to the Doomed",
-          1
-        ],
-        [
-          "Monster Reborn",
-          "Monster Recovery",
-          1
-        ],
-        [
-          "Fissure",
-          "Castle Walls",
-          1
-        ],
-        [
-          "Trap Hole",
-          "Reinforcements",
-          1
-        ]
+        ["Dark Hole", "Tribute to the Doomed", 1],
+        ["Monster Reborn", "Monster Recovery", 1],
+        ["Fissure", "Castle Walls", 1],
+        ["Trap Hole", "Reinforcements", 1]
       ]
     },
     {
@@ -196,46 +180,14 @@
         "3": "data/decks/kemo-tier-3.ydk"
       },
       "tier2Tuning": [
-        [
-          "Dark Master - Zorc",
-          "The Masked Beast",
-          1
-        ],
-        [
-          "Contract with the Dark Master",
-          "Curse of the Masked Beast",
-          1
-        ],
-        [
-          "Magician of Faith",
-          "Skelengel",
-          1
-        ],
-        [
-          "Don Zaloog",
-          "White Magical Hat",
-          1
-        ],
-        [
-          "Shinato, King of a Higher Plane",
-          "Hungry Burger",
-          1
-        ],
-        [
-          "Shinato's Ark",
-          "Hamburger Recipe",
-          1
-        ],
-        [
-          "Spirit Reaper",
-          "Spirit of the Harp",
-          1
-        ],
-        [
-          "Old Vindictive Magician",
-          "Hane-Hane",
-          1
-        ]
+        ["Dark Master - Zorc", "The Masked Beast", 1],
+        ["Contract with the Dark Master", "Curse of the Masked Beast", 1],
+        ["Magician of Faith", "Skelengel", 1],
+        ["Don Zaloog", "White Magical Hat", 1],
+        ["Shinato, King of a Higher Plane", "Hungry Burger", 1],
+        ["Shinato's Ark", "Hamburger Recipe", 1],
+        ["Spirit Reaper", "Spirit of the Harp", 1],
+        ["Old Vindictive Magician", "Hane-Hane", 1]
       ],
       "tier2Result": {
         "wins": 265,
@@ -252,9 +204,7 @@
       "character": null,
       "placement": "Potential opponent; not added to campaign roster",
       "reason": "Chaos bosses, Relinquished/Thousand-Eyes Restrict, stall bodies and ritual searchers combine into a high-tier control deck.",
-      "changes": [
-        "1 Sangan -> 1 Senju of the Thousand Hands"
-      ],
+      "changes": ["1 Sangan -> 1 Senju of the Thousand Hands"],
       "results": [
         {
           "rule": "legal",

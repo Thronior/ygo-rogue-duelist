@@ -1,5 +1,17 @@
 {
   "change": {
-    "0": {"loadouts": {"0": {"starting_packs": ["character", "character", "EN-MFC", "WC4-16", "MOD-SKY"]}}}
+    "0": {
+      "loadouts": {
+        "0": {
+          "starting_packs": [
+            "character",
+            "character",
+            "EN-MFC",
+            "WC4-16",
+            "MOD-SKY"
+          ]
+        }
+      }
+    }
   }
 }

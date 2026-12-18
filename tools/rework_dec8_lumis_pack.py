@@ -22,89 +22,182 @@ of data/character-pack-second-sources.json (Hidden Soldiers, The Selection).
 Re-running changes nothing. Afterwards run tools/build_android.py --sync-only (it also regenerates the Draft catalog,
 which means a rooms Worker deploy at release).
 """
+
 import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PACK = 'DRAFT-LUMIS-AND-UMBRA'
+PACK = "DRAFT-LUMIS-AND-UMBRA"
 REMOVE = [
     # Weak or off-plan Fiends and filler
-    'Castle of Dark Illusions', 'Big Eye', 'Skull Knight #2', 'Tainted Wisdom', 'Gemini Imps', 'Guardian Baou',
-    'The Bistro Butcher', 'Dark Artist', 'Malice Doll of Demise', 'Kryuel', 'Shining Abyss', 'Rogue Doll', 'Needle Ball',
-    'Aswan Apparition', 'Twin-Headed Wolf', 'Possessed Dark Soul', 'Emissary of the Afterlife', 'Versago the Destroyer',
-    'Wall of Illusion', 'Winged Minion', 'Bite Shoes', "Hiro's Shadow Scout", 'Nuvia the Wicked', 'Flash Assailant',
+    "Castle of Dark Illusions",
+    "Big Eye",
+    "Skull Knight #2",
+    "Tainted Wisdom",
+    "Gemini Imps",
+    "Guardian Baou",
+    "The Bistro Butcher",
+    "Dark Artist",
+    "Malice Doll of Demise",
+    "Kryuel",
+    "Shining Abyss",
+    "Rogue Doll",
+    "Needle Ball",
+    "Aswan Apparition",
+    "Twin-Headed Wolf",
+    "Possessed Dark Soul",
+    "Emissary of the Afterlife",
+    "Versago the Destroyer",
+    "Wall of Illusion",
+    "Winged Minion",
+    "Bite Shoes",
+    "Hiro's Shadow Scout",
+    "Nuvia the Wicked",
+    "Flash Assailant",
     # Weak Spells and Traps
-    'Exchange', 'Chosen One', 'Mind Haxorz', 'Wicked-Breaking Flamberge - Baou', 'The Shallow Grave', "Owner's Seal",
+    "Exchange",
+    "Chosen One",
+    "Mind Haxorz",
+    "Wicked-Breaking Flamberge - Baou",
+    "The Shallow Grave",
+    "Owner's Seal",
     # Archfiends (PaniK's Archfiend Dominion). Pandemonium came back as a common (50K survey, user 2026-12-10;
     # tools/add_dec10_survey_packs.py), so it is no longer removed here.
-    'Archfiend General', 'Cyber Archfiend', 'Terrorking Archfiend',
+    "Archfiend General",
+    "Cyber Archfiend",
+    "Terrorking Archfiend",
     # Rituals with no support here
-    'Resurrection of Chakra', 'Chakra', 'Ritual Weapon',
+    "Resurrection of Chakra",
+    "Chakra",
+    "Ritual Weapon",
     # Two strongest and two weakest Spells/Traps out (user, 2026-12-08): Dark Hole and Mirror Force; Swords of Concealing
     # Light and Mass Driver.
-    'Dark Hole', 'Mirror Force', 'Swords of Concealing Light', 'Mass Driver',
+    "Dark Hole",
+    "Mirror Force",
+    "Swords of Concealing Light",
+    "Mass Driver",
 ]
 ADD_COMMON = [
-    'Creature Swap', 'Enemy Controller', 'Mystik Wok', 'Cannon Soldier', 'Scapegoat',
-    'Witch of the Black Forest', 'Shadow Spell', 'Sakuretsu Armor', 'Smashing Ground', 'Gil Garth', 'Premature Burial',
+    "Creature Swap",
+    "Enemy Controller",
+    "Mystik Wok",
+    "Cannon Soldier",
+    "Scapegoat",
+    "Witch of the Black Forest",
+    "Shadow Spell",
+    "Sakuretsu Armor",
+    "Smashing Ground",
+    "Gil Garth",
+    "Premature Burial",
     # Generic removal and staples: the user wants the pack at 70 cards (2026-12-08, "at least 60 cards").
-    'Trap Hole', 'Fissure', 'Hammer Shot', 'Tribute to the Doomed', 'Dust Tornado',
+    "Trap Hole",
+    "Fissure",
+    "Hammer Shot",
+    "Tribute to the Doomed",
+    "Dust Tornado",
     # Three weaker DARK Ritual Monsters with their Ritual Spells (user, 2026-12-08).
-    "Fiend's Mirror", 'Beastly Mirror Ritual', 'Garma Sword', 'Garma Sword Oath', 'Hungry Burger', 'Hamburger Recipe',
+    "Fiend's Mirror",
+    "Beastly Mirror Ritual",
+    "Garma Sword",
+    "Garma Sword Oath",
+    "Hungry Burger",
+    "Hamburger Recipe",
     # Six average Fiend monsters: the pack was short on monsters (user, 2026-12-08).
-    'Archfiend Soldier', 'Ryu-Kishin Powered', 'Whiptail Crow', 'Mefist the Infernal General', 'Summoned Skull',
-    'Beast of Talwar',
+    "Archfiend Soldier",
+    "Ryu-Kishin Powered",
+    "Whiptail Crow",
+    "Mefist the Infernal General",
+    "Summoned Skull",
+    "Beast of Talwar",
     # Dec 9 (user): 15 more Fiend monsters and Fiend support cards.
-    'Man-Eating Treasure Chest', 'Mystic Clown', 'Element Doom', 'Theban Nightmare', 'Gren Maju Da Eiza',
-    'King of Yamimakai', 'The Earl of Demise', 'Helpoemer', 'Inferno Hammer',
-    'Dark Energy', 'Yami', "Fiend's Sanctuary", 'Bark of Dark Ruler', 'Soul Demolition', 'The Puppet Magic of Dark Ruler',
+    "Man-Eating Treasure Chest",
+    "Mystic Clown",
+    "Element Doom",
+    "Theban Nightmare",
+    "Gren Maju Da Eiza",
+    "King of Yamimakai",
+    "The Earl of Demise",
+    "Helpoemer",
+    "Inferno Hammer",
+    "Dark Energy",
+    "Yami",
+    "Fiend's Sanctuary",
+    "Bark of Dark Ruler",
+    "Soul Demolition",
+    "The Puppet Magic of Dark Ruler",
     # 50K survey (user, 2026-12-10): Pandemonium joins as a common, like Yami.
-    'Pandemonium',
+    "Pandemonium",
 ]
-ADD_RARE = ['Brain Control', 'Snatch Steal', 'Archfiend of Gilfer', 'Call of the Haunted',
-            'Ring of Destruction', 'Torrential Tribute',
-            # Dec 9 (user): staples a bit rarer to pull, so the strongest five move to the rare slot.
-            'Bottomless Trap Hole', 'Nobleman of Crossout', 'Mystical Space Typhoon', 'Magic Cylinder', 'Graceful Charity']
+ADD_RARE = [
+    "Brain Control",
+    "Snatch Steal",
+    "Archfiend of Gilfer",
+    "Call of the Haunted",
+    "Ring of Destruction",
+    "Torrential Tribute",
+    # Dec 9 (user): staples a bit rarer to pull, so the strongest five move to the rare slot.
+    "Bottomless Trap Hole",
+    "Nobleman of Crossout",
+    "Mystical Space Typhoon",
+    "Magic Cylinder",
+    "Graceful Charity",
+]
 
 
 def main():
-    by_name = {c['name']: c['id'] for c in json.loads((ROOT / 'data/era-cards.json').read_text(encoding='utf8'))}
-    path = ROOT / 'data/packs.json'
-    packs = json.loads(path.read_text(encoding='utf8'))
-    pack = next(p for p in packs if p['id'] == PACK)
+    by_name = {
+        c["name"]: c["id"]
+        for c in json.loads((ROOT / "data/era-cards.json").read_text(encoding="utf8"))
+    }
+    path = ROOT / "data/packs.json"
+    packs = json.loads(path.read_text(encoding="utf8"))
+    pack = next(p for p in packs if p["id"] == PACK)
     before = json.dumps(pack, sort_keys=True)
     for name in REMOVE:
         cid = by_name[name]
-        for key in ('common', 'rare', 'rare_display'):
+        for key in ("common", "rare", "rare_display"):
             if cid in pack.get(key, []):
                 pack[key] = [x for x in pack[key] if x != cid]
-        pack.get('rarities', {}).pop(str(cid), None)
-    for names, key, rarity in ((ADD_COMMON, 'common', 'Common'), (ADD_RARE, 'rare', 'Rare')):
+        pack.get("rarities", {}).pop(str(cid), None)
+    for names, key, rarity in (
+        (ADD_COMMON, "common", "Common"),
+        (ADD_RARE, "rare", "Rare"),
+    ):
         for name in names:
             cid = by_name[name]
-            other = 'rare' if key == 'common' else 'common'
+            other = "rare" if key == "common" else "common"
             if cid in pack[other]:
                 pack[other] = [x for x in pack[other] if x != cid]
-            if key == 'common' and cid in pack.get('rare_display', []):
-                pack['rare_display'] = [x for x in pack['rare_display'] if x != cid]
+            if key == "common" and cid in pack.get("rare_display", []):
+                pack["rare_display"] = [x for x in pack["rare_display"] if x != cid]
             if cid not in pack[key]:
                 pack[key].append(cid)
-            if key == 'rare' and cid not in pack['rare_display']:
-                pack['rare_display'].append(cid)
-            pack['rarities'][str(cid)] = [rarity]
+            if key == "rare" and cid not in pack["rare_display"]:
+                pack["rare_display"].append(cid)
+            pack["rarities"][str(cid)] = [rarity]
     changed = json.dumps(pack, sort_keys=True) != before
     if changed:
-        path.write_text(json.dumps(packs, ensure_ascii=False, indent=2) + '\n', encoding='utf8')
+        path.write_text(
+            json.dumps(packs, ensure_ascii=False, indent=2) + "\n", encoding="utf8"
+        )
     # The Masked Ritual loadout no longer adds Ritual Weapon to this pack.
-    vpath = ROOT / 'data/character-variants.json'
-    variants = json.loads(vpath.read_text(encoding='utf8'))
-    row = variants['variants']['5']
-    if 'Ritual Weapon' in row.get('pack_additions', []):
-        row['pack_additions'] = [n for n in row['pack_additions'] if n != 'Ritual Weapon']
-        vpath.write_text(json.dumps(variants, ensure_ascii=False, indent=2) + '\n', encoding='utf8')
+    vpath = ROOT / "data/character-variants.json"
+    variants = json.loads(vpath.read_text(encoding="utf8"))
+    row = variants["variants"]["5"]
+    if "Ritual Weapon" in row.get("pack_additions", []):
+        row["pack_additions"] = [
+            n for n in row["pack_additions"] if n != "Ritual Weapon"
+        ]
+        vpath.write_text(
+            json.dumps(variants, ensure_ascii=False, indent=2) + "\n", encoding="utf8"
+        )
         changed = True
-    print(f"{PACK}: {len(pack['common'])} commons, {len(pack['rare'])} rares" if changed else 'unchanged')
+    print(
+        f"{PACK}: {len(pack['common'])} commons, {len(pack['rare'])} rares"
+        if changed
+        else "unchanged"
+    )
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

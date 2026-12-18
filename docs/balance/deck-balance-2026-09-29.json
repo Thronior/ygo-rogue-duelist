@@ -212,9 +212,7 @@
         "The Shallow Grave": 1,
         "Enchanted Javelin": 1
       },
-      "reasons": [
-        "73.33%: lower recruiter, attacker and recovery efficiency."
-      ]
+      "reasons": ["73.33%: lower recruiter, attacker and recovery efficiency."]
     },
     {
       "deck": "joey-wheeler-tier-1",
@@ -1265,9 +1263,7 @@
         "Dark Spirit of the Silent": 1,
         "Newdoria": 1
       },
-      "reasons": [
-        "59.62%: modestly reduce duplicated mass removal/recursion."
-      ]
+      "reasons": ["59.62%: modestly reduce duplicated mass removal/recursion."]
     },
     {
       "deck": "yami-marik-tier-1",
@@ -1314,9 +1310,7 @@
         "Hinotama": 1,
         "Enchanted Javelin": 1
       },
-      "reasons": [
-        "67.81%: reduce lock/burn density and repeatable damage."
-      ]
+      "reasons": ["67.81%: reduce lock/burn density and repeatable damage."]
     },
     {
       "deck": "yami-marik-tier-3",
@@ -1334,9 +1328,7 @@
         "Negate Attack": 1,
         "Princess of Tsurugi": 1
       },
-      "reasons": [
-        "64.76%: reduce repeatable burn and permanent battle locks."
-      ]
+      "reasons": ["64.76%: reduce repeatable burn and permanent battle locks."]
     },
     {
       "deck": "yami-yugi-tier-1",
@@ -1382,9 +1374,7 @@
         "The Stern Mystic": 1,
         "Enchanted Javelin": 1
       },
-      "reasons": [
-        "68.00%: lower easy pressure and reactive swing damage."
-      ]
+      "reasons": ["68.00%: lower easy pressure and reactive swing damage."]
     },
     {
       "deck": "yugi-muto-tier-3",

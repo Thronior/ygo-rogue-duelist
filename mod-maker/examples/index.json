@@ -1,37 +1,37 @@
 [
- {
-  "id": "first-mod",
-  "name": "My First Mod",
-  "what": "the hand-made walkthrough of docs/modding/README.md: two cards, a pack and a changed card"
- },
- {
-  "id": "sky-sample",
-  "name": "Skyborne Sample",
-  "what": "new cards (two made from blocks), a pack and a translation"
- },
- {
-  "id": "relic-sample",
-  "name": "Relic Sample",
-  "what": "new relics and changes to game relics"
- },
- {
-  "id": "roster-sample",
-  "name": "Roster Sample",
-  "what": "a new playable duelist with her pack and relics"
- },
- {
-  "id": "rules-sample",
-  "name": "Rules Sample",
-  "what": "run rules, a boss, challenges and achievements"
- },
- {
-  "id": "events-sample",
-  "name": "Events Sample",
-  "what": "a welcome banner, sounds and events"
- },
- {
-  "id": "everything-sample",
-  "name": "Everything Sample",
-  "what": "the full example: one thing for every page of the Mod Maker"
- }
+  {
+    "id": "first-mod",
+    "name": "My First Mod",
+    "what": "the hand-made walkthrough of docs/modding/README.md: two cards, a pack and a changed card"
+  },
+  {
+    "id": "sky-sample",
+    "name": "Skyborne Sample",
+    "what": "new cards (two made from blocks), a pack and a translation"
+  },
+  {
+    "id": "relic-sample",
+    "name": "Relic Sample",
+    "what": "new relics and changes to game relics"
+  },
+  {
+    "id": "roster-sample",
+    "name": "Roster Sample",
+    "what": "a new playable duelist with her pack and relics"
+  },
+  {
+    "id": "rules-sample",
+    "name": "Rules Sample",
+    "what": "run rules, a boss, challenges and achievements"
+  },
+  {
+    "id": "events-sample",
+    "name": "Events Sample",
+    "what": "a welcome banner, sounds and events"
+  },
+  {
+    "id": "everything-sample",
+    "name": "Everything Sample",
+    "what": "the full example: one thing for every page of the Mod Maker"
+  }
 ]

@@ -3,9 +3,9 @@
 Arabic is a regular language of the shared web client: it lives in `data/i18n/` and
 `android/web/`, so the Android build and the webapp get it from the same files. The
 interface layout stays left-to-right; the Arabic text itself reads right-to-left
-(`android/web/arabic.css`). Card scans stay the project's English prints; the client
+(`android/web/public/arabic.css`). Card scans stay the project's English prints; the client
 redraws the card's name, type line and text in Arabic at run time
-(`android/web/localized-card-art.js`). No Arabic card images are shipped.
+(`android/web/src/cards/localized-card-art.js`). No Arabic card images are shipped.
 
 ## Sources
 
@@ -19,18 +19,18 @@ redraws the card's name, type line and text in Arabic at run time
 
 ## Files that matter
 
-| Purpose | File |
-| --- | --- |
-| Language list, RTL text handling | `android/web/i18n.js` |
-| Text direction and Arabic fonts | `android/web/arabic.css` |
-| Arabic card-face drawing | `android/web/localized-card-art.js` |
-| Arabic UI translations | `data/i18n/ui/ar.json` |
-| Curated UI terms (always win) | `data/i18n/ui/ar.overrides.json` |
-| Post-translation wording fixes | `data/i18n/ui/ar.replacements.json` |
-| Arabic card text | `data/i18n/cards/ar.json` |
-| Engine strings and set names | `data/i18n/system/ar.json` |
-| Randomized-card clauses | `data/i18n/random/ar.json` |
-| Generated language bundles | `android/web/i18n/ar.json`, `android/web/i18n/random/ar.json` |
+| Purpose                          | File                                                          |
+| -------------------------------- | ------------------------------------------------------------- |
+| Language list, RTL text handling | `android/web/src/core/i18n.js`                                         |
+| Text direction and Arabic fonts  | `android/web/public/arabic.css`                                      |
+| Arabic card-face drawing         | `android/web/src/cards/localized-card-art.js`                           |
+| Arabic UI translations           | `data/i18n/ui/ar.json`                                        |
+| Curated UI terms (always win)    | `data/i18n/ui/ar.overrides.json`                              |
+| Post-translation wording fixes   | `data/i18n/ui/ar.replacements.json`                           |
+| Arabic card text                 | `data/i18n/cards/ar.json`                                     |
+| Engine strings and set names     | `data/i18n/system/ar.json`                                    |
+| Randomized-card clauses          | `data/i18n/random/ar.json`                                    |
+| Generated language bundles       | `android/web/public/i18n/ar.json`, `android/web/public/i18n/random/ar.json` |
 
 ## Updating the interface
 
@@ -52,8 +52,8 @@ python tools/i18n/build_bundles.py
 python tools/import_arab_duelists.py --ids 67048711 --no-images
 ```
 
-  The importer only reads the public card pages. Add `--no-images` for the text-only
-  setup; without it, downloaded faces stay under `local/` and are never committed.
+The importer only reads the public card pages. Add `--no-images` for the text-only
+setup; without it, downloaded faces stay under `local/` and are never committed.
 
 - After changing the randomized tables, rebuild them:
 
@@ -67,10 +67,10 @@ python tools/i18n/build_bundles.py
 ## Tests
 
 ```powershell
-node android/test_i18n.mjs
+node _legacy/tests/android/test_i18n.mjs
 node tools/i18n/check_coverage.mjs
-node tools/test_i18n_random_cards_nov29.mjs
-node tools/test_i18n_random_text.mjs
+node _legacy/tests/frontend/test_i18n_random_cards_nov29.mjs
+node _legacy/tests/frontend/test_i18n_random_text.mjs
 ```
 
 `check_coverage.mjs` includes `ar` in `LANGS` and checks the same card option strings,
@@ -85,8 +85,8 @@ cards and checks every clause in every language.
   `ar.overrides.json` or the relevant table and rebuilding.
 - Card scans are the English prints; the Arabic name, type line and text are drawn on
   top at run time. Cards whose Arabic rendering is cached are redrawn after the
-  `RENDER` version in `android/web/localized-cards.js` changes.
+  `RENDER` version in `android/web/src/cards/localized-cards.js` changes.
 - The Arabic layout deliberately stays left-to-right, so menus, shops and the duel mat
   keep their positions; only text runs are right-to-left.
-- Patch notes are translated per release; `android/web/patch-notes.js` shows the
+- Patch notes are translated per release; `android/web/src/core/patch-notes.js` shows the
   releases that have an Arabic sheet and keeps older sheets out of the Arabic list.

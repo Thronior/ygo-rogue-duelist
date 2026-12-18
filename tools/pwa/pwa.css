@@ -1,22 +1,182 @@
-html,body{overscroll-behavior:none}
-.web-install-menu{position:absolute;right:max(12px,env(safe-area-inset-right));top:12px;z-index:25;border:1px solid #ebcc83;background:#14323deb;color:#ffe3a6;border-radius:12px;font-size:clamp(11px,1.4vw,15px);padding:10px 14px;max-width:30vw}
-#web-app-settings{max-width:min(560px,92vw);max-height:88dvh;overflow:auto;color:#e5f4f4;background:#102936;border:1px solid #d8bd76;border-radius:16px;padding:22px}
-#web-app-settings::backdrop{background:#000b}#web-app-settings p{line-height:1.5;margin:12px 0}#web-app-settings .web-actions{display:flex;gap:10px;flex-wrap:wrap}#web-app-settings progress{width:100%}
-#web-app-settings .web-android-download{display:inline-block;background:#14323d;color:#ffe3a6;border:1px solid #d8bd76;border-radius:8px;padding:10px 14px;text-decoration:none}#web-app-settings .web-android-download:hover{background:#204956}#web-app-settings .web-android-download:focus-visible{outline:2px solid #ffe3a6;outline-offset:3px}
+html,
+body {
+  overscroll-behavior: none;
+}
+.web-install-menu {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  top: 12px;
+  z-index: 25;
+  border: 1px solid #ebcc83;
+  background: #14323deb;
+  color: #ffe3a6;
+  border-radius: 12px;
+  font-size: clamp(11px, 1.4vw, 15px);
+  padding: 10px 14px;
+  max-width: 30vw;
+}
+#web-app-settings {
+  max-width: min(560px, 92vw);
+  max-height: 88dvh;
+  overflow: auto;
+  color: #e5f4f4;
+  background: #102936;
+  border: 1px solid #d8bd76;
+  border-radius: 16px;
+  padding: 22px;
+}
+#web-app-settings::backdrop {
+  background: #000b;
+}
+#web-app-settings p {
+  line-height: 1.5;
+  margin: 12px 0;
+}
+#web-app-settings .web-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+#web-app-settings progress {
+  width: 100%;
+}
+#web-app-settings .web-android-download {
+  display: inline-block;
+  background: #14323d;
+  color: #ffe3a6;
+  border: 1px solid #d8bd76;
+  border-radius: 8px;
+  padding: 10px 14px;
+  text-decoration: none;
+}
+#web-app-settings .web-android-download:hover {
+  background: #204956;
+}
+#web-app-settings .web-android-download:focus-visible {
+  outline: 2px solid #ffe3a6;
+  outline-offset: 3px;
+}
 
-#web-offline-offer{max-width:min(480px,92vw);max-height:88dvh;overflow:auto;color:#e5f4f4;background:#102936;border:1px solid #d8bd76;border-radius:16px;padding:22px}#web-offline-offer::backdrop{background:#000b}#web-offline-offer p{line-height:1.5;margin:12px 0}#web-offline-offer .web-actions{display:flex;gap:10px;flex-wrap:wrap}
+#web-offline-offer {
+  max-width: min(480px, 92vw);
+  max-height: 88dvh;
+  overflow: auto;
+  color: #e5f4f4;
+  background: #102936;
+  border: 1px solid #d8bd76;
+  border-radius: 16px;
+  padding: 22px;
+}
+#web-offline-offer::backdrop {
+  background: #000b;
+}
+#web-offline-offer p {
+  line-height: 1.5;
+  margin: 12px 0;
+}
+#web-offline-offer .web-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
 
-#web-save-recovery{max-width:min(520px,92vw);max-height:88dvh;overflow:auto;color:#e5f4f4;background:#102936;border:1px solid #d8bd76;border-radius:16px;padding:22px}#web-save-recovery::backdrop{background:#000c}#web-save-recovery p{line-height:1.5;margin:12px 0}#web-save-recovery .web-actions{display:flex;gap:10px;flex-wrap:wrap}
+#web-save-recovery {
+  max-width: min(520px, 92vw);
+  max-height: 88dvh;
+  overflow: auto;
+  color: #e5f4f4;
+  background: #102936;
+  border: 1px solid #d8bd76;
+  border-radius: 16px;
+  padding: 22px;
+}
+#web-save-recovery::backdrop {
+  background: #000c;
+}
+#web-save-recovery p {
+  line-height: 1.5;
+  margin: 12px 0;
+}
+#web-save-recovery .web-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
 
-.web-update-ready{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(46px + 1.2em);z-index:25;border:1px solid #ffe3a6;background:#d8bd76;color:#102936;border-radius:12px;font-size:clamp(11px,1.4vw,15px);font-weight:700;padding:8px 14px;max-width:30vw;box-shadow:0 4px 14px #0008}
+.web-update-ready {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  top: calc(46px + 1.2em);
+  z-index: 25;
+  border: 1px solid #ffe3a6;
+  background: #d8bd76;
+  color: #102936;
+  border-radius: 12px;
+  font-size: clamp(11px, 1.4vw, 15px);
+  font-weight: 700;
+  padding: 8px 14px;
+  max-width: 30vw;
+  box-shadow: 0 4px 14px #0008;
+}
 /* Landscape: Download the app takes the top-right corner, so the language flag sits under it (and under Update ready).
    Portrait moves the download button into the page flow (mobile.css), leaving the flag in the corner. */
 /* The desktop apps are the app: no "Download the app" there (itch.io Dec 11; pwa.js sets data-desktop-app). It stays in
    the page, hidden, so the update button's placement code still finds it. */
-:root[data-desktop-app] .title>.web-install-menu{display:none}
-@media(orientation:landscape){:root:not([data-desktop-app]) .title:has(>.web-install-menu)>.language-button{top:calc(max(12px,env(safe-area-inset-top)) + 50px)}.title:has(>.web-update-ready)>.language-button{top:calc(max(12px,env(safe-area-inset-top)) + 98px)}}
+:root[data-desktop-app] .title > .web-install-menu {
+  display: none;
+}
+@media (orientation: landscape) {
+  :root:not([data-desktop-app])
+    .title:has(> .web-install-menu)
+    > .language-button {
+    top: calc(max(12px, env(safe-area-inset-top)) + 50px);
+  }
+  .title:has(> .web-update-ready) > .language-button {
+    top: calc(max(12px, env(safe-area-inset-top)) + 98px);
+  }
+}
 
 /* Brave inside the itch.io frame: save warning (pwa.js). */
-#web-brave-warning{max-width:min(480px,92vw);max-height:88dvh;overflow:auto;color:#e5f4f4;background:#102936;border:1px solid #d8bd76;border-radius:16px;padding:22px}#web-brave-warning::backdrop{background:#000b}#web-brave-warning p{line-height:1.5;margin:12px 0}#web-brave-warning .web-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}#web-brave-warning .web-android-download{display:inline-block;background:#14323d;color:#ffe3a6;border:1px solid #d8bd76;border-radius:8px;padding:10px 14px;text-decoration:none}
-#web-app-settings .web-downloads{display:flex;flex-wrap:wrap;gap:10px}
-.web-windows-note{font-size:12px;line-height:1.35;opacity:.85;margin-top:-4px}
+#web-brave-warning {
+  max-width: min(480px, 92vw);
+  max-height: 88dvh;
+  overflow: auto;
+  color: #e5f4f4;
+  background: #102936;
+  border: 1px solid #d8bd76;
+  border-radius: 16px;
+  padding: 22px;
+}
+#web-brave-warning::backdrop {
+  background: #000b;
+}
+#web-brave-warning p {
+  line-height: 1.5;
+  margin: 12px 0;
+}
+#web-brave-warning .web-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+#web-brave-warning .web-android-download {
+  display: inline-block;
+  background: #14323d;
+  color: #ffe3a6;
+  border: 1px solid #d8bd76;
+  border-radius: 8px;
+  padding: 10px 14px;
+  text-decoration: none;
+}
+#web-app-settings .web-downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.web-windows-note {
+  font-size: 12px;
+  line-height: 1.35;
+  opacity: 0.85;
+  margin-top: -4px;
+}

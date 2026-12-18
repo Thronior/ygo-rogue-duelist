@@ -1,4 +1,8 @@
 {
   "_guide": "Rules for one opponent (id or a mod duelist's key), with the same actions as run.json. only_boss: only when they are a boss.",
-  "1": {"only_boss": true, "duel_start": {"enemy_hand": 1}, "duel_won": {"coins": 50}}
+  "1": {
+    "only_boss": true,
+    "duel_start": { "enemy_hand": 1 },
+    "duel_won": { "coins": 50 }
+  }
 }

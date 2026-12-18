@@ -14,40 +14,47 @@ Dragon; Red-Eyes Black Dragon), like Zaborg/Mobius (Storm Tide) and Granmarg (St
 Usage: python tools/add_nov25_survey_cards.py <mycard locales dir> <art dir>
 Never overwrites an existing card, translation or picture; re-running changes nothing.
 """
-import json, runpy, sys
+
+import json
+import runpy
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-toon = runpy.run_path(str(ROOT / 'tools/add_nov23_toon_cards.py'), run_name='survey_cards')
+toon = runpy.run_path(
+    str(ROOT / "tools/add_nov23_toon_cards.py"), run_name="survey_cards"
+)
 SEAL, RAIZA, CAIUS, WYVERN = 48179391, 73125233, 9748752, 67300516
 IDS = (SEAL, RAIZA, CAIUS, WYVERN)
 # pack id -> {card id: rarity label}; every one goes in the pack's rare slot.
 PACKS = {
-    'DRAFT-DARTZ': {SEAL: 'Rare'},
-    'DRAFT-PARADOX-BROTHERS': {RAIZA: 'Rare', CAIUS: 'Rare'},
-    'DRAFT-YAMI-MARIK': {RAIZA: 'Super Rare', CAIUS: 'Super Rare'},
-    'DRAFT-JOEY-WHEELER': {WYVERN: 'Rare'},
-    'CUSTOM-NIGHTMARE-LEGION': {SEAL: 'Rare', CAIUS: 'Rare'},
-    'CUSTOM-HEAVENS-WRATH': {RAIZA: 'Rare', WYVERN: 'Rare'},
+    "DRAFT-DARTZ": {SEAL: "Rare"},
+    "DRAFT-PARADOX-BROTHERS": {RAIZA: "Rare", CAIUS: "Rare"},
+    "DRAFT-YAMI-MARIK": {RAIZA: "Super Rare", CAIUS: "Super Rare"},
+    "DRAFT-JOEY-WHEELER": {WYVERN: "Rare"},
+    "CUSTOM-NIGHTMARE-LEGION": {SEAL: "Rare", CAIUS: "Rare"},
+    "CUSTOM-HEAVENS-WRATH": {RAIZA: "Rare", WYVERN: "Rare"},
 }
 
 
 def add_to_packs():
-    path = ROOT / 'data/packs.json'
-    packs = json.loads(path.read_text(encoding='utf8'))
+    path = ROOT / "data/packs.json"
+    packs = json.loads(path.read_text(encoding="utf8"))
     for pack in packs:
-        for cid, rarity in PACKS.get(pack['id'], {}).items():
-            if cid in pack['common'] or cid in pack['rare']:
+        for cid, rarity in PACKS.get(pack["id"], {}).items():
+            if cid in pack["common"] or cid in pack["rare"]:
                 continue
-            pack['rare'].append(cid)
-            pack.setdefault('rarities', {})[str(cid)] = [rarity]
-            pack.setdefault('rare_display', []).append(cid)
-            print('pack', pack['id'], rarity, cid)
-    path.write_text(json.dumps(packs, ensure_ascii=False, indent=2) + '\n', encoding='utf8')
+            pack["rare"].append(cid)
+            pack.setdefault("rarities", {})[str(cid)] = [rarity]
+            pack.setdefault("rare_display", []).append(cid)
+            print("pack", pack["id"], rarity, cid)
+    path.write_text(
+        json.dumps(packs, ensure_ascii=False, indent=2) + "\n", encoding="utf8"
+    )
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     # The Toon script's functions read its own IDS global: point it at these cards.
-    toon['main'].__globals__['IDS'] = IDS
-    toon['main'](*sys.argv[1:3])
+    toon["main"].__globals__["IDS"] = IDS
+    toon["main"](*sys.argv[1:3])
     add_to_packs()

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Rogue Duelist · Second screen</title>
+    <link rel="stylesheet" href="dual-screen-panel.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <strong>ROGUE DUELIST</strong
+        ><small data-label="Second screen">Second screen</small>
+      </div>
+      <nav aria-label="Companion views" data-label-aria="Companion views">
+        <button
+          type="button"
+          data-mode="card"
+          aria-pressed="true"
+          data-label="Cards"
+        >
+          Cards
+        </button>
+        <button
+          type="button"
+          data-mode="run"
+          aria-pressed="false"
+          data-label="Run"
+        >
+          Run
+        </button>
+        <button
+          type="button"
+          data-mode="battle"
+          aria-pressed="false"
+          data-label="Battle"
+          hidden
+        >
+          Battle
+        </button>
+      </nav>
+    </header>
+    <div class="status">
+      <span id="status">Connecting to game…</span
+      ><button id="copy" type="button" disabled data-label="Copy snapshot">
+        Copy snapshot
+      </button>
+    </div>
+    <main id="content" aria-live="off"></main>
+    <script src="dual-screen-panel.js" defer></script>
+  </body>
+</html>

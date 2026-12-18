@@ -1,14 +1,41 @@
 {
   "_guide": "events: on (title, screen, run_start, duel_start, duel_won, duel_lost, boss_won, shop, run_won, run_lost), screen (only on that screen), if (character, opponent, loadout, challenge_level, duel, boss, chance), once (run or ever) and do: a list of actions (text, toast, bubble with side, sound, image, menu, go), each with an optional delay in ms and seconds. emotes join the duel emote picker.",
   "events": [
-    {"on": "title", "once": "ever", "do": [{"text": "Events Sample is on. Open the Storm Tips card on the main menu.", "seconds": 5}]},
-    {"on": "run_start", "do": [{"text": "A storm gathers over your journey...", "seconds": 3}, {"sound": "assets/sfx/perfect-chime.wav"}]},
-    {"on": "duel_start", "if": {"boss": true}, "do": [{"bubble": "You will not pass this storm!", "side": "opponent", "delay": 900, "seconds": 4}]},
-    {"on": "duel_won", "if": {"duel": 9}, "do": [{"image": "assets/events/victory.png", "seconds": 4}]},
-    {"on": "shop", "once": "run", "do": [{"menu": "tips"}]}
+    {
+      "on": "title",
+      "once": "ever",
+      "do": [
+        {
+          "text": "Events Sample is on. Open the Storm Tips card on the main menu.",
+          "seconds": 5
+        }
+      ]
+    },
+    {
+      "on": "run_start",
+      "do": [
+        { "text": "A storm gathers over your journey...", "seconds": 3 },
+        { "sound": "assets/sfx/perfect-chime.wav" }
+      ]
+    },
+    {
+      "on": "duel_start",
+      "if": { "boss": true },
+      "do": [
+        {
+          "bubble": "You will not pass this storm!",
+          "side": "opponent",
+          "delay": 900,
+          "seconds": 4
+        }
+      ]
+    },
+    {
+      "on": "duel_won",
+      "if": { "duel": 9 },
+      "do": [{ "image": "assets/events/victory.png", "seconds": 4 }]
+    },
+    { "on": "shop", "once": "run", "do": [{ "menu": "tips" }] }
   ],
-  "emotes": [
-    {"text": "Bring it on!"},
-    {"text": "Nice move."}
-  ]
+  "emotes": [{ "text": "Bring it on!" }, { "text": "Nice move." }]
 }

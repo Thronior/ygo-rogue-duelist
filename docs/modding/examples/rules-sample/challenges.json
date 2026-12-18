@@ -1,6 +1,14 @@
 {
   "levels": {
-    "2": {"description": "Amplified Boss Curses; bosses gain 300 ATK",
-          "rules": [{"when": "duel_start", "if": {"boss": true}, "do": {"enemy_atk": 300}}]}
+    "2": {
+      "description": "Amplified Boss Curses; bosses gain 300 ATK",
+      "rules": [
+        {
+          "when": "duel_start",
+          "if": { "boss": true },
+          "do": { "enemy_atk": 300 }
+        }
+      ]
+    }
   }
 }

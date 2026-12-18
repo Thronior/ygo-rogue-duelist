@@ -1,162 +1,922 @@
-<style>@font-face{font-family:Bebas;src:url('assets/fonts/BebasNeue-Regular.ttf')}
-.patch-notes-sheet.pn0_2_56,.patch-notes-sheet.pn0_2_56 *{box-sizing:border-box}
-.patch-notes-sheet.pn0_2_56{width:1400px;margin-bottom:40px;color:#eef3f0;font-family:Arial,sans-serif;background:linear-gradient(#061419d9,#061419f2 300px,#061419),url('assets/character-select-background.png') top/cover;padding:44px 48px 48px}
-.patch-notes-sheet.pn0_2_56 h1{font:400 104px/0.95 Bebas;margin:0;letter-spacing:2px;color:#f3d78e}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-kick{font:400 34px Bebas;letter-spacing:5px;color:#8fd8d2}
-.patch-notes-sheet.pn0_2_56 h2{font:400 38px Bebas;letter-spacing:3px;color:#f3d78e;margin:0 0 14px;border-bottom:2px solid #b5824a;padding-bottom:4px}
-.patch-notes-sheet.pn0_2_56 section{margin-top:30px}
-.patch-notes-sheet.pn0_2_56 b{color:#ffe7a8;font-weight:700}
-.patch-notes-sheet.pn0_2_56 ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.patch-notes-sheet.pn0_2_56 li{display:flex;align-items:flex-start;gap:12px;font-size:18px;line-height:1.3}
-.patch-notes-sheet.pn0_2_56 li>span:first-child{font-size:22px;width:30px;text-align:center;flex:none}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-big{position:relative;background:#10232d;border:1px solid #b5824a;border-radius:12px;padding:20px 22px;overflow:hidden}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-big .pn0_2_56-bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.14}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-big>*{position:relative}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-big h3{font:400 50px Bebas;letter-spacing:2px;margin:0;color:#fff}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-big em{font:400 22px Bebas;letter-spacing:2px;color:#8fd8d2;font-style:normal}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-big p.pn0_2_56-lead{font-size:20px;margin:4px 0 0;line-height:1.3}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-small li{font-size:17px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-ways{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:16px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-way{display:flex;gap:14px;align-items:flex-start;background:#0b1a22cc;border:1px solid #b5824a77;border-radius:10px;padding:12px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-way img,.patch-notes-sheet.pn0_2_56 .pn0_2_56-way .pn0_2_56-art{width:110px;height:110px;object-fit:cover;border-radius:8px;border:2px solid #b5824a;flex:none}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-way .pn0_2_56-art{background-size:136% auto;background-position:50% 27%;background-repeat:no-repeat;background-color:#0b1a22}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-way .pn0_2_56-sprite{object-fit:contain;background:radial-gradient(#2a3f4c,#0b1a22)}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-way p{margin:0;font-size:16px;line-height:1.32}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-way p b:first-child{font-size:21px;display:block;margin-bottom:4px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-way p i{color:#8fd8d2;font-style:normal}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-relics .pn0_2_56-way p{font-size:15px;line-height:1.3}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-packs .pn0_2_56-way p{font-size:16.5px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-marks{display:inline-flex;gap:8px;vertical-align:middle;margin:0 4px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-mark{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 17px/1 Arial,sans-serif;background:#07171acc;border:2px solid #9fb4ba;color:#9fb4ba}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-mark.pn0_2_56-yes{background:#3a2a07ee;border-color:#ffd76a;color:#ffd76a;box-shadow:0 0 12px #ffd76a88}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-mark.pn0_2_56-no{background:#3a0b0bee;border-color:#ff6b6b;color:#ff8a8a}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-gear{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:8px;background:#0d2028;border:2px solid #ffe3af;vertical-align:middle;margin:0 4px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-chip{display:inline-block;font:700 15px/1 Arial,sans-serif;padding:4px 8px;border-radius:12px;background:#2a1406;border:1px solid #ffb24a;color:#ffd38a;vertical-align:middle}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-fixhi{background:#2a1416;border-color:#d0675e}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-bal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:12px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-bal h4{font:400 26px Bebas;letter-spacing:2px;margin:0 0 8px;color:#8fd8d2}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-bal ul{gap:6px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-bal li{font-size:17px;gap:8px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-bal li>span:first-child{font-size:16px;width:auto;color:#8fd8d2}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-trade{display:inline-block;font:700 16px/1 Arial,sans-serif;padding:7px 12px;border-radius:6px;background:linear-gradient(#ffd86e,#f0a23a);border:1px solid #fff0b8;color:#2a1600;box-shadow:0 0 10px #ffb84a66;vertical-align:middle}
-.patch-notes-sheet.pn0_2_56{word-break:keep-all}
-.patch-notes-sheet.pn0_2_56 h1,.patch-notes-sheet.pn0_2_56 h2{color:#bcdff6}
-.patch-notes-sheet.pn0_2_56 h2{border-bottom-color:#bcdff633}
-.patch-notes-sheet.pn0_2_56 b{color:#fff}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-gold{color:#efca79}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-big,.patch-notes-sheet.pn0_2_56 .pn0_2_56-way,.patch-notes-sheet.pn0_2_56 .pn0_2_56-way img,.patch-notes-sheet.pn0_2_56 .pn0_2_56-way .pn0_2_56-art{border-color:transparent}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-big{background:#0a1e27b3}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-row2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:22px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-row2 .pn0_2_56-big{margin:0}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-note{font-size:16px;color:#b9c8cc;margin:12px 0 0;line-height:1.35}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-bul{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-bul li{display:block;background:#ffffff0d;border-radius:10px;padding:9px 13px;font-size:16.5px;line-height:1.35}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-mods{display:grid;grid-template-columns:1.05fr 1fr;gap:18px;margin-top:12px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-mods .pn0_2_56-tag{display:inline-block;margin:6px 6px 0 0;padding:5px 11px;border-radius:999px;background:#bcdff61f;color:#dff0fb;font-size:15px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-url{font:400 30px Bebas;letter-spacing:1.5px;color:#bcdff6;margin-top:12px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-relics{display:grid;grid-template-columns:repeat(8,1fr);gap:10px;margin-top:14px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-relics figure{margin:0;text-align:center}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-relics img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;box-shadow:0 6px 14px #000b;background:#0a222a}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-relics .pn0_2_56-shadow img{box-shadow:0 0 0 2px #8a4bd0,0 6px 14px #000b}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-relics figcaption{font:400 16px Bebas;letter-spacing:1px;color:#bcdff6;margin-top:5px;line-height:1.05}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-relics .pn0_2_56-shadow figcaption{color:#d6b8ff}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-counts{display:flex;gap:12px;margin-top:6px;flex-wrap:wrap}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-counts span{background:#ffffff0d;border-radius:10px;padding:8px 14px;font-size:17px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-counts b{font:400 30px Bebas;letter-spacing:1px;margin-right:6px;color:#fff}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-thumbs{display:flex;gap:9px;align-items:flex-end;margin-top:12px;flex-wrap:wrap}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-thumbs figure{margin:0;text-align:center;width:84px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-thumbs img{width:84px;border-radius:5px;box-shadow:0 6px 14px #000b}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-thumbs figcaption{font:400 14px Bebas;letter-spacing:1px;color:#bcdff6;margin-top:4px;line-height:1.05}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-curses{display:grid;gap:9px;margin-top:12px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-curse{background:#ffffff0d;border-radius:10px;padding:10px 14px;display:grid;grid-template-columns:52px 1fr;gap:4px 14px;align-items:center}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-curse .pn0_2_56-ci{grid-row:span 2;width:52px;height:52px;padding:7px;background:#49192bd9;border-radius:9px;box-sizing:border-box}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-curse .pn0_2_56-ci img{width:100%;height:100%;image-rendering:pixelated}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-curse b{display:block;font:400 24px Bebas;letter-spacing:1.3px;color:#ffb3b3}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-curse span{font-size:15.5px;line-height:1.35;color:#dfe9ec}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-curse small{color:#b9c8cc}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-mosaic{position:relative;border-radius:12px;overflow:hidden;padding:0!important;height:430px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-mosaic .pn0_2_56-tiles{position:absolute;inset:-20px;display:grid;grid-template-columns:repeat(11,1fr);gap:4px;transform:rotate(-4deg) scale(1.08);opacity:.55}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-mosaic .pn0_2_56-tiles img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-mosaic .pn0_2_56-shade{position:absolute;inset:0;background:radial-gradient(ellipse at center,#061419f2 0,#061419c0 38%,#06141940 75%)}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-mosaic .pn0_2_56-over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-mosaic .pn0_2_56-num{font:400 170px/0.85 Bebas;letter-spacing:4px;color:#fff;text-shadow:0 6px 30px #000}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-mosaic .pn0_2_56-num i{font-style:normal;color:#bcdff6}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-mosaic .pn0_2_56-kinds{display:flex;gap:16px;margin-top:18px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-mosaic .pn0_2_56-kinds span{background:#061419d9;border-radius:12px;padding:10px 22px;font:400 30px Bebas;letter-spacing:2px;color:#bcdff6}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-mosaic .pn0_2_56-kinds b{font-size:44px;color:#fff;margin-right:10px}
-.patch-notes-sheet.pn0_2_56 .pn0_2_56-mosaic .pn0_2_56-kinds .pn0_2_56-sh{color:#d6b8ff}</style><div class="patch-notes-sheet pn0_2_56"><div class="pn0_2_56-kick">YGO Rogue Duelist</div><h1>업데이트 0.2.56</h1>
+<style>
+  @font-face {
+    font-family: Bebas;
+    src: url("assets/fonts/BebasNeue-Regular.ttf");
+  }
+  .patch-notes-sheet.pn0_2_56,
+  .patch-notes-sheet.pn0_2_56 * {
+    box-sizing: border-box;
+  }
+  .patch-notes-sheet.pn0_2_56 {
+    width: 1400px;
+    margin-bottom: 40px;
+    color: #eef3f0;
+    font-family: Arial, sans-serif;
+    background:
+      linear-gradient(#061419d9, #061419f2 300px, #061419),
+      url("assets/character-select-background.png") top/cover;
+    padding: 44px 48px 48px;
+  }
+  .patch-notes-sheet.pn0_2_56 h1 {
+    font: 400 104px/0.95 Bebas;
+    margin: 0;
+    letter-spacing: 2px;
+    color: #f3d78e;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-kick {
+    font: 400 34px Bebas;
+    letter-spacing: 5px;
+    color: #8fd8d2;
+  }
+  .patch-notes-sheet.pn0_2_56 h2 {
+    font: 400 38px Bebas;
+    letter-spacing: 3px;
+    color: #f3d78e;
+    margin: 0 0 14px;
+    border-bottom: 2px solid #b5824a;
+    padding-bottom: 4px;
+  }
+  .patch-notes-sheet.pn0_2_56 section {
+    margin-top: 30px;
+  }
+  .patch-notes-sheet.pn0_2_56 b {
+    color: #ffe7a8;
+    font-weight: 700;
+  }
+  .patch-notes-sheet.pn0_2_56 ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+  }
+  .patch-notes-sheet.pn0_2_56 li {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    font-size: 18px;
+    line-height: 1.3;
+  }
+  .patch-notes-sheet.pn0_2_56 li > span:first-child {
+    font-size: 22px;
+    width: 30px;
+    text-align: center;
+    flex: none;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 30px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-big {
+    position: relative;
+    background: #10232d;
+    border: 1px solid #b5824a;
+    border-radius: 12px;
+    padding: 20px 22px;
+    overflow: hidden;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-big .pn0_2_56-bg {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    opacity: 0.14;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-big > * {
+    position: relative;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-big h3 {
+    font: 400 50px Bebas;
+    letter-spacing: 2px;
+    margin: 0;
+    color: #fff;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-big em {
+    font: 400 22px Bebas;
+    letter-spacing: 2px;
+    color: #8fd8d2;
+    font-style: normal;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-big p.pn0_2_56-lead {
+    font-size: 20px;
+    margin: 4px 0 0;
+    line-height: 1.3;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-small li {
+    font-size: 17px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-ways {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+    margin-top: 16px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-way {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    background: #0b1a22cc;
+    border: 1px solid #b5824a77;
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-way img,
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-way .pn0_2_56-art {
+    width: 110px;
+    height: 110px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 2px solid #b5824a;
+    flex: none;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-way .pn0_2_56-art {
+    background-size: 136% auto;
+    background-position: 50% 27%;
+    background-repeat: no-repeat;
+    background-color: #0b1a22;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-way .pn0_2_56-sprite {
+    object-fit: contain;
+    background: radial-gradient(#2a3f4c, #0b1a22);
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-way p {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.32;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-way p b:first-child {
+    font-size: 21px;
+    display: block;
+    margin-bottom: 4px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-way p i {
+    color: #8fd8d2;
+    font-style: normal;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-relics .pn0_2_56-way p {
+    font-size: 15px;
+    line-height: 1.3;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-packs .pn0_2_56-way p {
+    font-size: 16.5px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-marks {
+    display: inline-flex;
+    gap: 8px;
+    vertical-align: middle;
+    margin: 0 4px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font:
+      700 17px/1 Arial,
+      sans-serif;
+    background: #07171acc;
+    border: 2px solid #9fb4ba;
+    color: #9fb4ba;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-mark.pn0_2_56-yes {
+    background: #3a2a07ee;
+    border-color: #ffd76a;
+    color: #ffd76a;
+    box-shadow: 0 0 12px #ffd76a88;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-mark.pn0_2_56-no {
+    background: #3a0b0bee;
+    border-color: #ff6b6b;
+    color: #ff8a8a;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-gear {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: #0d2028;
+    border: 2px solid #ffe3af;
+    vertical-align: middle;
+    margin: 0 4px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-chip {
+    display: inline-block;
+    font:
+      700 15px/1 Arial,
+      sans-serif;
+    padding: 4px 8px;
+    border-radius: 12px;
+    background: #2a1406;
+    border: 1px solid #ffb24a;
+    color: #ffd38a;
+    vertical-align: middle;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-fixhi {
+    background: #2a1416;
+    border-color: #d0675e;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-bal {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 26px;
+    margin-top: 12px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-bal h4 {
+    font: 400 26px Bebas;
+    letter-spacing: 2px;
+    margin: 0 0 8px;
+    color: #8fd8d2;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-bal ul {
+    gap: 6px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-bal li {
+    font-size: 17px;
+    gap: 8px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-bal li > span:first-child {
+    font-size: 16px;
+    width: auto;
+    color: #8fd8d2;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-trade {
+    display: inline-block;
+    font:
+      700 16px/1 Arial,
+      sans-serif;
+    padding: 7px 12px;
+    border-radius: 6px;
+    background: linear-gradient(#ffd86e, #f0a23a);
+    border: 1px solid #fff0b8;
+    color: #2a1600;
+    box-shadow: 0 0 10px #ffb84a66;
+    vertical-align: middle;
+  }
+  .patch-notes-sheet.pn0_2_56 {
+    word-break: keep-all;
+  }
+  .patch-notes-sheet.pn0_2_56 h1,
+  .patch-notes-sheet.pn0_2_56 h2 {
+    color: #bcdff6;
+  }
+  .patch-notes-sheet.pn0_2_56 h2 {
+    border-bottom-color: #bcdff633;
+  }
+  .patch-notes-sheet.pn0_2_56 b {
+    color: #fff;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-gold {
+    color: #efca79;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-big,
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-way,
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-way img,
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-way .pn0_2_56-art {
+    border-color: transparent;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-big {
+    background: #0a1e27b3;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-row2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    margin-bottom: 22px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-row2 .pn0_2_56-big {
+    margin: 0;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-note {
+    font-size: 16px;
+    color: #b9c8cc;
+    margin: 12px 0 0;
+    line-height: 1.35;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-bul {
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 8px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-bul li {
+    display: block;
+    background: #ffffff0d;
+    border-radius: 10px;
+    padding: 9px 13px;
+    font-size: 16.5px;
+    line-height: 1.35;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-mods {
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    gap: 18px;
+    margin-top: 12px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-mods .pn0_2_56-tag {
+    display: inline-block;
+    margin: 6px 6px 0 0;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: #bcdff61f;
+    color: #dff0fb;
+    font-size: 15px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-url {
+    font: 400 30px Bebas;
+    letter-spacing: 1.5px;
+    color: #bcdff6;
+    margin-top: 12px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-relics {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-relics figure {
+    margin: 0;
+    text-align: center;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-relics img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 12px;
+    box-shadow: 0 6px 14px #000b;
+    background: #0a222a;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-relics .pn0_2_56-shadow img {
+    box-shadow:
+      0 0 0 2px #8a4bd0,
+      0 6px 14px #000b;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-relics figcaption {
+    font: 400 16px Bebas;
+    letter-spacing: 1px;
+    color: #bcdff6;
+    margin-top: 5px;
+    line-height: 1.05;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-relics .pn0_2_56-shadow figcaption {
+    color: #d6b8ff;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-counts {
+    display: flex;
+    gap: 12px;
+    margin-top: 6px;
+    flex-wrap: wrap;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-counts span {
+    background: #ffffff0d;
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-size: 17px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-counts b {
+    font: 400 30px Bebas;
+    letter-spacing: 1px;
+    margin-right: 6px;
+    color: #fff;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-thumbs {
+    display: flex;
+    gap: 9px;
+    align-items: flex-end;
+    margin-top: 12px;
+    flex-wrap: wrap;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-thumbs figure {
+    margin: 0;
+    text-align: center;
+    width: 84px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-thumbs img {
+    width: 84px;
+    border-radius: 5px;
+    box-shadow: 0 6px 14px #000b;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-thumbs figcaption {
+    font: 400 14px Bebas;
+    letter-spacing: 1px;
+    color: #bcdff6;
+    margin-top: 4px;
+    line-height: 1.05;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-curses {
+    display: grid;
+    gap: 9px;
+    margin-top: 12px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-curse {
+    background: #ffffff0d;
+    border-radius: 10px;
+    padding: 10px 14px;
+    display: grid;
+    grid-template-columns: 52px 1fr;
+    gap: 4px 14px;
+    align-items: center;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-curse .pn0_2_56-ci {
+    grid-row: span 2;
+    width: 52px;
+    height: 52px;
+    padding: 7px;
+    background: #49192bd9;
+    border-radius: 9px;
+    box-sizing: border-box;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-curse .pn0_2_56-ci img {
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-curse b {
+    display: block;
+    font: 400 24px Bebas;
+    letter-spacing: 1.3px;
+    color: #ffb3b3;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-curse span {
+    font-size: 15.5px;
+    line-height: 1.35;
+    color: #dfe9ec;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-curse small {
+    color: #b9c8cc;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-mosaic {
+    position: relative;
+    border-radius: 12px;
+    overflow: hidden;
+    padding: 0 !important;
+    height: 430px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-mosaic .pn0_2_56-tiles {
+    position: absolute;
+    inset: -20px;
+    display: grid;
+    grid-template-columns: repeat(11, 1fr);
+    gap: 4px;
+    transform: rotate(-4deg) scale(1.08);
+    opacity: 0.55;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-mosaic .pn0_2_56-tiles img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 6px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-mosaic .pn0_2_56-shade {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      ellipse at center,
+      #061419f2 0,
+      #061419c0 38%,
+      #06141940 75%
+    );
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-mosaic .pn0_2_56-over {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-mosaic .pn0_2_56-num {
+    font: 400 170px/0.85 Bebas;
+    letter-spacing: 4px;
+    color: #fff;
+    text-shadow: 0 6px 30px #000;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-mosaic .pn0_2_56-num i {
+    font-style: normal;
+    color: #bcdff6;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-mosaic .pn0_2_56-kinds {
+    display: flex;
+    gap: 16px;
+    margin-top: 18px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-mosaic .pn0_2_56-kinds span {
+    background: #061419d9;
+    border-radius: 12px;
+    padding: 10px 22px;
+    font: 400 30px Bebas;
+    letter-spacing: 2px;
+    color: #bcdff6;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-mosaic .pn0_2_56-kinds b {
+    font-size: 44px;
+    color: #fff;
+    margin-right: 10px;
+  }
+  .patch-notes-sheet.pn0_2_56 .pn0_2_56-mosaic .pn0_2_56-kinds .pn0_2_56-sh {
+    color: #d6b8ff;
+  }
+</style>
+<div class="patch-notes-sheet pn0_2_56">
+  <div class="pn0_2_56-kick">YGO Rogue Duelist</div>
+  <h1>업데이트 0.2.56</h1>
 
-<section class="pn0_2_56-big"><em>모드</em><h3>모드 출시</h3>
-<div class="pn0_2_56-mods">
-<div>
-<p class="pn0_2_56-lead">메인 메뉴에서 <b>Mods</b>를 열고 <b>Install a mod…</b>를 눌러 ZIP 모드를 추가하세요. 모드는 언제든 켜고 끌 수 있고, 일반 저장 데이터는 안전합니다.</p>
-<ul class="pn0_2_56-bul">
-<li>무료 <b>Mod Maker</b>로 코드 없이 직접 만들 수 있습니다. 모드 창의 <b>Make a mod</b> 버튼으로 열 수 있습니다.</li>
-<li>빈 모드나 모든 기능을 하나씩 담은 <b>전체 예제 모드</b>로 시작하거나, 단계별 가이드를 따라 직접 만들 수 있습니다.</li>
-<li>온라인 방은 <b>같은 모드</b>를 쓰는 플레이어끼리만 연결됩니다. 모드를 쓴 런은 전체 통계에 반영되지 않습니다.</li>
-</ul>
-<div class="pn0_2_56-url">mod-maker.ygo-rogue.pages.dev</div>
+  <section class="pn0_2_56-big">
+    <em>모드</em>
+    <h3>모드 출시</h3>
+    <div class="pn0_2_56-mods">
+      <div>
+        <p class="pn0_2_56-lead">
+          메인 메뉴에서 <b>Mods</b>를 열고 <b>Install a mod…</b>를 눌러 ZIP
+          모드를 추가하세요. 모드는 언제든 켜고 끌 수 있고, 일반 저장 데이터는
+          안전합니다.
+        </p>
+        <ul class="pn0_2_56-bul">
+          <li>
+            무료 <b>Mod Maker</b>로 코드 없이 직접 만들 수 있습니다. 모드 창의
+            <b>Make a mod</b> 버튼으로 열 수 있습니다.
+          </li>
+          <li>
+            빈 모드나 모든 기능을 하나씩 담은 <b>전체 예제 모드</b>로
+            시작하거나, 단계별 가이드를 따라 직접 만들 수 있습니다.
+          </li>
+          <li>
+            온라인 방은 <b>같은 모드</b>를 쓰는 플레이어끼리만 연결됩니다.
+            모드를 쓴 런은 전체 통계에 반영되지 않습니다.
+          </li>
+        </ul>
+        <div class="pn0_2_56-url">mod-maker.ygo-rogue.pages.dev</div>
+      </div>
+      <div>
+        <p class="pn0_2_56-lead">모드로 바꿀 수 있는 것:</p>
+        <span class="pn0_2_56-tag">새 카드 및 팩</span
+        ><span class="pn0_2_56-tag">유물 및 융합 유물</span
+        ><span class="pn0_2_56-tag">저주</span
+        ><span class="pn0_2_56-tag">상대 및 보스</span>
+        <span class="pn0_2_56-tag">이벤트 및 보상</span
+        ><span class="pn0_2_56-tag">듀얼 업적</span
+        ><span class="pn0_2_56-tag">덱 규칙 및 금지 목록</span
+        ><span class="pn0_2_56-tag">잠금 해제</span>
+        <span class="pn0_2_56-tag">팩 슬롯 및 가격</span
+        ><span class="pn0_2_56-tag">유물 레벨</span
+        ><span class="pn0_2_56-tag">새 모드</span
+        ><span class="pn0_2_56-tag">랜더마이저 설정</span>
+        <span class="pn0_2_56-tag">슬리브</span
+        ><span class="pn0_2_56-tag">음악</span
+        ><span class="pn0_2_56-tag">음성 대사</span
+        ><span class="pn0_2_56-tag">Duel Looks</span
+        ><span class="pn0_2_56-tag">CPU 플레이 힌트</span>
+        <p class="pn0_2_56-note">
+          제작자는 Maker 안에서 덱을 CPU와 테스트하고, GitHub로 업데이트를
+          올리면 플레이어에게 자동으로 전달됩니다.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="pn0_2_56-big pn0_2_56-mosaic">
+    <div class="pn0_2_56-tiles">
+      <img src="assets/relics/Infernal%20Tithe.png" alt="" /><img
+        src="assets/relics/33950246.jpg"
+        alt=""
+      /><img src="assets/relics/Resupply.png" alt="" /><img
+        src="assets/relics/Barbarian%27s%20Rage.png"
+        alt=""
+      /><img src="assets/relics/Hot%20Deck.png" alt="" /><img
+        src="assets/relics/37684215.jpg"
+        alt=""
+      /><img src="assets/relics/35563539.jpg" alt="" /><img
+        src="assets/relics/55761792.jpg"
+        alt=""
+      /><img src="assets/relics/Speed%20Duelist.png" alt="" /><img
+        src="assets/relics/Sun%27s%20Judgment.png"
+        alt=""
+      /><img src="assets/relics/Tailwind.png" alt="" /><img
+        src="assets/relics/Tainted%20Goddess%20Blessing.png"
+        alt=""
+      /><img src="assets/relics/53046408.jpg" alt="" /><img
+        src="assets/relics/Blue-Eyes%20Radiance.png"
+        alt=""
+      /><img src="assets/relics/Vanguard%20Call.png" alt="" /><img
+        src="assets/relics/61166988.jpg"
+        alt=""
+      /><img src="assets/relics/Silent%20Rite.png" alt="" /><img
+        src="assets/relics/62279055.jpg"
+        alt=""
+      /><img src="assets/relics/Ring%20of%20Defense.png" alt="" /><img
+        src="assets/relics/Thousand-Hand%20Rite.png"
+        alt=""
+      /><img src="assets/relics/94192409.jpg" alt="" /><img
+        src="assets/cards/91123920.jpg"
+        alt=""
+      /><img src="assets/relics/Armory%20Aid.png" alt="" /><img
+        src="assets/relics/24874630.jpg"
+        alt=""
+      /><img src="assets/relics/Substitution%20Jutsu.png" alt="" /><img
+        src="assets/relics/42664989.jpg"
+        alt=""
+      /><img src="assets/relics/78783370.jpg" alt="" /><img
+        src="assets/relics/Level%20Up%20Chain.png"
+        alt=""
+      /><img src="assets/relics/74823665.jpg" alt="" /><img
+        src="assets/cards/64788463.jpg"
+        alt=""
+      /><img
+        src="assets/relics/The%20Divine%20Knowledge%20from%20Agents.png"
+        alt=""
+      /><img src="assets/relics/Berserker%27s%20Pact.png" alt="" /><img
+        src="assets/relics/Infernal%20Tithe.png"
+        alt=""
+      /><img src="assets/relics/33950246.jpg" alt="" /><img
+        src="assets/relics/Resupply.png"
+        alt=""
+      /><img src="assets/relics/Barbarian%27s%20Rage.png" alt="" /><img
+        src="assets/relics/Hot%20Deck.png"
+        alt=""
+      /><img src="assets/relics/37684215.jpg" alt="" /><img
+        src="assets/relics/35563539.jpg"
+        alt=""
+      /><img src="assets/relics/55761792.jpg" alt="" /><img
+        src="assets/relics/Speed%20Duelist.png"
+        alt=""
+      /><img src="assets/relics/Sun%27s%20Judgment.png" alt="" /><img
+        src="assets/relics/Tailwind.png"
+        alt=""
+      /><img src="assets/relics/Tainted%20Goddess%20Blessing.png" alt="" /><img
+        src="assets/relics/53046408.jpg"
+        alt=""
+      /><img src="assets/relics/Blue-Eyes%20Radiance.png" alt="" /><img
+        src="assets/relics/Vanguard%20Call.png"
+        alt=""
+      /><img src="assets/relics/61166988.jpg" alt="" /><img
+        src="assets/relics/Silent%20Rite.png"
+        alt=""
+      /><img src="assets/relics/62279055.jpg" alt="" /><img
+        src="assets/relics/Ring%20of%20Defense.png"
+        alt=""
+      /><img src="assets/relics/Thousand-Hand%20Rite.png" alt="" /><img
+        src="assets/relics/94192409.jpg"
+        alt=""
+      /><img src="assets/cards/91123920.jpg" alt="" /><img
+        src="assets/relics/Armory%20Aid.png"
+        alt=""
+      /><img src="assets/relics/24874630.jpg" alt="" /><img
+        src="assets/relics/Substitution%20Jutsu.png"
+        alt=""
+      /><img src="assets/relics/42664989.jpg" alt="" /><img
+        src="assets/relics/78783370.jpg"
+        alt=""
+      /><img src="assets/relics/Level%20Up%20Chain.png" alt="" /><img
+        src="assets/relics/74823665.jpg"
+        alt=""
+      /><img src="assets/cards/64788463.jpg" alt="" /><img
+        src="assets/relics/The%20Divine%20Knowledge%20from%20Agents.png"
+        alt=""
+      /><img src="assets/relics/Berserker%27s%20Pact.png" alt="" /><img
+        src="assets/relics/Infernal%20Tithe.png"
+        alt=""
+      /><img src="assets/relics/33950246.jpg" alt="" />
+    </div>
+    <div class="pn0_2_56-shade"></div>
+    <div class="pn0_2_56-over">
+      <div class="pn0_2_56-num">41 <i>새 유물</i></div>
+      <div class="pn0_2_56-kinds">
+        <span><b>20</b>일반</span><span class="pn0_2_56-sh"><b>5</b>그림자</span
+        ><span><b>16</b>융합</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="pn0_2_56-row2">
+    <section class="pn0_2_56-big">
+      <em>팩</em>
+      <h3>팩 변경</h3>
+      <ul class="pn0_2_56-bul">
+        <li>
+          <b>Rebecca Hawkins</b>: 재빠른 날다람쥐, 백의의 천사, 히스테릭 천사,
+          치료의 신 다이안 켓가 돌아왔습니다.
+        </li>
+        <li>
+          <b>Lumis &amp; Umbra</b>: 악마족 몬스터와 지원 카드 15장 추가(어둠,
+          어둠의 에너지, 데블의 성역 등). 일부 핵심 제거 카드는 레어 슬롯으로
+          옮겨졌습니다.
+        </li>
+        <li>
+          <b>사신 아바타</b>가 사신 이레이저 또는 사신 드레드 루트가 든 모든
+          팩에 들어갑니다.
+        </li>
+        <li>
+          <b>천공의 성역</b>가 들어 있는 모든 팩에서 약 3배 더 자주 나옵니다.
+        </li>
+      </ul>
+      <div class="pn0_2_56-thumbs">
+        <figure>
+          <img src="assets/cards/84257639.jpg" alt="" />
+          <figcaption>치료의 신 다이안 켓</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/cards/22567609.jpg" alt="" />
+          <figcaption>재빠른 날다람쥐</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/cards/59197169.jpg" alt="" />
+          <figcaption>어둠</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/cards/24874630.jpg" alt="" />
+          <figcaption>데블의 성역</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/cards/21208154.jpg" alt="" />
+          <figcaption>사신 아바타</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/cards/56433456.jpg" alt="" />
+          <figcaption>천공의 성역</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="pn0_2_56-big">
+      <em>저주</em>
+      <h3>새 저주 2종</h3>
+      <div class="pn0_2_56-curses">
+        <div class="pn0_2_56-curse">
+          <span class="pn0_2_56-ci"
+            ><img
+              src="assets/icons/yugipedia/genres-search-deck.png"
+              style="filter: hue-rotate(185deg) saturate(1.3)"
+              alt="" /></span
+          ><b>잿빛 드롤</b
+          ><span
+            >드로우 외의 방법으로 덱에서 카드를 패에 넣을 수 없습니다.
+            <small>아이디어: UberTrainer3000</small></span
+          >
+        </div>
+        <div class="pn0_2_56-curse">
+          <span class="pn0_2_56-ci"
+            ><img
+              src="assets/icons/yugipedia/genres-token.png"
+              style="filter: hue-rotate(95deg) saturate(1.25)"
+              alt="" /></span
+          ><b>방해꾼 매직</b
+          ><span
+            >스탠바이 페이즈마다 방해 토큰이 필드에 나옵니다. 토큰이 필드를 떠날
+            때마다 500 데미지를 받습니다. <small>아이디어: Xaddgx</small></span
+          >
+        </div>
+      </div>
+      <p class="pn0_2_56-note">Discord에 아이디어를 보내 주셔서 감사합니다!</p>
+    </section>
+  </div>
+
+  <section class="pn0_2_56-big">
+    <em>신규</em>
+    <h3>더 많은 즐길 거리</h3>
+    <ul class="pn0_2_56-bul">
+      <li>
+        <b>플레이어 5만 명 달성!</b> 메인 메뉴에서 새 <b>플레이어 설문</b>이
+        열립니다. 좋아하는 캐릭터, 상대, 유물과 다음에 추가했으면 하는 것을 알려
+        주세요.
+      </li>
+      <li>
+        <b>프리 듀얼</b>: <b>태그 듀얼</b> 스위치(나와 CPU 파트너 대 CPU 2명)와
+        <b>무작위</b> 버튼 추가.
+      </li>
+      <li>
+        <b>갤러리</b>: 초상화와 배경을 크게 볼 수 있고, 66명의 캐릭터에 인물
+        소개와 주요 듀얼 정보가 있습니다.
+      </li>
+      <li>
+        <b>상점 부스트</b>: 상대의 상점 부스트 줄을 누르면 그 카테고리가 상점에
+        내놓을 수 있는 모든 카드를 볼 수 있습니다.
+      </li>
+      <li>
+        <b>슬리브</b>을 몬스터, 색상, 디자인, 이름, 최신순, 해제 방법,
+        듀얼리스트별로 정렬할 수 있습니다.
+      </li>
+      <li>
+        <b>기기 통계</b>에 <b>온라인</b> 탭이 생겨 태그, 드래프트, 2대2
+        드래프트, 얼티밋 컬렉터의 승패와 승률을 보여 줍니다.
+      </li>
+    </ul>
+  </section>
+
+  <section class="pn0_2_56-cols">
+    <div>
+      <h2>변경 사항</h2>
+      <ul class="pn0_2_56-small">
+        <li>
+          <span>📱</span
+          ><span
+            ><b>더 부드러운 게임</b>(특히 휴대폰): 구매, 리롤, 팩 개봉, 듀얼
+            종료 때 화면이 멈추지 않습니다.</span
+          >
+        </li>
+        <li>
+          <span>💢</span
+          ><span
+            ><b>광전사의 계약</b>로 이제 자신이 조종하는 모든 몬스터가 공격해야
+            하며, 배틀 페이즈도 반드시 진행해야 합니다.</span
+          >
+        </li>
+        <li>
+          <span>🖼️</span
+          ><span
+            ><b>무기고의 원조</b>, <b>블루아이즈의 광휘</b>, <b>핫 덱</b>,
+            <b>레벨 업 체인</b>, <b>방어륜</b>, <b>태양의 심판</b>의 새
+            일러스트.</span
+          >
+        </li>
+        <li>
+          <span>⏳</span
+          ><span
+            ><b>최후의 시간</b>가 이제 덱에서 <b>종언의 카운트 다운</b>을 패에
+            넣기도 합니다.</span
+          >
+        </li>
+        <li>
+          <span>🎩</span
+          ><span
+            >모든 종족의 <b>블랙 매지션</b> 몬스터가 유희의 유물 보너스를
+            받습니다.</span
+          >
+        </li>
+        <li>
+          <span>🔮</span
+          ><span>바쿠라의 시작 유물이 이제 그의 팩에 맞습니다.</span>
+        </li>
+        <li>
+          <span>⚔️</span
+          ><span
+            >회색 <b>공격</b> 버튼이 몬스터가 공격할 수 없는 이유를 알려
+            줍니다.</span
+          >
+        </li>
+        <li>
+          <span>🧠</span
+          ><span
+            >CPU가 <b>식인 곤충</b>, <b>죽음의 덱 파괴 바이러스</b>,
+            <b>고통 분담</b>, <b>오른손엔 방패 왼손엔 검</b>, <b>블랙홀</b>,
+            고양이귀족, 댄디라이언, 소울 오브 스태추를 더 잘 쓰고 아마조네스의
+            검사 공격도 똑똑해졌습니다.</span
+          >
+        </li>
+      </ul>
+    </div>
+    <div>
+      <h2>수정 사항</h2>
+      <ul class="pn0_2_56-small">
+        <li>
+          <span>⏱️</span
+          ><span
+            >CPU가 공격해야 하는데 모든 대상이 반격할 때 멈추지 않습니다.</span
+          >
+        </li>
+        <li>
+          <span>🔺</span
+          ><span
+            ><b>드래프트</b>: 번개의 피라미드가 더 이상 반복되지 않습니다.</span
+          >
+        </li>
+        <li>
+          <span>🎲</span
+          ><span
+            >랜덤 카드: 릴리스 공격력 2배, 장착 마법, "파괴되었을 때" 효과, 선택
+            창의 효과별 텍스트를 고쳤습니다.</span
+          >
+        </li>
+        <li>
+          <span>🔢</span
+          ><span
+            ><b>종언의 카운트 다운</b> 카운터가 잘 보이고, 강화된
+            <b>시간 제한</b>은 "15턴 후"라고 표시합니다.</span
+          >
+        </li>
+        <li>
+          <span>🐑</span
+          ><span><b>일루전 시프</b>이 융합 지원에 표시됩니다.</span>
+        </li>
+        <li>
+          <span>⌨️</span
+          ><span
+            ><b>Enter</b>로 코드 입력란을 제출할 수 있고, 창 위에서 우클릭해도
+            브라우저 메뉴가 열리지 않습니다.</span
+          >
+        </li>
+        <li>
+          <span>🍎</span
+          ><span
+            >듀얼을 시작할 수 없으면 오류를 읽을 수 있고, 다시 시도하면 처음부터
+            시작합니다. iPhone에서 버전 표시가 더 이상 <b>앱 다운로드</b>를
+            가리지 않습니다.</span
+          >
+        </li>
+      </ul>
+    </div>
+  </section>
 </div>
-<div><p class="pn0_2_56-lead">모드로 바꿀 수 있는 것:</p>
-<span class="pn0_2_56-tag">새 카드 및 팩</span><span class="pn0_2_56-tag">유물 및 융합 유물</span><span class="pn0_2_56-tag">저주</span><span class="pn0_2_56-tag">상대 및 보스</span>
-<span class="pn0_2_56-tag">이벤트 및 보상</span><span class="pn0_2_56-tag">듀얼 업적</span><span class="pn0_2_56-tag">덱 규칙 및 금지 목록</span><span class="pn0_2_56-tag">잠금 해제</span>
-<span class="pn0_2_56-tag">팩 슬롯 및 가격</span><span class="pn0_2_56-tag">유물 레벨</span><span class="pn0_2_56-tag">새 모드</span><span class="pn0_2_56-tag">랜더마이저 설정</span>
-<span class="pn0_2_56-tag">슬리브</span><span class="pn0_2_56-tag">음악</span><span class="pn0_2_56-tag">음성 대사</span><span class="pn0_2_56-tag">Duel Looks</span><span class="pn0_2_56-tag">CPU 플레이 힌트</span>
-<p class="pn0_2_56-note">제작자는 Maker 안에서 덱을 CPU와 테스트하고, GitHub로 업데이트를 올리면 플레이어에게 자동으로 전달됩니다.</p>
-</div></div></section>
-
-<section class="pn0_2_56-big pn0_2_56-mosaic"><div class="pn0_2_56-tiles"><img src="assets/relics/Infernal%20Tithe.png" alt=""><img src="assets/relics/33950246.jpg" alt=""><img src="assets/relics/Resupply.png" alt=""><img src="assets/relics/Barbarian%27s%20Rage.png" alt=""><img src="assets/relics/Hot%20Deck.png" alt=""><img src="assets/relics/37684215.jpg" alt=""><img src="assets/relics/35563539.jpg" alt=""><img src="assets/relics/55761792.jpg" alt=""><img src="assets/relics/Speed%20Duelist.png" alt=""><img src="assets/relics/Sun%27s%20Judgment.png" alt=""><img src="assets/relics/Tailwind.png" alt=""><img src="assets/relics/Tainted%20Goddess%20Blessing.png" alt=""><img src="assets/relics/53046408.jpg" alt=""><img src="assets/relics/Blue-Eyes%20Radiance.png" alt=""><img src="assets/relics/Vanguard%20Call.png" alt=""><img src="assets/relics/61166988.jpg" alt=""><img src="assets/relics/Silent%20Rite.png" alt=""><img src="assets/relics/62279055.jpg" alt=""><img src="assets/relics/Ring%20of%20Defense.png" alt=""><img src="assets/relics/Thousand-Hand%20Rite.png" alt=""><img src="assets/relics/94192409.jpg" alt=""><img src="assets/relics/91123920.jpg" alt=""><img src="assets/relics/Armory%20Aid.png" alt=""><img src="assets/relics/24874630.jpg" alt=""><img src="assets/relics/Substitution%20Jutsu.png" alt=""><img src="assets/relics/42664989.jpg" alt=""><img src="assets/relics/78783370.jpg" alt=""><img src="assets/relics/Level%20Up%20Chain.png" alt=""><img src="assets/relics/74823665.jpg" alt=""><img src="assets/relics/64788463.jpg" alt=""><img src="assets/relics/The%20Divine%20Knowledge%20from%20Agents.png" alt=""><img src="assets/relics/Berserker%27s%20Pact.png" alt=""><img src="assets/relics/Infernal%20Tithe.png" alt=""><img src="assets/relics/33950246.jpg" alt=""><img src="assets/relics/Resupply.png" alt=""><img src="assets/relics/Barbarian%27s%20Rage.png" alt=""><img src="assets/relics/Hot%20Deck.png" alt=""><img src="assets/relics/37684215.jpg" alt=""><img src="assets/relics/35563539.jpg" alt=""><img src="assets/relics/55761792.jpg" alt=""><img src="assets/relics/Speed%20Duelist.png" alt=""><img src="assets/relics/Sun%27s%20Judgment.png" alt=""><img src="assets/relics/Tailwind.png" alt=""><img src="assets/relics/Tainted%20Goddess%20Blessing.png" alt=""><img src="assets/relics/53046408.jpg" alt=""><img src="assets/relics/Blue-Eyes%20Radiance.png" alt=""><img src="assets/relics/Vanguard%20Call.png" alt=""><img src="assets/relics/61166988.jpg" alt=""><img src="assets/relics/Silent%20Rite.png" alt=""><img src="assets/relics/62279055.jpg" alt=""><img src="assets/relics/Ring%20of%20Defense.png" alt=""><img src="assets/relics/Thousand-Hand%20Rite.png" alt=""><img src="assets/relics/94192409.jpg" alt=""><img src="assets/relics/91123920.jpg" alt=""><img src="assets/relics/Armory%20Aid.png" alt=""><img src="assets/relics/24874630.jpg" alt=""><img src="assets/relics/Substitution%20Jutsu.png" alt=""><img src="assets/relics/42664989.jpg" alt=""><img src="assets/relics/78783370.jpg" alt=""><img src="assets/relics/Level%20Up%20Chain.png" alt=""><img src="assets/relics/74823665.jpg" alt=""><img src="assets/relics/64788463.jpg" alt=""><img src="assets/relics/The%20Divine%20Knowledge%20from%20Agents.png" alt=""><img src="assets/relics/Berserker%27s%20Pact.png" alt=""><img src="assets/relics/Infernal%20Tithe.png" alt=""><img src="assets/relics/33950246.jpg" alt=""></div><div class="pn0_2_56-shade"></div>
-<div class="pn0_2_56-over"><div class="pn0_2_56-num">41 <i>새 유물</i></div>
-<div class="pn0_2_56-kinds"><span><b>20</b>일반</span><span class="pn0_2_56-sh"><b>5</b>그림자</span><span><b>16</b>융합</span></div></div></section>
-
-<div class="pn0_2_56-row2">
-<section class="pn0_2_56-big"><em>팩</em><h3>팩 변경</h3>
-<ul class="pn0_2_56-bul">
-<li><b>Rebecca Hawkins</b>: 재빠른 날다람쥐, 백의의 천사, 히스테릭 천사, 치료의 신 다이안 켓가 돌아왔습니다.</li>
-<li><b>Lumis &amp; Umbra</b>: 악마족 몬스터와 지원 카드 15장 추가(어둠, 어둠의 에너지, 데블의 성역 등). 일부 핵심 제거 카드는 레어 슬롯으로 옮겨졌습니다.</li>
-<li><b>사신 아바타</b>가 사신 이레이저 또는 사신 드레드 루트가 든 모든 팩에 들어갑니다.</li>
-<li><b>천공의 성역</b>가 들어 있는 모든 팩에서 약 3배 더 자주 나옵니다.</li>
-</ul>
-<div class="pn0_2_56-thumbs"><figure><img src="assets/cards/84257639.jpg" alt=""><figcaption>치료의 신 다이안 켓</figcaption></figure><figure><img src="assets/cards/22567609.jpg" alt=""><figcaption>재빠른 날다람쥐</figcaption></figure><figure><img src="assets/cards/59197169.jpg" alt=""><figcaption>어둠</figcaption></figure><figure><img src="assets/cards/24874630.jpg" alt=""><figcaption>데블의 성역</figcaption></figure><figure><img src="assets/cards/21208154.jpg" alt=""><figcaption>사신 아바타</figcaption></figure><figure><img src="assets/cards/56433456.jpg" alt=""><figcaption>천공의 성역</figcaption></figure></div>
-</section>
-
-<section class="pn0_2_56-big"><em>저주</em><h3>새 저주 2종</h3>
-<div class="pn0_2_56-curses">
-<div class="pn0_2_56-curse"><span class="pn0_2_56-ci"><img src="assets/icons/yugipedia/genres-search-deck.png" style="filter:hue-rotate(185deg) saturate(1.3)" alt=""></span><b>잿빛 드롤</b><span>드로우 외의 방법으로 덱에서 카드를 패에 넣을 수 없습니다. <small>아이디어: UberTrainer3000</small></span></div>
-<div class="pn0_2_56-curse"><span class="pn0_2_56-ci"><img src="assets/icons/yugipedia/genres-token.png" style="filter:hue-rotate(95deg) saturate(1.25)" alt=""></span><b>방해꾼 매직</b><span>스탠바이 페이즈마다 방해 토큰이 필드에 나옵니다. 토큰이 필드를 떠날 때마다 500 데미지를 받습니다. <small>아이디어: Xaddgx</small></span></div>
-</div>
-<p class="pn0_2_56-note">Discord에 아이디어를 보내 주셔서 감사합니다!</p></section>
-</div>
-
-<section class="pn0_2_56-big"><em>신규</em><h3>더 많은 즐길 거리</h3>
-<ul class="pn0_2_56-bul">
-<li><b>플레이어 5만 명 달성!</b> 메인 메뉴에서 새 <b>플레이어 설문</b>이 열립니다. 좋아하는 캐릭터, 상대, 유물과 다음에 추가했으면 하는 것을 알려 주세요.</li>
-<li><b>프리 듀얼</b>: <b>태그 듀얼</b> 스위치(나와 CPU 파트너 대 CPU 2명)와 <b>무작위</b> 버튼 추가.</li>
-<li><b>갤러리</b>: 초상화와 배경을 크게 볼 수 있고, 66명의 캐릭터에 인물 소개와 주요 듀얼 정보가 있습니다.</li>
-<li><b>상점 부스트</b>: 상대의 상점 부스트 줄을 누르면 그 카테고리가 상점에 내놓을 수 있는 모든 카드를 볼 수 있습니다.</li>
-<li><b>슬리브</b>을 몬스터, 색상, 디자인, 이름, 최신순, 해제 방법, 듀얼리스트별로 정렬할 수 있습니다.</li>
-<li><b>기기 통계</b>에 <b>온라인</b> 탭이 생겨 태그, 드래프트, 2대2 드래프트, 얼티밋 컬렉터의 승패와 승률을 보여 줍니다.</li>
-</ul></section>
-
-<section class="pn0_2_56-cols">
-<div><h2>변경 사항</h2><ul class="pn0_2_56-small">
-<li><span>📱</span><span><b>더 부드러운 게임</b>(특히 휴대폰): 구매, 리롤, 팩 개봉, 듀얼 종료 때 화면이 멈추지 않습니다.</span></li>
-<li><span>💢</span><span><b>광전사의 계약</b>로 이제 자신이 조종하는 모든 몬스터가 공격해야 하며, 배틀 페이즈도 반드시 진행해야 합니다.</span></li>
-<li><span>🖼️</span><span><b>무기고의 원조</b>, <b>블루아이즈의 광휘</b>, <b>핫 덱</b>, <b>레벨 업 체인</b>, <b>방어륜</b>, <b>태양의 심판</b>의 새 일러스트.</span></li>
-<li><span>⏳</span><span><b>최후의 시간</b>가 이제 덱에서 <b>종언의 카운트 다운</b>을 패에 넣기도 합니다.</span></li>
-<li><span>🎩</span><span>모든 종족의 <b>블랙 매지션</b> 몬스터가 유희의 유물 보너스를 받습니다.</span></li>
-<li><span>🔮</span><span>바쿠라의 시작 유물이 이제 그의 팩에 맞습니다.</span></li>
-<li><span>⚔️</span><span>회색 <b>공격</b> 버튼이 몬스터가 공격할 수 없는 이유를 알려 줍니다.</span></li>
-<li><span>🧠</span><span>CPU가 <b>식인 곤충</b>, <b>죽음의 덱 파괴 바이러스</b>, <b>고통 분담</b>, <b>오른손엔 방패 왼손엔 검</b>, <b>블랙홀</b>, 고양이귀족, 댄디라이언, 소울 오브 스태추를 더 잘 쓰고 아마조네스의 검사 공격도 똑똑해졌습니다.</span></li>
-</ul></div>
-<div><h2>수정 사항</h2><ul class="pn0_2_56-small">
-<li><span>⏱️</span><span>CPU가 공격해야 하는데 모든 대상이 반격할 때 멈추지 않습니다.</span></li>
-<li><span>🔺</span><span><b>드래프트</b>: 번개의 피라미드가 더 이상 반복되지 않습니다.</span></li>
-<li><span>🎲</span><span>랜덤 카드: 릴리스 공격력 2배, 장착 마법, "파괴되었을 때" 효과, 선택 창의 효과별 텍스트를 고쳤습니다.</span></li>
-<li><span>🔢</span><span><b>종언의 카운트 다운</b> 카운터가 잘 보이고, 강화된 <b>시간 제한</b>은 "15턴 후"라고 표시합니다.</span></li>
-<li><span>🐑</span><span><b>일루전 시프</b>이 융합 지원에 표시됩니다.</span></li>
-<li><span>⌨️</span><span><b>Enter</b>로 코드 입력란을 제출할 수 있고, 창 위에서 우클릭해도 브라우저 메뉴가 열리지 않습니다.</span></li>
-<li><span>🍎</span><span>듀얼을 시작할 수 없으면 오류를 읽을 수 있고, 다시 시도하면 처음부터 시작합니다. iPhone에서 버전 표시가 더 이상 <b>앱 다운로드</b>를 가리지 않습니다.</span></li>
-</ul></div>
-</section></div>

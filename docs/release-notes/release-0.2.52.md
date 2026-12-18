@@ -1,9 +1,11 @@
 **YGO Rogue Duelist v0.2.52**
 
 ## Three new Tier 3 decks
+
 - Daedalus (Deadalus Bomb), Rebecca Hawkins (Rescue Rabbits OTK) and Anubis (Pyramid of Light / Skill Drain), decks by Araw. The CPU plays each the way its builder plays it.
 
 ## Shadow Betting 1.3
+
 - Card sleeves: pick a sleeve for every duelist in your roster and buy them with your winnings, from 1M to 1Qa for the rarest.
 - Performance mode: only the attack arrows and activated cards move. Much lighter on slower phones.
 - Shadow Betting has its own FPS cap, separate from the main game.
@@ -12,12 +14,14 @@
 - A Coin sounds switch, the close button always on the right, and a one-line flag language picker.
 
 ## New look
+
 - Menus and buttons use a softer pastel blue that adapts to your Duel Look.
 - Gold is back for overkills, effects, wins and every coin amount; Millennium Stone is gold again.
 - Menus no longer have box borders.
 - Lighter confirm and cancel buttons, bigger on large screens.
 
 ## Changes
+
 - New relic Harpie's Call: add up to 3 random "Harpie Lady" from your Deck to your starting hand. Harpie Lady Sisters' Nest was reworked and now also brings out Harpie's Pet Dragon.
 - Berserker's Pact shows up half as often.
 - Twin-Barrel Dragon joins Bandit Keith's pack.
@@ -30,6 +34,7 @@
 - Smarter CPU: protected cards, Solemn Judgment, Fissure, King Tiger Wanghu, Revival Jam, Snipe Hunter and more. It also never sizes up your Set monsters by their real DEF.
 
 ## Fixes
+
 - Cards you can chain glow again.
 - The main menu card borders are back.
 - Stacked cards and copy counts in the Deck Editor display correctly.

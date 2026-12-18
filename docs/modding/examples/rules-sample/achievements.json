@@ -1,6 +1,13 @@
 {
   "add": [
-    {"id": "boss-hunter", "name": "Boss Hunter", "description": "Beat 3 bosses with the Rules Sample on.",
-     "metric": "mod:bosses_beaten", "target": 3, "reward": "Bragging rights", "image": "cards/89631139.jpg"}
+    {
+      "id": "boss-hunter",
+      "name": "Boss Hunter",
+      "description": "Beat 3 bosses with the Rules Sample on.",
+      "metric": "mod:bosses_beaten",
+      "target": 3,
+      "reward": "Bragging rights",
+      "image": "cards/89631139.jpg"
+    }
   ]
 }

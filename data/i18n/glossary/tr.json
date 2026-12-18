@@ -1,602 +1,602 @@
 [
- {
-  "term": "Monster",
-  "translation": "Canavar",
-  "evidence": ""
- },
- {
-  "term": "Spell",
-  "translation": "Büyü (kart metninde: Büyü Kartı)",
-  "evidence": ""
- },
- {
-  "term": "Trap",
-  "translation": "Tuzak (kart metninde: Tuzak Kartı)",
-  "evidence": ""
- },
- {
-  "term": "Normal Monster",
-  "translation": "Normal Canavar",
-  "evidence": ""
- },
- {
-  "term": "Effect Monster",
-  "translation": "Efekt Canavarı",
-  "evidence": ""
- },
- {
-  "term": "Fusion Monster",
-  "translation": "Füzyon Canavarı",
-  "evidence": ""
- },
- {
-  "term": "Ritual Monster",
-  "translation": "Ritüel Canavarı",
-  "evidence": ""
- },
- {
-  "term": "Token",
-  "translation": "Simge",
-  "evidence": ""
- },
- {
-  "term": "Normal Spell",
-  "translation": "Normal Büyü",
-  "evidence": ""
- },
- {
-  "term": "Quick-Play Spell",
-  "translation": "Hızlı Büyü",
-  "evidence": ""
- },
- {
-  "term": "Continuous Spell",
-  "translation": "Sürekli Büyü",
-  "evidence": ""
- },
- {
-  "term": "Equip Spell",
-  "translation": "Ekipman Büyüsü",
-  "evidence": ""
- },
- {
-  "term": "Field Spell",
-  "translation": "Saha Büyüsü",
-  "evidence": ""
- },
- {
-  "term": "Ritual Spell",
-  "translation": "Ritüel Büyüsü",
-  "evidence": ""
- },
- {
-  "term": "Normal Trap",
-  "translation": "Normal Tuzak",
-  "evidence": ""
- },
- {
-  "term": "Continuous Trap",
-  "translation": "Sürekli Tuzak",
-  "evidence": ""
- },
- {
-  "term": "Counter Trap",
-  "translation": "Karşı Tuzak",
-  "evidence": ""
- },
- {
-  "term": "Flip",
-  "translation": "Çevirme",
-  "evidence": ""
- },
- {
-  "term": "Spirit",
-  "translation": "Ruh",
-  "evidence": ""
- },
- {
-  "term": "Union",
-  "translation": "Birlik",
-  "evidence": ""
- },
- {
-  "term": "Gemini",
-  "translation": "İkiz",
-  "evidence": ""
- },
- {
-  "term": "Toon",
-  "translation": "Çizgi (Toon)",
-  "evidence": ""
- },
- {
-  "term": "Deck",
-  "translation": "Deste",
-  "evidence": ""
- },
- {
-  "term": "Main Deck",
-  "translation": "Ana Deste",
-  "evidence": ""
- },
- {
-  "term": "Extra Deck",
-  "translation": "Ekstra Deste",
-  "evidence": ""
- },
- {
-  "term": "hand",
-  "translation": "el",
-  "evidence": ""
- },
- {
-  "term": "field",
-  "translation": "saha",
-  "evidence": ""
- },
- {
-  "term": "Graveyard (GY)",
-  "translation": "Mezarlık (MZ)",
-  "evidence": ""
- },
- {
-  "term": "banish / banished",
-  "translation": "oyundan çıkar / oyundan çıkarılmış",
-  "evidence": ""
- },
- {
-  "term": "Monster Zone",
-  "translation": "Canavar Bölgesi",
-  "evidence": ""
- },
- {
-  "term": "Spell & Trap Zone",
-  "translation": "Büyü ve Tuzak Bölgesi",
-  "evidence": ""
- },
- {
-  "term": "Field Zone",
-  "translation": "Saha Bölgesi",
-  "evidence": ""
- },
- {
-  "term": "Normal Summon",
-  "translation": "Normal Çağırma",
-  "evidence": ""
- },
- {
-  "term": "Special Summon",
-  "translation": "Özel Çağırma",
-  "evidence": ""
- },
- {
-  "term": "Tribute Summon",
-  "translation": "Feda Çağırması",
-  "evidence": ""
- },
- {
-  "term": "Flip Summon",
-  "translation": "Çevirerek Çağırma",
-  "evidence": ""
- },
- {
-  "term": "Fusion Summon",
-  "translation": "Füzyon Çağırması",
-  "evidence": ""
- },
- {
-  "term": "Ritual Summon",
-  "translation": "Ritüel Çağırması",
-  "evidence": ""
- },
- {
-  "term": "Tribute",
-  "translation": "Feda Et",
-  "evidence": ""
- },
- {
-  "term": "Set",
-  "translation": "Kapalı Koy",
-  "evidence": ""
- },
- {
-  "term": "activate",
-  "translation": "etkinleştir",
-  "evidence": ""
- },
- {
-  "term": "effect",
-  "translation": "efekt",
-  "evidence": ""
- },
- {
-  "term": "Chain",
-  "translation": "Zincir",
-  "evidence": ""
- },
- {
-  "term": "resolve",
-  "translation": "çözümle",
-  "evidence": ""
- },
- {
-  "term": "negate",
-  "translation": "engelle",
-  "evidence": ""
- },
- {
-  "term": "destroy",
-  "translation": "yok et",
-  "evidence": ""
- },
- {
-  "term": "draw",
-  "translation": "çek",
-  "evidence": ""
- },
- {
-  "term": "discard",
-  "translation": "at",
-  "evidence": ""
- },
- {
-  "term": "target",
-  "translation": "hedef al",
-  "evidence": ""
- },
- {
-  "term": "equip",
-  "translation": "kuşan / kuşanılmış",
-  "evidence": ""
- },
- {
-  "term": "you control",
-  "translation": "kontrol ettiğin",
-  "evidence": ""
- },
- {
-  "term": "opponent",
-  "translation": "rakip",
-  "evidence": ""
- },
- {
-  "term": "owner",
-  "translation": "sahip",
-  "evidence": ""
- },
- {
-  "term": "face-up",
-  "translation": "açık",
-  "evidence": ""
- },
- {
-  "term": "face-down",
-  "translation": "kapalı",
-  "evidence": ""
- },
- {
-  "term": "Attack Position",
-  "translation": "Saldırı Konumu",
-  "evidence": ""
- },
- {
-  "term": "Defense Position",
-  "translation": "Savunma Konumu",
-  "evidence": ""
- },
- {
-  "term": "battle position",
-  "translation": "savaş konumu",
-  "evidence": ""
- },
- {
-  "term": "ATK",
-  "translation": "SLD",
-  "evidence": ""
- },
- {
-  "term": "DEF",
-  "translation": "SVN",
-  "evidence": ""
- },
- {
-  "term": "Level",
-  "translation": "Seviye",
-  "evidence": ""
- },
- {
-  "term": "Attribute",
-  "translation": "Nitelik",
-  "evidence": ""
- },
- {
-  "term": "Type",
-  "translation": "Tür",
-  "evidence": ""
- },
- {
-  "term": "LP",
-  "translation": "CP",
-  "evidence": ""
- },
- {
-  "term": "damage",
-  "translation": "hasar",
-  "evidence": ""
- },
- {
-  "term": "battle damage",
-  "translation": "savaş hasarı",
-  "evidence": ""
- },
- {
-  "term": "gain LP",
-  "translation": "CP kazan",
-  "evidence": ""
- },
- {
-  "term": "attack",
-  "translation": "saldır",
-  "evidence": ""
- },
- {
-  "term": "direct attack",
-  "translation": "doğrudan saldırı",
-  "evidence": ""
- },
- {
-  "term": "destroyed by battle",
-  "translation": "savaşta yok edilen",
-  "evidence": ""
- },
- {
-  "term": "piercing battle damage",
-  "translation": "delici savaş hasarı",
-  "evidence": ""
- },
- {
-  "term": "turn",
-  "translation": "tur",
-  "evidence": ""
- },
- {
-  "term": "Draw Phase",
-  "translation": "Çekme Aşaması",
-  "evidence": ""
- },
- {
-  "term": "Standby Phase",
-  "translation": "Bekleme Aşaması",
-  "evidence": ""
- },
- {
-  "term": "Main Phase 1",
-  "translation": "Ana Aşama 1",
-  "evidence": ""
- },
- {
-  "term": "Battle Phase",
-  "translation": "Savaş Aşaması",
-  "evidence": ""
- },
- {
-  "term": "Main Phase 2",
-  "translation": "Ana Aşama 2",
-  "evidence": ""
- },
- {
-  "term": "End Phase",
-  "translation": "Bitiş Aşaması",
-  "evidence": ""
- },
- {
-  "term": "Damage Step",
-  "translation": "Hasar Adımı",
-  "evidence": ""
- },
- {
-  "term": "once per turn",
-  "translation": "tur başına bir kez",
-  "evidence": ""
- },
- {
-  "term": "Duel",
-  "translation": "Düello",
-  "evidence": ""
- },
- {
-  "term": "coin toss / heads / tails",
-  "translation": "yazı tura / yazı / tura",
-  "evidence": ""
- },
- {
-  "term": "roll a die",
-  "translation": "zar at",
-  "evidence": ""
- },
- {
-  "term": "counter",
-  "translation": "sayaç",
-  "evidence": ""
- },
- {
-  "term": "reveal",
-  "translation": "göster",
-  "evidence": ""
- },
- {
-  "term": "shuffle",
-  "translation": "karıştır",
-  "evidence": ""
- },
- {
-  "term": "add to your hand",
-  "translation": "eline ekle",
-  "evidence": ""
- },
- {
-  "term": "Run",
-  "translation": "Serüven",
-  "evidence": ""
- },
- {
-  "term": "Loop",
-  "translation": "Döngü",
-  "evidence": ""
- },
- {
-  "term": "Relic",
-  "translation": "Yadigâr",
-  "evidence": ""
- },
- {
-  "term": "Cursed relic",
-  "translation": "Lanetli Yadigâr",
-  "evidence": ""
- },
- {
-  "term": "Fused relic",
-  "translation": "Birleşik Yadigâr",
-  "evidence": ""
- },
- {
-  "term": "Starting relic",
-  "translation": "Başlangıç Yadigârı",
-  "evidence": ""
- },
- {
-  "term": "Coins",
-  "translation": "Altın",
-  "evidence": ""
- },
- {
-  "term": "Shop",
-  "translation": "Dükkân",
-  "evidence": ""
- },
- {
-  "term": "Reroll",
-  "translation": "Yenile",
-  "evidence": ""
- },
- {
-  "term": "Booster pack",
-  "translation": "Takviye paketi",
-  "evidence": ""
- },
- {
-  "term": "Starting deck",
-  "translation": "Başlangıç destesi",
-  "evidence": ""
- },
- {
-  "term": "Collection",
-  "translation": "Koleksiyon",
-  "evidence": ""
- },
- {
-  "term": "Signature card",
-  "translation": "İmza kart",
-  "evidence": ""
- },
- {
-  "term": "Variant",
-  "translation": "Varyant",
-  "evidence": ""
- },
- {
-  "term": "Challenge level (LVL)",
-  "translation": "Zorluk seviyesi (SVY)",
-  "evidence": ""
- },
- {
-  "term": "Boss",
-  "translation": "Patron",
-  "evidence": ""
- },
- {
-  "term": "Boss curse",
-  "translation": "Patron laneti",
-  "evidence": ""
- },
- {
-  "term": "Victory / Defeat",
-  "translation": "Zafer / Yenilgi",
-  "evidence": ""
- },
- {
-  "term": "Tag Duel",
-  "translation": "Takım Düellosu",
-  "evidence": ""
- },
- {
-  "term": "Ultimate Collector",
-  "translation": "Usta Koleksiyoncu",
-  "evidence": ""
- },
- {
-  "term": "Golden card",
-  "translation": "Altın kart",
-  "evidence": ""
- },
- {
-  "term": "Misprint",
-  "translation": "Hatalı Basım",
-  "evidence": ""
- },
- {
-  "term": "Bounty",
-  "translation": "Ödül Görevi",
-  "evidence": ""
- },
- {
-  "term": "Duel Look",
-  "translation": "Düello Görünümü",
-  "evidence": ""
- },
- {
-  "term": "Chain button: Always / Sometimes / Never",
-  "translation": "Zincir düğmesi: Her Zaman / Bazen / Asla",
-  "evidence": ""
- },
- {
-  "term": "Flag behaviour",
-  "translation": "Sorun bildir",
-  "evidence": ""
- },
- {
-  "term": "Cloud save",
-  "translation": "Bulut kaydı",
-  "evidence": ""
- },
- {
-  "term": "Achievement",
-  "translation": "Başarım",
-  "evidence": ""
- },
- {
-  "term": "Unlock",
-  "translation": "Kilidi aç",
-  "evidence": ""
- },
- {
-  "term": "Settings",
-  "translation": "Ayarlar",
-  "evidence": ""
- },
- {
-  "term": "Inspect",
-  "translation": "İncele",
-  "evidence": ""
- },
- {
-  "term": "Lock in / undo lock-in",
-  "translation": "Onayla / onayı geri al",
-  "evidence": ""
- },
- {
-  "term": "Loadout",
-  "translation": "Varyant",
-  "evidence": ""
- }
+  {
+    "term": "Monster",
+    "translation": "Canavar",
+    "evidence": ""
+  },
+  {
+    "term": "Spell",
+    "translation": "Büyü (kart metninde: Büyü Kartı)",
+    "evidence": ""
+  },
+  {
+    "term": "Trap",
+    "translation": "Tuzak (kart metninde: Tuzak Kartı)",
+    "evidence": ""
+  },
+  {
+    "term": "Normal Monster",
+    "translation": "Normal Canavar",
+    "evidence": ""
+  },
+  {
+    "term": "Effect Monster",
+    "translation": "Efekt Canavarı",
+    "evidence": ""
+  },
+  {
+    "term": "Fusion Monster",
+    "translation": "Füzyon Canavarı",
+    "evidence": ""
+  },
+  {
+    "term": "Ritual Monster",
+    "translation": "Ritüel Canavarı",
+    "evidence": ""
+  },
+  {
+    "term": "Token",
+    "translation": "Simge",
+    "evidence": ""
+  },
+  {
+    "term": "Normal Spell",
+    "translation": "Normal Büyü",
+    "evidence": ""
+  },
+  {
+    "term": "Quick-Play Spell",
+    "translation": "Hızlı Büyü",
+    "evidence": ""
+  },
+  {
+    "term": "Continuous Spell",
+    "translation": "Sürekli Büyü",
+    "evidence": ""
+  },
+  {
+    "term": "Equip Spell",
+    "translation": "Ekipman Büyüsü",
+    "evidence": ""
+  },
+  {
+    "term": "Field Spell",
+    "translation": "Saha Büyüsü",
+    "evidence": ""
+  },
+  {
+    "term": "Ritual Spell",
+    "translation": "Ritüel Büyüsü",
+    "evidence": ""
+  },
+  {
+    "term": "Normal Trap",
+    "translation": "Normal Tuzak",
+    "evidence": ""
+  },
+  {
+    "term": "Continuous Trap",
+    "translation": "Sürekli Tuzak",
+    "evidence": ""
+  },
+  {
+    "term": "Counter Trap",
+    "translation": "Karşı Tuzak",
+    "evidence": ""
+  },
+  {
+    "term": "Flip",
+    "translation": "Çevirme",
+    "evidence": ""
+  },
+  {
+    "term": "Spirit",
+    "translation": "Ruh",
+    "evidence": ""
+  },
+  {
+    "term": "Union",
+    "translation": "Birlik",
+    "evidence": ""
+  },
+  {
+    "term": "Gemini",
+    "translation": "İkiz",
+    "evidence": ""
+  },
+  {
+    "term": "Toon",
+    "translation": "Çizgi (Toon)",
+    "evidence": ""
+  },
+  {
+    "term": "Deck",
+    "translation": "Deste",
+    "evidence": ""
+  },
+  {
+    "term": "Main Deck",
+    "translation": "Ana Deste",
+    "evidence": ""
+  },
+  {
+    "term": "Extra Deck",
+    "translation": "Ekstra Deste",
+    "evidence": ""
+  },
+  {
+    "term": "hand",
+    "translation": "el",
+    "evidence": ""
+  },
+  {
+    "term": "field",
+    "translation": "saha",
+    "evidence": ""
+  },
+  {
+    "term": "Graveyard (GY)",
+    "translation": "Mezarlık (MZ)",
+    "evidence": ""
+  },
+  {
+    "term": "banish / banished",
+    "translation": "oyundan çıkar / oyundan çıkarılmış",
+    "evidence": ""
+  },
+  {
+    "term": "Monster Zone",
+    "translation": "Canavar Bölgesi",
+    "evidence": ""
+  },
+  {
+    "term": "Spell & Trap Zone",
+    "translation": "Büyü ve Tuzak Bölgesi",
+    "evidence": ""
+  },
+  {
+    "term": "Field Zone",
+    "translation": "Saha Bölgesi",
+    "evidence": ""
+  },
+  {
+    "term": "Normal Summon",
+    "translation": "Normal Çağırma",
+    "evidence": ""
+  },
+  {
+    "term": "Special Summon",
+    "translation": "Özel Çağırma",
+    "evidence": ""
+  },
+  {
+    "term": "Tribute Summon",
+    "translation": "Feda Çağırması",
+    "evidence": ""
+  },
+  {
+    "term": "Flip Summon",
+    "translation": "Çevirerek Çağırma",
+    "evidence": ""
+  },
+  {
+    "term": "Fusion Summon",
+    "translation": "Füzyon Çağırması",
+    "evidence": ""
+  },
+  {
+    "term": "Ritual Summon",
+    "translation": "Ritüel Çağırması",
+    "evidence": ""
+  },
+  {
+    "term": "Tribute",
+    "translation": "Feda Et",
+    "evidence": ""
+  },
+  {
+    "term": "Set",
+    "translation": "Kapalı Koy",
+    "evidence": ""
+  },
+  {
+    "term": "activate",
+    "translation": "etkinleştir",
+    "evidence": ""
+  },
+  {
+    "term": "effect",
+    "translation": "efekt",
+    "evidence": ""
+  },
+  {
+    "term": "Chain",
+    "translation": "Zincir",
+    "evidence": ""
+  },
+  {
+    "term": "resolve",
+    "translation": "çözümle",
+    "evidence": ""
+  },
+  {
+    "term": "negate",
+    "translation": "engelle",
+    "evidence": ""
+  },
+  {
+    "term": "destroy",
+    "translation": "yok et",
+    "evidence": ""
+  },
+  {
+    "term": "draw",
+    "translation": "çek",
+    "evidence": ""
+  },
+  {
+    "term": "discard",
+    "translation": "at",
+    "evidence": ""
+  },
+  {
+    "term": "target",
+    "translation": "hedef al",
+    "evidence": ""
+  },
+  {
+    "term": "equip",
+    "translation": "kuşan / kuşanılmış",
+    "evidence": ""
+  },
+  {
+    "term": "you control",
+    "translation": "kontrol ettiğin",
+    "evidence": ""
+  },
+  {
+    "term": "opponent",
+    "translation": "rakip",
+    "evidence": ""
+  },
+  {
+    "term": "owner",
+    "translation": "sahip",
+    "evidence": ""
+  },
+  {
+    "term": "face-up",
+    "translation": "açık",
+    "evidence": ""
+  },
+  {
+    "term": "face-down",
+    "translation": "kapalı",
+    "evidence": ""
+  },
+  {
+    "term": "Attack Position",
+    "translation": "Saldırı Konumu",
+    "evidence": ""
+  },
+  {
+    "term": "Defense Position",
+    "translation": "Savunma Konumu",
+    "evidence": ""
+  },
+  {
+    "term": "battle position",
+    "translation": "savaş konumu",
+    "evidence": ""
+  },
+  {
+    "term": "ATK",
+    "translation": "SLD",
+    "evidence": ""
+  },
+  {
+    "term": "DEF",
+    "translation": "SVN",
+    "evidence": ""
+  },
+  {
+    "term": "Level",
+    "translation": "Seviye",
+    "evidence": ""
+  },
+  {
+    "term": "Attribute",
+    "translation": "Nitelik",
+    "evidence": ""
+  },
+  {
+    "term": "Type",
+    "translation": "Tür",
+    "evidence": ""
+  },
+  {
+    "term": "LP",
+    "translation": "CP",
+    "evidence": ""
+  },
+  {
+    "term": "damage",
+    "translation": "hasar",
+    "evidence": ""
+  },
+  {
+    "term": "battle damage",
+    "translation": "savaş hasarı",
+    "evidence": ""
+  },
+  {
+    "term": "gain LP",
+    "translation": "CP kazan",
+    "evidence": ""
+  },
+  {
+    "term": "attack",
+    "translation": "saldır",
+    "evidence": ""
+  },
+  {
+    "term": "direct attack",
+    "translation": "doğrudan saldırı",
+    "evidence": ""
+  },
+  {
+    "term": "destroyed by battle",
+    "translation": "savaşta yok edilen",
+    "evidence": ""
+  },
+  {
+    "term": "piercing battle damage",
+    "translation": "delici savaş hasarı",
+    "evidence": ""
+  },
+  {
+    "term": "turn",
+    "translation": "tur",
+    "evidence": ""
+  },
+  {
+    "term": "Draw Phase",
+    "translation": "Çekme Aşaması",
+    "evidence": ""
+  },
+  {
+    "term": "Standby Phase",
+    "translation": "Bekleme Aşaması",
+    "evidence": ""
+  },
+  {
+    "term": "Main Phase 1",
+    "translation": "Ana Aşama 1",
+    "evidence": ""
+  },
+  {
+    "term": "Battle Phase",
+    "translation": "Savaş Aşaması",
+    "evidence": ""
+  },
+  {
+    "term": "Main Phase 2",
+    "translation": "Ana Aşama 2",
+    "evidence": ""
+  },
+  {
+    "term": "End Phase",
+    "translation": "Bitiş Aşaması",
+    "evidence": ""
+  },
+  {
+    "term": "Damage Step",
+    "translation": "Hasar Adımı",
+    "evidence": ""
+  },
+  {
+    "term": "once per turn",
+    "translation": "tur başına bir kez",
+    "evidence": ""
+  },
+  {
+    "term": "Duel",
+    "translation": "Düello",
+    "evidence": ""
+  },
+  {
+    "term": "coin toss / heads / tails",
+    "translation": "yazı tura / yazı / tura",
+    "evidence": ""
+  },
+  {
+    "term": "roll a die",
+    "translation": "zar at",
+    "evidence": ""
+  },
+  {
+    "term": "counter",
+    "translation": "sayaç",
+    "evidence": ""
+  },
+  {
+    "term": "reveal",
+    "translation": "göster",
+    "evidence": ""
+  },
+  {
+    "term": "shuffle",
+    "translation": "karıştır",
+    "evidence": ""
+  },
+  {
+    "term": "add to your hand",
+    "translation": "eline ekle",
+    "evidence": ""
+  },
+  {
+    "term": "Run",
+    "translation": "Serüven",
+    "evidence": ""
+  },
+  {
+    "term": "Loop",
+    "translation": "Döngü",
+    "evidence": ""
+  },
+  {
+    "term": "Relic",
+    "translation": "Yadigâr",
+    "evidence": ""
+  },
+  {
+    "term": "Cursed relic",
+    "translation": "Lanetli Yadigâr",
+    "evidence": ""
+  },
+  {
+    "term": "Fused relic",
+    "translation": "Birleşik Yadigâr",
+    "evidence": ""
+  },
+  {
+    "term": "Starting relic",
+    "translation": "Başlangıç Yadigârı",
+    "evidence": ""
+  },
+  {
+    "term": "Coins",
+    "translation": "Altın",
+    "evidence": ""
+  },
+  {
+    "term": "Shop",
+    "translation": "Dükkân",
+    "evidence": ""
+  },
+  {
+    "term": "Reroll",
+    "translation": "Yenile",
+    "evidence": ""
+  },
+  {
+    "term": "Booster pack",
+    "translation": "Takviye paketi",
+    "evidence": ""
+  },
+  {
+    "term": "Starting deck",
+    "translation": "Başlangıç destesi",
+    "evidence": ""
+  },
+  {
+    "term": "Collection",
+    "translation": "Koleksiyon",
+    "evidence": ""
+  },
+  {
+    "term": "Signature card",
+    "translation": "İmza kart",
+    "evidence": ""
+  },
+  {
+    "term": "Variant",
+    "translation": "Varyant",
+    "evidence": ""
+  },
+  {
+    "term": "Challenge level (LVL)",
+    "translation": "Zorluk seviyesi (SVY)",
+    "evidence": ""
+  },
+  {
+    "term": "Boss",
+    "translation": "Patron",
+    "evidence": ""
+  },
+  {
+    "term": "Boss curse",
+    "translation": "Patron laneti",
+    "evidence": ""
+  },
+  {
+    "term": "Victory / Defeat",
+    "translation": "Zafer / Yenilgi",
+    "evidence": ""
+  },
+  {
+    "term": "Tag Duel",
+    "translation": "Takım Düellosu",
+    "evidence": ""
+  },
+  {
+    "term": "Ultimate Collector",
+    "translation": "Usta Koleksiyoncu",
+    "evidence": ""
+  },
+  {
+    "term": "Golden card",
+    "translation": "Altın kart",
+    "evidence": ""
+  },
+  {
+    "term": "Misprint",
+    "translation": "Hatalı Basım",
+    "evidence": ""
+  },
+  {
+    "term": "Bounty",
+    "translation": "Ödül Görevi",
+    "evidence": ""
+  },
+  {
+    "term": "Duel Look",
+    "translation": "Düello Görünümü",
+    "evidence": ""
+  },
+  {
+    "term": "Chain button: Always / Sometimes / Never",
+    "translation": "Zincir düğmesi: Her Zaman / Bazen / Asla",
+    "evidence": ""
+  },
+  {
+    "term": "Flag behaviour",
+    "translation": "Sorun bildir",
+    "evidence": ""
+  },
+  {
+    "term": "Cloud save",
+    "translation": "Bulut kaydı",
+    "evidence": ""
+  },
+  {
+    "term": "Achievement",
+    "translation": "Başarım",
+    "evidence": ""
+  },
+  {
+    "term": "Unlock",
+    "translation": "Kilidi aç",
+    "evidence": ""
+  },
+  {
+    "term": "Settings",
+    "translation": "Ayarlar",
+    "evidence": ""
+  },
+  {
+    "term": "Inspect",
+    "translation": "İncele",
+    "evidence": ""
+  },
+  {
+    "term": "Lock in / undo lock-in",
+    "translation": "Onayla / onayı geri al",
+    "evidence": ""
+  },
+  {
+    "term": "Loadout",
+    "translation": "Varyant",
+    "evidence": ""
+  }
 ]

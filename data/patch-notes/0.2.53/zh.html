@@ -1,65 +1,340 @@
-<style>@font-face{font-family:Bebas;src:url('assets/fonts/BebasNeue-Regular.ttf')}
-.patch-notes-sheet.pn0_2_53,.patch-notes-sheet.pn0_2_53 *{box-sizing:border-box}
-.patch-notes-sheet.pn0_2_53{width:1400px;margin-bottom:40px;color:#eef3f0;font-family:Arial,sans-serif;background:linear-gradient(#061419d9,#061419f2 300px,#061419),url('assets/character-select-background.png') top/cover;padding:44px 48px 48px}
-.patch-notes-sheet.pn0_2_53 h1{font:400 104px/0.95 Bebas;margin:0;letter-spacing:2px;color:#f3d78e}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-kick{font:400 34px Bebas;letter-spacing:5px;color:#8fd8d2}
-.patch-notes-sheet.pn0_2_53 h2{font:400 38px Bebas;letter-spacing:3px;color:#f3d78e;margin:0 0 14px;border-bottom:2px solid #b5824a;padding-bottom:4px}
-.patch-notes-sheet.pn0_2_53 section{margin-top:30px}
-.patch-notes-sheet.pn0_2_53 b{color:#ffe7a8;font-weight:700}
-.patch-notes-sheet.pn0_2_53 ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.patch-notes-sheet.pn0_2_53 li{display:flex;align-items:flex-start;gap:12px;font-size:18px;line-height:1.3}
-.patch-notes-sheet.pn0_2_53 li>span:first-child{font-size:22px;width:30px;text-align:center;flex:none}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-big{position:relative;background:#10232d;border:1px solid #b5824a;border-radius:12px;padding:20px 22px;overflow:hidden}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-big .pn0_2_53-bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.14}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-big>*{position:relative}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-big h3{font:400 50px Bebas;letter-spacing:2px;margin:0;color:#fff}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-big em{font:400 22px Bebas;letter-spacing:2px;color:#8fd8d2;font-style:normal}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-big p.pn0_2_53-lead{font-size:20px;margin:4px 0 0;line-height:1.3}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-small li{font-size:17px}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-ways{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:16px}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-way{display:flex;gap:14px;align-items:flex-start;background:#0b1a22cc;border:1px solid #b5824a77;border-radius:10px;padding:12px}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-way img,.patch-notes-sheet.pn0_2_53 .pn0_2_53-way .pn0_2_53-art{width:110px;height:110px;object-fit:cover;border-radius:8px;border:2px solid #b5824a;flex:none}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-way .pn0_2_53-art{background-size:136% auto;background-position:50% 27%;background-repeat:no-repeat;background-color:#0b1a22}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-way .pn0_2_53-sprite{object-fit:contain;background:radial-gradient(#2a3f4c,#0b1a22)}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-way p{margin:0;font-size:16px;line-height:1.32}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-way p b:first-child{font-size:21px;display:block;margin-bottom:4px}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-way p i{color:#8fd8d2;font-style:normal}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-relics .pn0_2_53-way p{font-size:15px;line-height:1.3}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-packs .pn0_2_53-way p{font-size:16.5px}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-marks{display:inline-flex;gap:8px;vertical-align:middle;margin:0 4px}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-mark{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 17px/1 Arial,sans-serif;background:#07171acc;border:2px solid #9fb4ba;color:#9fb4ba}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-mark.pn0_2_53-yes{background:#3a2a07ee;border-color:#ffd76a;color:#ffd76a;box-shadow:0 0 12px #ffd76a88}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-mark.pn0_2_53-no{background:#3a0b0bee;border-color:#ff6b6b;color:#ff8a8a}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-gear{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:8px;background:#0d2028;border:2px solid #ffe3af;vertical-align:middle;margin:0 4px}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-chip{display:inline-block;font:700 15px/1 Arial,sans-serif;padding:4px 8px;border-radius:12px;background:#2a1406;border:1px solid #ffb24a;color:#ffd38a;vertical-align:middle}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-fixhi{background:#2a1416;border-color:#d0675e}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-bal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:12px}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-bal h4{font:400 26px Bebas;letter-spacing:2px;margin:0 0 8px;color:#8fd8d2}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-bal ul{gap:6px}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-bal li{font-size:17px;gap:8px}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-bal li>span:first-child{font-size:16px;width:auto;color:#8fd8d2}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-trade{display:inline-block;font:700 16px/1 Arial,sans-serif;padding:7px 12px;border-radius:6px;background:linear-gradient(#ffd86e,#f0a23a);border:1px solid #fff0b8;color:#2a1600;box-shadow:0 0 10px #ffb84a66;vertical-align:middle}
-.patch-notes-sheet.pn0_2_53 h1,.patch-notes-sheet.pn0_2_53 h2{color:#bcdff6}
-.patch-notes-sheet.pn0_2_53 h2{border-bottom-color:#bcdff633}
-.patch-notes-sheet.pn0_2_53 b{color:#fff}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-gold{color:#efca79}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-big,.patch-notes-sheet.pn0_2_53 .pn0_2_53-way,.patch-notes-sheet.pn0_2_53 .pn0_2_53-way img,.patch-notes-sheet.pn0_2_53 .pn0_2_53-way .pn0_2_53-art{border-color:transparent}
-.patch-notes-sheet.pn0_2_53 .pn0_2_53-big{background:#0a1e27b3}</style><div class="patch-notes-sheet pn0_2_53"><div class="pn0_2_53-kick">YGO Rogue Duelist</div><h1>热修复 0.2.53</h1>
+<style>
+  @font-face {
+    font-family: Bebas;
+    src: url("assets/fonts/BebasNeue-Regular.ttf");
+  }
+  .patch-notes-sheet.pn0_2_53,
+  .patch-notes-sheet.pn0_2_53 * {
+    box-sizing: border-box;
+  }
+  .patch-notes-sheet.pn0_2_53 {
+    width: 1400px;
+    margin-bottom: 40px;
+    color: #eef3f0;
+    font-family: Arial, sans-serif;
+    background:
+      linear-gradient(#061419d9, #061419f2 300px, #061419),
+      url("assets/character-select-background.png") top/cover;
+    padding: 44px 48px 48px;
+  }
+  .patch-notes-sheet.pn0_2_53 h1 {
+    font: 400 104px/0.95 Bebas;
+    margin: 0;
+    letter-spacing: 2px;
+    color: #f3d78e;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-kick {
+    font: 400 34px Bebas;
+    letter-spacing: 5px;
+    color: #8fd8d2;
+  }
+  .patch-notes-sheet.pn0_2_53 h2 {
+    font: 400 38px Bebas;
+    letter-spacing: 3px;
+    color: #f3d78e;
+    margin: 0 0 14px;
+    border-bottom: 2px solid #b5824a;
+    padding-bottom: 4px;
+  }
+  .patch-notes-sheet.pn0_2_53 section {
+    margin-top: 30px;
+  }
+  .patch-notes-sheet.pn0_2_53 b {
+    color: #ffe7a8;
+    font-weight: 700;
+  }
+  .patch-notes-sheet.pn0_2_53 ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+  }
+  .patch-notes-sheet.pn0_2_53 li {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    font-size: 18px;
+    line-height: 1.3;
+  }
+  .patch-notes-sheet.pn0_2_53 li > span:first-child {
+    font-size: 22px;
+    width: 30px;
+    text-align: center;
+    flex: none;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 30px;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-big {
+    position: relative;
+    background: #10232d;
+    border: 1px solid #b5824a;
+    border-radius: 12px;
+    padding: 20px 22px;
+    overflow: hidden;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-big .pn0_2_53-bg {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    opacity: 0.14;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-big > * {
+    position: relative;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-big h3 {
+    font: 400 50px Bebas;
+    letter-spacing: 2px;
+    margin: 0;
+    color: #fff;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-big em {
+    font: 400 22px Bebas;
+    letter-spacing: 2px;
+    color: #8fd8d2;
+    font-style: normal;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-big p.pn0_2_53-lead {
+    font-size: 20px;
+    margin: 4px 0 0;
+    line-height: 1.3;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-small li {
+    font-size: 17px;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-ways {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+    margin-top: 16px;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-way {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    background: #0b1a22cc;
+    border: 1px solid #b5824a77;
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-way img,
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-way .pn0_2_53-art {
+    width: 110px;
+    height: 110px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 2px solid #b5824a;
+    flex: none;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-way .pn0_2_53-art {
+    background-size: 136% auto;
+    background-position: 50% 27%;
+    background-repeat: no-repeat;
+    background-color: #0b1a22;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-way .pn0_2_53-sprite {
+    object-fit: contain;
+    background: radial-gradient(#2a3f4c, #0b1a22);
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-way p {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.32;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-way p b:first-child {
+    font-size: 21px;
+    display: block;
+    margin-bottom: 4px;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-way p i {
+    color: #8fd8d2;
+    font-style: normal;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-relics .pn0_2_53-way p {
+    font-size: 15px;
+    line-height: 1.3;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-packs .pn0_2_53-way p {
+    font-size: 16.5px;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-marks {
+    display: inline-flex;
+    gap: 8px;
+    vertical-align: middle;
+    margin: 0 4px;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font:
+      700 17px/1 Arial,
+      sans-serif;
+    background: #07171acc;
+    border: 2px solid #9fb4ba;
+    color: #9fb4ba;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-mark.pn0_2_53-yes {
+    background: #3a2a07ee;
+    border-color: #ffd76a;
+    color: #ffd76a;
+    box-shadow: 0 0 12px #ffd76a88;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-mark.pn0_2_53-no {
+    background: #3a0b0bee;
+    border-color: #ff6b6b;
+    color: #ff8a8a;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-gear {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: #0d2028;
+    border: 2px solid #ffe3af;
+    vertical-align: middle;
+    margin: 0 4px;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-chip {
+    display: inline-block;
+    font:
+      700 15px/1 Arial,
+      sans-serif;
+    padding: 4px 8px;
+    border-radius: 12px;
+    background: #2a1406;
+    border: 1px solid #ffb24a;
+    color: #ffd38a;
+    vertical-align: middle;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-fixhi {
+    background: #2a1416;
+    border-color: #d0675e;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-bal {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 26px;
+    margin-top: 12px;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-bal h4 {
+    font: 400 26px Bebas;
+    letter-spacing: 2px;
+    margin: 0 0 8px;
+    color: #8fd8d2;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-bal ul {
+    gap: 6px;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-bal li {
+    font-size: 17px;
+    gap: 8px;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-bal li > span:first-child {
+    font-size: 16px;
+    width: auto;
+    color: #8fd8d2;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-trade {
+    display: inline-block;
+    font:
+      700 16px/1 Arial,
+      sans-serif;
+    padding: 7px 12px;
+    border-radius: 6px;
+    background: linear-gradient(#ffd86e, #f0a23a);
+    border: 1px solid #fff0b8;
+    color: #2a1600;
+    box-shadow: 0 0 10px #ffb84a66;
+    vertical-align: middle;
+  }
+  .patch-notes-sheet.pn0_2_53 h1,
+  .patch-notes-sheet.pn0_2_53 h2 {
+    color: #bcdff6;
+  }
+  .patch-notes-sheet.pn0_2_53 h2 {
+    border-bottom-color: #bcdff633;
+  }
+  .patch-notes-sheet.pn0_2_53 b {
+    color: #fff;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-gold {
+    color: #efca79;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-big,
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-way,
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-way img,
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-way .pn0_2_53-art {
+    border-color: transparent;
+  }
+  .patch-notes-sheet.pn0_2_53 .pn0_2_53-big {
+    background: #0a1e27b3;
+  }
+</style>
+<div class="patch-notes-sheet pn0_2_53">
+  <div class="pn0_2_53-kick">YGO Rogue Duelist</div>
+  <h1>热修复 0.2.53</h1>
 
-<section class="pn0_2_53-big"><em>声音</em><h3>Android声音恢复</h3>
-<p class="pn0_2_53-lead">Android上的音乐和音效恢复到0.2.51之前的状态。<b>设置 › 声音</b>新增<b>全部静音</b>：让游戏静音，其他应用的音乐和视频会继续播放。</p></section>
+  <section class="pn0_2_53-big">
+    <em>声音</em>
+    <h3>Android声音恢复</h3>
+    <p class="pn0_2_53-lead">
+      Android上的音乐和音效恢复到0.2.51之前的状态。<b>设置 › 声音</b
+      >新增<b>全部静音</b>：让游戏静音，其他应用的音乐和视频会继续播放。
+    </p>
+  </section>
 
-<section class="pn0_2_53-cols">
-<div><h2>改动</h2><ul class="pn0_2_53-small">
-<li><span>☁️</span><span>启动时如果<b>云存档</b>与本设备存档不同，游戏会询问保留哪一个。另一个会作为备份留在设备上。</span></li>
-<li><span>🔎</span><span>收藏中的<b>遗物搜索</b>也能搜到效果文字。</span></li>
-<li><span>📣</span><span><b>暗影赌局 1.4</b>：新增<b>欢呼音乐</b>开关，欢呼条满时不再打断音乐。</span></li>
-<li><span>🩸</span><span><b>血税</b>：<b>黄金收据</b>和<b>诅咒退款</b>现在会降低卡包的LP价格。</span></li>
-</ul></div>
-<div><h2>修复</h2><ul class="pn0_2_53-small">
-<li><span>🔗</span><span>Windows应用中的<b>Discord</b>按钮和其他链接会在浏览器中打开。</span></li>
-<li><span>🛒</span><span>获得改变价格的遗物后，卡包价格不再差1金币。</span></li>
-<li><span>🎵</span><span>Cyndia的决斗曲结尾不再有人声。</span></li>
-</ul></div>
-</section></div>
+  <section class="pn0_2_53-cols">
+    <div>
+      <h2>改动</h2>
+      <ul class="pn0_2_53-small">
+        <li>
+          <span>☁️</span
+          ><span
+            >启动时如果<b>云存档</b>与本设备存档不同，游戏会询问保留哪一个。另一个会作为备份留在设备上。</span
+          >
+        </li>
+        <li>
+          <span>🔎</span><span>收藏中的<b>遗物搜索</b>也能搜到效果文字。</span>
+        </li>
+        <li>
+          <span>📣</span
+          ><span
+            ><b>暗影赌局 1.4</b
+            >：新增<b>欢呼音乐</b>开关，欢呼条满时不再打断音乐。</span
+          >
+        </li>
+        <li>
+          <span>🩸</span
+          ><span
+            ><b>血税</b
+            >：<b>黄金收据</b>和<b>诅咒退款</b>现在会降低卡包的LP价格。</span
+          >
+        </li>
+      </ul>
+    </div>
+    <div>
+      <h2>修复</h2>
+      <ul class="pn0_2_53-small">
+        <li>
+          <span>🔗</span
+          ><span
+            >Windows应用中的<b>Discord</b>按钮和其他链接会在浏览器中打开。</span
+          >
+        </li>
+        <li>
+          <span>🛒</span
+          ><span>获得改变价格的遗物后，卡包价格不再差1金币。</span>
+        </li>
+        <li><span>🎵</span><span>Cyndia的决斗曲结尾不再有人声。</span></li>
+      </ul>
+    </div>
+  </section>
+</div>

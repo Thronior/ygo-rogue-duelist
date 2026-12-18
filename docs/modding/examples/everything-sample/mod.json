@@ -19,9 +19,7 @@
     {
       "version": "1.0.0",
       "date": "2026-12-09",
-      "notes": [
-        "First version."
-      ]
+      "notes": ["First version."]
     },
     {
       "version": "1.1.0",

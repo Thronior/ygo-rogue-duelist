@@ -1,12 +1,14 @@
 # YGO Rogue Duelist 0.2.60
 
 **The 50K survey results are in!** Thank you to everyone who answered. The survey is now closed, and a window on the main menu takes you to the results:
+
 - **Higher or Lower:** guess which answer got more votes, through 8 rounds (characters, opponents, relics, shadow relics, fused relics and countries), and share your score as an image.
 - **Most asked-for:** the 6 things you asked for most, with a chart. GX and later eras lead by far.
 - **My replies** to each of those 6 wishes, right on the results page.
 - **Every result:** relic votes as a grid of pictures, and Draft Duels split into 1v1 and 2v2.
 
 **Mod Maker & mods** (mod-maker.ygo-rogue.pages.dev):
+
 - Cloud save works with mods from the Mods window, in its own copy marked with the mods' names. Your normal cloud save is never touched.
 - Big mods: on Android, ZIPs in the mods folder can be up to 2 GB with no more "Java exception" error, and you see the progress while they install. On the Linux app, big mods no longer fill the disk.
 - Mod duelists keep their progress when mods change order or are turned off. Required mods turn on together, and every start asks Start modded or Start vanilla.
@@ -26,6 +28,7 @@
 **New starting relics:** Arkana starts with This Life Is Mine instead of Bottomless Draw, and the Dueling Engine starts its default loadout with Golden Scale.
 
 **Changes:**
+
 - Every relic that acts shows its picture over the board, each time, not only once per Duel.
 - The Random button picks a random duelist, one of its unlocked decks and its highest open Challenge Level.
 - Tristan Taylor's pack has every Gagagigo form: Gigobyte, Giga Gagagigo and Gogiga Gagagigo.
@@ -39,6 +42,7 @@
 - 繁體中文: the phase buttons are translated.
 
 **Fixes:**
+
 - The CPU no longer gets stuck in its Battle Phase re-declaring an attack it can't make.
 - CPU: plays around your Straw Doll (weakest attacker first), trades with D.D. monsters, Thousand-Eyes Restrict from Magical Scientist absorbs a monster, and Cyber Jar stays Set when the CPU is winning.
 - Normal or Tribute Summon choices answer on the first tap again.

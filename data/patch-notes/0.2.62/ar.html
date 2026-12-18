@@ -1,157 +1,979 @@
-<style>@font-face{font-family:Bebas;src:url('assets/fonts/BebasNeue-Regular.ttf')}
-.patch-notes-sheet.pn0_2_62,.patch-notes-sheet.pn0_2_62 *{box-sizing:border-box}
-.patch-notes-sheet.pn0_2_62{width:1400px;margin-bottom:40px;color:#eef3f0;font-family:Arial,sans-serif;background:linear-gradient(#061419d9,#061419f2 300px,#061419),url('assets/character-select-background.png') top/cover;padding:44px 48px 48px}
-.patch-notes-sheet.pn0_2_62 h1{font:400 104px/0.95 Bebas;margin:0;letter-spacing:2px;color:#f3d78e}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-kick{font:400 34px Bebas;letter-spacing:5px;color:#8fd8d2}
-.patch-notes-sheet.pn0_2_62 h2{font:400 38px Bebas;letter-spacing:3px;color:#f3d78e;margin:0 0 14px;border-bottom:2px solid #b5824a;padding-bottom:4px}
-.patch-notes-sheet.pn0_2_62 section{margin-top:30px}
-.patch-notes-sheet.pn0_2_62 b{color:#ffe7a8;font-weight:700}
-.patch-notes-sheet.pn0_2_62 ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.patch-notes-sheet.pn0_2_62 li{display:flex;align-items:flex-start;gap:12px;font-size:18px;line-height:1.3}
-.patch-notes-sheet.pn0_2_62 li>span:first-child{font-size:22px;width:30px;text-align:center;flex:none}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-big{position:relative;background:#10232d;border:1px solid #b5824a;border-radius:12px;padding:20px 22px;overflow:hidden}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-big .pn0_2_62-bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.14}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-big>*{position:relative}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-big h3{font:400 50px Bebas;letter-spacing:2px;margin:0;color:#fff}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-big em{font:400 22px Bebas;letter-spacing:2px;color:#8fd8d2;font-style:normal}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-big p.pn0_2_62-lead{font-size:20px;margin:4px 0 0;line-height:1.3}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-small li{font-size:17px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-ways{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:16px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-way{display:flex;gap:14px;align-items:flex-start;background:#0b1a22cc;border:1px solid #b5824a77;border-radius:10px;padding:12px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-way img,.patch-notes-sheet.pn0_2_62 .pn0_2_62-way .pn0_2_62-art{width:110px;height:110px;object-fit:cover;border-radius:8px;border:2px solid #b5824a;flex:none}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-way .pn0_2_62-art{background-size:136% auto;background-position:50% 27%;background-repeat:no-repeat;background-color:#0b1a22}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-way .pn0_2_62-sprite{object-fit:contain;background:radial-gradient(#2a3f4c,#0b1a22)}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-way p{margin:0;font-size:16px;line-height:1.32}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-way p b:first-child{font-size:21px;display:block;margin-bottom:4px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-way p i{color:#8fd8d2;font-style:normal}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-relics .pn0_2_62-way p{font-size:15px;line-height:1.3}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-packs .pn0_2_62-way p{font-size:16.5px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-marks{display:inline-flex;gap:8px;vertical-align:middle;margin:0 4px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-mark{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 17px/1 Arial,sans-serif;background:#07171acc;border:2px solid #9fb4ba;color:#9fb4ba}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-mark.pn0_2_62-yes{background:#3a2a07ee;border-color:#ffd76a;color:#ffd76a;box-shadow:0 0 12px #ffd76a88}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-mark.pn0_2_62-no{background:#3a0b0bee;border-color:#ff6b6b;color:#ff8a8a}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-gear{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:8px;background:#0d2028;border:2px solid #ffe3af;vertical-align:middle;margin:0 4px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-chip{display:inline-block;font:700 15px/1 Arial,sans-serif;padding:4px 8px;border-radius:12px;background:#2a1406;border:1px solid #ffb24a;color:#ffd38a;vertical-align:middle}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-fixhi{background:#2a1416;border-color:#d0675e}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-bal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:12px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-bal h4{font:400 26px Bebas;letter-spacing:2px;margin:0 0 8px;color:#8fd8d2}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-bal ul{gap:6px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-bal li{font-size:17px;gap:8px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-bal li>span:first-child{font-size:16px;width:auto;color:#8fd8d2}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-trade{display:inline-block;font:700 16px/1 Arial,sans-serif;padding:7px 12px;border-radius:6px;background:linear-gradient(#ffd86e,#f0a23a);border:1px solid #fff0b8;color:#2a1600;box-shadow:0 0 10px #ffb84a66;vertical-align:middle}
-.patch-notes-sheet.pn0_2_62 h1,.patch-notes-sheet.pn0_2_62 h2{color:#bcdff6}
-.patch-notes-sheet.pn0_2_62 h2{border-bottom-color:#bcdff633}
-.patch-notes-sheet.pn0_2_62 b{color:#fff}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-gold{color:#efca79}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-big,.patch-notes-sheet.pn0_2_62 .pn0_2_62-way,.patch-notes-sheet.pn0_2_62 .pn0_2_62-way img,.patch-notes-sheet.pn0_2_62 .pn0_2_62-way .pn0_2_62-art{border-color:transparent}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-big{background:#0a1e27b3}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-bul{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-bul li{display:block;background:#ffffff0d;border-radius:10px;padding:9px 13px;font-size:16.5px;line-height:1.35}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-two{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin-top:10px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-two .pn0_2_62-bul{margin:0}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-url{font:400 30px Bebas;letter-spacing:1.5px;color:#bcdff6;margin-top:14px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-lead{font-size:17px;color:#dfe9ec;margin:8px 0 0;line-height:1.35}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:12px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-tiles div{background:#ffffff0d;border-radius:12px;padding:12px 14px;font-size:15.5px;line-height:1.35;color:#dfe9ec}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-tiles div b:first-child{display:block;font:400 26px/1.05 Bebas;letter-spacing:1.3px;color:#bcdff6;margin-bottom:5px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-duel{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-duel div{display:flex;gap:12px;align-items:flex-start;background:#ffffff0d;border-radius:12px;padding:10px 12px;font-size:15px;line-height:1.33;color:#dfe9ec}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-duel img{width:78px;height:78px;object-fit:cover;object-position:50% 15%;border-radius:10px;flex:none;background:#0b1a22}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-duel b.pn0_2_62-n{display:block;font:400 24px/1.05 Bebas;letter-spacing:1.2px;color:#bcdff6;margin-bottom:3px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-rel{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-rel div{display:flex;gap:12px;align-items:center;background:#ffffff0d;border-radius:12px;padding:10px 13px;font-size:15.5px;line-height:1.35;color:#dfe9ec}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-rel img{width:78px;height:78px;object-fit:contain;filter:drop-shadow(0 4px 8px #000c);flex:none}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-rel b.pn0_2_62-n{display:block;font:400 25px/1.05 Bebas;letter-spacing:1.2px;color:#bcdff6;margin-bottom:3px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-rel .pn0_2_62-wide{grid-column:1/-1}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-art{display:grid;grid-template-columns:repeat(11,1fr);gap:8px;margin-top:12px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-art img{width:100%;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 6px 10px #000c)}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-mm{background:#0b2419c7!important;box-shadow:inset 0 0 0 1px #6fe3a033}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-mm em{color:#7ee8a8}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-mm h3{color:#c9f7dc}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-mm b{color:#a8f0c6}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-mm .pn0_2_62-bul li{background:#6fe3a014;color:#e4f7ec}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-mm .pn0_2_62-url{color:#7ee8a8}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin-top:12px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div{position:relative;padding:0!important;overflow:hidden;aspect-ratio:1}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div img{width:100%;height:100%;margin:0!important;border-radius:10px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div span{position:absolute;left:0;right:0;bottom:0;padding:14px 6px 5px;background:linear-gradient(#0000,#000d 55%);border-radius:0 0 10px 10px;line-height:1}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div span b{display:block;font:400 15px/1.05 Bebas;letter-spacing:.8px;color:#fff}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div span i{font:400 12.5px Bebas;letter-spacing:.8px;color:#bcdff6;font-style:normal}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div{background:#ffffff0d;border-radius:12px;padding:9px 11px;font-size:14px;line-height:1.3;color:#dfe9ec}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp i.pn0_2_62-ph{display:grid;place-items:center;width:100%;aspect-ratio:1;border-radius:10px;background:#0b1a22;margin-bottom:8px;font:400 72px Bebas;color:#bcdff644;font-style:normal}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp img{width:100%;aspect-ratio:1;object-fit:cover;object-position:50% 12%;border-radius:10px;background:#0b1a22;margin-bottom:8px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp b.pn0_2_62-n{display:block;font:400 22px/1.05 Bebas;letter-spacing:1.2px;color:#bcdff6}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp .pn0_2_62-t{display:inline-block;font:400 17px Bebas;letter-spacing:1.2px;color:#06121a;background:#bcdff6;border-radius:6px;padding:1px 7px;margin:3px 0 6px}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-art{grid-template-columns:repeat(12,1fr)}
-.patch-notes-sheet.pn0_2_62 .pn0_2_62-ex{margin-top:8px;font-size:14.5px;color:#cfdde3;background:#00000033;border-radius:8px;padding:8px 11px;line-height:1.45}</style><div class="patch-notes-sheet pn0_2_62" dir="rtl"><div class="pn0_2_62-kick">YGO Rogue Duelist</div><h1>تحديث 0.2.62</h1>
+<style>
+  @font-face {
+    font-family: Bebas;
+    src: url("assets/fonts/BebasNeue-Regular.ttf");
+  }
+  .patch-notes-sheet.pn0_2_62,
+  .patch-notes-sheet.pn0_2_62 * {
+    box-sizing: border-box;
+  }
+  .patch-notes-sheet.pn0_2_62 {
+    width: 1400px;
+    margin-bottom: 40px;
+    color: #eef3f0;
+    font-family: Arial, sans-serif;
+    background:
+      linear-gradient(#061419d9, #061419f2 300px, #061419),
+      url("assets/character-select-background.png") top/cover;
+    padding: 44px 48px 48px;
+  }
+  .patch-notes-sheet.pn0_2_62 h1 {
+    font: 400 104px/0.95 Bebas;
+    margin: 0;
+    letter-spacing: 2px;
+    color: #f3d78e;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-kick {
+    font: 400 34px Bebas;
+    letter-spacing: 5px;
+    color: #8fd8d2;
+  }
+  .patch-notes-sheet.pn0_2_62 h2 {
+    font: 400 38px Bebas;
+    letter-spacing: 3px;
+    color: #f3d78e;
+    margin: 0 0 14px;
+    border-bottom: 2px solid #b5824a;
+    padding-bottom: 4px;
+  }
+  .patch-notes-sheet.pn0_2_62 section {
+    margin-top: 30px;
+  }
+  .patch-notes-sheet.pn0_2_62 b {
+    color: #ffe7a8;
+    font-weight: 700;
+  }
+  .patch-notes-sheet.pn0_2_62 ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+  }
+  .patch-notes-sheet.pn0_2_62 li {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    font-size: 18px;
+    line-height: 1.3;
+  }
+  .patch-notes-sheet.pn0_2_62 li > span:first-child {
+    font-size: 22px;
+    width: 30px;
+    text-align: center;
+    flex: none;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 30px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-big {
+    position: relative;
+    background: #10232d;
+    border: 1px solid #b5824a;
+    border-radius: 12px;
+    padding: 20px 22px;
+    overflow: hidden;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-big .pn0_2_62-bg {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    opacity: 0.14;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-big > * {
+    position: relative;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-big h3 {
+    font: 400 50px Bebas;
+    letter-spacing: 2px;
+    margin: 0;
+    color: #fff;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-big em {
+    font: 400 22px Bebas;
+    letter-spacing: 2px;
+    color: #8fd8d2;
+    font-style: normal;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-big p.pn0_2_62-lead {
+    font-size: 20px;
+    margin: 4px 0 0;
+    line-height: 1.3;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-small li {
+    font-size: 17px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-ways {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+    margin-top: 16px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-way {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    background: #0b1a22cc;
+    border: 1px solid #b5824a77;
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-way img,
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-way .pn0_2_62-art {
+    width: 110px;
+    height: 110px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 2px solid #b5824a;
+    flex: none;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-way .pn0_2_62-art {
+    background-size: 136% auto;
+    background-position: 50% 27%;
+    background-repeat: no-repeat;
+    background-color: #0b1a22;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-way .pn0_2_62-sprite {
+    object-fit: contain;
+    background: radial-gradient(#2a3f4c, #0b1a22);
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-way p {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.32;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-way p b:first-child {
+    font-size: 21px;
+    display: block;
+    margin-bottom: 4px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-way p i {
+    color: #8fd8d2;
+    font-style: normal;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-relics .pn0_2_62-way p {
+    font-size: 15px;
+    line-height: 1.3;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-packs .pn0_2_62-way p {
+    font-size: 16.5px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-marks {
+    display: inline-flex;
+    gap: 8px;
+    vertical-align: middle;
+    margin: 0 4px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font:
+      700 17px/1 Arial,
+      sans-serif;
+    background: #07171acc;
+    border: 2px solid #9fb4ba;
+    color: #9fb4ba;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-mark.pn0_2_62-yes {
+    background: #3a2a07ee;
+    border-color: #ffd76a;
+    color: #ffd76a;
+    box-shadow: 0 0 12px #ffd76a88;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-mark.pn0_2_62-no {
+    background: #3a0b0bee;
+    border-color: #ff6b6b;
+    color: #ff8a8a;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-gear {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: #0d2028;
+    border: 2px solid #ffe3af;
+    vertical-align: middle;
+    margin: 0 4px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-chip {
+    display: inline-block;
+    font:
+      700 15px/1 Arial,
+      sans-serif;
+    padding: 4px 8px;
+    border-radius: 12px;
+    background: #2a1406;
+    border: 1px solid #ffb24a;
+    color: #ffd38a;
+    vertical-align: middle;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-fixhi {
+    background: #2a1416;
+    border-color: #d0675e;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-bal {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 26px;
+    margin-top: 12px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-bal h4 {
+    font: 400 26px Bebas;
+    letter-spacing: 2px;
+    margin: 0 0 8px;
+    color: #8fd8d2;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-bal ul {
+    gap: 6px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-bal li {
+    font-size: 17px;
+    gap: 8px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-bal li > span:first-child {
+    font-size: 16px;
+    width: auto;
+    color: #8fd8d2;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-trade {
+    display: inline-block;
+    font:
+      700 16px/1 Arial,
+      sans-serif;
+    padding: 7px 12px;
+    border-radius: 6px;
+    background: linear-gradient(#ffd86e, #f0a23a);
+    border: 1px solid #fff0b8;
+    color: #2a1600;
+    box-shadow: 0 0 10px #ffb84a66;
+    vertical-align: middle;
+  }
+  .patch-notes-sheet.pn0_2_62 h1,
+  .patch-notes-sheet.pn0_2_62 h2 {
+    color: #bcdff6;
+  }
+  .patch-notes-sheet.pn0_2_62 h2 {
+    border-bottom-color: #bcdff633;
+  }
+  .patch-notes-sheet.pn0_2_62 b {
+    color: #fff;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-gold {
+    color: #efca79;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-big,
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-way,
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-way img,
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-way .pn0_2_62-art {
+    border-color: transparent;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-big {
+    background: #0a1e27b3;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-bul {
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 8px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-bul li {
+    display: block;
+    background: #ffffff0d;
+    border-radius: 10px;
+    padding: 9px 13px;
+    font-size: 16.5px;
+    line-height: 1.35;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-two {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 18px;
+    margin-top: 10px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-two .pn0_2_62-bul {
+    margin: 0;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-url {
+    font: 400 30px Bebas;
+    letter-spacing: 1.5px;
+    color: #bcdff6;
+    margin-top: 14px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-lead {
+    font-size: 17px;
+    color: #dfe9ec;
+    margin: 8px 0 0;
+    line-height: 1.35;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-tiles {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-tiles div {
+    background: #ffffff0d;
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 15.5px;
+    line-height: 1.35;
+    color: #dfe9ec;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-tiles div b:first-child {
+    display: block;
+    font: 400 26px/1.05 Bebas;
+    letter-spacing: 1.3px;
+    color: #bcdff6;
+    margin-bottom: 5px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-duel {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-duel div {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    background: #ffffff0d;
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 15px;
+    line-height: 1.33;
+    color: #dfe9ec;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-duel img {
+    width: 78px;
+    height: 78px;
+    object-fit: cover;
+    object-position: 50% 15%;
+    border-radius: 10px;
+    flex: none;
+    background: #0b1a22;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-duel b.pn0_2_62-n {
+    display: block;
+    font: 400 24px/1.05 Bebas;
+    letter-spacing: 1.2px;
+    color: #bcdff6;
+    margin-bottom: 3px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-rel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-rel div {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    background: #ffffff0d;
+    border-radius: 12px;
+    padding: 10px 13px;
+    font-size: 15.5px;
+    line-height: 1.35;
+    color: #dfe9ec;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-rel img {
+    width: 78px;
+    height: 78px;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 8px #000c);
+    flex: none;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-rel b.pn0_2_62-n {
+    display: block;
+    font: 400 25px/1.05 Bebas;
+    letter-spacing: 1.2px;
+    color: #bcdff6;
+    margin-bottom: 3px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-rel .pn0_2_62-wide {
+    grid-column: 1/-1;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-art {
+    display: grid;
+    grid-template-columns: repeat(11, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-art img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: contain;
+    filter: drop-shadow(0 6px 10px #000c);
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-mm {
+    background: #0b2419c7 !important;
+    box-shadow: inset 0 0 0 1px #6fe3a033;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-mm em {
+    color: #7ee8a8;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-mm h3 {
+    color: #c9f7dc;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-mm b {
+    color: #a8f0c6;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-mm .pn0_2_62-bul li {
+    background: #6fe3a014;
+    color: #e4f7ec;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-mm .pn0_2_62-url {
+    color: #7ee8a8;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-opp {
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div {
+    position: relative;
+    padding: 0 !important;
+    overflow: hidden;
+    aspect-ratio: 1;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div img {
+    width: 100%;
+    height: 100%;
+    margin: 0 !important;
+    border-radius: 10px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div span {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 14px 6px 5px;
+    background: linear-gradient(#0000, #000d 55%);
+    border-radius: 0 0 10px 10px;
+    line-height: 1;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div span b {
+    display: block;
+    font: 400 15px/1.05 Bebas;
+    letter-spacing: 0.8px;
+    color: #fff;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div span i {
+    font: 400 12.5px Bebas;
+    letter-spacing: 0.8px;
+    color: #bcdff6;
+    font-style: normal;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div {
+    background: #ffffff0d;
+    border-radius: 12px;
+    padding: 9px 11px;
+    font-size: 14px;
+    line-height: 1.3;
+    color: #dfe9ec;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-opp i.pn0_2_62-ph {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 10px;
+    background: #0b1a22;
+    margin-bottom: 8px;
+    font: 400 72px Bebas;
+    color: #bcdff644;
+    font-style: normal;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-opp img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    object-position: 50% 12%;
+    border-radius: 10px;
+    background: #0b1a22;
+    margin-bottom: 8px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-opp b.pn0_2_62-n {
+    display: block;
+    font: 400 22px/1.05 Bebas;
+    letter-spacing: 1.2px;
+    color: #bcdff6;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-opp .pn0_2_62-t {
+    display: inline-block;
+    font: 400 17px Bebas;
+    letter-spacing: 1.2px;
+    color: #06121a;
+    background: #bcdff6;
+    border-radius: 6px;
+    padding: 1px 7px;
+    margin: 3px 0 6px;
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-art {
+    grid-template-columns: repeat(12, 1fr);
+  }
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-ex {
+    margin-top: 8px;
+    font-size: 14.5px;
+    color: #cfdde3;
+    background: #00000033;
+    border-radius: 8px;
+    padding: 8px 11px;
+    line-height: 1.45;
+  }
+</style>
+<div class="patch-notes-sheet pn0_2_62" dir="rtl">
+  <div class="pn0_2_62-kick">YGO Rogue Duelist</div>
+  <h1>تحديث 0.2.62</h1>
 
-<section class="pn0_2_62-big"><em>المبارزون</em><h3>مجموعات جديدة من المجتمع</h3>
-<p class="pn0_2_62-lead">المجموعات المنشورة في منتدى <b>cpu-decks</b> على ديسكورد موجودة الآن في اللعبة، كل واحدة في المستوى الذي تُلعب فيه، وتعلّمت الـ CPU البطاقات التي تعتمد عليها. شكرًا لكم جميعًا على المجموعات وعلى الملاحظات حول طريقة لعبها!</p>
-<h3 style="font-size:30px;margin-top:16px">26 خصمًا جديدًا</h3>
-<div class="pn0_2_62-opp"><div><img src="assets/opponents/jafar-shin.png" alt=""><span><b>جعفر شين</b><i>المستوى 1</i></span></div><div><img src="assets/opponents/miho-nosaka.png" alt=""><span><b>ميهو نوساكا</b><i>المستوى 1</i></span></div><div><img src="assets/dsod15.png" alt=""><span><b>ريو باكورا</b><i>المستوى 1 + 3</i></span></div><div><img src="assets/opponents/yako-tenma.png" alt=""><span><b>ياكو تنما</b><i>المستوى 1</i></span></div><div><img src="assets/opponents/card-shop-manager.png" alt=""><span><b>مدير متجر البطاقات</b><i>المستوى 1</i></span></div><div><img src="assets/opponents/shadow-coliseum-manager.png" alt=""><span><b>مدير كولوسيوم الظلال</b><i>المستوى 1</i></span></div><div><img src="assets/opponents/mythic-dragon.png" alt=""><span><b>التنين الأسطوري</b><i>المستوى 1</i></span></div><div><img src="assets/opponents/judge-man.png" alt=""><span><b>الرجل القاضي</b><i>المستوى 1</i></span></div><div><img src="assets/opponents/the-bistro-butcher.png" alt=""><span><b>جزّار الحانة</b><i>المستوى 1</i></span></div><div><img src="assets/opponents/para.png" alt=""><span><b>بارا</b><i>المستوى 2</i></span></div><div><img src="assets/opponents/dox.png" alt=""><span><b>دوكس</b><i>المستوى 2</i></span></div><div><img src="assets/opponents/blast-magician.png" alt=""><span><b>الساحر المفجر</b><i>المستوى 2</i></span></div><div><img src="assets/opponents/ultimate-baseball-kid.png" alt=""><span><b>فتى كرة القاعدة الخارق</b><i>المستوى 2</i></span></div><div><img src="assets/opponents/big-koala.png" alt=""><span><b>الكوالا الكبير</b><i>المستوى 2</i></span></div><div><img src="assets/opponents/sorcerer-of-dark-magic.png" alt=""><span><b>مستحضر سحر الظلام</b><i>المستوى 2</i></span></div><div><img src="assets/opponents/shane-jordan.png" alt=""><span><b>شين جوردان</b><i>المستوى 2</i></span></div><div><img src="assets/opponents/bone-tower.png" alt=""><span><b>برج العظام</b><i>المستوى 2</i></span></div><div><img src="assets/opponents/van-dalgyon-the-dark-dragon-lord.png" alt=""><span><b>Van'Dalgyon</b><i>المستوى 2</i></span></div><div><img src="assets/opponents/don-zaloog.png" alt=""><span><b>دون زالوج</b><i>المستوى 3</i></span></div><div><img src="assets/opponents/wattkid.png" alt=""><span><b>طفل الواط</b><i>المستوى 3</i></span></div><div><img src="assets/opponents/black-luster-soldier.png" alt=""><span><b>جندي البريق الأسود</b><i>المستوى 3</i></span></div><div><img src="assets/opponents/heishin.png" alt=""><span><b>هيشين</b><i>المستوى 3</i></span></div><div><img src="assets/dueling-engine-portrait.png" alt=""><span><b>جينزو</b><i>المستوى 3</i></span></div><div><img src="assets/opponents/orichalcos-soldier.png" alt=""><span><b>جندي الأوريكالكوس</b><i>المستوى 3</i></span></div><div><img src="assets/opponents/tytannial-princess-of-camellias.png" alt=""><span><b>Tytannial</b><i>المستوى 3 + لا نهاية لها</i></span></div><div><img src="assets/opponents/infernal-flame-emperor.png" alt=""><span><b>إمبراطور اللهب الجحيمي</b><i>لا نهاية لها</i></span></div></div>
-<p class="pn0_2_62-lead">مجموعات من تصميم <b>Araw, UberTrainer3000, Xaddgx, DingoStarr, Kyky, Eriko, Grandiloquent Goblin, MAGIKYLE, Ago و Nazz</b>.</p>
-<p class="pn0_2_62-lead"><b>مجموعات جديدة لمبارزين معروفين</b>، فقط في المستويات التي لم تكن لديهم فيها مجموعة بعد: <b>دوق ديفلين</b> (مجموعتا نرد للمستوى 1 والمستوى 2، من Ago)؛ <b>The Vagabond</b> (مجموعة البطل 2003، في لا نهاية لها، من Nazz)؛ <b>Strings</b> (مجموعة لا نهاية لها، من MAGIKYLE).</p></section>
+  <section class="pn0_2_62-big">
+    <em>المبارزون</em>
+    <h3>مجموعات جديدة من المجتمع</h3>
+    <p class="pn0_2_62-lead">
+      المجموعات المنشورة في منتدى <b>cpu-decks</b> على ديسكورد موجودة الآن في
+      اللعبة، كل واحدة في المستوى الذي تُلعب فيه، وتعلّمت الـ CPU البطاقات التي
+      تعتمد عليها. شكرًا لكم جميعًا على المجموعات وعلى الملاحظات حول طريقة لعبها!
+    </p>
+    <h3 style="font-size: 30px; margin-top: 16px">26 خصمًا جديدًا</h3>
+    <div class="pn0_2_62-opp">
+      <div>
+        <img src="assets/opponents/jafar-shin.png" alt="" /><span
+          ><b>جعفر شين</b><i>المستوى 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/miho-nosaka.png" alt="" /><span
+          ><b>ميهو نوساكا</b><i>المستوى 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/dsod15.png" alt="" /><span
+          ><b>ريو باكورا</b><i>المستوى 1 + 3</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/yako-tenma.png" alt="" /><span
+          ><b>ياكو تنما</b><i>المستوى 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/card-shop-manager.png" alt="" /><span
+          ><b>مدير متجر البطاقات</b><i>المستوى 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/shadow-coliseum-manager.png" alt="" /><span
+          ><b>مدير كولوسيوم الظلال</b><i>المستوى 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/mythic-dragon.png" alt="" /><span
+          ><b>التنين الأسطوري</b><i>المستوى 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/judge-man.png" alt="" /><span
+          ><b>الرجل القاضي</b><i>المستوى 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/the-bistro-butcher.png" alt="" /><span
+          ><b>جزّار الحانة</b><i>المستوى 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/para.png" alt="" /><span
+          ><b>بارا</b><i>المستوى 2</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/dox.png" alt="" /><span
+          ><b>دوكس</b><i>المستوى 2</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/blast-magician.png" alt="" /><span
+          ><b>الساحر المفجر</b><i>المستوى 2</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/ultimate-baseball-kid.png" alt="" /><span
+          ><b>فتى كرة القاعدة الخارق</b><i>المستوى 2</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/big-koala.png" alt="" /><span
+          ><b>الكوالا الكبير</b><i>المستوى 2</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/sorcerer-of-dark-magic.png" alt="" /><span
+          ><b>مستحضر سحر الظلام</b><i>المستوى 2</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/shane-jordan.png" alt="" /><span
+          ><b>شين جوردان</b><i>المستوى 2</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/bone-tower.png" alt="" /><span
+          ><b>برج العظام</b><i>المستوى 2</i></span
+        >
+      </div>
+      <div>
+        <img
+          src="assets/opponents/van-dalgyon-the-dark-dragon-lord.png"
+          alt=""
+        /><span><b>Van'Dalgyon</b><i>المستوى 2</i></span>
+      </div>
+      <div>
+        <img src="assets/opponents/don-zaloog.png" alt="" /><span
+          ><b>دون زالوج</b><i>المستوى 3</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/wattkid.png" alt="" /><span
+          ><b>طفل الواط</b><i>المستوى 3</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/black-luster-soldier.png" alt="" /><span
+          ><b>جندي البريق الأسود</b><i>المستوى 3</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/heishin.png" alt="" /><span
+          ><b>هيشين</b><i>المستوى 3</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/dueling-engine-portrait.png" alt="" /><span
+          ><b>جينزو</b><i>المستوى 3</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/orichalcos-soldier.png" alt="" /><span
+          ><b>جندي الأوريكالكوس</b><i>المستوى 3</i></span
+        >
+      </div>
+      <div>
+        <img
+          src="assets/opponents/tytannial-princess-of-camellias.png"
+          alt=""
+        /><span><b>Tytannial</b><i>المستوى 3 + لا نهاية لها</i></span>
+      </div>
+      <div>
+        <img src="assets/opponents/infernal-flame-emperor.png" alt="" /><span
+          ><b>إمبراطور اللهب الجحيمي</b><i>لا نهاية لها</i></span
+        >
+      </div>
+    </div>
+    <p class="pn0_2_62-lead">
+      مجموعات من تصميم
+      <b
+        >Araw, UberTrainer3000, Xaddgx, DingoStarr, Kyky, Eriko, Grandiloquent
+        Goblin, MAGIKYLE, Ago و Nazz</b
+      >.
+    </p>
+    <p class="pn0_2_62-lead">
+      <b>مجموعات جديدة لمبارزين معروفين</b>، فقط في المستويات التي لم تكن لديهم
+      فيها مجموعة بعد: <b>دوق ديفلين</b> (مجموعتا نرد للمستوى 1 والمستوى 2، من
+      Ago)؛ <b>The Vagabond</b> (مجموعة البطل 2003، في لا نهاية لها، من Nazz)؛
+      <b>Strings</b> (مجموعة لا نهاية لها، من MAGIKYLE).
+    </p>
+  </section>
 
-<section class="pn0_2_62-big"><em>المبارزات الحرة</em><h3>البطولات والمجموعات المحفوظة</h3>
-<div class="pn0_2_62-tiles">
-<div><b>بطولات الفريق</b>مفتاح <b>مبارزة زوجية</b> يجعل كل خانة فريقًا من اثنين يتشاركان نقاط الحياة (LP)، في المبارزات الحرة وفي شاهد مبارزة وحدة المعالجة المركزية. اختر شريكك من وحدة المعالجة المركزية من خانتك.</div>
-<div><b>الإنجازات</b>المبارزات التي تلعبها في <b>بطولة</b> من المبارزات الحرة تُحسب الآن ضمن الإنجازات وأغلفة البطاقات. أما بقية المبارزات الحرة فلا تُحسب بعد، والشاشة تقول ذلك.</div>
-<div><b>مجموعتك، وخصوم عشوائيون</b>العب بأي مجموعة شخصية أو بإحدى مجموعاتك. يُسحب الخصوم من كل المستويات، ويمكن تخطي مبارزات وحدة المعالجة المركزية التي تشاهدها.</div>
-<div><b>أضف إلى المجموعات المحفوظة</b>يمكن لشاشة نهاية الجولة حفظ مجموعتها الأخيرة في <b>مجموعاتك المحفوظة</b>، جاهزة للمبارزات الحرة والبطولات وشاهد مبارزة وحدة المعالجة المركزية.</div>
+  <section class="pn0_2_62-big">
+    <em>المبارزات الحرة</em>
+    <h3>البطولات والمجموعات المحفوظة</h3>
+    <div class="pn0_2_62-tiles">
+      <div>
+        <b>بطولات الفريق</b>مفتاح <b>مبارزة زوجية</b> يجعل كل خانة فريقًا من
+        اثنين يتشاركان نقاط الحياة (LP)، في المبارزات الحرة وفي شاهد مبارزة وحدة
+        المعالجة المركزية. اختر شريكك من وحدة المعالجة المركزية من خانتك.
+      </div>
+      <div>
+        <b>الإنجازات</b>المبارزات التي تلعبها في <b>بطولة</b> من المبارزات الحرة
+        تُحسب الآن ضمن الإنجازات وأغلفة البطاقات. أما بقية المبارزات الحرة فلا
+        تُحسب بعد، والشاشة تقول ذلك.
+      </div>
+      <div>
+        <b>مجموعتك، وخصوم عشوائيون</b>العب بأي مجموعة شخصية أو بإحدى مجموعاتك.
+        يُسحب الخصوم من كل المستويات، ويمكن تخطي مبارزات وحدة المعالجة المركزية
+        التي تشاهدها.
+      </div>
+      <div>
+        <b>أضف إلى المجموعات المحفوظة</b>يمكن لشاشة نهاية الجولة حفظ مجموعتها
+        الأخيرة في <b>مجموعاتك المحفوظة</b>، جاهزة للمبارزات الحرة والبطولات
+        وشاهد مبارزة وحدة المعالجة المركزية.
+      </div>
+    </div>
+    <p class="pn0_2_62-lead">
+      يحمل الجامعون العظماء وسم <b>UC</b> بين قوسين، فلم يعودوا يشبهون المبارز
+      الذي يستعيرون وجهه. أصبحت <b>المباراة السريعة</b> في Draft دائمًا 1 ضد 1،
+      أفضل من 5، مع الآثار ومن دون آثار بداية.
+    </p>
+  </section>
+
+  <section class="pn0_2_62-big">
+    <em>الآثار</em>
+    <h3>آثار جديدة ومعدّلة</h3>
+    <div class="pn0_2_62-rel">
+      <div>
+        <img src="assets/relics/82301904.jpg" alt="" /><span
+          ><b class="pn0_2_62-n">الفوضى الخالصة · جديد</b>يُحدَّد تأثيره عشوائيًا
+          لـ<b>مجموعتك الحالية</b> ويتغير بعد كل مبارزة. هو دائمًا تأثير مفيد،
+          والمتجر يعرض الحالي قبل أن تشتري.</span
+        >
+      </div>
+      <div>
+        <img src="assets/relics/Unbound%20Rite.png" alt="" /><span
+          ><b class="pn0_2_62-n">الطقس المتحرر · أُعيد تصميمه</b>استدعاء طقوس من
+          يدك أو من المجموعة الإضافية <b>من دون سحر طقوس</b>، مرات كما تشاء، ولم
+          يعد بدلًا من استدعائك العادي. يستدعي سحر الطقوس لديك أي وحش طقوس من دون
+          تضحيات.</span
+        >
+      </div>
+      <div>
+        <img
+          src="assets/relics/Ultimate%20Gate%20Combination.png"
+          alt=""
+        /><span
+          ><b class="pn0_2_62-n">نص أوضح للآثار</b>التأثيرات التي يمنحها أثر
+          لوحوشك تُدرج الآن بـ <b>●</b>، مثل البطاقات الحديثة، لترى أنها تصبح
+          تأثيرات خاصة بالوحوش.
+          <div class="pn0_2_62-ex">
+            مزيج البوابة النهائي: وحوش البوابة تكتسب هذا التأثير: ● استدعاء خاص
+            لـ "حارس البوابة" من مجموعتك…
+          </div></span
+        >
+      </div>
+      <div>
+        <img src="assets/relics/Relic%20Picker.png" alt="" /><span
+          ><b class="pn0_2_62-n">عروض الآثار</b>يظهر <b>آخر أثر ظلّي</b> يحتاجه
+          أثر مدمج الآن بشكل أكثر بكثير في مكافآت الزعماء. منتقي الآثار ومنتقي
+          البطاقة ومغير الاسم والآثار الموزونة في البداية تطلب اختيارك عند
+          البدء، في الجولات الفردية وجولات الفريق.</span
+        >
+      </div>
+    </div>
+  </section>
+
+  <section class="pn0_2_62-big">
+    <em>فن الآثار</em>
+    <h3>23 قصاصة أخرى من Nori و Deds</h3>
+    <div class="pn0_2_62-art">
+      <img src="assets/relics/Corpse%20Ritual.png" alt="" /><img
+        src="assets/relics/Thousand-Hand%20Rite.png"
+        alt=""
+      /><img src="assets/relics/Final%20Message.png" alt="" /><img
+        src="assets/relics/Sealed%20Fate.png"
+        alt=""
+      /><img src="assets/relics/Masterwork%20Blade.png" alt="" /><img
+        src="assets/relics/Living%20Monolith.png"
+        alt=""
+      /><img src="assets/relics/Ultimate%20Armory.png" alt="" /><img
+        src="assets/relics/Unionize.png"
+        alt=""
+      /><img src="assets/relics/Union%20Buster.png" alt="" /><img
+        src="assets/relics/Union%20Hangar.png"
+        alt=""
+      /><img src="assets/relics/Substitution%20Jutsu.png" alt="" /><img
+        src="assets/relics/Typhoon.png"
+        alt=""
+      /><img src="assets/relics/Tailwind.png" alt="" /><img
+        src="assets/relics/Cursed%20Restock.png"
+        alt=""
+      /><img src="assets/relics/Resupply.png" alt="" /><img
+        src="assets/relics/Pollinator.png"
+        alt=""
+      /><img src="assets/relics/Cyclone%20Crown.png" alt="" /><img
+        src="assets/relics/Ocean%20Dominion.png"
+        alt=""
+      /><img src="assets/relics/Graceful%20%26%20Skull%20Dice.png" alt="" /><img
+        src="assets/relics/Harpie%20Feather.png"
+        alt=""
+      /><img src="assets/relics/Speed%20Duelist.png" alt="" /><img
+        src="assets/relics/Phoenix%20Feather.png"
+        alt=""
+      /><img src="assets/relics/Sudden%20Death.png" alt="" />
+    </div>
+    <p class="pn0_2_62-lead">
+      طقوس الجثة، طقس الألف يد، الرسالة النهائية، مصير مختوم، تحفة بليد، متراصة
+      المعيشة، مستودع الأسلحة النهائي، آثار الاتحاد، تقنية الاستبدال، إعصار،
+      الريح المواتية، إعادة تخزين ملعون، إعادة الإمداد، الملقحات، تاج الإعصار،
+      سيادة المحيط، رشيقة والجمجمة النرد، ريشة هاربي، المبارز السريع، ريشة
+      الفينيق والموت المفاجئ. شكرًا Nori و Deds! أصبح Nori الآن في الشكر والتقدير
+      أيضًا.
+    </p>
+  </section>
+
+  <section class="pn0_2_62-big pn0_2_62-mm">
+    <em>التعديلات</em>
+    <h3>Mod Maker والتعديلات</h3>
+    <div class="pn0_2_62-two">
+      <ul class="pn0_2_62-bul">
+        <li>
+          يمكن لمبارزي التعديلات أن يملكوا <b>نوى بداية مضمونة</b> (بفضل
+          <b>gonferzika</b>).
+        </li>
+        <li>
+          تظهر <b>تغييرات ATK/DEF عبر Lua</b> لأثر التعديل في نافذة الوحش تحت
+          أيقونة الأثر، وفي إحصاءات "في الميدان" في اليد.
+        </li>
+        <li>
+          يمكن للتعديل أن يمنح فئته <b>رمز فئة</b> خاصًا به، ويسمّي مدير التعديلات
+          التعارضات بين التعديلات.
+        </li>
+        <li>تحديث تعديل <b>يستبدل</b> النسخة القديمة بدل ترك ثانية مفعّلة.</li>
+        <li>
+          إذا توقفت اللعبة أثناء تحميل التعديلات، ففي البدء التالي
+          <b>تُتخطى التعديلات مرة واحدة</b> بدل أن تتعطل مجددًا.
+        </li>
+        <li>
+          حزمة تذكر بطاقة لم تعد موجودة لم تعد توقف الجولات. وأسماء الملفات ذات
+          الحروف المشكّلة في ملفات ZIP للتعديلات تبقى سليمة.
+        </li>
+        <li>
+          قواعد الفوز بالجولة/الخسارة تعمل مرة واحدة لكل جولة، لا بعد كل مبارزة.
+        </li>
+      </ul>
+      <ul class="pn0_2_62-bul">
+        <li>
+          حذف بطاقة يزيلها أيضًا من كل حزمة وندرة ومجموعة وملف؛ <b>تراجع</b> يعيد
+          كل شيء.
+        </li>
+        <li>
+          <b>اختبار وتصدير</b> فيه أزرار إصلاح للبطاقات والملفات المتبقية.
+        </li>
+        <li>
+          منتقي البطاقات فيه <b>مرشحات</b> أدق (الخاصية، النوع، المستوى، المصدر،
+          إخفاء المختار) وبحث في بطاقات الحزمة.
+        </li>
+        <li>
+          صور الحزم: <b>أنشئ واحدة…</b> ترسم حزمة شخصية مثل حزم اللعبة، إضافة
+          إلى قالب <b>حزمة فن البطاقات</b>.
+        </li>
+        <li>صور الآثار: <b>من بطاقة…</b>، وعرّاف الوقت كصورة مؤقتة.</li>
+      </ul>
+    </div>
+    <div class="pn0_2_62-url">mod-maker.ygo-rogue.pages.dev</div>
+  </section>
+  <div style="height: 18px"></div>
+
+  <section class="pn0_2_62-cols">
+    <div>
+      <h2>التغييرات</h2>
+      <ul class="pn0_2_62-small">
+        <li>
+          <span>🛒</span
+          ><span
+            >متجر الهاتف: <b>6 آثار أو أكثر</b> تبقى في صف واحد بالحجم الكامل
+            تمرّره، بدل صفين صغيرين جدًا بصور مغطاة.</span
+          >
+        </li>
+        <li>
+          <span>📦</span
+          ><span><b>الحزم المضمونة</b> معلَّمة في شاشة اختيار الخصم.</span>
+        </li>
+        <li>
+          <span>🎮</span
+          ><span
+            >مؤشر وحدة التحكم <b>صغير من جديد</b>، كما قبل 0.2.58، وهو الآن أصفر
+            باهت مع توهج.</span
+          >
+        </li>
+        <li>
+          <span>💬</span
+          ><span
+            >نوافذ التأثير تذكر <b>المصدر الصحيح</b>: لم يعد اسم الأثر يلتصق
+            بسؤال البطاقة التالية، والتأثيرات التي منحها أثر لوحشك تذكر أي
+            أثر.</span
+          >
+        </li>
+        <li>
+          <span>🔄</span
+          ><span
+            >بعد تغيير القلب، تعرض نافذة مرحلة النهاية <b>تعود السيطرة</b> بدل
+            نسخة ثانية من تأثير البطاقة.</span
+          >
+        </li>
+        <li>
+          <span>🐉</span
+          ><span
+            >غلاف تنين الألف الأول أصبح <b>تنين المئة</b>، الصورة التي
+            يعرضها.</span
+          >
+        </li>
+        <li>
+          <span>📊</span
+          ><span
+            >توجد <b>نتائج استطلاع 50K</b> ولعبة أكثر أم أقل الآن في نافذة
+            ملاحظات التحديث الخاصة بالجرس، من دون نافذة منبثقة.</span
+          >
+        </li>
+      </ul>
+    </div>
+    <div>
+      <h2>الإصلاحات</h2>
+      <ul class="pn0_2_62-small">
+        <li>
+          <span>📱</span
+          ><span
+            >تبدأ المبارزات من جديد على
+            <b>الهواتف والمتصفحات الأقدم</b> ("p.checkVisibility is not a
+            function").</span
+          >
+        </li>
+        <li>
+          <span>🤝</span
+          ><span
+            >الفريق: لم يعد منتقي الآثار كأثر بداية <b>يجمّد المتجر الأول</b>.
+            <b>التضحية الوهمية</b> يعمل للمبارزَين معًا.</span
+          >
+        </li>
+        <li>
+          <span>🌐</span
+          ><span
+            >Draft و UC: اللاعب الذي ينسحب بين المبارزات يخسر بالانسحاب، بدل
+            تركك عند "Reconnect 0:00" إلى الأبد.</span
+          >
+        </li>
+        <li>
+          <span>✨</span
+          ><span
+            ><b>بركة الإلهة المدنسة</b> تعرض فقط الدمجات من مادتين. دفع التضحية
+            لـ Ra يعلّم التضحيات المختارة. إغلاق يعمل على النوافذ فوق اختيار
+            إلزامي. التجاوز الجيني يُحتسب في إنجازات الأغلفة.</span
+          >
+        </li>
+        <li>
+          <span>🎲</span
+          ><span
+            >الموزع بشكل عشوائي: لا يمكن تفعيل سحر الاستدعاء مع
+            <b>ميدان ممتلئ</b>، والاستدعاءات الذاتية من اليد تذكر ذلك، ولم تعد
+            تُنشأ شروط لا يمكن تحقيقها أبدًا.</span
+          >
+        </li>
+        <li>
+          <span>🤖</span
+          ><span
+            >CPU: تلعب <b>وعاء الطمع</b> أولًا، وتحترم الأثر الرسمي وآثار
+            الحماية، ولا إحياء في آخر منطقة وحوش لها، وخادمة نِفتيس تضحّي بأضعف
+            وحوشها، وتحسّن في الساحر المفجر والملك التنين.</span
+          >
+        </li>
+      </ul>
+    </div>
+  </section>
 </div>
-<p class="pn0_2_62-lead">يحمل الجامعون العظماء وسم <b>UC</b> بين قوسين، فلم يعودوا يشبهون المبارز الذي يستعيرون وجهه. أصبحت <b>المباراة السريعة</b> في Draft دائمًا 1 ضد 1، أفضل من 5، مع الآثار ومن دون آثار بداية.</p></section>
-
-<section class="pn0_2_62-big"><em>الآثار</em><h3>آثار جديدة ومعدّلة</h3>
-<div class="pn0_2_62-rel">
-<div><img src="assets/relics/82301904.jpg" alt=""><span><b class="pn0_2_62-n">الفوضى الخالصة · جديد</b>يُحدَّد تأثيره عشوائيًا لـ<b>مجموعتك الحالية</b> ويتغير بعد كل مبارزة. هو دائمًا تأثير مفيد، والمتجر يعرض الحالي قبل أن تشتري.</span></div>
-<div><img src="assets/relics/Unbound%20Rite.png" alt=""><span><b class="pn0_2_62-n">الطقس المتحرر · أُعيد تصميمه</b>استدعاء طقوس من يدك أو من المجموعة الإضافية <b>من دون سحر طقوس</b>، مرات كما تشاء، ولم يعد بدلًا من استدعائك العادي. يستدعي سحر الطقوس لديك أي وحش طقوس من دون تضحيات.</span></div>
-<div><img src="assets/relics/Ultimate%20Gate%20Combination.png" alt=""><span><b class="pn0_2_62-n">نص أوضح للآثار</b>التأثيرات التي يمنحها أثر لوحوشك تُدرج الآن بـ <b>●</b>، مثل البطاقات الحديثة، لترى أنها تصبح تأثيرات خاصة بالوحوش.<div class="pn0_2_62-ex">مزيج البوابة النهائي: وحوش البوابة تكتسب هذا التأثير: ● استدعاء خاص لـ "حارس البوابة" من مجموعتك…</div></span></div>
-<div><img src="assets/relics/Relic%20Picker.png" alt=""><span><b class="pn0_2_62-n">عروض الآثار</b>يظهر <b>آخر أثر ظلّي</b> يحتاجه أثر مدمج الآن بشكل أكثر بكثير في مكافآت الزعماء. منتقي الآثار ومنتقي البطاقة ومغير الاسم والآثار الموزونة في البداية تطلب اختيارك عند البدء، في الجولات الفردية وجولات الفريق.</span></div>
-</div></section>
-
-<section class="pn0_2_62-big"><em>فن الآثار</em><h3>23 قصاصة أخرى من Nori و Deds</h3>
-<div class="pn0_2_62-art"><img src="assets/relics/Corpse%20Ritual.png" alt=""><img src="assets/relics/Thousand-Hand%20Rite.png" alt=""><img src="assets/relics/Final%20Message.png" alt=""><img src="assets/relics/Sealed%20Fate.png" alt=""><img src="assets/relics/Masterwork%20Blade.png" alt=""><img src="assets/relics/Living%20Monolith.png" alt=""><img src="assets/relics/Ultimate%20Armory.png" alt=""><img src="assets/relics/Unionize.png" alt=""><img src="assets/relics/Union%20Buster.png" alt=""><img src="assets/relics/Union%20Hangar.png" alt=""><img src="assets/relics/Substitution%20Jutsu.png" alt=""><img src="assets/relics/Typhoon.png" alt=""><img src="assets/relics/Tailwind.png" alt=""><img src="assets/relics/Cursed%20Restock.png" alt=""><img src="assets/relics/Resupply.png" alt=""><img src="assets/relics/Pollinator.png" alt=""><img src="assets/relics/Cyclone%20Crown.png" alt=""><img src="assets/relics/Ocean%20Dominion.png" alt=""><img src="assets/relics/Graceful%20%26%20Skull%20Dice.png" alt=""><img src="assets/relics/Harpie%20Feather.png" alt=""><img src="assets/relics/Speed%20Duelist.png" alt=""><img src="assets/relics/Phoenix%20Feather.png" alt=""><img src="assets/relics/Sudden%20Death.png" alt=""></div>
-<p class="pn0_2_62-lead">طقوس الجثة، طقس الألف يد، الرسالة النهائية، مصير مختوم، تحفة بليد، متراصة المعيشة، مستودع الأسلحة النهائي، آثار الاتحاد، تقنية الاستبدال، إعصار، الريح المواتية، إعادة تخزين ملعون، إعادة الإمداد، الملقحات، تاج الإعصار، سيادة المحيط، رشيقة والجمجمة النرد، ريشة هاربي، المبارز السريع، ريشة الفينيق والموت المفاجئ. شكرًا Nori و Deds! أصبح Nori الآن في الشكر والتقدير أيضًا.</p></section>
-
-<section class="pn0_2_62-big pn0_2_62-mm"><em>التعديلات</em><h3>Mod Maker والتعديلات</h3>
-<div class="pn0_2_62-two">
-<ul class="pn0_2_62-bul">
-<li>يمكن لمبارزي التعديلات أن يملكوا <b>نوى بداية مضمونة</b> (بفضل <b>gonferzika</b>).</li>
-<li>تظهر <b>تغييرات ATK/DEF عبر Lua</b> لأثر التعديل في نافذة الوحش تحت أيقونة الأثر، وفي إحصاءات "في الميدان" في اليد.</li>
-<li>يمكن للتعديل أن يمنح فئته <b>رمز فئة</b> خاصًا به، ويسمّي مدير التعديلات التعارضات بين التعديلات.</li>
-<li>تحديث تعديل <b>يستبدل</b> النسخة القديمة بدل ترك ثانية مفعّلة.</li>
-<li>إذا توقفت اللعبة أثناء تحميل التعديلات، ففي البدء التالي <b>تُتخطى التعديلات مرة واحدة</b> بدل أن تتعطل مجددًا.</li>
-<li>حزمة تذكر بطاقة لم تعد موجودة لم تعد توقف الجولات. وأسماء الملفات ذات الحروف المشكّلة في ملفات ZIP للتعديلات تبقى سليمة.</li>
-<li>قواعد الفوز بالجولة/الخسارة تعمل مرة واحدة لكل جولة، لا بعد كل مبارزة.</li>
-</ul>
-<ul class="pn0_2_62-bul">
-<li>حذف بطاقة يزيلها أيضًا من كل حزمة وندرة ومجموعة وملف؛ <b>تراجع</b> يعيد كل شيء.</li>
-<li><b>اختبار وتصدير</b> فيه أزرار إصلاح للبطاقات والملفات المتبقية.</li>
-<li>منتقي البطاقات فيه <b>مرشحات</b> أدق (الخاصية، النوع، المستوى، المصدر، إخفاء المختار) وبحث في بطاقات الحزمة.</li>
-<li>صور الحزم: <b>أنشئ واحدة…</b> ترسم حزمة شخصية مثل حزم اللعبة، إضافة إلى قالب <b>حزمة فن البطاقات</b>.</li>
-<li>صور الآثار: <b>من بطاقة…</b>، وعرّاف الوقت كصورة مؤقتة.</li>
-</ul>
-</div>
-<div class="pn0_2_62-url">mod-maker.ygo-rogue.pages.dev</div></section>
-<div style="height:18px"></div>
-
-<section class="pn0_2_62-cols">
-<div><h2>التغييرات</h2><ul class="pn0_2_62-small">
-<li><span>🛒</span><span>متجر الهاتف: <b>6 آثار أو أكثر</b> تبقى في صف واحد بالحجم الكامل تمرّره، بدل صفين صغيرين جدًا بصور مغطاة.</span></li>
-<li><span>📦</span><span><b>الحزم المضمونة</b> معلَّمة في شاشة اختيار الخصم.</span></li>
-<li><span>🎮</span><span>مؤشر وحدة التحكم <b>صغير من جديد</b>، كما قبل 0.2.58، وهو الآن أصفر باهت مع توهج.</span></li>
-<li><span>💬</span><span>نوافذ التأثير تذكر <b>المصدر الصحيح</b>: لم يعد اسم الأثر يلتصق بسؤال البطاقة التالية، والتأثيرات التي منحها أثر لوحشك تذكر أي أثر.</span></li>
-<li><span>🔄</span><span>بعد تغيير القلب، تعرض نافذة مرحلة النهاية <b>تعود السيطرة</b> بدل نسخة ثانية من تأثير البطاقة.</span></li>
-<li><span>🐉</span><span>غلاف تنين الألف الأول أصبح <b>تنين المئة</b>، الصورة التي يعرضها.</span></li>
-<li><span>📊</span><span>توجد <b>نتائج استطلاع 50K</b> ولعبة أكثر أم أقل الآن في نافذة ملاحظات التحديث الخاصة بالجرس، من دون نافذة منبثقة.</span></li>
-</ul></div>
-<div><h2>الإصلاحات</h2><ul class="pn0_2_62-small">
-<li><span>📱</span><span>تبدأ المبارزات من جديد على <b>الهواتف والمتصفحات الأقدم</b> ("p.checkVisibility is not a function").</span></li>
-<li><span>🤝</span><span>الفريق: لم يعد منتقي الآثار كأثر بداية <b>يجمّد المتجر الأول</b>. <b>التضحية الوهمية</b> يعمل للمبارزَين معًا.</span></li>
-<li><span>🌐</span><span>Draft و UC: اللاعب الذي ينسحب بين المبارزات يخسر بالانسحاب، بدل تركك عند "Reconnect 0:00" إلى الأبد.</span></li>
-<li><span>✨</span><span><b>بركة الإلهة المدنسة</b> تعرض فقط الدمجات من مادتين. دفع التضحية لـ Ra يعلّم التضحيات المختارة. إغلاق يعمل على النوافذ فوق اختيار إلزامي. التجاوز الجيني يُحتسب في إنجازات الأغلفة.</span></li>
-<li><span>🎲</span><span>الموزع بشكل عشوائي: لا يمكن تفعيل سحر الاستدعاء مع <b>ميدان ممتلئ</b>، والاستدعاءات الذاتية من اليد تذكر ذلك، ولم تعد تُنشأ شروط لا يمكن تحقيقها أبدًا.</span></li>
-<li><span>🤖</span><span>CPU: تلعب <b>وعاء الطمع</b> أولًا، وتحترم الأثر الرسمي وآثار الحماية، ولا إحياء في آخر منطقة وحوش لها، وخادمة نِفتيس تضحّي بأضعف وحوشها، وتحسّن في الساحر المفجر والملك التنين.</span></li>
-</ul></div>
-</section></div>

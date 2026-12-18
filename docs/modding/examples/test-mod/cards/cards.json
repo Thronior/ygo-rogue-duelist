@@ -1,7 +1,33 @@
 {
   "add": [
-    {"id": 201000001, "name": "Test Dragon", "desc": "A dragon added by the Test Mod.", "type": "Normal Monster", "race": "Dragon", "attribute": "LIGHT", "level": 4, "atk": 1800, "defense": 1200, "date": "2026-12-01", "sets": [], "image": "assets/cards/201000001.jpg",
-     "data": {"code": 201000001, "alias": 0, "setcodes": [], "type": 17, "level": 4, "attribute": 16, "race": "8192", "attack": 1800, "defense": 1200, "lscale": 0, "rscale": 0, "link_marker": 0},
-     "strings": []}
+    {
+      "id": 201000001,
+      "name": "Test Dragon",
+      "desc": "A dragon added by the Test Mod.",
+      "type": "Normal Monster",
+      "race": "Dragon",
+      "attribute": "LIGHT",
+      "level": 4,
+      "atk": 1800,
+      "defense": 1200,
+      "date": "2026-12-01",
+      "sets": [],
+      "image": "assets/cards/201000001.jpg",
+      "data": {
+        "code": 201000001,
+        "alias": 0,
+        "setcodes": [],
+        "type": 17,
+        "level": 4,
+        "attribute": 16,
+        "race": "8192",
+        "attack": 1800,
+        "defense": 1200,
+        "lscale": 0,
+        "rscale": 0,
+        "link_marker": 0
+      },
+      "strings": []
+    }
   ]
 }

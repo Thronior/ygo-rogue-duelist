@@ -3,12 +3,7 @@
   "categories": {
     "storm": {
       "name": "Storm relics",
-      "relics": [
-        "storm_charm",
-        "gale_ward",
-        "storm_purse",
-        "wing"
-      ],
+      "relics": ["storm_charm", "gale_ward", "storm_purse", "wing"],
       "multiplier": 1.2
     }
   },
@@ -37,23 +32,14 @@
   "shop_categories": {
     "Winged Beast": {
       "name": "Sky monsters",
-      "add_cards": [
-        76812113
-      ],
-      "add_relics": [
-        "storm_charm"
-      ]
+      "add_cards": [76812113],
+      "add_relics": ["storm_charm"]
     },
     "storm_cards": {
       "name": "Storm cards",
       "only_cards": true,
-      "add_cards": [
-        76812113,
-        4206964
-      ],
-      "relics": [
-        "storm_purse"
-      ]
+      "add_cards": [76812113, 4206964],
+      "relics": ["storm_purse"]
     }
   },
   "shop_category_boost": 4

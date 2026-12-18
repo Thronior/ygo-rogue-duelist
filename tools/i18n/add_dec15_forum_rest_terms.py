@@ -2,73 +2,475 @@
 identities 217-233: their theme texts in every language (one sentence per deck, built from each language's official card
 names in data/i18n/cards; Arabic keeps the English card names, as the other opponent themes do) and their names
 (card names from the card database, the rest translated here). Existing translations are never overwritten. After this,
-run tools/i18n/build_bundles.py (or the release sync). Run once; running it again changes nothing."""
-import json, runpy
+run tools/i18n/build_bundles.py (or the release sync). Run once; running it again changes nothing.
+"""
+
+import json
+import runpy
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-runpy.run_path(str(ROOT / 'tools/safe_write.py'))['install']()
-LANGS = ('de', 'es', 'fr', 'it', 'pt', 'ja', 'ko', 'zh', 'zh-tw', 'ar')
+runpy.run_path(str(ROOT / "tools/safe_write.py"))["install"]()
+LANGS = ("de", "es", "fr", "it", "pt", "ja", "ko", "zh", "zh-tw", "ar")
 TERMS = {
- 'Gigaplant leads this deck, backed by Lord Poison and Dandylion.': ('Gigapflanze führt dieses Deck an, unterstützt von Herrscher des Gifts und Löwenzahn-Löwe.', 'Gigaplanta lidera esta baraja, con el apoyo de Lord Veneno y Diente de León.', 'Gigaplante mène ce Deck, soutenu par Seigneur Poison et Dandelion.', 'Gigapianta guida questo Deck, con il supporto di Signore del Veleno e Dente di Leone.', 'Gigaplanta lidera este Deck, com o apoio de Lorde Veneno e Dente-de-leão.', '「ギガプラント」が率いるデッキで、「ロードポイズン」と「ダンディライオン」が支える。', '"기가플랜트"을(를) 중심으로, "로드 포이즌"·"댄디라이언"의 지원을 받는 덱입니다.', '以「巨型植物」为核心的卡组，由「毒根王」和「蒲公英狮」提供支援。', '以「巨型植物」為核心的牌組，由「毒根王」和「蒲公英獅子」提供支援。', 'يقود Gigaplant هذه المجموعة، بدعم من Lord Poison وDandylion.'),
- 'Infernal Flame Emperor leads this deck, backed by Spirit of Flames and Molten Destruction.': ('Infernaler Flammenherrscher führt dieses Deck an, unterstützt von Geist der Flammen und Geschmolzene Zerstörung.', 'Emperador de la Llama Infernal lidera esta baraja, con el apoyo de Espíritu de Llamas y Destrucción Fundida.', "Empereur De La Flamme Infernale mène ce Deck, soutenu par L'Esprit des Flammes et Destruction de Lave.", 'Imperatore della Fiamma Infernale guida questo Deck, con il supporto di Spirito delle Fiamme e Distruzione Infuocata.', 'Imperador da Chama Infernal lidera este Deck, com o apoio de Espírito das Chamas e Destruição por Derretimento.', '「ヘルフレイムエンペラー」が率いるデッキで、「炎の精霊 イフリート」と「バーニングブラッド」が支える。', '"헬프레임 엠페러"을(를) 중심으로, "화염의 정령 이프리트"·"버닝 블러드"의 지원을 받는 덱입니다.', '以「狱火帝皇」为核心的卡组，由「炎之精灵 伊夫里特」和「燃烧熔岩」提供支援。', '以「地獄焰皇」為核心的牌組，由「炎之精靈 伊夫利特」和「燃燒熔岩」提供支援。', 'يقود Infernal Flame Emperor هذه المجموعة، بدعم من Spirit of Flames وMolten Destruction.'),
- 'Don Zaloog leads this deck, backed by Dark Scorpion - Meanae the Thorn and The A. Forces.': ('Don Zaloog führt dieses Deck an, unterstützt von Dunkler Skorpion - Meanae der Dorn und Die verbündeten Truppen.', 'Don Zaloog lidera esta baraja, con el apoyo de Escorpión Oscuro - Meanae la Espina y Las Fuerzas A..', "Don Zaloog mène ce Deck, soutenu par Meanae l'Épineux - Scorpion Noir et Les Forces A..", 'Don Zaloog guida questo Deck, con il supporto di Dark Scorpion - Meanae la Spina e Le Truppe A..', 'Dom Zaloog lidera este Deck, com o apoio de Escorpião das Trevas - Meanae o Espinho e A Força A..', '「首領・ザルーグ」が率いるデッキで、「黒蠍－棘のミーネ」と「連合軍」が支える。', '"돈 잘우그"을(를) 중심으로, "전갈－가시의 미네"·"연합군"의 지원을 받는 덱입니다.', '以「首领 扎鲁格」为核心的卡组，由「黑蝎-荆棘的美奈」和「联合军」提供支援。', '以「首領紮魯格」為核心的牌組，由「黑蠍－荊棘的米芮」和「聯合軍」提供支援。', 'يقود Don Zaloog هذه المجموعة، بدعم من Dark Scorpion - Meanae the Thorn وThe A. Forces.'),
- 'Twin-Headed Thunder Dragon leads this deck, backed by Electric Virus and Thunder Nyan Nyan.': ('Doppelköpfiger Donnerdrache führt dieses Deck an, unterstützt von Elektrischer Virus und Donner-Nyan Nyan.', 'Dragón de Trueno de Cabezas Gemelas lidera esta baraja, con el apoyo de Virus Eléctrico y Nyan Nyan Trueno.', 'Dragon du Tonnerre à Deux Têtes mène ce Deck, soutenu par Virus Électrique et Nyan Nyan du Tonnerre.', 'Drago di Tuono Bifronte guida questo Deck, con il supporto di Virus Elettrico e Tuono Nyan Nyan.', 'Dragão do Trovão de Duas Cabeças lidera este Deck, com o apoio de Vírus Elétrico e Nyan Nyan Trovão.', '「双頭の雷龍」が率いるデッキで、「エレクトリック・ワーム」と「雷電娘々」が支える。', '"두 머리의 썬더 드래곤"을(를) 중심으로, "엘렉트릭 웜"·"번개낭랑"의 지원을 받는 덱입니다.', '以「双头雷龙」为核心的卡组，由「电虫」和「雷电娘娘」提供支援。', '以「雙頭雷龍」為核心的牌組，由「電異蟲」和「雷電娘娘」提供支援。', 'يقود Twin-Headed Thunder Dragon هذه المجموعة، بدعم من Electric Virus وThunder Nyan Nyan.'),
- 'Black Luster Soldier leads this deck, backed by Manju of the Ten Thousand Hands and Super Rejuvenation.': ('Schwarz Glänzender Soldat führt dieses Deck an, unterstützt von Manju der Zehntausend Hände und Superverjüngung.', 'Soldado del Brillo Negro lidera esta baraja, con el apoyo de Manju de las Diezmil Manos y Súper Rejuvenecimiento.', 'Soldat du Lustre Noir mène ce Deck, soutenu par Manju des Dix Mille Mains et Super Rajeunissement.', 'Glorioso Soldato Nero guida questo Deck, con il supporto di Manju dalle Diecimila Mani e Super Ringiovanimento.', 'Soldado do Lustro Negro lidera este Deck, com o apoio de Manju das Dez Mil Mãos e Super Rejuvenescimento.', '「カオス・ソルジャー」が率いるデッキで、「マンジュ・ゴッド」と「超再生能力」が支える。', '"카오스 솔저"을(를) 중심으로, "만수의 신"·"초재생능력"의 지원을 받는 덱입니다.', '以「混沌战士」为核心的卡组，由「万手神」和「超再生能力」提供支援。', '以「混沌士兵」為核心的牌組，由「萬手之神」和「超再生能力」提供支援。', 'يقود Black Luster Soldier هذه المجموعة، بدعم من Manju of the Ten Thousand Hands وSuper Rejuvenation.'),
- 'Mausoleum of the Emperor leads this deck, backed by Monster Gate and Reasoning.': ('Mausoleum des Kaisers führt dieses Deck an, unterstützt von Monstertor und Gedankengang.', 'Mausoleo del Emperador lidera esta baraja, con el apoyo de Puerta de Monstruo y Razonamiento.', "Mausolée de l'Empereur mène ce Deck, soutenu par Portail de Monstre et Raisonnement.", "Mausoleo dell'Imperatore guida questo Deck, con il supporto di Mostro-Cancello e Ragionando.", 'Mausoléu do Imperador lidera este Deck, com o apoio de Portão do Monstro e Raciocínio.', '「死皇帝の陵墓」が率いるデッキで、「モンスターゲート」と「名推理」が支える。', '"사황제의 능묘"을(를) 중심으로, "몬스터 게이트"·"명추리"의 지원을 받는 덱입니다.', '以「死皇帝的陵墓」为核心的卡组，由「怪兽之门」和「名推理」提供支援。', '以「死皇帝之陵墓」為核心的牌組，由「怪獸門」和「名推理」提供支援。', 'يقود Mausoleum of the Emperor هذه المجموعة، بدعم من Monster Gate وReasoning.'),
- 'Ectoplasmer leads this deck, backed by Card of Safe Return and Giant Germ.': ('Ektoplasmer führt dieses Deck an, unterstützt von Karte der sicheren Wiederkehr und Riesenkeim.', 'Ectoplasmador lidera esta baraja, con el apoyo de Carta de Retorno Seguro y Germen Gigante.', 'Ectoplasmer mène ce Deck, soutenu par Carte de Retour Sain & Sauf et Germe Géant.', 'Ectoplasmer guida questo Deck, con il supporto di Carta del Ritorno Sicuro e Germe Gigante.', 'Ectoplasma lidera este Deck, com o apoio de Card do Regresso Seguro e Germe Gigante.', '「エクトプラズマー」が率いるデッキで、「生還の宝札」と「ジャイアントウィルス」が支える。', '"엑토플라즈머"을(를) 중심으로, "생환의 패"·"자이언트 바이러스"의 지원을 받는 덱입니다.', '以「通灵外质体」为核心的卡组，由「生还的宝札」和「巨型病毒」提供支援。', '以「靈魂砲擊」為核心的牌組，由「生還的寶牌」和「巨型病毒」提供支援。', 'يقود Ectoplasmer هذه المجموعة، بدعم من Card of Safe Return وGiant Germ.'),
- 'The Seal of Orichalcos leads this deck, backed by Dark Titan of Terror and Reaper on the Nightmare.': ('Das Siegel von Orichalcos führt dieses Deck an, unterstützt von Dunkler Terrortitan und Schnitter auf dem Nachtmahr.', 'El Sello de Oricalcos lidera esta baraja, con el apoyo de Titán Oscuro del Terror y Segador en la Pesadilla.', "Le Sceau d'Orichalque mène ce Deck, soutenu par Titan Noir de la Terreur et Moissonneur Cauchemardesque.", "Il Sigillo di Orichalcos guida questo Deck, con il supporto di Titano del Terrore e Mietitore dell'Incubo.", 'O Selo de Orichalcos lidera este Deck, com o apoio de Titã Negro do Terror e Ceifeiro no Pesadelo.', '「オレイカルコスの結界」が率いるデッキで、「暗黒魔神 ナイトメア」と「ナイトメアを駆る死霊」が支える。', '"오리컬코스의 결계"을(를) 중심으로, "악몽의 악흑 마신"·"나이트메어를 쫓는 사령"의 지원을 받는 덱입니다.', '以「山铜结界」为核心的卡组，由「暗黑魔神 梦魇」和「驱使梦魇的死灵」提供支援。', '以「奧雷卡爾克斯的結界」為核心的牌組，由「暗黑魔神 惡夢」和「驅使惡夢的死靈」提供支援。', 'يقود The Seal of Orichalcos هذه المجموعة، بدعم من Dark Titan of Terror وReaper on the Nightmare.'),
- 'Ultimate Baseball Kid leads this deck, backed by DNA Transplant and Gravity Bind.': ('Ultimatives Baseballkind führt dieses Deck an, unterstützt von DNA Transplantat und Schwerkraftbindung.', 'Niño Baseball Definitivo lidera esta baraja, con el apoyo de Transplante de ADN y Atar a la Gravedad.', "Gosse Suprême du Base-ball mène ce Deck, soutenu par Transplantation d'ADN et Filet Gravitationnel.", 'Giovane Promessa del Baseball guida questo Deck, con il supporto di Trapianto di DNA e Legame Gravitazionale.', 'Rapaz de Baseball Derradeiro lidera este Deck, com o apoio de Transplante de DNA e União Gravítica.', '「超熱血球児」が率いるデッキで、「ＤＮＡ移植手術」と「グラヴィティ・バインド－超重力の網－」が支える。', '"초열혈 야구소년"을(를) 중심으로, "DNA 이식 수술"·"그레비티 바인드"의 지원을 받는 덱입니다.', '以「超热血球儿」为核心的卡组，由「DNA移植手术」和「超重力网」提供支援。', '以「超熱血球童」為核心的牌組，由「DNA移植手術」和「重力綁定－超重力網－」提供支援。', 'يقود Ultimate Baseball Kid هذه المجموعة، بدعم من DNA Transplant وGravity Bind.'),
- 'Big Koala leads this deck, backed by Des Kangaroo and Ninjitsu Art of Transformation.': ('Großer Koala führt dieses Deck an, unterstützt von Des Känguru und Ninjitsu-Kunst der Verwandlung.', 'Gran Koala lidera esta baraja, con el apoyo de Des Kanguro y Ninjitsu Arte de la Transformación.', 'Koala Géant mène ce Deck, soutenu par Kangourou Des et Art de la Métamorphose Nin-Jitsu.', 'Grande Koala guida questo Deck, con il supporto di Kangaroo Mortale e Arte della Trasformazione Ninjitsu.', 'Grande Coala lidera este Deck, com o apoio de Canguru Des e A Arte de Transformação Ninjitsu.', '「ビッグ・コアラ」が率いるデッキで、「デス・カンガルー」と「忍法 変化の術」が支える。', '"빅 코알라"을(를) 중심으로, "데스 캥거루"·"인법 변신술"의 지원을 받는 덱입니다.', '以「巨大树熊」为核心的卡组，由「死亡袋鼠」和「忍法 变化之术」提供支援。', '以「巨大無尾熊」為核心的牌組，由「死亡袋鼠」和「忍法 變化之術」提供支援。', 'يقود Big Koala هذه المجموعة، بدعم من Des Kangaroo وNinjitsu Art of Transformation.'),
- 'Sorcerer of Dark Magic leads this deck, backed by Dark Magician and Magical Dimension.': ('Zauberer der Dunklen Magie führt dieses Deck an, unterstützt von Dunkler Magier und Magieartige Dimension.', 'Hechicero de Magia Oscura lidera esta baraja, con el apoyo de Mago Oscuro y Dimensión Mágica.', 'Sorcier de la Magie des Ténèbres mène ce Deck, soutenu par Magicien Sombre et Dimension Magique.', 'Stregone della Magia Oscura guida questo Deck, con il supporto di Mago Nero e Dimensione Magica.', 'Feiticeiro de Magia das Trevas lidera este Deck, com o apoio de Mago Negro e Dimensão Mágica.', '「黒の魔法神官」が率いるデッキで、「ブラック・マジシャン」と「ディメンション・マジック」が支える。', '"어둠의 마법신관"을(를) 중심으로, "블랙 매지션"·"디멘션 매직"의 지원을 받는 덱입니다.', '以「黑魔法神官」为核心的卡组，由「黑魔术师」和「次元魔法」提供支援。', '以「黑魔法神官」為核心的牌組，由「黑魔導」和「次元魔法」提供支援。', 'يقود Sorcerer of Dark Magic هذه المجموعة، بدعم من Dark Magician وMagical Dimension.'),
- 'Barrel Dragon leads this deck, backed by Gambler of Legend and Warrior Lady of the Wasteland.': ('Pistolendrache führt dieses Deck an, unterstützt von Spieler der Legende und Kriegerlady der Einöde.', 'Dragón Cañón lidera esta baraja, con el apoyo de Jugador de Leyenda y Dama Guerrera del Páramo.', 'Revolver Dragon mène ce Deck, soutenu par Joueur Légendaire et Dame Guerrière des Terres Désolées.', "Drago Revolver guida questo Deck, con il supporto di Giocatore d'Azzardo Leggendario e Signora Guerriera delle Terre Desolate.", 'Dragão Revólver lidera este Deck, com o apoio de Duelista Lendário e Guerreira das Terras Ermas.', '「リボルバー・ドラゴン」が率いるデッキで、「伝説の賭博師」と「荒野の女戦士」が支える。', '"속사포 드래곤"을(를) 중심으로, "전설의 도박사"·"황야의 여전사"의 지원을 받는 덱입니다.', '以「左轮手枪龙」为核心的卡组，由「传说的赌博师」和「荒野的女战士」提供支援。', '以「左輪槍龍」為核心的牌組，由「傳說的賭徒」和「荒野的女戰士」提供支援。', 'يقود Barrel Dragon هذه المجموعة، بدعم من Gambler of Legend وWarrior Lady of the Wasteland.'),
- 'Soul-Absorbing Bone Tower leads this deck, backed by Pyramid Turtle and Book of Life.': ('Seelen absorbierender Knochenturm führt dieses Deck an, unterstützt von Pyramidenschildkröte und Buch des Lebens.', 'Torre de Hueso Absorbe-almas lidera esta baraja, con el apoyo de Tortuga Pirámide y Libro de la Vida.', "Tour d'Ossements Buveuse d'Ames mène ce Deck, soutenu par Tortue Pyramide et Le Livre de la Vie.", "Torre d'Ossa Assorbi-Anima guida questo Deck, con il supporto di Tartaruga Piramide e Libro della Vita.", 'Torre de Ossos que Absorve Almas lidera este Deck, com o apoio de Tartaruga Pirâmide e Livro da Vida.', '「精気を吸う骨の塔」が率いるデッキで、「ピラミッド・タートル」と「生者の書－禁断の呪術－」が支える。', '"정기를 흡수하는 골탑"을(를) 중심으로, "피라미드 터틀"·"생자의 서－금단의 주술－"의 지원을 받는 덱입니다.', '以「吸收精气的骨塔」为核心的卡组，由「金字塔龟」和「生者之书-禁断的咒术-」提供支援。', '以「吸收精氣的骨塔」為核心的牌組，由「金字塔龜」和「生者之書－禁斷的咒術－」提供支援。', 'يقود Soul-Absorbing Bone Tower هذه المجموعة، بدعم من Pyramid Turtle وBook of Life.'),
- "Van'Dalgyon the Dark Dragon Lord leads this deck, backed by Magic Jammer and Metal Reflect Slime.": ("Van'Dalgyon der finstere Drachenherrscher führt dieses Deck an, unterstützt von Magische Störung und Metallisch reflektierender Schleim.", "Van'Dalgyon el Señor de los Dragones Oscuros lidera esta baraja, con el apoyo de Disruptor Mágico y Limo Reflectametal.", "Van'Dalgyon le Seigneur du Dragon des Ténèbres mène ce Deck, soutenu par Brouilleur Magique et Slime Métallique.", "Van'Dalgyon, il Signore dei Draghi Oscuri guida questo Deck, con il supporto di Disturbo Magico e Poltiglia Rifletti-Metalli.", "Van'Dalgyon, o Senhor do Dragão Negro lidera este Deck, com o apoio de Bloqueador de Magia e Limo Reflete Metal.", '「冥王竜ヴァンダルギオン」が率いるデッキで、「マジック・ジャマー」と「メタル・リフレクト・スライム」が支える。', '"명왕룡 반달기온"을(를) 중심으로, "매직 재머"·"메탈 리플렉트 슬라임"의 지원을 받는 덱입니다.', '以「冥王龙 断罪神」为核心的卡组，由「魔法干扰阵」和「金属反射史莱姆」提供支援。', '以「冥王龍梵達吉翁」為核心的牌組，由「魔法干擾」和「金屬反射軟泥」提供支援。', "يقود Van'Dalgyon the Dark Dragon Lord هذه المجموعة، بدعم من Magic Jammer وMetal Reflect Slime."),
- 'Blue-Eyes White Dragon leads this deck, backed by King of the Swamp and Polymerization.': ('Blauäugiger w. Drache führt dieses Deck an, unterstützt von König des Sumpfes und Polymerisation.', 'Dragón Blanco de Ojos Azules lidera esta baraja, con el apoyo de Rey del Pantano y Polimerización.', 'Dragon Blanc aux Yeux Bleus mène ce Deck, soutenu par Roi des Marais et Polymérisation.', 'Drago Bianco Occhi Blu guida questo Deck, con il supporto di Re delle Paludi e Polimerizzazione.', 'Dragão Branco de Olhos Azuis lidera este Deck, com o apoio de Rei do Pântano e Polimerização.', '「青眼の白龍」が率いるデッキで、「沼地の魔神王」と「融合」が支える。', '"푸른 눈의 백룡"을(를) 중심으로, "늪지의 마신왕"·"융합"의 지원을 받는 덱입니다.', '以「青眼白龙」为核心的卡组，由「沼地的魔神王」和「融合」提供支援。', '以「青眼白龍」為核心的牌組，由「沼地魔神王」和「融合」提供支援。', 'يقود Blue-Eyes White Dragon هذه المجموعة، بدعم من King of the Swamp وPolymerization.'),
- "The Bistro Butcher leads this deck, backed by Greed and Hiro's Shadow Scout.": ('Bistro-Schlächter führt dieses Deck an, unterstützt von Gier und Hiros Schattenspäher.', 'El Carnicero del Bistró lidera esta baraja, con el apoyo de Avaricia y Explorador Sombrío de Hiro.', 'Boucher de Bistro mène ce Deck, soutenu par Avidité et Éclaireur de Hiro.', 'Il Macellaio da Bistrò guida questo Deck, con il supporto di Avidità e Esploratore-Ombra di Hiro.', 'O Carniceiro do Bar lidera este Deck, com o apoio de Ganância e Escoteiro das Sombras de Hiro.', '「悪魔の調理師」が率いるデッキで、「グリード」と「悪魔の偵察者」が支える。', '"악마의 조리사"을(를) 중심으로, "그리드"·"악마의 정찰자"의 지원을 받는 덱입니다.', '以「恶魔烹调师」为核心的卡组，由「欲望的幻象」和「恶魔侦察者」提供支援。', '以「魔鬼的調理師」為核心的牌組，由「貪婪」和「魔鬼的偵察者」提供支援。', "يقود The Bistro Butcher هذه المجموعة، بدعم من Greed وHiro's Shadow Scout."),
- 'Judge Man leads this deck, backed by The Judgement Hand and Ms. Judge.': ('Vollstrecker führt dieses Deck an, unterstützt von Urteilshand und Die Richterin.', 'Juez lidera esta baraja, con el apoyo de La Mano del Juicio y Jueza.', 'Juge mène ce Deck, soutenu par La Main du Jugement et Mme Juge.', 'Il Giudicatore guida questo Deck, con il supporto di La Mano del Giudizio e Miss Giudice.', 'O Juiz lidera este Deck, com o apoio de A Mão do Julgamento e Sra. Juíza.', '「ジャッジ・マン」が率いるデッキで、「ジャジメント・ザ・ハンド」と「Ｍｓ．ＪＵＤＧＥ」が支える。', '"심판자"을(를) 중심으로, "심판의 손"·"Ms.JUDGE"의 지원을 받는 덱입니다.', '以「审判者」为核心的卡组，由「审判之手」和「审判女士」提供支援。', '以「審判者」為核心的牌組，由「審判之手」和「Ms.JUDGE」提供支援。', 'يقود Judge Man هذه المجموعة، بدعم من The Judgement Hand وMs. Judge.'),
+    "Gigaplant leads this deck, backed by Lord Poison and Dandylion.": (
+        "Gigapflanze führt dieses Deck an, unterstützt von Herrscher des Gifts und Löwenzahn-Löwe.",
+        "Gigaplanta lidera esta baraja, con el apoyo de Lord Veneno y Diente de León.",
+        "Gigaplante mène ce Deck, soutenu par Seigneur Poison et Dandelion.",
+        "Gigapianta guida questo Deck, con il supporto di Signore del Veleno e Dente di Leone.",
+        "Gigaplanta lidera este Deck, com o apoio de Lorde Veneno e Dente-de-leão.",
+        "「ギガプラント」が率いるデッキで、「ロードポイズン」と「ダンディライオン」が支える。",
+        '"기가플랜트"을(를) 중심으로, "로드 포이즌"·"댄디라이언"의 지원을 받는 덱입니다.',
+        "以「巨型植物」为核心的卡组，由「毒根王」和「蒲公英狮」提供支援。",
+        "以「巨型植物」為核心的牌組，由「毒根王」和「蒲公英獅子」提供支援。",
+        "يقود Gigaplant هذه المجموعة، بدعم من Lord Poison وDandylion.",
+    ),
+    "Infernal Flame Emperor leads this deck, backed by Spirit of Flames and Molten Destruction.": (
+        "Infernaler Flammenherrscher führt dieses Deck an, unterstützt von Geist der Flammen und Geschmolzene Zerstörung.",
+        "Emperador de la Llama Infernal lidera esta baraja, con el apoyo de Espíritu de Llamas y Destrucción Fundida.",
+        "Empereur De La Flamme Infernale mène ce Deck, soutenu par L'Esprit des Flammes et Destruction de Lave.",
+        "Imperatore della Fiamma Infernale guida questo Deck, con il supporto di Spirito delle Fiamme e Distruzione Infuocata.",
+        "Imperador da Chama Infernal lidera este Deck, com o apoio de Espírito das Chamas e Destruição por Derretimento.",
+        "「ヘルフレイムエンペラー」が率いるデッキで、「炎の精霊 イフリート」と「バーニングブラッド」が支える。",
+        '"헬프레임 엠페러"을(를) 중심으로, "화염의 정령 이프리트"·"버닝 블러드"의 지원을 받는 덱입니다.',
+        "以「狱火帝皇」为核心的卡组，由「炎之精灵 伊夫里特」和「燃烧熔岩」提供支援。",
+        "以「地獄焰皇」為核心的牌組，由「炎之精靈 伊夫利特」和「燃燒熔岩」提供支援。",
+        "يقود Infernal Flame Emperor هذه المجموعة، بدعم من Spirit of Flames وMolten Destruction.",
+    ),
+    "Don Zaloog leads this deck, backed by Dark Scorpion - Meanae the Thorn and The A. Forces.": (
+        "Don Zaloog führt dieses Deck an, unterstützt von Dunkler Skorpion - Meanae der Dorn und Die verbündeten Truppen.",
+        "Don Zaloog lidera esta baraja, con el apoyo de Escorpión Oscuro - Meanae la Espina y Las Fuerzas A..",
+        "Don Zaloog mène ce Deck, soutenu par Meanae l'Épineux - Scorpion Noir et Les Forces A..",
+        "Don Zaloog guida questo Deck, con il supporto di Dark Scorpion - Meanae la Spina e Le Truppe A..",
+        "Dom Zaloog lidera este Deck, com o apoio de Escorpião das Trevas - Meanae o Espinho e A Força A..",
+        "「首領・ザルーグ」が率いるデッキで、「黒蠍－棘のミーネ」と「連合軍」が支える。",
+        '"돈 잘우그"을(를) 중심으로, "전갈－가시의 미네"·"연합군"의 지원을 받는 덱입니다.',
+        "以「首领 扎鲁格」为核心的卡组，由「黑蝎-荆棘的美奈」和「联合军」提供支援。",
+        "以「首領紮魯格」為核心的牌組，由「黑蠍－荊棘的米芮」和「聯合軍」提供支援。",
+        "يقود Don Zaloog هذه المجموعة، بدعم من Dark Scorpion - Meanae the Thorn وThe A. Forces.",
+    ),
+    "Twin-Headed Thunder Dragon leads this deck, backed by Electric Virus and Thunder Nyan Nyan.": (
+        "Doppelköpfiger Donnerdrache führt dieses Deck an, unterstützt von Elektrischer Virus und Donner-Nyan Nyan.",
+        "Dragón de Trueno de Cabezas Gemelas lidera esta baraja, con el apoyo de Virus Eléctrico y Nyan Nyan Trueno.",
+        "Dragon du Tonnerre à Deux Têtes mène ce Deck, soutenu par Virus Électrique et Nyan Nyan du Tonnerre.",
+        "Drago di Tuono Bifronte guida questo Deck, con il supporto di Virus Elettrico e Tuono Nyan Nyan.",
+        "Dragão do Trovão de Duas Cabeças lidera este Deck, com o apoio de Vírus Elétrico e Nyan Nyan Trovão.",
+        "「双頭の雷龍」が率いるデッキで、「エレクトリック・ワーム」と「雷電娘々」が支える。",
+        '"두 머리의 썬더 드래곤"을(를) 중심으로, "엘렉트릭 웜"·"번개낭랑"의 지원을 받는 덱입니다.',
+        "以「双头雷龙」为核心的卡组，由「电虫」和「雷电娘娘」提供支援。",
+        "以「雙頭雷龍」為核心的牌組，由「電異蟲」和「雷電娘娘」提供支援。",
+        "يقود Twin-Headed Thunder Dragon هذه المجموعة، بدعم من Electric Virus وThunder Nyan Nyan.",
+    ),
+    "Black Luster Soldier leads this deck, backed by Manju of the Ten Thousand Hands and Super Rejuvenation.": (
+        "Schwarz Glänzender Soldat führt dieses Deck an, unterstützt von Manju der Zehntausend Hände und Superverjüngung.",
+        "Soldado del Brillo Negro lidera esta baraja, con el apoyo de Manju de las Diezmil Manos y Súper Rejuvenecimiento.",
+        "Soldat du Lustre Noir mène ce Deck, soutenu par Manju des Dix Mille Mains et Super Rajeunissement.",
+        "Glorioso Soldato Nero guida questo Deck, con il supporto di Manju dalle Diecimila Mani e Super Ringiovanimento.",
+        "Soldado do Lustro Negro lidera este Deck, com o apoio de Manju das Dez Mil Mãos e Super Rejuvenescimento.",
+        "「カオス・ソルジャー」が率いるデッキで、「マンジュ・ゴッド」と「超再生能力」が支える。",
+        '"카오스 솔저"을(를) 중심으로, "만수의 신"·"초재생능력"의 지원을 받는 덱입니다.',
+        "以「混沌战士」为核心的卡组，由「万手神」和「超再生能力」提供支援。",
+        "以「混沌士兵」為核心的牌組，由「萬手之神」和「超再生能力」提供支援。",
+        "يقود Black Luster Soldier هذه المجموعة، بدعم من Manju of the Ten Thousand Hands وSuper Rejuvenation.",
+    ),
+    "Mausoleum of the Emperor leads this deck, backed by Monster Gate and Reasoning.": (
+        "Mausoleum des Kaisers führt dieses Deck an, unterstützt von Monstertor und Gedankengang.",
+        "Mausoleo del Emperador lidera esta baraja, con el apoyo de Puerta de Monstruo y Razonamiento.",
+        "Mausolée de l'Empereur mène ce Deck, soutenu par Portail de Monstre et Raisonnement.",
+        "Mausoleo dell'Imperatore guida questo Deck, con il supporto di Mostro-Cancello e Ragionando.",
+        "Mausoléu do Imperador lidera este Deck, com o apoio de Portão do Monstro e Raciocínio.",
+        "「死皇帝の陵墓」が率いるデッキで、「モンスターゲート」と「名推理」が支える。",
+        '"사황제의 능묘"을(를) 중심으로, "몬스터 게이트"·"명추리"의 지원을 받는 덱입니다.',
+        "以「死皇帝的陵墓」为核心的卡组，由「怪兽之门」和「名推理」提供支援。",
+        "以「死皇帝之陵墓」為核心的牌組，由「怪獸門」和「名推理」提供支援。",
+        "يقود Mausoleum of the Emperor هذه المجموعة، بدعم من Monster Gate وReasoning.",
+    ),
+    "Ectoplasmer leads this deck, backed by Card of Safe Return and Giant Germ.": (
+        "Ektoplasmer führt dieses Deck an, unterstützt von Karte der sicheren Wiederkehr und Riesenkeim.",
+        "Ectoplasmador lidera esta baraja, con el apoyo de Carta de Retorno Seguro y Germen Gigante.",
+        "Ectoplasmer mène ce Deck, soutenu par Carte de Retour Sain & Sauf et Germe Géant.",
+        "Ectoplasmer guida questo Deck, con il supporto di Carta del Ritorno Sicuro e Germe Gigante.",
+        "Ectoplasma lidera este Deck, com o apoio de Card do Regresso Seguro e Germe Gigante.",
+        "「エクトプラズマー」が率いるデッキで、「生還の宝札」と「ジャイアントウィルス」が支える。",
+        '"엑토플라즈머"을(를) 중심으로, "생환의 패"·"자이언트 바이러스"의 지원을 받는 덱입니다.',
+        "以「通灵外质体」为核心的卡组，由「生还的宝札」和「巨型病毒」提供支援。",
+        "以「靈魂砲擊」為核心的牌組，由「生還的寶牌」和「巨型病毒」提供支援。",
+        "يقود Ectoplasmer هذه المجموعة، بدعم من Card of Safe Return وGiant Germ.",
+    ),
+    "The Seal of Orichalcos leads this deck, backed by Dark Titan of Terror and Reaper on the Nightmare.": (
+        "Das Siegel von Orichalcos führt dieses Deck an, unterstützt von Dunkler Terrortitan und Schnitter auf dem Nachtmahr.",
+        "El Sello de Oricalcos lidera esta baraja, con el apoyo de Titán Oscuro del Terror y Segador en la Pesadilla.",
+        "Le Sceau d'Orichalque mène ce Deck, soutenu par Titan Noir de la Terreur et Moissonneur Cauchemardesque.",
+        "Il Sigillo di Orichalcos guida questo Deck, con il supporto di Titano del Terrore e Mietitore dell'Incubo.",
+        "O Selo de Orichalcos lidera este Deck, com o apoio de Titã Negro do Terror e Ceifeiro no Pesadelo.",
+        "「オレイカルコスの結界」が率いるデッキで、「暗黒魔神 ナイトメア」と「ナイトメアを駆る死霊」が支える。",
+        '"오리컬코스의 결계"을(를) 중심으로, "악몽의 악흑 마신"·"나이트메어를 쫓는 사령"의 지원을 받는 덱입니다.',
+        "以「山铜结界」为核心的卡组，由「暗黑魔神 梦魇」和「驱使梦魇的死灵」提供支援。",
+        "以「奧雷卡爾克斯的結界」為核心的牌組，由「暗黑魔神 惡夢」和「驅使惡夢的死靈」提供支援。",
+        "يقود The Seal of Orichalcos هذه المجموعة، بدعم من Dark Titan of Terror وReaper on the Nightmare.",
+    ),
+    "Ultimate Baseball Kid leads this deck, backed by DNA Transplant and Gravity Bind.": (
+        "Ultimatives Baseballkind führt dieses Deck an, unterstützt von DNA Transplantat und Schwerkraftbindung.",
+        "Niño Baseball Definitivo lidera esta baraja, con el apoyo de Transplante de ADN y Atar a la Gravedad.",
+        "Gosse Suprême du Base-ball mène ce Deck, soutenu par Transplantation d'ADN et Filet Gravitationnel.",
+        "Giovane Promessa del Baseball guida questo Deck, con il supporto di Trapianto di DNA e Legame Gravitazionale.",
+        "Rapaz de Baseball Derradeiro lidera este Deck, com o apoio de Transplante de DNA e União Gravítica.",
+        "「超熱血球児」が率いるデッキで、「ＤＮＡ移植手術」と「グラヴィティ・バインド－超重力の網－」が支える。",
+        '"초열혈 야구소년"을(를) 중심으로, "DNA 이식 수술"·"그레비티 바인드"의 지원을 받는 덱입니다.',
+        "以「超热血球儿」为核心的卡组，由「DNA移植手术」和「超重力网」提供支援。",
+        "以「超熱血球童」為核心的牌組，由「DNA移植手術」和「重力綁定－超重力網－」提供支援。",
+        "يقود Ultimate Baseball Kid هذه المجموعة، بدعم من DNA Transplant وGravity Bind.",
+    ),
+    "Big Koala leads this deck, backed by Des Kangaroo and Ninjitsu Art of Transformation.": (
+        "Großer Koala führt dieses Deck an, unterstützt von Des Känguru und Ninjitsu-Kunst der Verwandlung.",
+        "Gran Koala lidera esta baraja, con el apoyo de Des Kanguro y Ninjitsu Arte de la Transformación.",
+        "Koala Géant mène ce Deck, soutenu par Kangourou Des et Art de la Métamorphose Nin-Jitsu.",
+        "Grande Koala guida questo Deck, con il supporto di Kangaroo Mortale e Arte della Trasformazione Ninjitsu.",
+        "Grande Coala lidera este Deck, com o apoio de Canguru Des e A Arte de Transformação Ninjitsu.",
+        "「ビッグ・コアラ」が率いるデッキで、「デス・カンガルー」と「忍法 変化の術」が支える。",
+        '"빅 코알라"을(를) 중심으로, "데스 캥거루"·"인법 변신술"의 지원을 받는 덱입니다.',
+        "以「巨大树熊」为核心的卡组，由「死亡袋鼠」和「忍法 变化之术」提供支援。",
+        "以「巨大無尾熊」為核心的牌組，由「死亡袋鼠」和「忍法 變化之術」提供支援。",
+        "يقود Big Koala هذه المجموعة، بدعم من Des Kangaroo وNinjitsu Art of Transformation.",
+    ),
+    "Sorcerer of Dark Magic leads this deck, backed by Dark Magician and Magical Dimension.": (
+        "Zauberer der Dunklen Magie führt dieses Deck an, unterstützt von Dunkler Magier und Magieartige Dimension.",
+        "Hechicero de Magia Oscura lidera esta baraja, con el apoyo de Mago Oscuro y Dimensión Mágica.",
+        "Sorcier de la Magie des Ténèbres mène ce Deck, soutenu par Magicien Sombre et Dimension Magique.",
+        "Stregone della Magia Oscura guida questo Deck, con il supporto di Mago Nero e Dimensione Magica.",
+        "Feiticeiro de Magia das Trevas lidera este Deck, com o apoio de Mago Negro e Dimensão Mágica.",
+        "「黒の魔法神官」が率いるデッキで、「ブラック・マジシャン」と「ディメンション・マジック」が支える。",
+        '"어둠의 마법신관"을(를) 중심으로, "블랙 매지션"·"디멘션 매직"의 지원을 받는 덱입니다.',
+        "以「黑魔法神官」为核心的卡组，由「黑魔术师」和「次元魔法」提供支援。",
+        "以「黑魔法神官」為核心的牌組，由「黑魔導」和「次元魔法」提供支援。",
+        "يقود Sorcerer of Dark Magic هذه المجموعة، بدعم من Dark Magician وMagical Dimension.",
+    ),
+    "Barrel Dragon leads this deck, backed by Gambler of Legend and Warrior Lady of the Wasteland.": (
+        "Pistolendrache führt dieses Deck an, unterstützt von Spieler der Legende und Kriegerlady der Einöde.",
+        "Dragón Cañón lidera esta baraja, con el apoyo de Jugador de Leyenda y Dama Guerrera del Páramo.",
+        "Revolver Dragon mène ce Deck, soutenu par Joueur Légendaire et Dame Guerrière des Terres Désolées.",
+        "Drago Revolver guida questo Deck, con il supporto di Giocatore d'Azzardo Leggendario e Signora Guerriera delle Terre Desolate.",
+        "Dragão Revólver lidera este Deck, com o apoio de Duelista Lendário e Guerreira das Terras Ermas.",
+        "「リボルバー・ドラゴン」が率いるデッキで、「伝説の賭博師」と「荒野の女戦士」が支える。",
+        '"속사포 드래곤"을(를) 중심으로, "전설의 도박사"·"황야의 여전사"의 지원을 받는 덱입니다.',
+        "以「左轮手枪龙」为核心的卡组，由「传说的赌博师」和「荒野的女战士」提供支援。",
+        "以「左輪槍龍」為核心的牌組，由「傳說的賭徒」和「荒野的女戰士」提供支援。",
+        "يقود Barrel Dragon هذه المجموعة، بدعم من Gambler of Legend وWarrior Lady of the Wasteland.",
+    ),
+    "Soul-Absorbing Bone Tower leads this deck, backed by Pyramid Turtle and Book of Life.": (
+        "Seelen absorbierender Knochenturm führt dieses Deck an, unterstützt von Pyramidenschildkröte und Buch des Lebens.",
+        "Torre de Hueso Absorbe-almas lidera esta baraja, con el apoyo de Tortuga Pirámide y Libro de la Vida.",
+        "Tour d'Ossements Buveuse d'Ames mène ce Deck, soutenu par Tortue Pyramide et Le Livre de la Vie.",
+        "Torre d'Ossa Assorbi-Anima guida questo Deck, con il supporto di Tartaruga Piramide e Libro della Vita.",
+        "Torre de Ossos que Absorve Almas lidera este Deck, com o apoio de Tartaruga Pirâmide e Livro da Vida.",
+        "「精気を吸う骨の塔」が率いるデッキで、「ピラミッド・タートル」と「生者の書－禁断の呪術－」が支える。",
+        '"정기를 흡수하는 골탑"을(를) 중심으로, "피라미드 터틀"·"생자의 서－금단의 주술－"의 지원을 받는 덱입니다.',
+        "以「吸收精气的骨塔」为核心的卡组，由「金字塔龟」和「生者之书-禁断的咒术-」提供支援。",
+        "以「吸收精氣的骨塔」為核心的牌組，由「金字塔龜」和「生者之書－禁斷的咒術－」提供支援。",
+        "يقود Soul-Absorbing Bone Tower هذه المجموعة، بدعم من Pyramid Turtle وBook of Life.",
+    ),
+    "Van'Dalgyon the Dark Dragon Lord leads this deck, backed by Magic Jammer and Metal Reflect Slime.": (
+        "Van'Dalgyon der finstere Drachenherrscher führt dieses Deck an, unterstützt von Magische Störung und Metallisch reflektierender Schleim.",
+        "Van'Dalgyon el Señor de los Dragones Oscuros lidera esta baraja, con el apoyo de Disruptor Mágico y Limo Reflectametal.",
+        "Van'Dalgyon le Seigneur du Dragon des Ténèbres mène ce Deck, soutenu par Brouilleur Magique et Slime Métallique.",
+        "Van'Dalgyon, il Signore dei Draghi Oscuri guida questo Deck, con il supporto di Disturbo Magico e Poltiglia Rifletti-Metalli.",
+        "Van'Dalgyon, o Senhor do Dragão Negro lidera este Deck, com o apoio de Bloqueador de Magia e Limo Reflete Metal.",
+        "「冥王竜ヴァンダルギオン」が率いるデッキで、「マジック・ジャマー」と「メタル・リフレクト・スライム」が支える。",
+        '"명왕룡 반달기온"을(를) 중심으로, "매직 재머"·"메탈 리플렉트 슬라임"의 지원을 받는 덱입니다.',
+        "以「冥王龙 断罪神」为核心的卡组，由「魔法干扰阵」和「金属反射史莱姆」提供支援。",
+        "以「冥王龍梵達吉翁」為核心的牌組，由「魔法干擾」和「金屬反射軟泥」提供支援。",
+        "يقود Van'Dalgyon the Dark Dragon Lord هذه المجموعة، بدعم من Magic Jammer وMetal Reflect Slime.",
+    ),
+    "Blue-Eyes White Dragon leads this deck, backed by King of the Swamp and Polymerization.": (
+        "Blauäugiger w. Drache führt dieses Deck an, unterstützt von König des Sumpfes und Polymerisation.",
+        "Dragón Blanco de Ojos Azules lidera esta baraja, con el apoyo de Rey del Pantano y Polimerización.",
+        "Dragon Blanc aux Yeux Bleus mène ce Deck, soutenu par Roi des Marais et Polymérisation.",
+        "Drago Bianco Occhi Blu guida questo Deck, con il supporto di Re delle Paludi e Polimerizzazione.",
+        "Dragão Branco de Olhos Azuis lidera este Deck, com o apoio de Rei do Pântano e Polimerização.",
+        "「青眼の白龍」が率いるデッキで、「沼地の魔神王」と「融合」が支える。",
+        '"푸른 눈의 백룡"을(를) 중심으로, "늪지의 마신왕"·"융합"의 지원을 받는 덱입니다.',
+        "以「青眼白龙」为核心的卡组，由「沼地的魔神王」和「融合」提供支援。",
+        "以「青眼白龍」為核心的牌組，由「沼地魔神王」和「融合」提供支援。",
+        "يقود Blue-Eyes White Dragon هذه المجموعة، بدعم من King of the Swamp وPolymerization.",
+    ),
+    "The Bistro Butcher leads this deck, backed by Greed and Hiro's Shadow Scout.": (
+        "Bistro-Schlächter führt dieses Deck an, unterstützt von Gier und Hiros Schattenspäher.",
+        "El Carnicero del Bistró lidera esta baraja, con el apoyo de Avaricia y Explorador Sombrío de Hiro.",
+        "Boucher de Bistro mène ce Deck, soutenu par Avidité et Éclaireur de Hiro.",
+        "Il Macellaio da Bistrò guida questo Deck, con il supporto di Avidità e Esploratore-Ombra di Hiro.",
+        "O Carniceiro do Bar lidera este Deck, com o apoio de Ganância e Escoteiro das Sombras de Hiro.",
+        "「悪魔の調理師」が率いるデッキで、「グリード」と「悪魔の偵察者」が支える。",
+        '"악마의 조리사"을(를) 중심으로, "그리드"·"악마의 정찰자"의 지원을 받는 덱입니다.',
+        "以「恶魔烹调师」为核心的卡组，由「欲望的幻象」和「恶魔侦察者」提供支援。",
+        "以「魔鬼的調理師」為核心的牌組，由「貪婪」和「魔鬼的偵察者」提供支援。",
+        "يقود The Bistro Butcher هذه المجموعة، بدعم من Greed وHiro's Shadow Scout.",
+    ),
+    "Judge Man leads this deck, backed by The Judgement Hand and Ms. Judge.": (
+        "Vollstrecker führt dieses Deck an, unterstützt von Urteilshand und Die Richterin.",
+        "Juez lidera esta baraja, con el apoyo de La Mano del Juicio y Jueza.",
+        "Juge mène ce Deck, soutenu par La Main du Jugement et Mme Juge.",
+        "Il Giudicatore guida questo Deck, con il supporto di La Mano del Giudizio e Miss Giudice.",
+        "O Juiz lidera este Deck, com o apoio de A Mão do Julgamento e Sra. Juíza.",
+        "「ジャッジ・マン」が率いるデッキで、「ジャジメント・ザ・ハンド」と「Ｍｓ．ＪＵＤＧＥ」が支える。",
+        '"심판자"을(를) 중심으로, "심판의 손"·"Ms.JUDGE"의 지원을 받는 덱입니다.',
+        "以「审判者」为核心的卡组，由「审判之手」和「审判女士」提供支援。",
+        "以「審判者」為核心的牌組，由「審判之手」和「Ms.JUDGE」提供支援。",
+        "يقود Judge Man هذه المجموعة، بدعم من The Judgement Hand وMs. Judge.",
+    ),
 }
 NAMES = {
- 'Tytannial, Princess of Camellias': ('Tytannial, Prinzessin von Kamelien', 'Tytannial, Princesa de las Camelias', 'Tytannial, Princesse des Camélias', 'Tytannial, Principessa delle Camelie', 'Tytannial, Princesa das Camélias', '椿姫ティタニアル', '춘희 티타니얼', '椿姬 提泰妮娅', '椿姬媞泰妮亞', None),
- 'Infernal Flame Emperor': ('Infernaler Flammenherrscher', 'Emperador de la Llama Infernal', 'Empereur De La Flamme Infernale', 'Imperatore della Fiamma Infernale', 'Imperador da Chama Infernal', 'ヘルフレイムエンペラー', '헬프레임 엠페러', '狱火帝皇', '地獄焰皇', None),
- 'Don Zaloog': ('Don Zaloog', 'Don Zaloog', 'Don Zaloog', 'Don Zaloog', 'Dom Zaloog', '首領・ザルーグ', '돈 잘우그', '首领 扎鲁格', '首領紮魯格', None),
- 'Wattkid': ('Wattkind', 'Wattniño', 'Électro-Gamin', 'Wattragazzo', 'Herói Oscillo #2', 'エレキッズ', '일렉키즈', '电气小子', '電力小子', None),
- 'Black Luster Soldier': ('Schwarz Glänzender Soldat', 'Soldado del Brillo Negro', 'Soldat du Lustre Noir', 'Glorioso Soldato Nero', 'Soldado do Lustro Negro', 'カオス・ソルジャー', '카오스 솔저', '混沌战士', '混沌士兵', None),
- 'Jinzo': ('Jinzo', 'Jinzo', 'Jinzo', 'Jinzo', 'Jinzo', '人造人間－サイコ・ショッカー', '인조인간 －사이코 쇼커－', '人造人-念力震慑者', '人造人－念力震懾者', None),
- 'Ultimate Baseball Kid': ('Ultimatives Baseballkind', 'Niño Baseball Definitivo', 'Gosse Suprême du Base-ball', 'Giovane Promessa del Baseball', 'Rapaz de Baseball Derradeiro', '超熱血球児', '초열혈 야구소년', '超热血球儿', '超熱血球童', None),
- 'Big Koala': ('Großer Koala', 'Gran Koala', 'Koala Géant', 'Grande Koala', 'Grande Coala', 'ビッグ・コアラ', '빅 코알라', '巨大树熊', '巨大無尾熊', None),
- 'Sorcerer of Dark Magic': ('Zauberer der Dunklen Magie', 'Hechicero de Magia Oscura', 'Sorcier de la Magie des Ténèbres', 'Stregone della Magia Oscura', 'Feiticeiro de Magia das Trevas', '黒の魔法神官', '어둠의 마법신관', '黑魔法神官', '黑魔法神官', None),
- "Van'Dalgyon the Dark Dragon Lord": ("Van'Dalgyon der finstere Drachenherrscher", "Van'Dalgyon el Señor de los Dragones Oscuros", "Van'Dalgyon le Seigneur du Dragon des Ténèbres", "Van'Dalgyon, il Signore dei Draghi Oscuri", "Van'Dalgyon, o Senhor do Dragão Negro", '冥王竜ヴァンダルギオン', '명왕룡 반달기온', '冥王龙 断罪神', '冥王龍梵達吉翁', None),
- 'The Bistro Butcher': ('Bistro-Schlächter', 'El Carnicero del Bistró', 'Boucher de Bistro', 'Il Macellaio da Bistrò', 'O Carniceiro do Bar', '悪魔の調理師', '악마의 조리사', '恶魔烹调师', '魔鬼的調理師', None),
- 'Judge Man': ('Vollstrecker', 'Juez', 'Juge', 'Il Giudicatore', 'O Juiz', 'ジャッジ・マン', '심판자', '审判者', '審判者', None),
- 'Heishin': (None, None, None, None, None, 'ヘイシーン', '헤이신', '海辛', '海辛', 'هيشين'),
- 'Orichalcos Soldier': ('Orichalcos-Soldat', 'Soldado de Oricalcos', "Soldat d'Orichalque", "Soldato dell'Oricalco", 'Soldado de Oricalco', 'オレイカルコスの兵士', '오레이칼코스 병사', '奥利哈刚士兵', '奧利哈鋼士兵', 'جندي الأوريكالكوس'),
- 'Shane Jordan': (None, None, None, None, None, 'シェーン・ジョーダン', '셰인 조던', '谢恩·乔丹', '謝恩·喬丹', 'شين جوردان'),
- 'Bone Tower': ('Knochenturm', 'Torre de Huesos', "Tour d'Os", "Torre d'Ossa", 'Torre de Ossos', '骨の塔', '뼈의 탑', '白骨塔', '白骨塔', 'برج العظام'),
- 'Mythic Dragon': ('Mythischer Drache', 'Dragón Mítico', 'Dragon Mythique', 'Drago Mitico', 'Dragão Mítico', '神話のドラゴン', '신화의 드래곤', '神话之龙', '神話之龍', 'التنين الأسطوري'),
+    "Tytannial, Princess of Camellias": (
+        "Tytannial, Prinzessin von Kamelien",
+        "Tytannial, Princesa de las Camelias",
+        "Tytannial, Princesse des Camélias",
+        "Tytannial, Principessa delle Camelie",
+        "Tytannial, Princesa das Camélias",
+        "椿姫ティタニアル",
+        "춘희 티타니얼",
+        "椿姬 提泰妮娅",
+        "椿姬媞泰妮亞",
+        None,
+    ),
+    "Infernal Flame Emperor": (
+        "Infernaler Flammenherrscher",
+        "Emperador de la Llama Infernal",
+        "Empereur De La Flamme Infernale",
+        "Imperatore della Fiamma Infernale",
+        "Imperador da Chama Infernal",
+        "ヘルフレイムエンペラー",
+        "헬프레임 엠페러",
+        "狱火帝皇",
+        "地獄焰皇",
+        None,
+    ),
+    "Don Zaloog": (
+        "Don Zaloog",
+        "Don Zaloog",
+        "Don Zaloog",
+        "Don Zaloog",
+        "Dom Zaloog",
+        "首領・ザルーグ",
+        "돈 잘우그",
+        "首领 扎鲁格",
+        "首領紮魯格",
+        None,
+    ),
+    "Wattkid": (
+        "Wattkind",
+        "Wattniño",
+        "Électro-Gamin",
+        "Wattragazzo",
+        "Herói Oscillo #2",
+        "エレキッズ",
+        "일렉키즈",
+        "电气小子",
+        "電力小子",
+        None,
+    ),
+    "Black Luster Soldier": (
+        "Schwarz Glänzender Soldat",
+        "Soldado del Brillo Negro",
+        "Soldat du Lustre Noir",
+        "Glorioso Soldato Nero",
+        "Soldado do Lustro Negro",
+        "カオス・ソルジャー",
+        "카오스 솔저",
+        "混沌战士",
+        "混沌士兵",
+        None,
+    ),
+    "Jinzo": (
+        "Jinzo",
+        "Jinzo",
+        "Jinzo",
+        "Jinzo",
+        "Jinzo",
+        "人造人間－サイコ・ショッカー",
+        "인조인간 －사이코 쇼커－",
+        "人造人-念力震慑者",
+        "人造人－念力震懾者",
+        None,
+    ),
+    "Ultimate Baseball Kid": (
+        "Ultimatives Baseballkind",
+        "Niño Baseball Definitivo",
+        "Gosse Suprême du Base-ball",
+        "Giovane Promessa del Baseball",
+        "Rapaz de Baseball Derradeiro",
+        "超熱血球児",
+        "초열혈 야구소년",
+        "超热血球儿",
+        "超熱血球童",
+        None,
+    ),
+    "Big Koala": (
+        "Großer Koala",
+        "Gran Koala",
+        "Koala Géant",
+        "Grande Koala",
+        "Grande Coala",
+        "ビッグ・コアラ",
+        "빅 코알라",
+        "巨大树熊",
+        "巨大無尾熊",
+        None,
+    ),
+    "Sorcerer of Dark Magic": (
+        "Zauberer der Dunklen Magie",
+        "Hechicero de Magia Oscura",
+        "Sorcier de la Magie des Ténèbres",
+        "Stregone della Magia Oscura",
+        "Feiticeiro de Magia das Trevas",
+        "黒の魔法神官",
+        "어둠의 마법신관",
+        "黑魔法神官",
+        "黑魔法神官",
+        None,
+    ),
+    "Van'Dalgyon the Dark Dragon Lord": (
+        "Van'Dalgyon der finstere Drachenherrscher",
+        "Van'Dalgyon el Señor de los Dragones Oscuros",
+        "Van'Dalgyon le Seigneur du Dragon des Ténèbres",
+        "Van'Dalgyon, il Signore dei Draghi Oscuri",
+        "Van'Dalgyon, o Senhor do Dragão Negro",
+        "冥王竜ヴァンダルギオン",
+        "명왕룡 반달기온",
+        "冥王龙 断罪神",
+        "冥王龍梵達吉翁",
+        None,
+    ),
+    "The Bistro Butcher": (
+        "Bistro-Schlächter",
+        "El Carnicero del Bistró",
+        "Boucher de Bistro",
+        "Il Macellaio da Bistrò",
+        "O Carniceiro do Bar",
+        "悪魔の調理師",
+        "악마의 조리사",
+        "恶魔烹调师",
+        "魔鬼的調理師",
+        None,
+    ),
+    "Judge Man": (
+        "Vollstrecker",
+        "Juez",
+        "Juge",
+        "Il Giudicatore",
+        "O Juiz",
+        "ジャッジ・マン",
+        "심판자",
+        "审判者",
+        "審判者",
+        None,
+    ),
+    "Heishin": (
+        None,
+        None,
+        None,
+        None,
+        None,
+        "ヘイシーン",
+        "헤이신",
+        "海辛",
+        "海辛",
+        "هيشين",
+    ),
+    "Orichalcos Soldier": (
+        "Orichalcos-Soldat",
+        "Soldado de Oricalcos",
+        "Soldat d'Orichalque",
+        "Soldato dell'Oricalco",
+        "Soldado de Oricalco",
+        "オレイカルコスの兵士",
+        "오레이칼코스 병사",
+        "奥利哈刚士兵",
+        "奧利哈鋼士兵",
+        "جندي الأوريكالكوس",
+    ),
+    "Shane Jordan": (
+        None,
+        None,
+        None,
+        None,
+        None,
+        "シェーン・ジョーダン",
+        "셰인 조던",
+        "谢恩·乔丹",
+        "謝恩·喬丹",
+        "شين جوردان",
+    ),
+    "Bone Tower": (
+        "Knochenturm",
+        "Torre de Huesos",
+        "Tour d'Os",
+        "Torre d'Ossa",
+        "Torre de Ossos",
+        "骨の塔",
+        "뼈의 탑",
+        "白骨塔",
+        "白骨塔",
+        "برج العظام",
+    ),
+    "Mythic Dragon": (
+        "Mythischer Drache",
+        "Dragón Mítico",
+        "Dragon Mythique",
+        "Drago Mitico",
+        "Dragão Mítico",
+        "神話のドラゴン",
+        "신화의 드래곤",
+        "神话之龙",
+        "神話之龍",
+        "التنين الأسطوري",
+    ),
 }
 
 
 def main():
-    catalog_path = ROOT / 'data/i18n/catalog.json'
-    catalog = json.loads(catalog_path.read_text(encoding='utf8'))
-    rows = catalog if isinstance(catalog, list) else catalog.get('strings', catalog.get('entries'))
-    known = {r['en'] for r in rows}
+    catalog_path = ROOT / "data/i18n/catalog.json"
+    catalog = json.loads(catalog_path.read_text(encoding="utf8"))
+    rows = (
+        catalog
+        if isinstance(catalog, list)
+        else catalog.get("strings", catalog.get("entries"))
+    )
+    known = {r["en"] for r in rows}
     added = {}
     for index, lang in enumerate(LANGS):
-        path = ROOT / f'data/i18n/ui/{lang}.json'
-        table = json.loads(path.read_text(encoding='utf8'))
+        path = ROOT / f"data/i18n/ui/{lang}.json"
+        table = json.loads(path.read_text(encoding="utf8"))
         count = 0
         for key, values in (*TERMS.items(), *NAMES.items()):
-            if values[index] is not None and key not in table: table[key] = values[index]; count += 1
-        if count: path.write_text(json.dumps(table, ensure_ascii=False, indent=1) + '\n', encoding='utf8', newline='\n')
+            if values[index] is not None and key not in table:
+                table[key] = values[index]
+                count += 1
+        if count:
+            path.write_text(
+                json.dumps(table, ensure_ascii=False, indent=1) + "\n",
+                encoding="utf8",
+                newline="\n",
+            )
         added[lang] = count
     fresh = [key for key in (*TERMS, *NAMES) if key not in known]
     for key in fresh:
-        rows.append({'group': 'ui', 'en': key, 'kind': 'exact', 'ctx': 'opponent ' + ('name' if key in NAMES else 'theme') + ' added 2026-12-15 (cpu-decks forum, the rest of the review)'})
-    if fresh: catalog_path.write_text(json.dumps(catalog, ensure_ascii=False, indent=1) + '\n', encoding='utf8', newline='\n')
-    print('added', added, 'catalog rows', len(fresh))
+        rows.append(
+            {
+                "group": "ui",
+                "en": key,
+                "kind": "exact",
+                "ctx": "opponent "
+                + ("name" if key in NAMES else "theme")
+                + " added 2026-12-15 (cpu-decks forum, the rest of the review)",
+            }
+        )
+    if fresh:
+        catalog_path.write_text(
+            json.dumps(catalog, ensure_ascii=False, indent=1) + "\n",
+            encoding="utf8",
+            newline="\n",
+        )
+    print("added", added, "catalog rows", len(fresh))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

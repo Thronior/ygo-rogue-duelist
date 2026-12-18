@@ -1,0 +1,984 @@
+<style>@font-face{
+    font-family: Bebas;
+    src: url("assets/fonts/BebasNeue-Regular.ttf");
+  }
+.patch-notes-sheet.pn0_2_62,
+  .patch-notes-sheet.pn0_2_62 *{
+    box-sizing: border-box;
+  }
+.patch-notes-sheet.pn0_2_62{
+    width: 1400px;
+    margin-bottom: 40px;
+    color: #eef3f0;
+    font-family: Arial, sans-serif;
+    background:
+      linear-gradient(#061419d9, #061419f2 300px, #061419),
+      url("assets/character-select-background.png") top/cover;
+    padding: 44px 48px 48px;
+  }
+.patch-notes-sheet.pn0_2_62 h1{
+    font: 400 104px/0.95 Bebas;
+    margin: 0;
+    letter-spacing: 2px;
+    color: #f3d78e;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-kick{
+    font: 400 34px Bebas;
+    letter-spacing: 5px;
+    color: #8fd8d2;
+  }
+.patch-notes-sheet.pn0_2_62 h2{
+    font: 400 38px Bebas;
+    letter-spacing: 3px;
+    color: #f3d78e;
+    margin: 0 0 14px;
+    border-bottom: 2px solid #b5824a;
+    padding-bottom: 4px;
+  }
+.patch-notes-sheet.pn0_2_62 section{
+    margin-top: 30px;
+  }
+.patch-notes-sheet.pn0_2_62 b{
+    color: #ffe7a8;
+    font-weight: 700;
+  }
+.patch-notes-sheet.pn0_2_62 ul{
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+  }
+.patch-notes-sheet.pn0_2_62 li{
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    font-size: 18px;
+    line-height: 1.3;
+  }
+.patch-notes-sheet.pn0_2_62 li > span:first-child{
+    font-size: 22px;
+    width: 30px;
+    text-align: center;
+    flex: none;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-cols{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 30px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-big{
+    position: relative;
+    background: #10232d;
+    border: 1px solid #b5824a;
+    border-radius: 12px;
+    padding: 20px 22px;
+    overflow: hidden;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-big .pn0_2_62-bg{
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    opacity: 0.14;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-big > *{
+    position: relative;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-big h3{
+    font: 400 50px Bebas;
+    letter-spacing: 2px;
+    margin: 0;
+    color: #fff;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-big em{
+    font: 400 22px Bebas;
+    letter-spacing: 2px;
+    color: #8fd8d2;
+    font-style: normal;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-big p.pn0_2_62-lead{
+    font-size: 20px;
+    margin: 4px 0 0;
+    line-height: 1.3;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-small li{
+    font-size: 17px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-ways{
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+    margin-top: 16px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-way{
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    background: #0b1a22cc;
+    border: 1px solid #b5824a77;
+    border-radius: 10px;
+    padding: 12px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-way img,
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-way .pn0_2_62-art{
+    width: 110px;
+    height: 110px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 2px solid #b5824a;
+    flex: none;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-way .pn0_2_62-art{
+    background-size: 136% auto;
+    background-position: 50% 27%;
+    background-repeat: no-repeat;
+    background-color: #0b1a22;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-way .pn0_2_62-sprite{
+    object-fit: contain;
+    background: radial-gradient(#2a3f4c, #0b1a22);
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-way p{
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.32;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-way p b:first-child{
+    font-size: 21px;
+    display: block;
+    margin-bottom: 4px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-way p i{
+    color: #8fd8d2;
+    font-style: normal;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-relics .pn0_2_62-way p{
+    font-size: 15px;
+    line-height: 1.3;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-packs .pn0_2_62-way p{
+    font-size: 16.5px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-marks{
+    display: inline-flex;
+    gap: 8px;
+    vertical-align: middle;
+    margin: 0 4px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-mark{
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font:
+      700 17px/1 Arial,
+      sans-serif;
+    background: #07171acc;
+    border: 2px solid #9fb4ba;
+    color: #9fb4ba;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-mark.pn0_2_62-yes{
+    background: #3a2a07ee;
+    border-color: #ffd76a;
+    color: #ffd76a;
+    box-shadow: 0 0 12px #ffd76a88;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-mark.pn0_2_62-no{
+    background: #3a0b0bee;
+    border-color: #ff6b6b;
+    color: #ff8a8a;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-gear{
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: #0d2028;
+    border: 2px solid #ffe3af;
+    vertical-align: middle;
+    margin: 0 4px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-chip{
+    display: inline-block;
+    font:
+      700 15px/1 Arial,
+      sans-serif;
+    padding: 4px 8px;
+    border-radius: 12px;
+    background: #2a1406;
+    border: 1px solid #ffb24a;
+    color: #ffd38a;
+    vertical-align: middle;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-fixhi{
+    background: #2a1416;
+    border-color: #d0675e;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-bal{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 26px;
+    margin-top: 12px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-bal h4{
+    font: 400 26px Bebas;
+    letter-spacing: 2px;
+    margin: 0 0 8px;
+    color: #8fd8d2;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-bal ul{
+    gap: 6px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-bal li{
+    font-size: 17px;
+    gap: 8px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-bal li > span:first-child{
+    font-size: 16px;
+    width: auto;
+    color: #8fd8d2;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-trade{
+    display: inline-block;
+    font:
+      700 16px/1 Arial,
+      sans-serif;
+    padding: 7px 12px;
+    border-radius: 6px;
+    background: linear-gradient(#ffd86e, #f0a23a);
+    border: 1px solid #fff0b8;
+    color: #2a1600;
+    box-shadow: 0 0 10px #ffb84a66;
+    vertical-align: middle;
+  }
+.patch-notes-sheet.pn0_2_62{
+    word-break: keep-all;
+  }
+.patch-notes-sheet.pn0_2_62 h1,
+  .patch-notes-sheet.pn0_2_62 h2{
+    color: #bcdff6;
+  }
+.patch-notes-sheet.pn0_2_62 h2{
+    border-bottom-color: #bcdff633;
+  }
+.patch-notes-sheet.pn0_2_62 b{
+    color: #fff;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-gold{
+    color: #efca79;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-big,
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-way,
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-way img,
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-way .pn0_2_62-art{
+    border-color: transparent;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-big{
+    background: #0a1e27b3;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-bul{
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 8px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-bul li{
+    display: block;
+    background: #ffffff0d;
+    border-radius: 10px;
+    padding: 9px 13px;
+    font-size: 16.5px;
+    line-height: 1.35;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-two{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 18px;
+    margin-top: 10px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-two .pn0_2_62-bul{
+    margin: 0;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-url{
+    font: 400 30px Bebas;
+    letter-spacing: 1.5px;
+    color: #bcdff6;
+    margin-top: 14px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-lead{
+    font-size: 17px;
+    color: #dfe9ec;
+    margin: 8px 0 0;
+    line-height: 1.35;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-tiles{
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-top: 12px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-tiles div{
+    background: #ffffff0d;
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 15.5px;
+    line-height: 1.35;
+    color: #dfe9ec;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-tiles div b:first-child{
+    display: block;
+    font: 400 26px/1.05 Bebas;
+    letter-spacing: 1.3px;
+    color: #bcdff6;
+    margin-bottom: 5px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-duel{
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-top: 12px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-duel div{
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    background: #ffffff0d;
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 15px;
+    line-height: 1.33;
+    color: #dfe9ec;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-duel img{
+    width: 78px;
+    height: 78px;
+    object-fit: cover;
+    object-position: 50% 15%;
+    border-radius: 10px;
+    flex: none;
+    background: #0b1a22;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-duel b.pn0_2_62-n{
+    display: block;
+    font: 400 24px/1.05 Bebas;
+    letter-spacing: 1.2px;
+    color: #bcdff6;
+    margin-bottom: 3px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-rel{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 12px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-rel div{
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    background: #ffffff0d;
+    border-radius: 12px;
+    padding: 10px 13px;
+    font-size: 15.5px;
+    line-height: 1.35;
+    color: #dfe9ec;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-rel img{
+    width: 78px;
+    height: 78px;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 8px #000c);
+    flex: none;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-rel b.pn0_2_62-n{
+    display: block;
+    font: 400 25px/1.05 Bebas;
+    letter-spacing: 1.2px;
+    color: #bcdff6;
+    margin-bottom: 3px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-rel .pn0_2_62-wide{
+    grid-column: 1/-1;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-art{
+    display: grid;
+    grid-template-columns: repeat(11, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-art img{
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: contain;
+    filter: drop-shadow(0 6px 10px #000c);
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-mm{
+    background: #0b2419c7 !important;
+    box-shadow: inset 0 0 0 1px #6fe3a033;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-mm em{
+    color: #7ee8a8;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-mm h3{
+    color: #c9f7dc;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-mm b{
+    color: #a8f0c6;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-mm .pn0_2_62-bul li{
+    background: #6fe3a014;
+    color: #e4f7ec;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-mm .pn0_2_62-url{
+    color: #7ee8a8;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp{
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    gap: 6px;
+    margin-top: 12px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div{
+    position: relative;
+    padding: 0 !important;
+    overflow: hidden;
+    aspect-ratio: 1;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div img{
+    width: 100%;
+    height: 100%;
+    margin: 0 !important;
+    border-radius: 10px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div span{
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 14px 6px 5px;
+    background: linear-gradient(#0000, #000d 55%);
+    border-radius: 0 0 10px 10px;
+    line-height: 1;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div span b{
+    display: block;
+    font: 400 15px/1.05 Bebas;
+    letter-spacing: 0.8px;
+    color: #fff;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div span i{
+    font: 400 12.5px Bebas;
+    letter-spacing: 0.8px;
+    color: #bcdff6;
+    font-style: normal;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div{
+    background: #ffffff0d;
+    border-radius: 12px;
+    padding: 9px 11px;
+    font-size: 14px;
+    line-height: 1.3;
+    color: #dfe9ec;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp i.pn0_2_62-ph{
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 10px;
+    background: #0b1a22;
+    margin-bottom: 8px;
+    font: 400 72px Bebas;
+    color: #bcdff644;
+    font-style: normal;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp img{
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    object-position: 50% 12%;
+    border-radius: 10px;
+    background: #0b1a22;
+    margin-bottom: 8px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp b.pn0_2_62-n{
+    display: block;
+    font: 400 22px/1.05 Bebas;
+    letter-spacing: 1.2px;
+    color: #bcdff6;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp .pn0_2_62-t{
+    display: inline-block;
+    font: 400 17px Bebas;
+    letter-spacing: 1.2px;
+    color: #06121a;
+    background: #bcdff6;
+    border-radius: 6px;
+    padding: 1px 7px;
+    margin: 3px 0 6px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-art{
+    grid-template-columns: repeat(12, 1fr);
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-ex{
+    margin-top: 8px;
+    font-size: 14.5px;
+    color: #cfdde3;
+    background: #00000033;
+    border-radius: 8px;
+    padding: 8px 11px;
+    line-height: 1.45;
+  }</style>
+<div class="patch-notes-sheet pn0_2_62">
+  <div class="pn0_2_62-kick">YGO Rogue Duelist</div>
+  <h1>업데이트 0.2.62</h1>
+
+  <section class="pn0_2_62-big">
+    <em>듀얼리스트</em>
+    <h3>커뮤니티의 새 덱</h3>
+    <p class="pn0_2_62-lead">
+      Discord <b>cpu-decks</b> 포럼에 올라온 덱을 게임에 넣었습니다. 각 덱은
+      실제 강함에 맞는 티어에 배치했고, CPU도 덱에 필요한 카드를 쓸 수 있게
+      배웠습니다. 덱과 플레이 팁을 보내 주신 모든 분께 감사드립니다!
+    </p>
+    <h3 style="font-size: 30px; margin-top: 16px">새 상대 26명</h3>
+    <div class="pn0_2_62-opp">
+      <div>
+        <img src="assets/opponents/jafar-shin.png" alt="" /><span
+          ><b>자파 신</b><i>티어 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/miho-nosaka.png" alt="" /><span
+          ><b>노사카 미호</b><i>티어 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/dsod15.png" alt="" /><span
+          ><b>바크라</b><i>티어 1 + 3</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/yako-tenma.png" alt="" /><span
+          ><b>텐마 야코</b><i>티어 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/card-shop-manager.png" alt="" /><span
+          ><b>카드숍 점장</b><i>티어 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/shadow-coliseum-manager.png" alt="" /><span
+          ><b>어둠의 콜로세움 지배인</b><i>티어 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/mythic-dragon.png" alt="" /><span
+          ><b>신화의 드래곤</b><i>티어 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/judge-man.png" alt="" /><span
+          ><b>심판자</b><i>티어 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/the-bistro-butcher.png" alt="" /><span
+          ><b>악마의 조리사</b><i>티어 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/para.png" alt="" /><span
+          ><b>파라</b><i>티어 2</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/dox.png" alt="" /><span
+          ><b>독스</b><i>티어 2</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/blast-magician.png" alt="" /><span
+          ><b>블러드 매지션－연옥의 마술사－</b><i>티어 2</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/ultimate-baseball-kid.png" alt="" /><span
+          ><b>초열혈 야구소년</b><i>티어 2</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/big-koala.png" alt="" /><span
+          ><b>빅 코알라</b><i>티어 2</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/sorcerer-of-dark-magic.png" alt="" /><span
+          ><b>어둠의 마법신관</b><i>티어 2</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/shane-jordan.png" alt="" /><span
+          ><b>셰인 조던</b><i>티어 2</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/bone-tower.png" alt="" /><span
+          ><b>뼈의 탑</b><i>티어 2</i></span
+        >
+      </div>
+      <div>
+        <img
+          src="assets/opponents/van-dalgyon-the-dark-dragon-lord.png"
+          alt=""
+        /><span><b>명왕룡 반달기온</b><i>티어 2</i></span>
+      </div>
+      <div>
+        <img src="assets/opponents/don-zaloog.png" alt="" /><span
+          ><b>돈 잘우그</b><i>티어 3</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/wattkid.png" alt="" /><span
+          ><b>일렉키즈</b><i>티어 3</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/black-luster-soldier.png" alt="" /><span
+          ><b>카오스 솔저</b><i>티어 3</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/heishin.png" alt="" /><span
+          ><b>헤이신</b><i>티어 3</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/dueling-engine-portrait.png" alt="" /><span
+          ><b>인조인간 －사이코 쇼커－</b><i>티어 3</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/orichalcos-soldier.png" alt="" /><span
+          ><b>오레이칼코스 병사</b><i>티어 3</i></span
+        >
+      </div>
+      <div>
+        <img
+          src="assets/opponents/tytannial-princess-of-camellias.png"
+          alt=""
+        /><span><b>춘희 티타니얼</b><i>티어 3 + 무한</i></span>
+      </div>
+      <div>
+        <img src="assets/opponents/infernal-flame-emperor.png" alt="" /><span
+          ><b>헬프레임 엠페러</b><i>무한</i></span
+        >
+      </div>
+    </div>
+    <p class="pn0_2_62-lead">
+      덱 제작:
+      <b
+        >Araw, UberTrainer3000, Xaddgx, DingoStarr, Kyky, Eriko, Grandiloquent
+        Goblin, MAGIKYLE, Ago, Nazz</b
+      >
+      님들.
+    </p>
+    <p class="pn0_2_62-lead">
+      <b>익숙한 듀얼리스트의 새 덱</b>, 아직 덱이 없던 티어에만 추가:
+      <b>듀크</b>(티어 1과 티어 2 주사위 덱, Ago 제작),
+      <b>The Vagabond</b>(챔피언 2003 덱, 무한, Nazz 제작),
+      <b>판토마이머</b>(무한 덱, MAGIKYLE 제작).
+    </p>
+  </section>
+
+  <section class="pn0_2_62-big">
+    <em>프리 듀얼</em>
+    <h3>토너먼트와 저장한 덱</h3>
+    <div class="pn0_2_62-tiles">
+      <div>
+        <b>태그 토너먼트</b><b>태그 듀얼</b> 스위치를 켜면 모든 슬롯이 LP를
+        공유하는 2인 팀이 됩니다. 프리 듀얼과 CPU 듀얼 관전에서 쓸 수 있고, 자기
+        슬롯에서 CPU 파트너를 고릅니다.
+      </div>
+      <div>
+        <b>업적</b>프리 듀얼의 <b>토너먼트</b>에서 한 듀얼이 이제 업적과 카드
+        슬리브에 반영됩니다. 다른 프리 듀얼은 여전히 반영되지 않으며, 화면에도
+        그렇게 표시됩니다.
+      </div>
+      <div>
+        <b>내 덱, 무작위 라이벌</b>아무 캐릭터 덱이나 내 덱으로 플레이하세요.
+        상대는 모든 티어에서 뽑히고, 관전 중인 CPU 듀얼은 건너뛸 수 있습니다.
+      </div>
+      <div>
+        <b>저장한 덱에 추가</b>런 종료 화면에서 최종 덱을 <b>저장한 덱</b>에
+        저장할 수 있고, 프리 듀얼, 토너먼트, CPU 듀얼 관전에 바로 쓸 수
+        있습니다.
+      </div>
+    </div>
+    <p class="pn0_2_62-lead">
+      얼티밋 컬렉터에는 괄호 안에 <b>UC</b> 태그가 붙어, 얼굴을 빌린
+      듀얼리스트와 더는 헷갈리지 않습니다. 드래프트 <b>빠른 매치</b>는 이제 항상
+      1대1, 5판 3선승, 유물 사용, 시작 유물 없음입니다.
+    </p>
+  </section>
+
+  <section class="pn0_2_62-big">
+    <em>유물</em>
+    <h3>새 유물과 바뀐 유물</h3>
+    <div class="pn0_2_62-rel">
+      <div>
+        <img src="assets/relics/82301904.jpg" alt="" /><span
+          ><b class="pn0_2_62-n">퓨어 카오스 · 신규</b>효과는 <b>현재 덱</b>에
+          맞춰 정해지며 듀얼이 끝날 때마다 바뀝니다. 항상 도움이 되는 효과이고,
+          상점에서 구매 전에 현재 효과를 볼 수 있습니다.</span
+        >
+      </div>
+      <div>
+        <img src="assets/relics/Unbound%20Rite.png" alt="" /><span
+          ><b class="pn0_2_62-n">해방된 의식 · 개편</b>패나 엑스트라 덱에서 의식
+          소환합니다. <b>의식 마법 없이</b> 몇 번이든 가능하고, 일반 소환을
+          대신하지도 않습니다. 내 의식 마법은 릴리스 없이 아무 의식 몬스터나
+          소환합니다.</span
+        >
+      </div>
+      <div>
+        <img
+          src="assets/relics/Ultimate%20Gate%20Combination.png"
+          alt=""
+        /><span
+          ><b class="pn0_2_62-n">더 알기 쉬운 유물 문장</b>유물이 몬스터에게
+          주는 효과를 이제 최근 카드처럼 <b>●</b>로 나열합니다. 몬스터 자신의
+          효과가 된다는 것을 바로 알 수 있습니다.
+          <div class="pn0_2_62-ex">
+            궁극의 게이트 콤비네이션: 게이트 몬스터는 다음 효과를 얻는다: ●
+            자신의 덱에서 「게이트 가디언」 1장을 특수 소환한다…
+          </div></span
+        >
+      </div>
+      <div>
+        <img src="assets/relics/Relic%20Picker.png" alt="" /><span
+          ><b class="pn0_2_62-n">유물 제시</b>융합 유물에 아직 필요한
+          <b>마지막 그림자 유물</b>이 이제 보스 보상에 훨씬 자주 나옵니다. 시작
+          시 유물 선택기, 카드 선택기, 네임 체인저, 가중치 유물은 솔로와 태그 런
+          모두 처음에 선택을 요구합니다.</span
+        >
+      </div>
+    </div>
+  </section>
+
+  <section class="pn0_2_62-big">
+    <em>유물 일러스트</em>
+    <h3>Nori와 Deds의 컷아웃 23점 추가</h3>
+    <div class="pn0_2_62-art">
+      <img src="assets/relics/Corpse%20Ritual.png" alt="" /><img
+        src="assets/relics/Thousand-Hand%20Rite.png"
+        alt=""
+      /><img src="assets/relics/Final%20Message.png" alt="" /><img
+        src="assets/relics/Sealed%20Fate.png"
+        alt=""
+      /><img src="assets/relics/Masterwork%20Blade.png" alt="" /><img
+        src="assets/relics/Living%20Monolith.png"
+        alt=""
+      /><img src="assets/relics/Ultimate%20Armory.png" alt="" /><img
+        src="assets/relics/Unionize.png"
+        alt=""
+      /><img src="assets/relics/Union%20Buster.png" alt="" /><img
+        src="assets/relics/Union%20Hangar.png"
+        alt=""
+      /><img src="assets/relics/Substitution%20Jutsu.png" alt="" /><img
+        src="assets/relics/Typhoon.png"
+        alt=""
+      /><img src="assets/relics/Tailwind.png" alt="" /><img
+        src="assets/relics/Cursed%20Restock.png"
+        alt=""
+      /><img src="assets/relics/Resupply.png" alt="" /><img
+        src="assets/relics/Pollinator.png"
+        alt=""
+      /><img src="assets/relics/Cyclone%20Crown.png" alt="" /><img
+        src="assets/relics/Ocean%20Dominion.png"
+        alt=""
+      /><img src="assets/relics/Graceful%20%26%20Skull%20Dice.png" alt="" /><img
+        src="assets/relics/Harpie%20Feather.png"
+        alt=""
+      /><img src="assets/relics/Speed%20Duelist.png" alt="" /><img
+        src="assets/relics/Phoenix%20Feather.png"
+        alt=""
+      /><img src="assets/relics/Sudden%20Death.png" alt="" />
+    </div>
+    <p class="pn0_2_62-lead">
+      시체 의식, 천수의 의식, 최후의 메시지, 봉인된 운명, 명검, 살아있는 석비,
+      궁극의 무기고, 유니온 유물, 바꿔치기 술법, 태풍, 순풍, 저주받은 재입고,
+      재보급, 폴리네이터, 선풍의 왕관, 바다의 지배, 그레이스풀 다이스 & 스컬
+      다이스, 해피의 깃털 장식, 스피드 듀얼리스트, 불사조의 깃털, 서든 데스.
+      Nori와 Deds, 감사합니다! Nori는 이제 크레딧에도 올랐습니다.
+    </p>
+  </section>
+
+  <section class="pn0_2_62-big pn0_2_62-mm">
+    <em>Mods</em>
+    <h3>Mod Maker & Mod</h3>
+    <div class="pn0_2_62-two">
+      <ul class="pn0_2_62-bul">
+        <li>
+          Mod 듀얼리스트에게 <b>확정 시작 코어</b>를 줄 수 있습니다(<b
+            >gonferzika</b
+          >
+          님 덕분입니다).
+        </li>
+        <li>
+          Mod 유물의 <b>Lua ATK/DEF 변화</b>가 몬스터 창의 유물 아이콘 아래와
+          패의 "필드 위" 수치에 표시됩니다.
+        </li>
+        <li>
+          Mod가 자기 아키타입에 고유한 <b>세트 코드</b>를 줄 수 있고, Mod
+          관리자는 Mod끼리 충돌하면 이름을 알려 줍니다.
+        </li>
+        <li>
+          Mod를 업데이트하면 이전 사본을 <b>교체</b>하며, 두 번째 사본이 켜진 채
+          남지 않습니다.
+        </li>
+        <li>
+          Mod를 불러오다 게임이 멈췄다면 다음 시작에서
+          <b>Mod를 한 번 건너뛰고</b> 다시 충돌하지 않습니다.
+        </li>
+        <li>
+          더는 존재하지 않는 카드를 지정한 팩이 런을 멈추지 않습니다. Mod ZIP
+          안의 악센트 있는 파일 이름도 유지됩니다.
+        </li>
+        <li>런 승리/패배 규칙은 듀얼마다가 아니라 런당 한 번만 작동합니다.</li>
+      </ul>
+      <ul class="pn0_2_62-bul">
+        <li>
+          카드를 삭제하면 모든 팩, 레어도, 덱, 파일에서도 빠지며,
+          <b>되돌리기</b>로 전부 복구됩니다.
+        </li>
+        <li>
+          <b>테스트 및 내보내기</b>에 남은 카드와 파일을 고치는 버튼이
+          생겼습니다.
+        </li>
+        <li>
+          카드 선택기에 더 세밀한 <b>필터</b>(속성, 종족, 레벨, 출처, 선택한
+          카드 숨기기)와 팩 카드 검색이 생겼습니다.
+        </li>
+        <li>
+          팩 그림: <b>만들기…</b>로 게임과 같은 캐릭터 팩을 그리고,
+          <b>카드 일러스트 팩</b> 템플릿도 추가했습니다.
+        </li>
+        <li>유물 그림: <b>카드에서…</b>, 임시 그림은 시간의 마술사입니다.</li>
+      </ul>
+    </div>
+    <div class="pn0_2_62-url">mod-maker.ygo-rogue.pages.dev</div>
+  </section>
+  <div style="height: 18px"></div>
+
+  <section class="pn0_2_62-cols">
+    <div>
+      <h2>변경 사항</h2>
+      <ul class="pn0_2_62-small">
+        <li>
+          <span>🛒</span
+          ><span
+            >휴대폰 상점: <b>유물 6개 이상</b>이어도 그림이 가려진 작은 두 줄
+            대신, 스와이프하는 큰 한 줄로 보입니다.</span
+          >
+        </li>
+        <li>
+          <span>📦</span
+          ><span><b>보장 팩</b>을 상대 선택 화면에 표시합니다.</span>
+        </li>
+        <li>
+          <span>🎮</span
+          ><span
+            >컨트롤러 포인터가 0.2.58 이전처럼 <b>다시 작아졌고</b>, 이제 파스텔
+            노랑에 빛이 납니다.</span
+          >
+        </li>
+        <li>
+          <span>💬</span
+          ><span
+            >효과 창이 <b>올바른 출처</b>를 표시합니다. 유물 이름이 다음 카드의
+            질문에 남지 않고, 유물이 몬스터에게 준 효과에는 어떤 유물인지
+            나옵니다.</span
+          >
+        </li>
+        <li>
+          <span>🔄</span
+          ><span
+            >마음의 변화 후 엔드 페이즈 창에는 카드 효과를 한 번 더 보여 주는
+            대신 "<b>컨트롤이 돌아감</b>"이 표시됩니다.</span
+          >
+        </li>
+        <li>
+          <span>🐉</span
+          ><span
+            >첫 번째 사우전드 드래곤 슬리브는 보이는 그림에 맞게
+            <b>헌드레드 드래곤</b>이 되었습니다.</span
+          >
+        </li>
+        <li>
+          <span>📊</span
+          ><span
+            >융합 유물에 아직 필요한 <b>50K 설문 결과</b>와 하이 오어 로우는
+            이제 팝업 없이 종 모양 버튼의 패치 노트 창에 있습니다.</span
+          >
+        </li>
+      </ul>
+    </div>
+    <div>
+      <h2>수정</h2>
+      <ul class="pn0_2_62-small">
+        <li>
+          <span>📱</span
+          ><span
+            ><b>오래된 휴대폰과 브라우저</b>에서도 듀얼이 다시
+            시작됩니다("p.checkVisibility is not a function").</span
+          >
+        </li>
+        <li>
+          <span>🤝</span
+          ><span
+            >태그: 시작 유물로 유물 선택기를 쓰면 <b>첫 상점이 멈추는 문제</b>가
+            사라졌습니다. <b>환영의 릴리스</b>가 두 듀얼리스트 모두에게
+            작동합니다.</span
+          >
+        </li>
+        <li>
+          <span>🌐</span
+          ><span
+            >드래프트와 UC: 듀얼 사이에 나간 플레이어는 몰수패 처리되며, 더는
+            "Reconnect 0:00"에서 영원히 멈추지 않습니다.</span
+          >
+        </li>
+        <li>
+          <span>✨</span
+          ><span
+            ><b>더럽혀진 여신의 축복</b>은 소재 2장인 융합만 표시합니다. 라의
+            릴리스의 대가는 고른 릴리스를 표시합니다. 필수 선택 위의 창에서도
+            닫기가 작동합니다. 유전자 지배가 슬리브 업적에 반영됩니다.</span
+          >
+        </li>
+        <li>
+          <span>🎲</span
+          ><span
+            >랜더마이저: 소환 마법은 <b>필드가 가득 찼을 때</b> 발동할 수 없고,
+            패에서 하는 자기 소환은 그렇게 표시되며, 절대 충족할 수 없는 조건은
+            더는 만들어지지 않습니다.</span
+          >
+        </li>
+        <li>
+          <span>🤖</span
+          ><span
+            >CPU: <b>욕망의 항아리</b>를 가장 먼저 쓰고, 엄숙한 유물과 보호
+            유물을 존중하며, 마지막 몬스터 존에는 부활시키지 않고, 네프티스의
+            인도하는 손은 가장 약한 몬스터를 릴리스하며, 블러드 매지션－연옥의
+            마술사－와 용마인 킹드라군도 더 잘 다룹니다.</span
+          >
+        </li>
+      </ul>
+    </div>
+  </section>
+</div>

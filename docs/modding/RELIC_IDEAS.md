@@ -28,7 +28,12 @@ When your monster is destroyed by battle: gain 500 LP.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "battle_destroyed", "side": "you"}, "do": [{"k": "gain_lp", "n": 500}]}]
+[
+  {
+    "when": { "k": "battle_destroyed", "side": "you" },
+    "do": [{ "k": "gain_lp", "n": 500 }]
+  }
+]
 ```
 
 ## 2. Vampire Fang
@@ -38,7 +43,12 @@ When your monster inflicts battle damage: gain LP equal to half that damage.
 Could be made before: no. It needed: `gain_lp_event`.
 
 ```json
-[{"when": {"k": "battle_damage", "side": "you"}, "do": [{"k": "gain_lp_event", "mult": "half"}]}]
+[
+  {
+    "when": { "k": "battle_damage", "side": "you" },
+    "do": [{ "k": "gain_lp_event", "mult": "half" }]
+  }
+]
 ```
 
 ## 3. Thorned Mail
@@ -48,7 +58,13 @@ When you take damage: inflict damage to your opponent equal to that amount (once
 Could be made before: no. It needed: `damage_event`.
 
 ```json
-[{"when": {"k": "damage_taken"}, "if": [{"k": "once_per_turn"}], "do": [{"k": "damage_event", "mult": "equal"}]}]
+[
+  {
+    "when": { "k": "damage_taken" },
+    "if": [{ "k": "once_per_turn" }],
+    "do": [{ "k": "damage_event", "mult": "equal" }]
+  }
+]
 ```
 
 ## 4. Gambler's Coin
@@ -58,7 +74,13 @@ At the start of your turn: toss a coin, and if it is heads, draw 1 card.
 Could be made before: no. It needed: `coin_heads`.
 
 ```json
-[{"when": {"k": "turn_start", "whose": "you"}, "if": [{"k": "coin_heads"}], "do": [{"k": "draw", "n": 1}]}]
+[
+  {
+    "when": { "k": "turn_start", "whose": "you" },
+    "if": [{ "k": "coin_heads" }],
+    "do": [{ "k": "draw", "n": 1 }]
+  }
+]
 ```
 
 ## 5. Loaded Die
@@ -68,7 +90,13 @@ During your Standby Phase: roll a six-sided die, and if the result is 5 or highe
 Could be made before: no. It needed: `dice_at_least`.
 
 ```json
-[{"when": {"k": "standby", "whose": "you"}, "if": [{"k": "dice_at_least", "n": 5}], "do": [{"k": "destroy_random"}]}]
+[
+  {
+    "when": { "k": "standby", "whose": "you" },
+    "if": [{ "k": "dice_at_least", "n": 5 }],
+    "do": [{ "k": "destroy_random" }]
+  }
+]
 ```
 
 ## 6. Echo Chamber
@@ -78,7 +106,13 @@ When your opponent's Spell Card resolves: draw 1 card (once per turn).
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "spell_activated", "side": "opponent"}, "if": [{"k": "once_per_turn"}], "do": [{"k": "draw", "n": 1}]}]
+[
+  {
+    "when": { "k": "spell_activated", "side": "opponent" },
+    "if": [{ "k": "once_per_turn" }],
+    "do": [{ "k": "draw", "n": 1 }]
+  }
+]
 ```
 
 ## 7. Glass Cannon
@@ -88,7 +122,15 @@ Monsters you control gain 1,000 ATK. Battle damage you take is doubled.
 Could be made before: no. It needed: `double_battle_damage_taken`.
 
 ```json
-[{"when": {"k": "always"}, "do": [{"k": "boost_atk", "n": 1000}, {"k": "double_battle_damage_taken"}]}]
+[
+  {
+    "when": { "k": "always" },
+    "do": [
+      { "k": "boost_atk", "n": 1000 },
+      { "k": "double_battle_damage_taken" }
+    ]
+  }
+]
 ```
 
 ## 8. Iron Wall
@@ -98,7 +140,7 @@ Monsters you control gain 1,000 DEF.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "always"}, "do": [{"k": "boost_def", "n": 1000}]}]
+[{ "when": { "k": "always" }, "do": [{ "k": "boost_def", "n": 1000 }] }]
 ```
 
 ## 9. Last Stand
@@ -108,7 +150,13 @@ While your LP are 2,000 or less, monsters you control gain 1,500 ATK.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "always"}, "if": [{"k": "lp_at_most", "n": 2000}], "do": [{"k": "boost_atk", "n": 1500}]}]
+[
+  {
+    "when": { "k": "always" },
+    "if": [{ "k": "lp_at_most", "n": 2000 }],
+    "do": [{ "k": "boost_atk", "n": 1500 }]
+  }
+]
 ```
 
 ## 10. Bounty Board
@@ -118,7 +166,12 @@ When your monster destroys a monster by battle: inflict 300 damage to your oppon
 Could be made before: no. It needed: `destroys_by_battle`.
 
 ```json
-[{"when": {"k": "destroys_by_battle", "side": "you"}, "do": [{"k": "damage", "n": 300}]}]
+[
+  {
+    "when": { "k": "destroys_by_battle", "side": "you" },
+    "do": [{ "k": "damage", "n": 300 }]
+  }
+]
 ```
 
 ## 11. Grave Lantern
@@ -128,7 +181,13 @@ During your Standby Phase: if you have 5 or more monsters in your Graveyard, add
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "standby", "whose": "you"}, "if": [{"k": "gy_monsters_at_least", "n": 5}], "do": [{"k": "recover_gy"}]}]
+[
+  {
+    "when": { "k": "standby", "whose": "you" },
+    "if": [{ "k": "gy_monsters_at_least", "n": 5 }],
+    "do": [{ "k": "recover_gy" }]
+  }
+]
 ```
 
 ## 12. Overgrowth
@@ -138,7 +197,24 @@ When your Plant monster is Normal Summoned: Special Summon 1 Token (Plant/EARTH/
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "normal_summon", "side": "you", "monster": "Plant"}, "do": [{"k": "token", "n": 1, "race": "Plant", "attr": "EARTH", "level": 2, "atk_from": "number", "atk": 800, "def_from": "number", "def": 800}]}]
+[
+  {
+    "when": { "k": "normal_summon", "side": "you", "monster": "Plant" },
+    "do": [
+      {
+        "k": "token",
+        "n": 1,
+        "race": "Plant",
+        "attr": "EARTH",
+        "level": 2,
+        "atk_from": "number",
+        "atk": 800,
+        "def_from": "number",
+        "def": 800
+      }
+    ]
+  }
+]
 ```
 
 ## 13. Mirror Shield
@@ -148,7 +224,13 @@ When your opponent's monster declares an attack: destroy it (once per turn).
 Could be made before: no. It needed: `it_move`.
 
 ```json
-[{"when": {"k": "attack_declared", "side": "opponent"}, "if": [{"k": "once_per_turn"}], "do": [{"k": "it_move", "dest": "destroy"}]}]
+[
+  {
+    "when": { "k": "attack_declared", "side": "opponent" },
+    "if": [{ "k": "once_per_turn" }],
+    "do": [{ "k": "it_move", "dest": "destroy" }]
+  }
+]
 ```
 
 ## 14. Sacrificial Altar
@@ -158,7 +240,12 @@ When your monster is Tributed: draw 1 card.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "tributed", "side": "you"}, "do": [{"k": "draw", "n": 1}]}]
+[
+  {
+    "when": { "k": "tributed", "side": "you" },
+    "do": [{ "k": "draw", "n": 1 }]
+  }
+]
 ```
 
 ## 15. Dragon Scale
@@ -168,7 +255,12 @@ Dragon monsters you control cannot be destroyed by card effects.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "always"}, "do": [{"k": "indestructible_effect", "monster": "Dragon"}]}]
+[
+  {
+    "when": { "k": "always" },
+    "do": [{ "k": "indestructible_effect", "monster": "Dragon" }]
+  }
+]
 ```
 
 ## 16. Witching Hour
@@ -178,7 +270,13 @@ At the end of your turn: if you have no cards in your hand, draw 2 cards.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "end_phase", "whose": "you"}, "if": [{"k": "c:hand_empty"}], "do": [{"k": "draw", "n": 2}]}]
+[
+  {
+    "when": { "k": "end_phase", "whose": "you" },
+    "if": [{ "k": "c:hand_empty" }],
+    "do": [{ "k": "draw", "n": 2 }]
+  }
+]
 ```
 
 ## 17. Pressure Point
@@ -188,7 +286,13 @@ At the start of your opponent's turn: if your opponent has 6 or more cards in th
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "turn_start", "whose": "opponent"}, "if": [{"k": "opponent_hand_at_least", "n": 6}], "do": [{"k": "opponent_discard_random"}]}]
+[
+  {
+    "when": { "k": "turn_start", "whose": "opponent" },
+    "if": [{ "k": "opponent_hand_at_least", "n": 6 }],
+    "do": [{ "k": "opponent_discard_random" }]
+  }
+]
 ```
 
 ## 18. Counterfeit Coin
@@ -198,7 +302,13 @@ When you reroll a shop: gain 5 coins (50% of the time).
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "shop_rerolled"}, "if": [{"k": "chance", "n": 50}], "do": [{"k": "gain_coins", "n": 5}]}]
+[
+  {
+    "when": { "k": "shop_rerolled" },
+    "if": [{ "k": "chance", "n": 50 }],
+    "do": [{ "k": "gain_coins", "n": 5 }]
+  }
+]
 ```
 
 ## 19. Soul Lantern
@@ -208,7 +318,12 @@ When your card is banished: gain 300 LP.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "banished", "side": "you"}, "do": [{"k": "gain_lp", "n": 300}]}]
+[
+  {
+    "when": { "k": "banished", "side": "you" },
+    "do": [{ "k": "gain_lp", "n": 300 }]
+  }
+]
 ```
 
 ## 20. Twin Souls
@@ -218,7 +333,13 @@ When your monster is Normal Summoned: you can Special Summon 1 monster with its 
 Could be made before: no. It needed: `it_copy_from_deck`.
 
 ```json
-[{"when": {"k": "normal_summon", "side": "you"}, "if": [{"k": "once_per_turn"}, {"k": "you_choose"}], "do": [{"k": "it_copy_from_deck"}]}]
+[
+  {
+    "when": { "k": "normal_summon", "side": "you" },
+    "if": [{ "k": "once_per_turn" }, { "k": "you_choose" }],
+    "do": [{ "k": "it_copy_from_deck" }]
+  }
+]
 ```
 
 ## 21. Echo of Kings
@@ -228,7 +349,13 @@ When your monster is Summoned: if its Level is 7 or higher, monsters your oppone
 Could be made before: no. It needed: `it_level_at_least`.
 
 ```json
-[{"when": {"k": "summon", "side": "you"}, "if": [{"k": "it_level_at_least", "n": 7}], "do": [{"k": "weaken_atk_turn", "n": 500}]}]
+[
+  {
+    "when": { "k": "summon", "side": "you" },
+    "if": [{ "k": "it_level_at_least", "n": 7 }],
+    "do": [{ "k": "weaken_atk_turn", "n": 500 }]
+  }
+]
 ```
 
 ## 22. Hourglass of Ages
@@ -238,7 +365,13 @@ At the start of your turn: if it is turn 40 or later, you win the Duel.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "turn_start", "whose": "you"}, "if": [{"k": "turn_at_least", "n": 40}], "do": [{"k": "c:win"}]}]
+[
+  {
+    "when": { "k": "turn_start", "whose": "you" },
+    "if": [{ "k": "turn_at_least", "n": 40 }],
+    "do": [{ "k": "c:win" }]
+  }
+]
 ```
 
 ## 23. Lucky Clover
@@ -248,7 +381,13 @@ When you draw: draw 1 card (20% of the time).
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "drawn", "side": "you"}, "if": [{"k": "chance", "n": 20}], "do": [{"k": "draw", "n": 1}]}]
+[
+  {
+    "when": { "k": "drawn", "side": "you" },
+    "if": [{ "k": "chance", "n": 20 }],
+    "do": [{ "k": "draw", "n": 1 }]
+  }
+]
 ```
 
 ## 24. Pickpocket
@@ -258,7 +397,12 @@ When your monster inflicts battle damage: your opponent discards 1 random card.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "battle_damage", "side": "you"}, "do": [{"k": "opponent_discard_random"}]}]
+[
+  {
+    "when": { "k": "battle_damage", "side": "you" },
+    "do": [{ "k": "opponent_discard_random" }]
+  }
+]
 ```
 
 ## 25. Reaper's Scythe
@@ -268,7 +412,12 @@ When your opponent's monster is destroyed by battle: banish it.
 Could be made before: no. It needed: `it_move`.
 
 ```json
-[{"when": {"k": "battle_destroyed", "side": "opponent"}, "do": [{"k": "it_move", "dest": "banish"}]}]
+[
+  {
+    "when": { "k": "battle_destroyed", "side": "opponent" },
+    "do": [{ "k": "it_move", "dest": "banish" }]
+  }
+]
 ```
 
 ## 26. Frost Crown
@@ -278,7 +427,12 @@ When your opponent's monster is Summoned: change it to Defense Position.
 Could be made before: no. It needed: `it_to_defense`.
 
 ```json
-[{"when": {"k": "summon", "side": "opponent"}, "do": [{"k": "it_to_defense"}]}]
+[
+  {
+    "when": { "k": "summon", "side": "opponent" },
+    "do": [{ "k": "it_to_defense" }]
+  }
+]
 ```
 
 ## 27. Silence Bell
@@ -288,7 +442,13 @@ When your opponent's monster is Special Summoned: negate its effects (once per t
 Could be made before: no. It needed: `it_negate`.
 
 ```json
-[{"when": {"k": "special_summon", "side": "opponent"}, "if": [{"k": "once_per_turn"}], "do": [{"k": "it_negate"}]}]
+[
+  {
+    "when": { "k": "special_summon", "side": "opponent" },
+    "if": [{ "k": "once_per_turn" }],
+    "do": [{ "k": "it_negate" }]
+  }
+]
 ```
 
 ## 28. Chain Link
@@ -298,7 +458,12 @@ When your opponent's Trap Card resolves: inflict 500 damage to your opponent.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "trap_activated", "side": "opponent"}, "do": [{"k": "damage", "n": 500}]}]
+[
+  {
+    "when": { "k": "trap_activated", "side": "opponent" },
+    "do": [{ "k": "damage", "n": 500 }]
+  }
+]
 ```
 
 ## 29. Overcharge
@@ -308,7 +473,12 @@ Monsters you control gain 100 ATK for each card in your hand.
 Could be made before: no. It needed: `boost_atk_per`.
 
 ```json
-[{"when": {"k": "always"}, "do": [{"k": "boost_atk_per", "n": 100, "count": "hand"}]}]
+[
+  {
+    "when": { "k": "always" },
+    "do": [{ "k": "boost_atk_per", "n": 100, "count": "hand" }]
+  }
+]
 ```
 
 ## 30. Necromancer's Tome
@@ -318,7 +488,19 @@ Zombie monsters you control gain 100 ATK for each monster in your Graveyard.
 Could be made before: no. It needed: `boost_atk_per`.
 
 ```json
-[{"when": {"k": "always"}, "do": [{"k": "boost_atk_per", "n": 100, "count": "gy_monster", "monster": "Zombie"}]}]
+[
+  {
+    "when": { "k": "always" },
+    "do": [
+      {
+        "k": "boost_atk_per",
+        "n": 100,
+        "count": "gy_monster",
+        "monster": "Zombie"
+      }
+    ]
+  }
+]
 ```
 
 ## 31. Hollow Crown
@@ -328,7 +510,12 @@ Monsters your opponent controls lose 200 ATK for each card in your opponent's ha
 Could be made before: no. It needed: `weaken_atk_per`.
 
 ```json
-[{"when": {"k": "always"}, "do": [{"k": "weaken_atk_per", "n": 200, "count": "opp_hand"}]}]
+[
+  {
+    "when": { "k": "always" },
+    "do": [{ "k": "weaken_atk_per", "n": 200, "count": "opp_hand" }]
+  }
+]
 ```
 
 ## 32. Tall Order
@@ -338,7 +525,12 @@ Level 5 or higher monsters you control cannot be targeted by your opponent's car
 Could be made before: no. It needed: monster kind Level 5 or higher.
 
 ```json
-[{"when": {"k": "always"}, "do": [{"k": "cannot_be_targeted", "monster": "kind:high"}]}]
+[
+  {
+    "when": { "k": "always" },
+    "do": [{ "k": "cannot_be_targeted", "monster": "kind:high" }]
+  }
+]
 ```
 
 ## 33. Blood Pact
@@ -348,7 +540,16 @@ At the start of your turn: you can lose 500 LP, then draw 1 card.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "turn_start", "whose": "you"}, "if": [{"k": "you_choose"}], "do": [{"k": "lose_lp", "n": 500}, {"k": "draw", "n": 1}]}]
+[
+  {
+    "when": { "k": "turn_start", "whose": "you" },
+    "if": [{ "k": "you_choose" }],
+    "do": [
+      { "k": "lose_lp", "n": 500 },
+      { "k": "draw", "n": 1 }
+    ]
+  }
+]
 ```
 
 ## 34. Phantom Step
@@ -358,7 +559,13 @@ While your opponent controls 3 or more monsters, monsters you control can attack
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "always"}, "if": [{"k": "opponent_monsters_at_least", "n": 3}], "do": [{"k": "direct_attack_all"}]}]
+[
+  {
+    "when": { "k": "always" },
+    "if": [{ "k": "opponent_monsters_at_least", "n": 3 }],
+    "do": [{ "k": "direct_attack_all" }]
+  }
+]
 ```
 
 ## 35. Merchant's Seal
@@ -368,7 +575,7 @@ Shop prices are 15% lower.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "always"}, "do": [{"k": "shop_discount", "n": 15}]}]
+[{ "when": { "k": "always" }, "do": [{ "k": "shop_discount", "n": 15 }] }]
 ```
 
 ## 36. Collector's Eye
@@ -378,7 +585,7 @@ After each victory, add 1 additional random card from your opponent's decklist t
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "always"}, "do": [{"k": "extra_reward_card", "n": 1}]}]
+[{ "when": { "k": "always" }, "do": [{ "k": "extra_reward_card", "n": 1 }] }]
 ```
 
 ## 37. Spirit Ward
@@ -388,7 +595,13 @@ When your monster is targeted for an attack: negate the attack (once per turn).
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "attack_targeted", "side": "you"}, "if": [{"k": "once_per_turn"}], "do": [{"k": "negate_attack"}]}]
+[
+  {
+    "when": { "k": "attack_targeted", "side": "you" },
+    "if": [{ "k": "once_per_turn" }],
+    "do": [{ "k": "negate_attack" }]
+  }
+]
 ```
 
 ## 38. Battle Hymn
@@ -398,7 +611,12 @@ At the start of your Battle Phase: monsters you control gain 300 ATK until the e
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "battle_phase", "whose": "you"}, "do": [{"k": "boost_atk_turn", "n": 300}]}]
+[
+  {
+    "when": { "k": "battle_phase", "whose": "you" },
+    "do": [{ "k": "boost_atk_turn", "n": 300 }]
+  }
+]
 ```
 
 ## 39. Starfall
@@ -408,7 +626,12 @@ When your opponent's monster is Special Summoned: inflict 300 damage to your opp
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "special_summon", "side": "opponent"}, "do": [{"k": "damage", "n": 300}]}]
+[
+  {
+    "when": { "k": "special_summon", "side": "opponent" },
+    "do": [{ "k": "damage", "n": 300 }]
+  }
+]
 ```
 
 ## 40. Field Medic
@@ -418,7 +641,12 @@ At the end of your turn: gain 200 LP for each monster you control.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "end_phase", "whose": "you"}, "do": [{"k": "gain_lp_per_monster", "n": 200}]}]
+[
+  {
+    "when": { "k": "end_phase", "whose": "you" },
+    "do": [{ "k": "gain_lp_per_monster", "n": 200 }]
+  }
+]
 ```
 
 ## 41. Equalizer
@@ -428,7 +656,13 @@ At the start of your turn: if your LP are lower than your opponent's, gain LP eq
 Could be made before: no. It needed: `gain_lp_difference`.
 
 ```json
-[{"when": {"k": "turn_start", "whose": "you"}, "if": [{"k": "lp_lower"}, {"k": "once_per_duel"}], "do": [{"k": "gain_lp_difference"}]}]
+[
+  {
+    "when": { "k": "turn_start", "whose": "you" },
+    "if": [{ "k": "lp_lower" }, { "k": "once_per_duel" }],
+    "do": [{ "k": "gain_lp_difference" }]
+  }
+]
 ```
 
 ## 42. Quick Draw
@@ -438,7 +672,7 @@ At the start of the duel: draw 1 card.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "duel_start"}, "do": [{"k": "draw", "n": 1}]}]
+[{ "when": { "k": "duel_start" }, "do": [{ "k": "draw", "n": 1 }] }]
 ```
 
 ## 43. Storm Front
@@ -448,7 +682,13 @@ At the start of your opponent's Battle Phase: end the Battle Phase (25% of the t
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "battle_phase", "whose": "opponent"}, "if": [{"k": "chance", "n": 25}], "do": [{"k": "c:end_battle_phase_now"}]}]
+[
+  {
+    "when": { "k": "battle_phase", "whose": "opponent" },
+    "if": [{ "k": "chance", "n": 25 }],
+    "do": [{ "k": "c:end_battle_phase_now" }]
+  }
+]
 ```
 
 ## 44. Warlord's Banner
@@ -458,7 +698,12 @@ Warrior monsters you control gain 300 ATK.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "always"}, "do": [{"k": "boost_atk", "n": 300, "monster": "Warrior"}]}]
+[
+  {
+    "when": { "k": "always" },
+    "do": [{ "k": "boost_atk", "n": 300, "monster": "Warrior" }]
+  }
+]
 ```
 
 ## 45. Ritual Candle
@@ -468,7 +713,12 @@ When your monster is Ritual Summoned: draw 1 card.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "ritual_summon", "side": "you"}, "do": [{"k": "draw", "n": 1}]}]
+[
+  {
+    "when": { "k": "ritual_summon", "side": "you" },
+    "do": [{ "k": "draw", "n": 1 }]
+  }
+]
 ```
 
 ## 46. Fusion Core
@@ -478,7 +728,12 @@ When your monster is Fusion Summoned: gain 1,000 LP.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "fusion_summon", "side": "you"}, "do": [{"k": "gain_lp", "n": 1000}]}]
+[
+  {
+    "when": { "k": "fusion_summon", "side": "you" },
+    "do": [{ "k": "gain_lp", "n": 1000 }]
+  }
+]
 ```
 
 ## 47. Smoke Bomb
@@ -488,7 +743,23 @@ When your opponent's monster declares a direct attack: Special Summon 1 Token (B
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "direct_attack", "side": "opponent"}, "if": [{"k": "once_per_turn"}], "do": [{"k": "token", "n": 1, "position": "defense", "atk_from": "number", "atk": 0, "def_from": "number", "def": 2000}]}]
+[
+  {
+    "when": { "k": "direct_attack", "side": "opponent" },
+    "if": [{ "k": "once_per_turn" }],
+    "do": [
+      {
+        "k": "token",
+        "n": 1,
+        "position": "defense",
+        "atk_from": "number",
+        "atk": 0,
+        "def_from": "number",
+        "def": 2000
+      }
+    ]
+  }
+]
 ```
 
 ## 48. Copycat Mask
@@ -498,7 +769,21 @@ When your opponent's monster is Normal Summoned: Special Summon 1 Token (Beast/E
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "normal_summon", "side": "opponent"}, "if": [{"k": "once_per_turn"}], "do": [{"k": "token", "n": 1, "position": "attack", "atk_from": "event", "def_from": "event"}]}]
+[
+  {
+    "when": { "k": "normal_summon", "side": "opponent" },
+    "if": [{ "k": "once_per_turn" }],
+    "do": [
+      {
+        "k": "token",
+        "n": 1,
+        "position": "attack",
+        "atk_from": "event",
+        "def_from": "event"
+      }
+    ]
+  }
+]
 ```
 
 ## 49. Graverot
@@ -508,7 +793,12 @@ During your opponent's Standby Phase: send the top 1 card of your opponent's Dec
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "standby", "whose": "opponent"}, "do": [{"k": "mill_opponent", "n": 1}]}]
+[
+  {
+    "when": { "k": "standby", "whose": "opponent" },
+    "do": [{ "k": "mill_opponent", "n": 1 }]
+  }
+]
 ```
 
 ## 50. Paranoia
@@ -518,7 +808,12 @@ When a card is Set on your opponent's field: inflict 200 damage to your opponent
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "card_set", "side": "opponent"}, "do": [{"k": "damage", "n": 200}]}]
+[
+  {
+    "when": { "k": "card_set", "side": "opponent" },
+    "do": [{ "k": "damage", "n": 200 }]
+  }
+]
 ```
 
 ## 51. Mana Leak
@@ -528,7 +823,12 @@ When your opponent's Spell Card resolves: inflict 300 damage to your opponent.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "spell_activated", "side": "opponent"}, "do": [{"k": "damage", "n": 300}]}]
+[
+  {
+    "when": { "k": "spell_activated", "side": "opponent" },
+    "do": [{ "k": "damage", "n": 300 }]
+  }
+]
 ```
 
 ## 52. Long Game
@@ -538,7 +838,13 @@ At the start of your turn: if it is turn 10 or later, draw 1 card.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "turn_start", "whose": "you"}, "if": [{"k": "turn_at_least", "n": 10}], "do": [{"k": "draw", "n": 1}]}]
+[
+  {
+    "when": { "k": "turn_start", "whose": "you" },
+    "if": [{ "k": "turn_at_least", "n": 10 }],
+    "do": [{ "k": "draw", "n": 1 }]
+  }
+]
 ```
 
 ## 53. Sprinter's Boots
@@ -548,7 +854,13 @@ While it is turn 4 or earlier, monsters you control gain 500 ATK.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "always"}, "if": [{"k": "turn_at_most", "n": 4}], "do": [{"k": "boost_atk", "n": 500}]}]
+[
+  {
+    "when": { "k": "always" },
+    "if": [{ "k": "turn_at_most", "n": 4 }],
+    "do": [{ "k": "boost_atk", "n": 500 }]
+  }
+]
 ```
 
 ## 54. Deep Roots
@@ -558,7 +870,13 @@ While you have 10 or more cards in your Graveyard, monsters you control cannot b
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "always"}, "if": [{"k": "gy_at_least", "n": 10}], "do": [{"k": "indestructible_effect"}]}]
+[
+  {
+    "when": { "k": "always" },
+    "if": [{ "k": "gy_at_least", "n": 10 }],
+    "do": [{ "k": "indestructible_effect" }]
+  }
+]
 ```
 
 ## 55. Burning Ledger
@@ -568,7 +886,7 @@ Effect damage your opponent takes is doubled.
 Could be made before: no. It needed: `double_effect_damage`.
 
 ```json
-[{"when": {"k": "always"}, "do": [{"k": "double_effect_damage"}]}]
+[{ "when": { "k": "always" }, "do": [{ "k": "double_effect_damage" }] }]
 ```
 
 ## 56. Recycler
@@ -578,7 +896,12 @@ At the end of your turn: shuffle 2 random cards from your Graveyard into your De
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "end_phase", "whose": "you"}, "do": [{"k": "gy_to_deck", "n": 2}]}]
+[
+  {
+    "when": { "k": "end_phase", "whose": "you" },
+    "do": [{ "k": "gy_to_deck", "n": 2 }]
+  }
+]
 ```
 
 ## 57. Mimic Ring
@@ -588,7 +911,13 @@ When your Spell Card resolves: draw 1 card (25% of the time).
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "spell_activated", "side": "you"}, "if": [{"k": "chance", "n": 25}], "do": [{"k": "draw", "n": 1}]}]
+[
+  {
+    "when": { "k": "spell_activated", "side": "you" },
+    "if": [{ "k": "chance", "n": 25 }],
+    "do": [{ "k": "draw", "n": 1 }]
+  }
+]
 ```
 
 ## 58. Overlord's Edict
@@ -598,7 +927,13 @@ At the start of your opponent's turn: your opponent cannot Summon monsters for t
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "turn_start", "whose": "opponent"}, "if": [{"k": "once_per_duel"}], "do": [{"k": "c:opp_cannot_summon_turn"}]}]
+[
+  {
+    "when": { "k": "turn_start", "whose": "opponent" },
+    "if": [{ "k": "once_per_duel" }],
+    "do": [{ "k": "c:opp_cannot_summon_turn" }]
+  }
+]
 ```
 
 ## 59. Cursed Doll
@@ -608,7 +943,15 @@ Monsters you control lose 300 ATK. Draw 1 additional card during your Draw Phase
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "always"}, "do": [{"k": "lower_atk", "n": 300}, {"k": "extra_draw", "n": 1}]}]
+[
+  {
+    "when": { "k": "always" },
+    "do": [
+      { "k": "lower_atk", "n": 300 },
+      { "k": "extra_draw", "n": 1 }
+    ]
+  }
+]
 ```
 
 ## 60. Hunter's Mark
@@ -618,7 +961,12 @@ When your opponent's monster is Summoned: it loses 500 ATK.
 Could be made before: no. It needed: `it_lose_atk`.
 
 ```json
-[{"when": {"k": "summon", "side": "opponent"}, "do": [{"k": "it_lose_atk", "n": 500}]}]
+[
+  {
+    "when": { "k": "summon", "side": "opponent" },
+    "do": [{ "k": "it_lose_atk", "n": 500 }]
+  }
+]
 ```
 
 ## 61. Martyr's Chain
@@ -628,7 +976,12 @@ When your monster is destroyed by battle: inflict damage to your opponent equal 
 Could be made before: no. It needed: `it_damage`.
 
 ```json
-[{"when": {"k": "battle_destroyed", "side": "you"}, "do": [{"k": "it_damage", "mult": "half"}]}]
+[
+  {
+    "when": { "k": "battle_destroyed", "side": "you" },
+    "do": [{ "k": "it_damage", "mult": "half" }]
+  }
+]
 ```
 
 ## 62. Pyre
@@ -638,7 +991,13 @@ When your monster is destroyed by battle: destroy the opposing monster (once per
 Could be made before: no. It needed: `foe_move`.
 
 ```json
-[{"when": {"k": "battle_destroyed", "side": "you"}, "if": [{"k": "once_per_turn"}], "do": [{"k": "foe_move", "foe": "destroy"}]}]
+[
+  {
+    "when": { "k": "battle_destroyed", "side": "you" },
+    "if": [{ "k": "once_per_turn" }],
+    "do": [{ "k": "foe_move", "foe": "destroy" }]
+  }
+]
 ```
 
 ## 63. Second Wind
@@ -648,7 +1007,13 @@ When you take damage: if your LP are 1,000 or less, gain 2,000 LP (once per duel
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "damage_taken"}, "if": [{"k": "lp_at_most", "n": 1000}, {"k": "once_per_duel"}], "do": [{"k": "gain_lp", "n": 2000}]}]
+[
+  {
+    "when": { "k": "damage_taken" },
+    "if": [{ "k": "lp_at_most", "n": 1000 }, { "k": "once_per_duel" }],
+    "do": [{ "k": "gain_lp", "n": 2000 }]
+  }
+]
 ```
 
 ## 64. Rebirth Egg
@@ -658,7 +1023,13 @@ When your monster is destroyed by battle: Special Summon it to your field (once 
 Could be made before: no. It needed: `it_move`.
 
 ```json
-[{"when": {"k": "battle_destroyed", "side": "you"}, "if": [{"k": "once_per_turn"}, {"k": "chance", "n": 50}], "do": [{"k": "it_move", "dest": "summon"}]}]
+[
+  {
+    "when": { "k": "battle_destroyed", "side": "you" },
+    "if": [{ "k": "once_per_turn" }, { "k": "chance", "n": 50 }],
+    "do": [{ "k": "it_move", "dest": "summon" }]
+  }
+]
 ```
 
 ## 65. Grave Return
@@ -668,7 +1039,16 @@ When a card is sent to your Graveyard: if it is a Normal Monster, add it to its 
 Could be made before: no. It needed: `it_is`, monster kind Normal, `it_move`.
 
 ```json
-[{"when": {"k": "sent_to_gy", "side": "you"}, "if": [{"k": "it_is", "monster": "kind:normal"}, {"k": "once_per_turn"}], "do": [{"k": "it_move", "dest": "add_hand"}]}]
+[
+  {
+    "when": { "k": "sent_to_gy", "side": "you" },
+    "if": [
+      { "k": "it_is", "monster": "kind:normal" },
+      { "k": "once_per_turn" }
+    ],
+    "do": [{ "k": "it_move", "dest": "add_hand" }]
+  }
+]
 ```
 
 ## 66. Six-Sided Fate
@@ -678,7 +1058,13 @@ At the start of your Battle Phase: roll a six-sided die, and if the result is 6 
 Could be made before: no. It needed: `dice_at_least`.
 
 ```json
-[{"when": {"k": "battle_phase", "whose": "you"}, "if": [{"k": "dice_at_least", "n": 6}], "do": [{"k": "boost_atk_turn", "n": 1000}]}]
+[
+  {
+    "when": { "k": "battle_phase", "whose": "you" },
+    "if": [{ "k": "dice_at_least", "n": 6 }],
+    "do": [{ "k": "boost_atk_turn", "n": 1000 }]
+  }
+]
 ```
 
 ## 67. Golden Touch
@@ -688,7 +1074,7 @@ After each victory, earn coins equal to 10% of your held coins.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "always"}, "do": [{"k": "interest", "n": 10}]}]
+[{ "when": { "k": "always" }, "do": [{ "k": "interest", "n": 10 }] }]
 ```
 
 ## 68. Anti-Magic Lens
@@ -698,7 +1084,13 @@ When your opponent's Effect Monster is Summoned: negate its effects (once per tu
 Could be made before: no. It needed: monster kind Effect, `it_negate`.
 
 ```json
-[{"when": {"k": "summon", "side": "opponent", "monster": "kind:effect"}, "if": [{"k": "once_per_turn"}], "do": [{"k": "it_negate"}]}]
+[
+  {
+    "when": { "k": "summon", "side": "opponent", "monster": "kind:effect" },
+    "if": [{ "k": "once_per_turn" }],
+    "do": [{ "k": "it_negate" }]
+  }
+]
 ```
 
 ## 69. Tribute Tax
@@ -708,7 +1100,12 @@ When your opponent's monster is Tribute Summoned: draw 1 card.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "tribute_summon", "side": "opponent"}, "do": [{"k": "draw", "n": 1}]}]
+[
+  {
+    "when": { "k": "tribute_summon", "side": "opponent" },
+    "do": [{ "k": "draw", "n": 1 }]
+  }
+]
 ```
 
 ## 70. Hymn of Light
@@ -718,7 +1115,12 @@ LIGHT monsters you control gain 500 DEF.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "always"}, "do": [{"k": "boost_def", "n": 500, "monster": "LIGHT"}]}]
+[
+  {
+    "when": { "k": "always" },
+    "do": [{ "k": "boost_def", "n": 500, "monster": "LIGHT" }]
+  }
+]
 ```
 
 ## 71. Darkness Rising
@@ -728,7 +1130,13 @@ While you control 3 or more face-up DARK monsters, monsters your opponent contro
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "always"}, "if": [{"k": "control_monsters_of", "n": 3, "monster": "DARK"}], "do": [{"k": "weaken_atk", "n": 500}]}]
+[
+  {
+    "when": { "k": "always" },
+    "if": [{ "k": "control_monsters_of", "n": 3, "monster": "DARK" }],
+    "do": [{ "k": "weaken_atk", "n": 500 }]
+  }
+]
 ```
 
 ## 72. Wind Walker
@@ -738,7 +1146,12 @@ WIND monsters you control can make a second attack during each Battle Phase.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "always"}, "do": [{"k": "extra_attack", "monster": "WIND"}]}]
+[
+  {
+    "when": { "k": "always" },
+    "do": [{ "k": "extra_attack", "monster": "WIND" }]
+  }
+]
 ```
 
 ## 73. Tidecaller
@@ -748,7 +1161,13 @@ When your WATER monster is Summoned: return 1 monster your opponent controls to 
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "summon", "side": "you", "monster": "WATER"}, "if": [{"k": "once_per_turn"}], "do": [{"k": "bounce_choose"}]}]
+[
+  {
+    "when": { "k": "summon", "side": "you", "monster": "WATER" },
+    "if": [{ "k": "once_per_turn" }],
+    "do": [{ "k": "bounce_choose" }]
+  }
+]
 ```
 
 ## 74. Fire Starter
@@ -758,7 +1177,12 @@ When your FIRE monster destroys a monster by battle: inflict 500 damage to your 
 Could be made before: no. It needed: `destroys_by_battle`.
 
 ```json
-[{"when": {"k": "destroys_by_battle", "side": "you", "monster": "FIRE"}, "do": [{"k": "damage", "n": 500}]}]
+[
+  {
+    "when": { "k": "destroys_by_battle", "side": "you", "monster": "FIRE" },
+    "do": [{ "k": "damage", "n": 500 }]
+  }
+]
 ```
 
 ## 75. Earthquake
@@ -768,7 +1192,13 @@ When your EARTH monster is Summoned: change all monsters your opponent controls 
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "summon", "side": "you", "monster": "EARTH"}, "if": [{"k": "once_per_turn"}], "do": [{"k": "opponent_defense"}]}]
+[
+  {
+    "when": { "k": "summon", "side": "you", "monster": "EARTH" },
+    "if": [{ "k": "once_per_turn" }],
+    "do": [{ "k": "opponent_defense" }]
+  }
+]
 ```
 
 ## 76. Library Card
@@ -778,7 +1208,12 @@ When a card is added to your hand, except by drawing it: gain 200 LP.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "added_to_hand", "side": "you"}, "do": [{"k": "gain_lp", "n": 200}]}]
+[
+  {
+    "when": { "k": "added_to_hand", "side": "you" },
+    "do": [{ "k": "gain_lp", "n": 200 }]
+  }
+]
 ```
 
 ## 77. Hand Trap Kit
@@ -788,7 +1223,12 @@ When a card is discarded from your hand: inflict 300 damage to your opponent.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "discarded", "side": "you"}, "do": [{"k": "damage", "n": 300}]}]
+[
+  {
+    "when": { "k": "discarded", "side": "you" },
+    "do": [{ "k": "damage", "n": 300 }]
+  }
+]
 ```
 
 ## 78. Spell Shield
@@ -798,7 +1238,7 @@ Monsters you control cannot be targeted by your opponent's card effects.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "always"}, "do": [{"k": "cannot_be_targeted"}]}]
+[{ "when": { "k": "always" }, "do": [{ "k": "cannot_be_targeted" }] }]
 ```
 
 ## 79. Lightning Rod
@@ -808,7 +1248,13 @@ When your opponent's monster declares an attack: if its ATK is 2,500 or more, de
 Could be made before: no. It needed: `it_atk_at_least`, `it_move`.
 
 ```json
-[{"when": {"k": "attack_declared", "side": "opponent"}, "if": [{"k": "it_atk_at_least", "n": 2500}, {"k": "once_per_turn"}], "do": [{"k": "it_move", "dest": "destroy"}]}]
+[
+  {
+    "when": { "k": "attack_declared", "side": "opponent" },
+    "if": [{ "k": "it_atk_at_least", "n": 2500 }, { "k": "once_per_turn" }],
+    "do": [{ "k": "it_move", "dest": "destroy" }]
+  }
+]
 ```
 
 ## 80. Banisher's Oath
@@ -818,7 +1264,13 @@ When your opponent's card is banished: draw 1 card (once per turn).
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "banished", "side": "opponent"}, "if": [{"k": "once_per_turn"}], "do": [{"k": "draw", "n": 1}]}]
+[
+  {
+    "when": { "k": "banished", "side": "opponent" },
+    "if": [{ "k": "once_per_turn" }],
+    "do": [{ "k": "draw", "n": 1 }]
+  }
+]
 ```
 
 ## 81. Ghost Train
@@ -828,7 +1280,13 @@ When your monster leaves the field: inflict 400 damage to your opponent (50% of 
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "leaves_field", "side": "you"}, "if": [{"k": "chance", "n": 50}], "do": [{"k": "damage", "n": 400}]}]
+[
+  {
+    "when": { "k": "leaves_field", "side": "you" },
+    "if": [{ "k": "chance", "n": 50 }],
+    "do": [{ "k": "damage", "n": 400 }]
+  }
+]
 ```
 
 ## 82. Hoarder
@@ -838,7 +1296,13 @@ While you have 6 or more cards in your hand, monsters you control gain 500 ATK.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "always"}, "if": [{"k": "hand_at_least", "n": 6}], "do": [{"k": "boost_atk", "n": 500}]}]
+[
+  {
+    "when": { "k": "always" },
+    "if": [{ "k": "hand_at_least", "n": 6 }],
+    "do": [{ "k": "boost_atk", "n": 500 }]
+  }
+]
 ```
 
 ## 83. Lone Wolf
@@ -848,7 +1312,13 @@ While you control 1 or fewer monsters, monsters you control gain 1,000 ATK.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "always"}, "if": [{"k": "monsters_at_most", "n": 1}], "do": [{"k": "boost_atk", "n": 1000}]}]
+[
+  {
+    "when": { "k": "always" },
+    "if": [{ "k": "monsters_at_most", "n": 1 }],
+    "do": [{ "k": "boost_atk", "n": 1000 }]
+  }
+]
 ```
 
 ## 84. Underdog
@@ -858,7 +1328,13 @@ While your opponent controls more monsters than you, monsters you control gain 8
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "always"}, "if": [{"k": "opponent_more_monsters"}], "do": [{"k": "boost_atk", "n": 800}]}]
+[
+  {
+    "when": { "k": "always" },
+    "if": [{ "k": "opponent_more_monsters" }],
+    "do": [{ "k": "boost_atk", "n": 800 }]
+  }
+]
 ```
 
 ## 85. Silent Night
@@ -868,7 +1344,13 @@ At the start of your Battle Phase: your opponent cannot activate Trap Cards this
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "battle_phase", "whose": "you"}, "if": [{"k": "once_per_turn"}], "do": [{"k": "c:opp_cannot_activate_traps_turn"}]}]
+[
+  {
+    "when": { "k": "battle_phase", "whose": "you" },
+    "if": [{ "k": "once_per_turn" }],
+    "do": [{ "k": "c:opp_cannot_activate_traps_turn" }]
+  }
+]
 ```
 
 ## 86. Doppelganger
@@ -878,7 +1360,24 @@ At the start of your Main Phase 1: if your opponent controls 1 or more monsters,
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "main_phase", "whose": "you"}, "if": [{"k": "opponent_monsters_at_least", "n": 1}, {"k": "once_per_duel"}], "do": [{"k": "token", "n": 1, "position": "attack", "atk_from": "opp_highest", "def_from": "opp_highest"}]}]
+[
+  {
+    "when": { "k": "main_phase", "whose": "you" },
+    "if": [
+      { "k": "opponent_monsters_at_least", "n": 1 },
+      { "k": "once_per_duel" }
+    ],
+    "do": [
+      {
+        "k": "token",
+        "n": 1,
+        "position": "attack",
+        "atk_from": "opp_highest",
+        "def_from": "opp_highest"
+      }
+    ]
+  }
+]
 ```
 
 ## 87. Fusion Fanatic
@@ -888,7 +1387,12 @@ Fusion Monsters you control gain 600 ATK.
 Could be made before: no. It needed: monster kind Fusion.
 
 ```json
-[{"when": {"k": "always"}, "do": [{"k": "boost_atk", "n": 600, "monster": "kind:fusion"}]}]
+[
+  {
+    "when": { "k": "always" },
+    "do": [{ "k": "boost_atk", "n": 600, "monster": "kind:fusion" }]
+  }
+]
 ```
 
 ## 88. Sealed Vault
@@ -898,7 +1402,7 @@ Spells and Traps you control cannot be destroyed by your opponent's card effects
 Could be made before: no. It needed: `indestructible_spell_trap`.
 
 ```json
-[{"when": {"k": "always"}, "do": [{"k": "indestructible_spell_trap"}]}]
+[{ "when": { "k": "always" }, "do": [{ "k": "indestructible_spell_trap" }] }]
 ```
 
 ## 89. Steel Curtain
@@ -908,7 +1412,12 @@ When your opponent's monster is Summoned: it cannot attack this turn.
 Could be made before: no. It needed: `it_cannot_attack`.
 
 ```json
-[{"when": {"k": "summon", "side": "opponent"}, "do": [{"k": "it_cannot_attack"}]}]
+[
+  {
+    "when": { "k": "summon", "side": "opponent" },
+    "do": [{ "k": "it_cannot_attack" }]
+  }
+]
 ```
 
 ## 90. Bleeding Edge
@@ -918,7 +1427,7 @@ Monsters you control inflict piercing battle damage.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "always"}, "do": [{"k": "pierce"}]}]
+[{ "when": { "k": "always" }, "do": [{ "k": "pierce" }] }]
 ```
 
 ## 91. Treasure Map
@@ -928,7 +1437,7 @@ When you buy a booster pack: gain 15 coins.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "pack_bought"}, "do": [{"k": "gain_coins", "n": 15}]}]
+[{ "when": { "k": "pack_bought" }, "do": [{ "k": "gain_coins", "n": 15 }] }]
 ```
 
 ## 92. Haggler
@@ -938,7 +1447,13 @@ When you reroll a shop: the next shop reroll costs as little as the first (25% o
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "shop_rerolled"}, "if": [{"k": "chance", "n": 25}], "do": [{"k": "reset_reroll"}]}]
+[
+  {
+    "when": { "k": "shop_rerolled" },
+    "if": [{ "k": "chance", "n": 25 }],
+    "do": [{ "k": "reset_reroll" }]
+  }
+]
 ```
 
 ## 93. Retirement Fund
@@ -948,7 +1463,7 @@ After you lose a duel: gain 40 coins.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "duel_lost"}, "do": [{"k": "gain_coins", "n": 40}]}]
+[{ "when": { "k": "duel_lost" }, "do": [{ "k": "gain_coins", "n": 40 }] }]
 ```
 
 ## 94. Boss Slayer
@@ -958,7 +1473,7 @@ After you beat a boss: heal 1,000 LP.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "boss_won"}, "do": [{"k": "heal_run", "n": 1000}]}]
+[{ "when": { "k": "boss_won" }, "do": [{ "k": "heal_run", "n": 1000 }] }]
 ```
 
 ## 95. Hourglass of Fate
@@ -968,7 +1483,13 @@ While it is turn 6 or later, monsters your opponent controls lose 800 ATK.
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "always"}, "if": [{"k": "turn_at_least", "n": 6}], "do": [{"k": "weaken_atk", "n": 800}]}]
+[
+  {
+    "when": { "k": "always" },
+    "if": [{ "k": "turn_at_least", "n": 6 }],
+    "do": [{ "k": "weaken_atk", "n": 800 }]
+  }
+]
 ```
 
 ## 96. Level Up
@@ -978,7 +1499,12 @@ When your monster destroys a monster by battle: it gains 300 ATK.
 Could be made before: no. It needed: `destroys_by_battle`, "it" at destroys_by_battle.
 
 ```json
-[{"when": {"k": "destroys_by_battle", "side": "you"}, "do": [{"k": "it_gain_atk", "n": 300}]}]
+[
+  {
+    "when": { "k": "destroys_by_battle", "side": "you" },
+    "do": [{ "k": "it_gain_atk", "n": 300 }]
+  }
+]
 ```
 
 ## 97. Archive
@@ -988,7 +1514,13 @@ When your Spell Card resolves: add 1 random Spell from your Graveyard to your ha
 Could be made before: yes.
 
 ```json
-[{"when": {"k": "spell_activated", "side": "you"}, "if": [{"k": "once_per_turn"}, {"k": "chance", "n": 50}], "do": [{"k": "recover_spell"}]}]
+[
+  {
+    "when": { "k": "spell_activated", "side": "you" },
+    "if": [{ "k": "once_per_turn" }, { "k": "chance", "n": 50 }],
+    "do": [{ "k": "recover_spell" }]
+  }
+]
 ```
 
 ## 98. Mulligan Charm
@@ -998,7 +1530,13 @@ At the start of the duel: you can shuffle your hand into your Deck, then draw th
 Could be made before: no. It needed: `hand_refresh`.
 
 ```json
-[{"when": {"k": "duel_start"}, "if": [{"k": "you_choose"}], "do": [{"k": "hand_refresh"}]}]
+[
+  {
+    "when": { "k": "duel_start" },
+    "if": [{ "k": "you_choose" }],
+    "do": [{ "k": "hand_refresh" }]
+  }
+]
 ```
 
 ## 99. Small Fry Union
@@ -1008,7 +1546,12 @@ Level 4 or lower monsters you control gain 400 ATK.
 Could be made before: no. It needed: monster kind Level 4 or lower.
 
 ```json
-[{"when": {"k": "always"}, "do": [{"k": "boost_atk", "n": 400, "monster": "kind:low"}]}]
+[
+  {
+    "when": { "k": "always" },
+    "do": [{ "k": "boost_atk", "n": 400, "monster": "kind:low" }]
+  }
+]
 ```
 
 ## 100. Normal Pride
@@ -1018,5 +1561,13 @@ Normal Monsters you control gain 700 ATK. Normal Monsters you control cannot be 
 Could be made before: no. It needed: monster kind Normal.
 
 ```json
-[{"when": {"k": "always"}, "do": [{"k": "boost_atk", "n": 700, "monster": "kind:normal"}, {"k": "indestructible_battle", "monster": "kind:normal"}]}]
+[
+  {
+    "when": { "k": "always" },
+    "do": [
+      { "k": "boost_atk", "n": 700, "monster": "kind:normal" },
+      { "k": "indestructible_battle", "monster": "kind:normal" }
+    ]
+  }
+]
 ```

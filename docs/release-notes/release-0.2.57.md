@@ -5,6 +5,7 @@
 **8 new fused relics:** Doomsday Clock, Retribution Ward, Royal Guard, Copycat Mirror, Spell Ambush, Thousand-Hand Rite, Sudden Death and Destiny Draw. New relic art by Deds for 49 relics; Amber Fossil is now Scales and Claws and Underdog's Banner is now Underdog's Emblem. Thank you, Deds!
 
 **Mod Maker & mods** (mod-maker.ygo-rogue.pages.dev):
+
 - Shop modding: new items, prices, the shopkeeper's look and lines.
 - 15 pack rarities from Super Rare to Starlight Rare; rarity sets the pull odds and the shine.
 - Shop chance is now the share of shops that stock the pack (1 = every shop).
@@ -23,6 +24,7 @@
 **Controller:** B closes windows, RB/LB switch tabs, LT/RT turn pages, drop-down menus open as a list, straighter D-pad moves and a big glowing pointer.
 
 **Changes:**
+
 - Relic payouts are no longer capped (only duel feats stop at 400 per duel); Golden Scale, Golden Grave and Golden Card Sleeve lose their limits.
 - Gaia's Bulwark is harder to make; only Attack Position monsters must attack, and it can flip a Defense Position monster once per turn.
 - Prospector's Lens costs 60.
@@ -36,6 +38,7 @@
 - A finishing blow the opponent survives no longer counts as PERFECT or overkill.
 
 **Fixes:**
+
 - iPhone EDOPro core error.
 - Settings and save written back if the browser wipes storage (iPad).
 - Court Audience with Jack's Knight.

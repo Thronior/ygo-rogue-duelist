@@ -8,40 +8,45 @@
 
 Re-running changes nothing. Afterwards run tools/build_android.py --sync-only (tools/build_release.py does it at release).
 """
+
 import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PANDEMONIUM, POLYMERIZATION = 94585852, 24094653
-LUMIS = 'DRAFT-LUMIS-AND-UMBRA'
+LUMIS = "DRAFT-LUMIS-AND-UMBRA"
 
 
 def make_common(pack, cid):
     """Put cid in the pack's commons (out of the rare slot and its display list) with the Common rarity label."""
     before = json.dumps(pack, sort_keys=True)
-    for key in ('rare', 'rare_display'):
+    for key in ("rare", "rare_display"):
         if cid in pack.get(key, []):
             pack[key] = [x for x in pack[key] if x != cid]
-    if cid not in pack['common']:
-        pack['common'].append(cid)
-    pack.setdefault('rarities', {})[str(cid)] = ['Common']
+    if cid not in pack["common"]:
+        pack["common"].append(cid)
+    pack.setdefault("rarities", {})[str(cid)] = ["Common"]
     return json.dumps(pack, sort_keys=True) != before
 
 
 def main():
-    path = ROOT / 'data/packs.json'
-    packs = json.loads(path.read_text(encoding='utf8'))
+    path = ROOT / "data/packs.json"
+    packs = json.loads(path.read_text(encoding="utf8"))
     changed = []
     for pack in packs:
-        if pack['id'] == LUMIS and make_common(pack, PANDEMONIUM):
-            changed.append(f'{LUMIS}: Pandemonium')
+        if pack["id"] == LUMIS and make_common(pack, PANDEMONIUM):
+            changed.append(f"{LUMIS}: Pandemonium")
         # Only packs that already hold Polymerization; a pack without it gets nothing.
-        if POLYMERIZATION in pack.get('rare', []) + pack.get('common', []) and make_common(pack, POLYMERIZATION):
+        if POLYMERIZATION in pack.get("rare", []) + pack.get(
+            "common", []
+        ) and make_common(pack, POLYMERIZATION):
             changed.append(f"{pack['id']}: Polymerization common")
     if changed:
-        path.write_text(json.dumps(packs, ensure_ascii=False, indent=2) + '\n', encoding='utf8')
-    print('\n'.join(changed) or 'unchanged')
+        path.write_text(
+            json.dumps(packs, ensure_ascii=False, indent=2) + "\n", encoding="utf8"
+        )
+    print("\n".join(changed) or "unchanged")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

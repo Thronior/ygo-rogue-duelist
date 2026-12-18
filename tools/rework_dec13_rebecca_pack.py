@@ -20,79 +20,109 @@ Lantern and the signature cards unchanged.
 Re-running changes nothing. Pass another checkout root as the first argument to apply the same change there.
 Pack changes alter the online Draft catalog: rooms Worker deploy at the next release.
 """
+
 import json
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PACK = 'DRAFT-REBECCA-HAWKINS'
-REMOVE = ['Blue-Eyes Shining Dragon', 'Blue-Eyes Ultimate Dragon', 'Blue-Eyes White Dragon', 'Millennium Shield',
-          'Cannon Soldier', 'Electric Snake', 'Giant Soldier of Stone', 'Skelengel', 'Ring of Magnetism', 'Stop Defense']
-ADD_COMMON = ['Chaos Necromancer', 'Pyramid Turtle', 'Book of Life', 'Dragged Down into the Grave',
-              'Magical Stone Excavation', 'Dragon Treasure']
-SHOW_RARE = ['Victory Dragon', 'Des Volstgalph', "Fiend's Sanctuary"]
-MOVED_SECOND_SOURCE = {'Blue-Eyes Shining Dragon', 'Blue-Eyes Ultimate Dragon', 'Blue-Eyes White Dragon'}
-OLD_BOOSTER, NEW_BOOSTER = 'EN-MFC', 'EN-PGD'
+PACK = "DRAFT-REBECCA-HAWKINS"
+REMOVE = [
+    "Blue-Eyes Shining Dragon",
+    "Blue-Eyes Ultimate Dragon",
+    "Blue-Eyes White Dragon",
+    "Millennium Shield",
+    "Cannon Soldier",
+    "Electric Snake",
+    "Giant Soldier of Stone",
+    "Skelengel",
+    "Ring of Magnetism",
+    "Stop Defense",
+]
+ADD_COMMON = [
+    "Chaos Necromancer",
+    "Pyramid Turtle",
+    "Book of Life",
+    "Dragged Down into the Grave",
+    "Magical Stone Excavation",
+    "Dragon Treasure",
+]
+SHOW_RARE = ["Victory Dragon", "Des Volstgalph", "Fiend's Sanctuary"]
+MOVED_SECOND_SOURCE = {
+    "Blue-Eyes Shining Dragon",
+    "Blue-Eyes Ultimate Dragon",
+    "Blue-Eyes White Dragon",
+}
+OLD_BOOSTER, NEW_BOOSTER = "EN-MFC", "EN-PGD"
 
 
 def load(path):
-    return json.loads(path.read_text(encoding='utf8'))
+    return json.loads(path.read_text(encoding="utf8"))
 
 
 def save(path, data, ensure_ascii):
-    path.write_text(json.dumps(data, ensure_ascii=ensure_ascii, indent=2) + '\n', encoding='utf8', newline='\n')
+    path.write_text(
+        json.dumps(data, ensure_ascii=ensure_ascii, indent=2) + "\n",
+        encoding="utf8",
+        newline="\n",
+    )
 
 
 def main(target):
     sys.path.insert(0, str(ROOT))
-    import campaign as g
-    name_of = lambda cid: g.BY_ID.get(cid, {}).get('name')
+    sys.path.insert(0, str(ROOT / "game"))
+    import game_path
 
-    path = target / 'data/packs.json'
+    game_path.install()
+    import campaign as g
+
+    name_of = lambda cid: g.BY_ID.get(cid, {}).get("name")
+
+    path = target / "data/packs.json"
     packs = load(path)
-    pack = next(p for p in packs if p['id'] == PACK)
+    pack = next(p for p in packs if p["id"] == PACK)
     before = json.dumps(pack, sort_keys=True)
     gone = set(REMOVE)
-    for key in ('common', 'rare', 'rare_display'):
+    for key in ("common", "rare", "rare_display"):
         drop = [x for x in pack.get(key, []) if name_of(x) in gone]
         pack[key] = [x for x in pack.get(key, []) if x not in drop]
         for x in drop:
-            pack['rarities'].pop(str(x), None)
+            pack["rarities"].pop(str(x), None)
     for name in ADD_COMMON:
-        cid = g.BY_NAME[name]['id']
-        if not any(name_of(x) == name for x in pack['common'] + pack['rare']):
-            pack['common'].append(cid)
+        cid = g.BY_NAME[name]["id"]
+        if not any(name_of(x) == name for x in pack["common"] + pack["rare"]):
+            pack["common"].append(cid)
     for name in SHOW_RARE:
-        cid = next(x for x in pack['rare'] if name_of(x) == name)
-        if cid not in pack['rare_display']:
-            pack['rare_display'].append(cid)
-    for key, rarity in (('common', 'Common'), ('rare', 'Rare')):
+        cid = next(x for x in pack["rare"] if name_of(x) == name)
+        if cid not in pack["rare_display"]:
+            pack["rare_display"].append(cid)
+    for key, rarity in (("common", "Common"), ("rare", "Rare")):
         for cid in pack[key]:
-            pack['rarities'].setdefault(str(cid), [rarity])
-    if pack.get('reward_pack') == OLD_BOOSTER:
-        pack['reward_pack'] = NEW_BOOSTER
+            pack["rarities"].setdefault(str(cid), [rarity])
+    if pack.get("reward_pack") == OLD_BOOSTER:
+        pack["reward_pack"] = NEW_BOOSTER
     if json.dumps(pack, sort_keys=True) != before:
         save(path, packs, False)
         print(f"{PACK}: {len(pack['common'])} commons, {len(pack['rare'])} rares")
 
-    path = target / 'data/character-pack-second-sources.json'
+    path = target / "data/character-pack-second-sources.json"
     rows = load(path)
     changed = False
-    for row in rows['additions'] + rows['dependencies']:
-        if row['pack'] == 'Rebecca Hawkins' and row['card'] in MOVED_SECOND_SOURCE:
-            row['pack'] = 'Seto Kaiba'
+    for row in rows["additions"] + rows["dependencies"]:
+        if row["pack"] == "Rebecca Hawkins" and row["card"] in MOVED_SECOND_SOURCE:
+            row["pack"] = "Seto Kaiba"
             changed = True
     if changed:
         save(path, rows, False)
-        print('second sources: Blue-Eyes line moved to Seto Kaiba')
+        print("second sources: Blue-Eyes line moved to Seto Kaiba")
 
-    path = target / 'data/character-drafts.json'
+    path = target / "data/character-drafts.json"
     drafts = load(path)
-    if OLD_BOOSTER in drafts['28']:
-        drafts['28'] = [NEW_BOOSTER if p == OLD_BOOSTER else p for p in drafts['28']]
+    if OLD_BOOSTER in drafts["28"]:
+        drafts["28"] = [NEW_BOOSTER if p == OLD_BOOSTER else p for p in drafts["28"]]
         save(path, drafts, True)
-        print('starting packs 28:', drafts['28'])
+        print("starting packs 28:", drafts["28"])
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main(Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT)

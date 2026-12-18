@@ -28,10 +28,17 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-UPSTREAM = ROOT / 'third_party/BabelCDB'
-TARGET = ROOT / 'runtime/expansions'
-DATABASES = ('cards.cdb', 'cards-rush.cdb', 'cards-skills.cdb', 'cards-skills-unofficial.cdb', 'cards-unofficial.cdb',
-             'cards-unofficial-new.cdb', 'goat-entries.cdb')
+UPSTREAM = ROOT / "third_party/BabelCDB"
+TARGET = ROOT / "runtime/expansions"
+DATABASES = (
+    "cards.cdb",
+    "cards-rush.cdb",
+    "cards-skills.cdb",
+    "cards-skills-unofficial.cdb",
+    "cards-unofficial.cdb",
+    "cards-unofficial-new.cdb",
+    "goat-entries.cdb",
+)
 # Custom cards that get a row in cards.cdb: Gate Guardian-F (v0.1.91), whose card picture and archetype the tools
 # look up there.
 CUSTOM_ROWS = (190000051,)
@@ -41,24 +48,54 @@ OCG_AND_TCG = 3
 
 def ensure_upstream():
     """Checks out the BabelCDB submodule if this clone has not done so yet."""
-    if not (UPSTREAM / 'cards.cdb').is_file():
-        subprocess.run(['git', 'submodule', 'update', '--init', '--depth', '1', 'third_party/BabelCDB'], cwd=ROOT, check=True)
+    if not (UPSTREAM / "cards.cdb").is_file():
+        subprocess.run(
+            [
+                "git",
+                "submodule",
+                "update",
+                "--init",
+                "--depth",
+                "1",
+                "third_party/BabelCDB",
+            ],
+            cwd=ROOT,
+            check=True,
+        )
 
 
 def custom_rows():
     """The (datas, texts) rows of the CUSTOM_ROWS cards, made from data/custom-cards.json."""
-    cards = {card['id']: card for card in json.loads((ROOT / 'data/custom-cards.json').read_text(encoding='utf8'))}
+    cards = {
+        card["id"]: card
+        for card in json.loads(
+            (ROOT / "data/custom-cards.json").read_text(encoding="utf8")
+        )
+    }
     rows = []
     for card_id in CUSTOM_ROWS:
         card = cards[card_id]
-        data = card['data']
+        data = card["data"]
         # EDOPro packs up to four 16-bit archetype codes into one number, and the Pendulum Scales above the Level.
-        setcode = sum(code << (16 * index) for index, code in enumerate(data['setcodes']))
-        level = data['level'] | data['lscale'] << 24 | data['rscale'] << 16
-        datas = (card_id, OCG_AND_TCG, data['alias'], setcode, data['type'], data['attack'], data['defense'], level,
-                 int(data['race']), data['attribute'], 0)
-        strings = (list(card['strings']) + [''] * 16)[:16]
-        texts = (card_id, card['name'], card['desc'], *strings)
+        setcode = sum(
+            code << (16 * index) for index, code in enumerate(data["setcodes"])
+        )
+        level = data["level"] | data["lscale"] << 24 | data["rscale"] << 16
+        datas = (
+            card_id,
+            OCG_AND_TCG,
+            data["alias"],
+            setcode,
+            data["type"],
+            data["attack"],
+            data["defense"],
+            level,
+            int(data["race"]),
+            data["attribute"],
+            0,
+        )
+        strings = (list(card["strings"]) + [""] * 16)[:16]
+        texts = (card_id, card["name"], card["desc"], *strings)
         rows.append((datas, texts))
     return rows
 
@@ -66,15 +103,21 @@ def custom_rows():
 def _database(name):
     """The bytes runtime/expansions/<name> should have."""
     source = UPSTREAM / name
-    if name != 'cards.cdb':
+    if name != "cards.cdb":
         return source.read_bytes()
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / name
         shutil.copyfile(source, path)
         with sqlite3.connect(path) as db:
             for datas, texts in custom_rows():
-                db.execute('INSERT INTO datas VALUES (' + ','.join('?' * len(datas)) + ')', datas)
-                db.execute('INSERT INTO texts VALUES (' + ','.join('?' * len(texts)) + ')', texts)
+                db.execute(
+                    "INSERT INTO datas VALUES (" + ",".join("?" * len(datas)) + ")",
+                    datas,
+                )
+                db.execute(
+                    "INSERT INTO texts VALUES (" + ",".join("?" * len(texts)) + ")",
+                    texts,
+                )
         db.close()
         return path.read_bytes()
 
@@ -93,5 +136,5 @@ def write():
     return written
 
 
-if __name__ == '__main__':
-    print(f'runtime/expansions: {write()} of {len(DATABASES)} databases written')
+if __name__ == "__main__":
+    print(f"runtime/expansions: {write()} of {len(DATABASES)} databases written")

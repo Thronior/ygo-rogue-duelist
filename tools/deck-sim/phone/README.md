@@ -2,7 +2,7 @@
 
 The deck balance simulator as its own Android app, `com.shadowrun.decksim`, named **YGO Deck Sim**. Its icon is the game's with a red SIM band. It is a dev tool, separate from the game: it is not in the game's APK, webapp or releases, game updates never touch it, and it is never published.
 
-It shows the PC tool's own page (`../ui.html`) with the same main screen: **1: Full list**, **2: Custom entry**, **Previous results** and **Settings**. Duels run on the phone in the game's engine (`android/web/duel.js`) with the PC tool's duel loop and scoring (`../sim_shared.mjs`), so a phone run plays and scores duels exactly like a PC run. It ends with the same images, drawn on the phone from the same layouts (`../image_pages.mjs`): the matchup image for a custom entry and the three tier images for a full list. **Save** stores a PNG where you choose, and **Share** opens the share sheet. **Share report** and **Share CSV** send the run's `.txt` and `.csv`.
+It shows the PC tool's own page (`../ui.html`) with the same main screen: **1: Full list**, **2: Custom entry**, **Previous results** and **Settings**. Duels run on the phone in the game's engine (`android/web/src/engine/duel.js`) with the PC tool's duel loop and scoring (`../sim_shared.mjs`), so a phone run plays and scores duels exactly like a PC run. It ends with the same images, drawn on the phone from the same layouts (`../image_pages.mjs`): the matchup image for a custom entry and the three tier images for a full list. **Save** stores a PNG where you choose, and **Share** opens the share sheet. **Share report** and **Share CSV** send the run's `.txt` and `.csv`.
 
 ## Build and install
 

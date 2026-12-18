@@ -1,0 +1,685 @@
+<style>@font-face{
+    font-family: Bebas;
+    src: url("assets/fonts/BebasNeue-Regular.ttf");
+  }
+.patch-notes-sheet.pn0_2_52,
+  .patch-notes-sheet.pn0_2_52 *{
+    box-sizing: border-box;
+  }
+.patch-notes-sheet.pn0_2_52{
+    width: 1400px;
+    margin-bottom: 40px;
+    color: #eef3f0;
+    font-family: Arial, sans-serif;
+    background:
+      linear-gradient(#061419d9, #061419f2 300px, #061419),
+      url("assets/character-select-background.png") top/cover;
+    padding: 44px 48px 48px;
+  }
+.patch-notes-sheet.pn0_2_52 h1{
+    font: 400 104px/0.95 Bebas;
+    margin: 0;
+    letter-spacing: 2px;
+    color: #f3d78e;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-kick{
+    font: 400 34px Bebas;
+    letter-spacing: 5px;
+    color: #8fd8d2;
+  }
+.patch-notes-sheet.pn0_2_52 h2{
+    font: 400 38px Bebas;
+    letter-spacing: 3px;
+    color: #f3d78e;
+    margin: 0 0 14px;
+    border-bottom: 2px solid #b5824a;
+    padding-bottom: 4px;
+  }
+.patch-notes-sheet.pn0_2_52 section{
+    margin-top: 30px;
+  }
+.patch-notes-sheet.pn0_2_52 b{
+    color: #ffe7a8;
+    font-weight: 700;
+  }
+.patch-notes-sheet.pn0_2_52 ul{
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+  }
+.patch-notes-sheet.pn0_2_52 li{
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    font-size: 18px;
+    line-height: 1.3;
+  }
+.patch-notes-sheet.pn0_2_52 li > span:first-child{
+    font-size: 22px;
+    width: 30px;
+    text-align: center;
+    flex: none;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-cols{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 30px;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-big{
+    position: relative;
+    background: #10232d;
+    border: 1px solid #b5824a;
+    border-radius: 12px;
+    padding: 20px 22px;
+    overflow: hidden;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-big .pn0_2_52-bg{
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    opacity: 0.14;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-big > *{
+    position: relative;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-big h3{
+    font: 400 50px Bebas;
+    letter-spacing: 2px;
+    margin: 0;
+    color: #fff;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-big em{
+    font: 400 22px Bebas;
+    letter-spacing: 2px;
+    color: #8fd8d2;
+    font-style: normal;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-big p.pn0_2_52-lead{
+    font-size: 20px;
+    margin: 4px 0 0;
+    line-height: 1.3;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-small li{
+    font-size: 17px;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-ways{
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+    margin-top: 16px;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-way{
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    background: #0b1a22cc;
+    border: 1px solid #b5824a77;
+    border-radius: 10px;
+    padding: 12px;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-way img,
+  .patch-notes-sheet.pn0_2_52 .pn0_2_52-way .pn0_2_52-art{
+    width: 110px;
+    height: 110px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 2px solid #b5824a;
+    flex: none;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-way .pn0_2_52-art{
+    background-size: 136% auto;
+    background-position: 50% 27%;
+    background-repeat: no-repeat;
+    background-color: #0b1a22;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-way .pn0_2_52-sprite{
+    object-fit: contain;
+    background: radial-gradient(#2a3f4c, #0b1a22);
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-way p{
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.32;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-way p b:first-child{
+    font-size: 21px;
+    display: block;
+    margin-bottom: 4px;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-way p i{
+    color: #8fd8d2;
+    font-style: normal;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-relics .pn0_2_52-way p{
+    font-size: 15px;
+    line-height: 1.3;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-packs .pn0_2_52-way p{
+    font-size: 16.5px;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-marks{
+    display: inline-flex;
+    gap: 8px;
+    vertical-align: middle;
+    margin: 0 4px;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-mark{
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font:
+      700 17px/1 Arial,
+      sans-serif;
+    background: #07171acc;
+    border: 2px solid #9fb4ba;
+    color: #9fb4ba;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-mark.pn0_2_52-yes{
+    background: #3a2a07ee;
+    border-color: #ffd76a;
+    color: #ffd76a;
+    box-shadow: 0 0 12px #ffd76a88;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-mark.pn0_2_52-no{
+    background: #3a0b0bee;
+    border-color: #ff6b6b;
+    color: #ff8a8a;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-gear{
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: #0d2028;
+    border: 2px solid #ffe3af;
+    vertical-align: middle;
+    margin: 0 4px;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-chip{
+    display: inline-block;
+    font:
+      700 15px/1 Arial,
+      sans-serif;
+    padding: 4px 8px;
+    border-radius: 12px;
+    background: #2a1406;
+    border: 1px solid #ffb24a;
+    color: #ffd38a;
+    vertical-align: middle;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-fixhi{
+    background: #2a1416;
+    border-color: #d0675e;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-bal{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 26px;
+    margin-top: 12px;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-bal h4{
+    font: 400 26px Bebas;
+    letter-spacing: 2px;
+    margin: 0 0 8px;
+    color: #8fd8d2;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-bal ul{
+    gap: 6px;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-bal li{
+    font-size: 17px;
+    gap: 8px;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-bal li > span:first-child{
+    font-size: 16px;
+    width: auto;
+    color: #8fd8d2;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-trade{
+    display: inline-block;
+    font:
+      700 16px/1 Arial,
+      sans-serif;
+    padding: 7px 12px;
+    border-radius: 6px;
+    background: linear-gradient(#ffd86e, #f0a23a);
+    border: 1px solid #fff0b8;
+    color: #2a1600;
+    box-shadow: 0 0 10px #ffb84a66;
+    vertical-align: middle;
+  }
+.patch-notes-sheet.pn0_2_52 h1,
+  .patch-notes-sheet.pn0_2_52 h2{
+    color: #bcdff6;
+  }
+.patch-notes-sheet.pn0_2_52 h2{
+    border-bottom-color: #bcdff633;
+  }
+.patch-notes-sheet.pn0_2_52 b{
+    color: #fff;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-gold{
+    color: #efca79;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-big,
+  .patch-notes-sheet.pn0_2_52 .pn0_2_52-way,
+  .patch-notes-sheet.pn0_2_52 .pn0_2_52-way img,
+  .patch-notes-sheet.pn0_2_52 .pn0_2_52-way .pn0_2_52-art{
+    border-color: transparent;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-big{
+    background: #0a1e27b3;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-foes{
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+    margin-top: 16px;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-foe{
+    position: relative;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #0a222a;
+    margin: 0;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-foe .pn0_2_52-bg{
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.5;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-foe .pn0_2_52-pic{
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: contain;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-foe figcaption{
+    position: relative;
+    padding: 9px 12px;
+    background: #000000b0;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-foe b{
+    font: 400 26px Bebas;
+    letter-spacing: 1.5px;
+    color: #fff;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-foe i{
+    font: 400 19px Bebas;
+    letter-spacing: 1.5px;
+    color: #bcdff6;
+    font-style: normal;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-foe small{
+    display: block;
+    font-size: 14px;
+    color: #b9c8cc;
+    margin-top: 2px;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-secret{
+    position: relative;
+    background:
+      linear-gradient(100deg, #1c0507f5 0%, #2a080ce6 45%, #4a0d14b8 100%),
+      url("assets/menu/83241722.jpg") center 40% / cover;
+    border-color: transparent;
+    border-radius: 12px;
+    padding: 24px 26px;
+    overflow: hidden;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-secret em{
+    color: #ff9d9d;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-secret h3{
+    color: #ffe6e6;
+    text-shadow: 0 0 18px #ff3b4f;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-secret .pn0_2_52-lead b{
+    color: #ffe6e6;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-sbgrid{
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-top: 14px;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-sbgrid > div{
+    background: #14050799;
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 17px;
+    line-height: 1.35;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-sbgrid > div > b{
+    display: block;
+    font: 400 24px Bebas;
+    letter-spacing: 1.3px;
+    color: #ffe6e6;
+    margin-bottom: 3px;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-look{
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-top: 14px;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-look > div{
+    background: #ffffff0a;
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 17px;
+    line-height: 1.35;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-look > div > b{
+    display: block;
+    font: 400 24px Bebas;
+    letter-spacing: 1.3px;
+    margin-bottom: 3px;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-sw{
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    vertical-align: -3px;
+    margin-right: 6px;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-orbs{
+    display: flex;
+    gap: 10px;
+    margin-top: 8px;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-orb{
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: rgba(228, 242, 252, 0.96);
+    box-shadow: 0 0 10px #bcdff688;
+    font: 900 27px Arial;
+    -webkit-text-stroke: 1.2px currentColor;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-orb.pn0_2_52-ok{
+    color: #1f9a3c;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-orb.pn0_2_52-no{
+    color: #d42a2a;
+    font-size: 22px;
+    -webkit-text-stroke: 2px currentColor;
+  }
+.patch-notes-sheet.pn0_2_52 .pn0_2_52-foe i{
+    white-space: nowrap;
+    flex: none;
+    padding-left: 8px;
+  }</style>
+<div class="patch-notes-sheet pn0_2_52">
+  <div class="pn0_2_52-kick">YGO Rogue Duelist</div>
+  <h1>Update 0.2.52</h1>
+
+  <section class="pn0_2_52-big">
+    <em>Neue Gegner</em>
+    <h3>Drei neue Decks für Tier 3</h3>
+    <p class="pn0_2_52-lead">
+      Weitere Decks aus der Community. Die CPU spielt jedes davon so, wie sein
+      Ersteller es spielt.
+    </p>
+    <div class="pn0_2_52-foes">
+      <figure class="pn0_2_52-foe">
+        <img
+          class="pn0_2_52-bg"
+          src="assets/character-backgrounds/50.jpg"
+          alt=""
+        /><img
+          class="pn0_2_52-pic"
+          src="assets/opponents/daedalus.png"
+          alt=""
+        />
+        <figcaption>
+          <span
+            ><b>Daedalus</b><small>Deadalus Bomb · Deck von Araw</small></span
+          ><i>Tier 3</i>
+        </figcaption>
+      </figure>
+      <figure class="pn0_2_52-foe">
+        <img
+          class="pn0_2_52-bg"
+          src="assets/character-backgrounds/25.jpg"
+          alt=""
+        /><img class="pn0_2_52-pic" src="assets/dm40.png" alt="" />
+        <figcaption>
+          <span
+            ><b>Rebecca Hawkins</b
+            ><small>Rescue Rabbits OTK · Deck von Araw</small></span
+          ><i>Tier 3</i>
+        </figcaption>
+      </figure>
+      <figure class="pn0_2_52-foe">
+        <img
+          class="pn0_2_52-bg"
+          src="assets/character-backgrounds/31.jpg"
+          alt=""
+        /><img class="pn0_2_52-pic" src="assets/anubis.png" alt="" />
+        <figcaption>
+          <span
+            ><b>Anubis</b
+            ><small>Pyramid Skill Drain · Deck von Araw</small></span
+          ><i>Tier 3</i>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="pn0_2_52-big pn0_2_52-secret">
+    <em>Shadow Betting 1.3</em>
+    <h3>Hüllen, Tempo und faire Kämpfe</h3>
+    <div class="pn0_2_52-sbgrid">
+      <div>
+        <b>Kartenhüllen</b>Wähle eine Hülle für jeden Duellanten in deinem
+        Kader. Kaufe sie mit deinen Gewinnen, von
+        <span class="pn0_2_52-gold">1M</span> bis
+        <span class="pn0_2_52-gold">1Qa</span> für die seltensten.
+      </div>
+      <div>
+        <b>Leistungsmodus</b>Nur noch Angriffspfeile und aktivierte Karten
+        bewegen sich. Viel leichter für langsamere Handys.
+      </div>
+      <div>
+        <b>FPS-Limit</b>Shadow Betting hat jetzt ein eigenes Bildratenlimit,
+        getrennt vom Hauptspiel.
+      </div>
+      <div>
+        <b>Zwei neue Upgrades</b
+        ><b style="display: inline; font: inherit; color: #fff">Fairer Kampf</b>
+        und
+        <b style="display: inline; font: inherit; color: #fff"
+          >Bühne des Champions</b
+        >
+        unter Automatik halten die Upgrades anderer Duellanten aus deinen Wetten
+        heraus.
+      </div>
+      <div>
+        <b>Exakte Gewinne</b>Der Gewinn auf jedem Brett ist jetzt genau das, was
+        du bekommst, Boni inklusive.
+      </div>
+      <div>
+        <b>Kleinigkeiten</b>Ein Schalter für Münzgeräusche, der Schließen-Knopf
+        immer rechts und eine einzeilige Sprachauswahl mit Flaggen.
+      </div>
+    </div>
+  </section>
+
+  <section class="pn0_2_52-big">
+    <em>Neuer Look</em>
+    <h3>Sanfteres Blau, Gold wo es zählt</h3>
+    <div class="pn0_2_52-look">
+      <div>
+        <b style="color: #bcdff6"
+          ><span class="pn0_2_52-sw" style="background: #bcdff6"></span
+          >Pastellblau</b
+        >Menüs und Knöpfe nutzen ein sanfteres Blau, das sich deinem Duell-Look
+        anpasst.
+      </div>
+      <div>
+        <b class="pn0_2_52-gold"
+          ><span class="pn0_2_52-sw" style="background: #efca79"></span>Gold ist
+          zurück</b
+        >Für Overkills, Effekte, Siege und jeden Münzbetrag.
+      </div>
+      <div>
+        <b>Keine Rahmen</b>Menüs sind aufgeräumter, und Millenniumsstein ist
+        wieder golden.
+      </div>
+      <div>
+        <b>Klarere Knöpfe</b>Hellere Bestätigen- und Abbrechen-Knöpfe, größer
+        auf großen Bildschirmen.
+        <div class="pn0_2_52-orbs">
+          <span class="pn0_2_52-orb pn0_2_52-ok">✓</span
+          ><span class="pn0_2_52-orb pn0_2_52-no">✕</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="pn0_2_52-cols">
+    <div>
+      <h2>Änderungen</h2>
+      <ul class="pn0_2_52-small">
+        <li>
+          <span>🪶</span
+          ><span
+            >Neues Relikt <b>Ruf der Harpyien</b>: Füge deiner Starthand bis zu
+            3 zufällige „Harpyie“ aus deinem Deck hinzu.
+            <b>Nest der Harpyien-Schwestern</b> wurde überarbeitet und ruft
+            jetzt auch Spieldrache der Harpyien.</span
+          >
+        </li>
+        <li>
+          <span>⚔️</span
+          ><span><b>Berserkerpakt</b> taucht nur noch halb so oft auf.</span>
+        </li>
+        <li>
+          <span>🐉</span
+          ><span
+            ><b>Zwillingslaufdrache</b> ist jetzt in Bandit Keiths Pack.</span
+          >
+        </li>
+        <li>
+          <span>🔥</span
+          ><span
+            >Schaden von <b>Sengende Schläge</b> kann nicht mehr in Heilung
+            verwandelt werden.</span
+          >
+        </li>
+        <li>
+          <span>🃏</span
+          ><span
+            >Wenn ein Pflichteffekt dich eine Karte wählen lässt, wird die Karte
+            des Effekts kurz eingeblendet (z. B. Unfreundliche Amazone).</span
+          >
+        </li>
+        <li>
+          <span>⛔</span
+          ><span
+            >Wer auf <b>Battle Phase</b> tippt, obwohl es nicht geht, erfährt
+            jetzt warum.</span
+          >
+        </li>
+        <li>
+          <span>🎲</span
+          ><span><b>Geistzerstörung</b> hat einen Knopf „Zufällig“.</span>
+        </li>
+        <li>
+          <span>🔢</span
+          ><span
+            >Zählmarken werden jetzt auf Karten angezeigt, etwa bei
+            Ballonechse.</span
+          >
+        </li>
+        <li>
+          <span>🗂️</span
+          ><span
+            >Blende das Extra Deck im Deck-Editor auf Handys aus und lösche
+            eigene Decks in Freie Duelle.</span
+          >
+        </li>
+        <li>
+          <span>🧠</span
+          ><span
+            >Klügere CPU: geschützte Karten, Feierliches Urteil, Spalt,
+            Königstiger Wanghu, Wiederbelebungsschleim, Jäger im Hinterhalt und
+            mehr. Außerdem schätzt sie deine gesetzten Monster nie mehr nach
+            ihrer echten VER ein.</span
+          >
+        </li>
+      </ul>
+    </div>
+    <div>
+      <h2>Fehlerbehebungen</h2>
+      <ul class="pn0_2_52-small">
+        <li>
+          <span>✨</span
+          ><span>Karten, die du verketten kannst, <b>leuchten wieder</b>.</span>
+        </li>
+        <li>
+          <span>🖼️</span><span>Die Kartenrahmen im Hauptmenü sind zurück.</span>
+        </li>
+        <li>
+          <span>📚</span
+          ><span
+            >Gestapelte Karten und Kopienzähler im Deck-Editor werden richtig
+            angezeigt.</span
+          >
+        </li>
+        <li>
+          <span>🔥</span
+          ><span>Der ANG brennender Monster behält seine Flammenfarben.</span>
+        </li>
+        <li>
+          <span>🪙</span
+          ><span>Tag zeigt die Münzen des Teams bei jeder Gegnerwahl.</span>
+        </li>
+        <li>
+          <span>🔊</span
+          ><span
+            >Android begrenzt überlappende Sounds, damit kein zufälliges Piepen
+            mehr entsteht.</span
+          >
+        </li>
+        <li>
+          <span>💻</span
+          ><span
+            >Die itch.io-Desktop-App bricht nicht mehr mit einem Skriptfehler
+            ab.</span
+          >
+        </li>
+        <li>
+          <span>🧬</span
+          ><span
+            ><b>Genetische Vorherrschaft</b>: Tippe deine Wahl erneut an, um sie
+            zu bestätigen.</span
+          >
+        </li>
+        <li>
+          <span>🎴</span
+          ><span
+            >Der ANG-Verlust von Rücksichtsloser Speer zählt jetzt in den
+            Deck-Werten.</span
+          >
+        </li>
+      </ul>
+    </div>
+  </section>
+</div>

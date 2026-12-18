@@ -1,7 +1,9 @@
 **YGO Rogue Duelist v0.2.32**
 
 ## Shops follow your Deck
+
 Relic and card odds now read the Deck you play, not your whole collection.
+
 - Specific themes pull hardest: an all-Amazoness Deck sees Amazoness relics far more often, ahead of broad Warrior or EARTH ones.
 - General stock singles follow the same rules.
 - Relics and cards for themes your Deck lacks show up less.
@@ -10,10 +12,13 @@ Relic and card odds now read the Deck you play, not your whole collection.
 - Tag: both players' Decks shape the shared shop.
 
 ## Relic locks
+
 Tap the lock on a relic's art to keep it through rerolls and into the next shop, until you buy or unlock it. Works in Tag too.
 
 ## Eight new relic fusions
+
 Collect the right relics and they fuse into one stronger relic. Can you find the recipes?
+
 - **Gadget Gadget:** "Gadget" monsters you control gain 500 ATK. Each time you Normal Summon a "Gadget" monster, Special Summon 2 "Gadget" monsters with different names from your Deck, then add 1 "Stronghold the Moving Fortress" from your Deck to your hand.
 - **Spell Counter Engine:** During your Standby Phase, place up to 2 Spell Counters on cards you control that can hold them. Monsters you control gain 200 ATK for each Spell Counter on your field.
 - **Level Up Chain:** Start each Duel with a random Level 1–4 LV monster from your Deck and a copy of "Level Up!" in your hand. Your LV monsters gain 500 ATK and are unaffected by monster effects.
@@ -24,6 +29,7 @@ Collect the right relics and they fuse into one stronger relic. Can you find the
 - **Guardian’s Armory:** Start each Duel with a random Guardian monster and its corresponding Equip Spell in your hand. Equipped monsters you control gain 500 ATK. A Guardian monster you control cannot be targeted or destroyed by card effects while its corresponding Equip Spell is face-up on the field.
 
 ## New relics & curses
+
 - **Armory Aid** (70): start each Duel with a random Equip Spell from your Deck in hand.
 - **Spiritual Retribution** (70): once per Duel, Tribute Summon a Spirit by banishing monsters from your GY.
 - **Disturbed Sleep** (80): each End Phase, face-down Defense monsters flip to face-up Attack.
@@ -34,6 +40,7 @@ Collect the right relics and they fuse into one stronger relic. Can you find the
 - **Rain of Mercy** (curse): your opponent gains 400 LP at the start of their Standby Phase.
 
 ## Changes
+
 - **Tag loops:** play the final 1v1 to unlock the next loop. Win or lose, the team keeps everything; skipping ends the run.
 - **Bandit Keith's pack** adds Red, Green and Yellow Gadget and Gear Golem the Moving Fortress.
 - **Flip effects filter** now includes "when Flip Summoned" cards like Guardian Sphinx.
@@ -43,6 +50,7 @@ Collect the right relics and they fuse into one stronger relic. Can you find the
 - **Firefox:** a notice explains Compatibility Mode and suggests other browsers.
 
 ## Fixes
+
 - **Android:** holding a card no longer closes its window right away (also Draft relics and packs).
 - **Some phones:** the deck editor no longer seems stuck hovering one card.
 - **Right-clicking a pack** opens it again; right-click only closes windows.

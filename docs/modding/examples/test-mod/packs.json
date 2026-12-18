@@ -1,5 +1,8 @@
 {
   "change": {
-    "EN-LOB": {"common": {"+": [201000001]}, "rarities": {"201000001": ["Common"]}}
+    "EN-LOB": {
+      "common": { "+": [201000001] },
+      "rarities": { "201000001": ["Common"] }
+    }
   }
 }

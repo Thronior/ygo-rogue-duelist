@@ -4,10 +4,7 @@
     "0": {
       "name": "Fusion Master",
       "starting_relic": "fusion_time",
-      "supporting_packs": [
-        "EN-DB1",
-        "EN-LOB"
-      ],
+      "supporting_packs": ["EN-DB1", "EN-LOB"],
       "cards": [
         "Dark Paladin",
         "Dark Magician",
@@ -31,15 +28,8 @@
     "1": {
       "name": "Union Commander",
       "starting_relic": "union_hangar",
-      "supporting_packs": [
-        "EN-DB1",
-        "EN-DR1"
-      ],
-      "cards": [
-        "X-Head Cannon",
-        "Y-Dragon Head",
-        "Z-Metal Tank"
-      ],
+      "supporting_packs": ["EN-DB1", "EN-DR1"],
+      "cards": ["X-Head Cannon", "Y-Dragon Head", "Z-Metal Tank"],
       "pack_additions": [
         "X-Head Cannon",
         "Y-Dragon Head",
@@ -59,10 +49,7 @@
     "2": {
       "name": "Armed Duelist",
       "starting_relic": "arcane_resonance",
-      "supporting_packs": [
-        "EN-MRL",
-        "EN-FET"
-      ],
+      "supporting_packs": ["EN-MRL", "EN-FET"],
       "cards": [
         "Gearfried the Iron Knight",
         "Release Restraint",
@@ -85,10 +72,7 @@
     "3": {
       "name": "Amazoness Commander",
       "starting_relic": "amazoness_standard",
-      "supporting_packs": [
-        "JP-303",
-        "EN-DR1"
-      ],
+      "supporting_packs": ["JP-303", "EN-DR1"],
       "cards": [
         "Amazoness Swords Woman",
         "Amazoness Paladin",
@@ -113,15 +97,8 @@
     "4": {
       "name": "Fiendish Engine",
       "starting_relic": "machine_duplication",
-      "supporting_packs": [
-        "CUSTOM-STONE-AND-STEEL",
-        "JP-302"
-      ],
-      "cards": [
-        "Perfect Machine King",
-        "Fiendish Engine Ω",
-        "Waboku"
-      ],
+      "supporting_packs": ["CUSTOM-STONE-AND-STEEL", "JP-302"],
+      "cards": ["Perfect Machine King", "Fiendish Engine Ω", "Waboku"],
       "pack_additions": [
         "Perfect Machine King",
         "Fiendish Engine Ω",
@@ -144,10 +121,7 @@
     "5": {
       "name": "Masked Ritual",
       "starting_relic": "ritual_vestment",
-      "supporting_packs": [
-        "JP-SM",
-        "EN-LON"
-      ],
+      "supporting_packs": ["JP-SM", "EN-LON"],
       "cards": [
         "The Masked Beast",
         "Curse of the Masked Beast",
@@ -168,15 +142,8 @@
     "6": {
       "name": "Final Message",
       "starting_relic": "destiny_hourglass",
-      "supporting_packs": [
-        "EN-DCR",
-        "EN-PSV"
-      ],
-      "cards": [
-        "Destiny Board",
-        "Spirit Message \"I\"",
-        "Final Countdown"
-      ],
+      "supporting_packs": ["EN-DCR", "EN-PSV"],
+      "cards": ["Destiny Board", "Spirit Message \"I\"", "Final Countdown"],
       "pack_additions": [
         "Destiny Board",
         "Spirit Message \"I\"",
@@ -195,15 +162,8 @@
     "7": {
       "name": "Toon Creator",
       "starting_relic": "toon_world",
-      "supporting_packs": [
-        "EN-MRL",
-        "EN-LON"
-      ],
-      "cards": [
-        "Toon World",
-        "Toon Mermaid",
-        "Toon Table of Contents"
-      ],
+      "supporting_packs": ["EN-MRL", "EN-LON"],
+      "cards": ["Toon World", "Toon Mermaid", "Toon Table of Contents"],
       "pack_additions": [
         "Toon World",
         "Toon Mermaid",
@@ -221,15 +181,8 @@
     "8": {
       "name": "Cold-Blooded Survivors",
       "starting_relic": "mimicry",
-      "supporting_packs": [
-        "JP-EE2",
-        "CUSTOM-STORM-TIDE"
-      ],
-      "cards": [
-        "Ultra Evolution Pill",
-        "Sinister Serpent",
-        "Gogiga Gagagigo"
-      ],
+      "supporting_packs": ["JP-EE2", "CUSTOM-STORM-TIDE"],
+      "cards": ["Ultra Evolution Pill", "Sinister Serpent", "Gogiga Gagagigo"],
       "pack_additions": [
         "Ultra Evolution Pill",
         "Sinister Serpent",
@@ -246,15 +199,8 @@
     "9": {
       "name": "Restless Crypt",
       "starting_relic": "restless_dead",
-      "supporting_packs": [
-        "JP-BE2",
-        "EN-AST"
-      ],
-      "cards": [
-        "Soul-Absorbing Bone Tower",
-        "Pyramid Turtle",
-        "Book of Life"
-      ],
+      "supporting_packs": ["JP-BE2", "EN-AST"],
+      "cards": ["Soul-Absorbing Bone Tower", "Pyramid Turtle", "Book of Life"],
       "pack_additions": [
         "Soul-Absorbing Bone Tower",
         "Pyramid Turtle",
@@ -271,15 +217,8 @@
     "10": {
       "name": "Overgrown Garden",
       "starting_relic": "pollinator",
-      "supporting_packs": [
-        "CUSTOM-SAVAGE-WILDS",
-        "JP-EE2"
-      ],
-      "cards": [
-        "Lonefire Blossom",
-        "Gigaplant",
-        "Botanical Lion"
-      ],
+      "supporting_packs": ["CUSTOM-SAVAGE-WILDS", "JP-EE2"],
+      "cards": ["Lonefire Blossom", "Gigaplant", "Botanical Lion"],
       "pack_additions": [
         "Lonefire Blossom",
         "Gigaplant",
@@ -298,10 +237,7 @@
     "11": {
       "name": "Inferno",
       "starting_relic": "storm_core",
-      "supporting_packs": [
-        "JP-EE2",
-        "EN-RDS"
-      ],
+      "supporting_packs": ["JP-EE2", "EN-RDS"],
       "cards": [
         "Solar Flare Dragon",
         "Flame Ruler",
@@ -323,10 +259,7 @@
     "12": {
       "name": "Hidden Blade",
       "starting_relic": "ninja_scroll",
-      "supporting_packs": [
-        "EN-IOC",
-        "EN-SOD"
-      ],
+      "supporting_packs": ["EN-IOC", "EN-SOD"],
       "cards": [
         "Strike Ninja",
         "Ninja Grandmaster Sasuke",
@@ -348,15 +281,8 @@
     "13": {
       "name": "Silent Resolve",
       "starting_relic": "evolution_tablet",
-      "supporting_packs": [
-        "EN-SOD",
-        "EN-RDS"
-      ],
-      "cards": [
-        "Silent Swordsman LV3",
-        "Silent Swordsman LV5",
-        "Level Up!"
-      ],
+      "supporting_packs": ["EN-SOD", "EN-RDS"],
+      "cards": ["Silent Swordsman LV3", "Silent Swordsman LV5", "Level Up!"],
       "pack_additions": [
         "Silent Swordsman LV3",
         "Silent Swordsman LV5",
@@ -373,15 +299,8 @@
     "14": {
       "name": "Keeper of the Valley",
       "starting_relic": "necrovalley_tablet",
-      "supporting_packs": [
-        "EN-PGD",
-        "EN-DR1"
-      ],
-      "cards": [
-        "Gravekeeper's Spy",
-        "Gravekeeper's Assailant",
-        "Necrovalley"
-      ],
+      "supporting_packs": ["EN-PGD", "EN-DR1"],
+      "cards": ["Gravekeeper's Spy", "Gravekeeper's Assailant", "Necrovalley"],
       "pack_additions": [
         "Gravekeeper's Spy",
         "Gravekeeper's Assailant",
@@ -399,10 +318,7 @@
     "15": {
       "name": "Living Traps",
       "starting_relic": "trap_weaver",
-      "supporting_packs": [
-        "EN-RDS",
-        "EN-AST"
-      ],
+      "supporting_packs": ["EN-RDS", "EN-AST"],
       "cards": [
         "Embodiment of Apophis",
         "Zoma the Spirit",
@@ -419,15 +335,8 @@
     "16": {
       "name": "Power Grid",
       "starting_relic": "overcharge",
-      "supporting_packs": [
-        "EN-MRD",
-        "JP-BE2"
-      ],
-      "cards": [
-        "Batteryman AA",
-        "Batteryman C",
-        "Battery Charger"
-      ],
+      "supporting_packs": ["EN-MRD", "JP-BE2"],
+      "cards": ["Batteryman AA", "Batteryman C", "Battery Charger"],
       "pack_additions": [
         "Batteryman AA",
         "Batteryman C",
@@ -444,10 +353,7 @@
     "17": {
       "name": "Arcane Reservoir",
       "starting_relic": "counterweight",
-      "supporting_packs": [
-        "EN-FET",
-        "EN-DR1"
-      ],
+      "supporting_packs": ["EN-FET", "EN-DR1"],
       "cards": [
         "Magical Marionette",
         "Apprentice Magician",
@@ -469,15 +375,8 @@
     "18": {
       "name": "Penguin Patrol",
       "starting_relic": "small",
-      "supporting_packs": [
-        "EN-LOD",
-        "EN-SOD"
-      ],
-      "cards": [
-        "Penguin Soldier",
-        "Nightmare Penguin",
-        "A Legendary Ocean"
-      ],
+      "supporting_packs": ["EN-LOD", "EN-SOD"],
+      "cards": ["Penguin Soldier", "Nightmare Penguin", "A Legendary Ocean"],
       "pack_additions": [
         "Penguin Soldier",
         "Nightmare Penguin",
@@ -494,10 +393,7 @@
     "19": {
       "name": "Dark Scorpion Gang",
       "starting_relic": "dark_scorpion_squad",
-      "supporting_packs": [
-        "EN-DR1",
-        "JP-BE2"
-      ],
+      "supporting_packs": ["EN-DR1", "JP-BE2"],
       "cards": [
         "Don Zaloog",
         "Dark Scorpion - Chick the Yellow",
@@ -519,15 +415,8 @@
     "20": {
       "name": "Spirit Ascension",
       "starting_relic": "good_spirits",
-      "supporting_packs": [
-        "EN-LOD",
-        "EN-SOD"
-      ],
-      "cards": [
-        "Yamata Dragon",
-        "Hino-Kagu-Tsuchi",
-        "Maharaghi"
-      ],
+      "supporting_packs": ["EN-LOD", "EN-SOD"],
+      "cards": ["Yamata Dragon", "Hino-Kagu-Tsuchi", "Maharaghi"],
       "pack_additions": [
         "Yamata Dragon",
         "Hino-Kagu-Tsuchi",
@@ -544,10 +433,7 @@
     "21": {
       "name": "Magnet Warriors",
       "starting_relic": "field_of_attraction",
-      "supporting_packs": [
-        "EN-IOC",
-        "EN-DR1"
-      ],
+      "supporting_packs": ["EN-IOC", "EN-DR1"],
       "cards": [
         "Alpha The Magnet Warrior",
         "Beta The Magnet Warrior",
@@ -569,10 +455,7 @@
     "22": {
       "name": "Kindred Spirits",
       "starting_relic": "kindred_bond",
-      "supporting_packs": [
-        "EN-AST",
-        "EN-FET"
-      ],
+      "supporting_packs": ["EN-AST", "EN-FET"],
       "cards": [
         "The Agent of Creation - Venus",
         "Mystical Shine Ball",
@@ -595,15 +478,8 @@
     "23": {
       "name": "Old-School Army",
       "starting_relic": "village_banner",
-      "supporting_packs": [
-        "EN-AST",
-        "EN-SOD"
-      ],
-      "cards": [
-        "Giant Soldier of Stone",
-        "Gemini Elf",
-        "Order to Charge"
-      ],
+      "supporting_packs": ["EN-AST", "EN-SOD"],
+      "cards": ["Giant Soldier of Stone", "Gemini Elf", "Order to Charge"],
       "pack_additions": [
         "Giant Soldier of Stone",
         "Gemini Elf",
@@ -620,15 +496,8 @@
     "24": {
       "name": "Dragon Hatchlings",
       "starting_relic": "swordsman_oath",
-      "supporting_packs": [
-        "EN-SOD",
-        "EN-FET"
-      ],
-      "cards": [
-        "Armed Dragon LV3",
-        "Armed Dragon LV5",
-        "Masked Dragon"
-      ],
+      "supporting_packs": ["EN-SOD", "EN-FET"],
+      "cards": ["Armed Dragon LV3", "Armed Dragon LV5", "Masked Dragon"],
       "pack_additions": [
         "Armed Dragon LV3",
         "Armed Dragon LV5",
@@ -646,15 +515,8 @@
     "28": {
       "name": "Dragon Heiress",
       "starting_relic": "dragon_triumph",
-      "supporting_packs": [
-        "EN-LOD",
-        "EN-FET"
-      ],
-      "cards": [
-        "Luster Dragon",
-        "Spear Dragon",
-        "Stamping Destruction"
-      ],
+      "supporting_packs": ["EN-LOD", "EN-FET"],
+      "cards": ["Luster Dragon", "Spear Dragon", "Stamping Destruction"],
       "pack_additions": [
         "Luster Dragon",
         "Spear Dragon",
@@ -672,10 +534,7 @@
     "29": {
       "name": "Zera's Sanctuary",
       "starting_relic": "herald_of_heaven",
-      "supporting_packs": [
-        "JP-308",
-        "EN-MRL"
-      ],
+      "supporting_packs": ["JP-308", "EN-MRL"],
       "cards": [
         "The Sanctuary in the Sky",
         "Warrior of Zera",
@@ -698,10 +557,7 @@
     "30": {
       "name": "Egyptian Gods",
       "starting_relic": "divine_might",
-      "supporting_packs": [
-        "EN-LOD",
-        "EN-AST"
-      ],
+      "supporting_packs": ["EN-LOD", "EN-AST"],
       "cards": [
         "Obelisk the Tormentor",
         "Slifer the Sky Dragon",
@@ -723,10 +579,7 @@
     "31": {
       "name": "Patient Sphinx",
       "starting_relic": "patient_guardian",
-      "supporting_packs": [
-        "EN-AST",
-        "EN-FET"
-      ],
+      "supporting_packs": ["EN-AST", "EN-FET"],
       "cards": [
         "Guardian Sphinx",
         "Stone Statue of the Aztecs",
@@ -748,15 +601,8 @@
     "32": {
       "name": "Sands of Judgment",
       "starting_relic": "hot_deck",
-      "supporting_packs": [
-        "EN-DB1",
-        "EN-AST"
-      ],
-      "cards": [
-        "Morphing Jar #2",
-        "Needle Worm",
-        "Book of Taiyou"
-      ],
+      "supporting_packs": ["EN-DB1", "EN-AST"],
+      "cards": ["Morphing Jar #2", "Needle Worm", "Book of Taiyou"],
       "pack_additions": [
         "Morphing Jar #2",
         "Needle Worm",
@@ -798,15 +644,8 @@
     "33": {
       "name": "Archfiend Dominion",
       "starting_relic": "archfiend_contract",
-      "supporting_packs": [
-        "EN-DCR",
-        "EN-DR1"
-      ],
-      "cards": [
-        "Terrorking Archfiend",
-        "Pandemonium",
-        "Archfiend Soldier"
-      ],
+      "supporting_packs": ["EN-DCR", "EN-DR1"],
+      "cards": ["Terrorking Archfiend", "Pandemonium", "Archfiend Soldier"],
       "pack_additions": [
         "Terrorking Archfiend",
         "Pandemonium",
@@ -824,15 +663,8 @@
     "34": {
       "name": "Banished Legion",
       "starting_relic": "exile_standard",
-      "supporting_packs": [
-        "EN-PGD",
-        "EN-FET"
-      ],
-      "cards": [
-        "Gren Maju Da Eiza",
-        "Bazoo the Soul-Eater",
-        "Soul Release"
-      ],
+      "supporting_packs": ["EN-PGD", "EN-FET"],
+      "cards": ["Gren Maju Da Eiza", "Bazoo the Soul-Eater", "Soul Release"],
       "pack_additions": [
         "Gren Maju Da Eiza",
         "Bazoo the Soul-Eater",
@@ -849,15 +681,8 @@
     "35": {
       "name": "Master of Arms",
       "starting_relic": "armory_crest",
-      "supporting_packs": [
-        "JP-304",
-        "EN-FET"
-      ],
-      "cards": [
-        "Maha Vailo",
-        "Armed Samurai - Ben Kei",
-        "Axe of Despair"
-      ],
+      "supporting_packs": ["JP-304", "EN-FET"],
+      "cards": ["Maha Vailo", "Armed Samurai - Ben Kei", "Axe of Despair"],
       "pack_additions": [
         "Maha Vailo",
         "Armed Samurai - Ben Kei",
@@ -876,10 +701,7 @@
       "name": "Fortune's Favorite",
       "starting_relic": "random_pack_archetype",
       "one_character_packs": true,
-      "cards": [
-        "Morphing Jar",
-        "Change of Heart"
-      ],
+      "cards": ["Morphing Jar", "Change of Heart"],
       "supporting_packs": [],
       "background_card": "Morphing Jar",
       "background": "character-backgrounds/variant-36.jpg"

@@ -1,0 +1,1001 @@
+<style>@font-face{
+    font-family: Bebas;
+    src: url("assets/fonts/BebasNeue-Regular.ttf");
+  }
+.patch-notes-sheet.pn0_2_62,
+  .patch-notes-sheet.pn0_2_62 *{
+    box-sizing: border-box;
+  }
+.patch-notes-sheet.pn0_2_62{
+    width: 1400px;
+    margin-bottom: 40px;
+    color: #eef3f0;
+    font-family: Arial, sans-serif;
+    background:
+      linear-gradient(#061419d9, #061419f2 300px, #061419),
+      url("assets/character-select-background.png") top/cover;
+    padding: 44px 48px 48px;
+  }
+.patch-notes-sheet.pn0_2_62 h1{
+    font: 400 104px/0.95 Bebas;
+    margin: 0;
+    letter-spacing: 2px;
+    color: #f3d78e;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-kick{
+    font: 400 34px Bebas;
+    letter-spacing: 5px;
+    color: #8fd8d2;
+  }
+.patch-notes-sheet.pn0_2_62 h2{
+    font: 400 38px Bebas;
+    letter-spacing: 3px;
+    color: #f3d78e;
+    margin: 0 0 14px;
+    border-bottom: 2px solid #b5824a;
+    padding-bottom: 4px;
+  }
+.patch-notes-sheet.pn0_2_62 section{
+    margin-top: 30px;
+  }
+.patch-notes-sheet.pn0_2_62 b{
+    color: #ffe7a8;
+    font-weight: 700;
+  }
+.patch-notes-sheet.pn0_2_62 ul{
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+  }
+.patch-notes-sheet.pn0_2_62 li{
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    font-size: 18px;
+    line-height: 1.3;
+  }
+.patch-notes-sheet.pn0_2_62 li > span:first-child{
+    font-size: 22px;
+    width: 30px;
+    text-align: center;
+    flex: none;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-cols{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 30px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-big{
+    position: relative;
+    background: #10232d;
+    border: 1px solid #b5824a;
+    border-radius: 12px;
+    padding: 20px 22px;
+    overflow: hidden;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-big .pn0_2_62-bg{
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    opacity: 0.14;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-big > *{
+    position: relative;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-big h3{
+    font: 400 50px Bebas;
+    letter-spacing: 2px;
+    margin: 0;
+    color: #fff;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-big em{
+    font: 400 22px Bebas;
+    letter-spacing: 2px;
+    color: #8fd8d2;
+    font-style: normal;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-big p.pn0_2_62-lead{
+    font-size: 20px;
+    margin: 4px 0 0;
+    line-height: 1.3;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-small li{
+    font-size: 17px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-ways{
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+    margin-top: 16px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-way{
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    background: #0b1a22cc;
+    border: 1px solid #b5824a77;
+    border-radius: 10px;
+    padding: 12px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-way img,
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-way .pn0_2_62-art{
+    width: 110px;
+    height: 110px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 2px solid #b5824a;
+    flex: none;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-way .pn0_2_62-art{
+    background-size: 136% auto;
+    background-position: 50% 27%;
+    background-repeat: no-repeat;
+    background-color: #0b1a22;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-way .pn0_2_62-sprite{
+    object-fit: contain;
+    background: radial-gradient(#2a3f4c, #0b1a22);
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-way p{
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.32;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-way p b:first-child{
+    font-size: 21px;
+    display: block;
+    margin-bottom: 4px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-way p i{
+    color: #8fd8d2;
+    font-style: normal;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-relics .pn0_2_62-way p{
+    font-size: 15px;
+    line-height: 1.3;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-packs .pn0_2_62-way p{
+    font-size: 16.5px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-marks{
+    display: inline-flex;
+    gap: 8px;
+    vertical-align: middle;
+    margin: 0 4px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-mark{
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font:
+      700 17px/1 Arial,
+      sans-serif;
+    background: #07171acc;
+    border: 2px solid #9fb4ba;
+    color: #9fb4ba;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-mark.pn0_2_62-yes{
+    background: #3a2a07ee;
+    border-color: #ffd76a;
+    color: #ffd76a;
+    box-shadow: 0 0 12px #ffd76a88;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-mark.pn0_2_62-no{
+    background: #3a0b0bee;
+    border-color: #ff6b6b;
+    color: #ff8a8a;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-gear{
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: #0d2028;
+    border: 2px solid #ffe3af;
+    vertical-align: middle;
+    margin: 0 4px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-chip{
+    display: inline-block;
+    font:
+      700 15px/1 Arial,
+      sans-serif;
+    padding: 4px 8px;
+    border-radius: 12px;
+    background: #2a1406;
+    border: 1px solid #ffb24a;
+    color: #ffd38a;
+    vertical-align: middle;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-fixhi{
+    background: #2a1416;
+    border-color: #d0675e;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-bal{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 26px;
+    margin-top: 12px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-bal h4{
+    font: 400 26px Bebas;
+    letter-spacing: 2px;
+    margin: 0 0 8px;
+    color: #8fd8d2;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-bal ul{
+    gap: 6px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-bal li{
+    font-size: 17px;
+    gap: 8px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-bal li > span:first-child{
+    font-size: 16px;
+    width: auto;
+    color: #8fd8d2;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-trade{
+    display: inline-block;
+    font:
+      700 16px/1 Arial,
+      sans-serif;
+    padding: 7px 12px;
+    border-radius: 6px;
+    background: linear-gradient(#ffd86e, #f0a23a);
+    border: 1px solid #fff0b8;
+    color: #2a1600;
+    box-shadow: 0 0 10px #ffb84a66;
+    vertical-align: middle;
+  }
+.patch-notes-sheet.pn0_2_62 h1,
+  .patch-notes-sheet.pn0_2_62 h2{
+    color: #bcdff6;
+  }
+.patch-notes-sheet.pn0_2_62 h2{
+    border-bottom-color: #bcdff633;
+  }
+.patch-notes-sheet.pn0_2_62 b{
+    color: #fff;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-gold{
+    color: #efca79;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-big,
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-way,
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-way img,
+  .patch-notes-sheet.pn0_2_62 .pn0_2_62-way .pn0_2_62-art{
+    border-color: transparent;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-big{
+    background: #0a1e27b3;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-bul{
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 8px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-bul li{
+    display: block;
+    background: #ffffff0d;
+    border-radius: 10px;
+    padding: 9px 13px;
+    font-size: 16.5px;
+    line-height: 1.35;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-two{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 18px;
+    margin-top: 10px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-two .pn0_2_62-bul{
+    margin: 0;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-url{
+    font: 400 30px Bebas;
+    letter-spacing: 1.5px;
+    color: #bcdff6;
+    margin-top: 14px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-lead{
+    font-size: 17px;
+    color: #dfe9ec;
+    margin: 8px 0 0;
+    line-height: 1.35;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-tiles{
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-top: 12px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-tiles div{
+    background: #ffffff0d;
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 15.5px;
+    line-height: 1.35;
+    color: #dfe9ec;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-tiles div b:first-child{
+    display: block;
+    font: 400 26px/1.05 Bebas;
+    letter-spacing: 1.3px;
+    color: #bcdff6;
+    margin-bottom: 5px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-duel{
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-top: 12px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-duel div{
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    background: #ffffff0d;
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 15px;
+    line-height: 1.33;
+    color: #dfe9ec;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-duel img{
+    width: 78px;
+    height: 78px;
+    object-fit: cover;
+    object-position: 50% 15%;
+    border-radius: 10px;
+    flex: none;
+    background: #0b1a22;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-duel b.pn0_2_62-n{
+    display: block;
+    font: 400 24px/1.05 Bebas;
+    letter-spacing: 1.2px;
+    color: #bcdff6;
+    margin-bottom: 3px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-rel{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 12px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-rel div{
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    background: #ffffff0d;
+    border-radius: 12px;
+    padding: 10px 13px;
+    font-size: 15.5px;
+    line-height: 1.35;
+    color: #dfe9ec;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-rel img{
+    width: 78px;
+    height: 78px;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 8px #000c);
+    flex: none;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-rel b.pn0_2_62-n{
+    display: block;
+    font: 400 25px/1.05 Bebas;
+    letter-spacing: 1.2px;
+    color: #bcdff6;
+    margin-bottom: 3px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-rel .pn0_2_62-wide{
+    grid-column: 1/-1;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-art{
+    display: grid;
+    grid-template-columns: repeat(11, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-art img{
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: contain;
+    filter: drop-shadow(0 6px 10px #000c);
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-mm{
+    background: #0b2419c7 !important;
+    box-shadow: inset 0 0 0 1px #6fe3a033;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-mm em{
+    color: #7ee8a8;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-mm h3{
+    color: #c9f7dc;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-mm b{
+    color: #a8f0c6;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-mm .pn0_2_62-bul li{
+    background: #6fe3a014;
+    color: #e4f7ec;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-mm .pn0_2_62-url{
+    color: #7ee8a8;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp{
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    gap: 6px;
+    margin-top: 12px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div{
+    position: relative;
+    padding: 0 !important;
+    overflow: hidden;
+    aspect-ratio: 1;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div img{
+    width: 100%;
+    height: 100%;
+    margin: 0 !important;
+    border-radius: 10px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div span{
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 14px 6px 5px;
+    background: linear-gradient(#0000, #000d 55%);
+    border-radius: 0 0 10px 10px;
+    line-height: 1;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div span b{
+    display: block;
+    font: 400 15px/1.05 Bebas;
+    letter-spacing: 0.8px;
+    color: #fff;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div span i{
+    font: 400 12.5px Bebas;
+    letter-spacing: 0.8px;
+    color: #bcdff6;
+    font-style: normal;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp div{
+    background: #ffffff0d;
+    border-radius: 12px;
+    padding: 9px 11px;
+    font-size: 14px;
+    line-height: 1.3;
+    color: #dfe9ec;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp i.pn0_2_62-ph{
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 10px;
+    background: #0b1a22;
+    margin-bottom: 8px;
+    font: 400 72px Bebas;
+    color: #bcdff644;
+    font-style: normal;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp img{
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    object-position: 50% 12%;
+    border-radius: 10px;
+    background: #0b1a22;
+    margin-bottom: 8px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp b.pn0_2_62-n{
+    display: block;
+    font: 400 22px/1.05 Bebas;
+    letter-spacing: 1.2px;
+    color: #bcdff6;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-opp .pn0_2_62-t{
+    display: inline-block;
+    font: 400 17px Bebas;
+    letter-spacing: 1.2px;
+    color: #06121a;
+    background: #bcdff6;
+    border-radius: 6px;
+    padding: 1px 7px;
+    margin: 3px 0 6px;
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-art{
+    grid-template-columns: repeat(12, 1fr);
+  }
+.patch-notes-sheet.pn0_2_62 .pn0_2_62-ex{
+    margin-top: 8px;
+    font-size: 14.5px;
+    color: #cfdde3;
+    background: #00000033;
+    border-radius: 8px;
+    padding: 8px 11px;
+    line-height: 1.45;
+  }</style>
+<div class="patch-notes-sheet pn0_2_62">
+  <div class="pn0_2_62-kick">YGO Rogue Duelist</div>
+  <h1>Güncelleme 0.2.62</h1>
+
+  <section class="pn0_2_62-big">
+    <em>Düellocular</em>
+    <h3>Topluluktan yeni desteler</h3>
+    <p class="pn0_2_62-lead">
+      Discorddaki <b>cpu-decks</b> forumu gönderileri oyunda, oynadıkları
+      kademede yer alıyor ve CPU bu destelerin güvendiği kartları öğrendi.
+      Desteler ve nasıl oynanacaklarına dair notlar için hepinize teşekkürler!
+    </p>
+    <h3 style="font-size: 30px; margin-top: 16px">26 yeni rakip</h3>
+    <div class="pn0_2_62-opp">
+      <div>
+        <img src="assets/opponents/jafar-shin.png" alt="" /><span
+          ><b>Jafar Shin</b><i>Kademe 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/miho-nosaka.png" alt="" /><span
+          ><b>Miho Nosaka</b><i>Kademe 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/dsod15.png" alt="" /><span
+          ><b>Ryou Bakura</b><i>Kademe 1 + 3</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/yako-tenma.png" alt="" /><span
+          ><b>Yako Tenma</b><i>Kademe 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/card-shop-manager.png" alt="" /><span
+          ><b>Kart Dükkânı Müdürü</b><i>Kademe 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/shadow-coliseum-manager.png" alt="" /><span
+          ><b>Gölge Kolezyum Müdürü</b><i>Kademe 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/mythic-dragon.png" alt="" /><span
+          ><b>Efsane Ejderha</b><i>Kademe 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/judge-man.png" alt="" /><span
+          ><b>Yargıç Adam</b><i>Kademe 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/the-bistro-butcher.png" alt="" /><span
+          ><b>Bistro Kasabı</b><i>Kademe 1</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/para.png" alt="" /><span
+          ><b>Para</b><i>Kademe 2</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/dox.png" alt="" /><span
+          ><b>Dox</b><i>Kademe 2</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/blast-magician.png" alt="" /><span
+          ><b>Patlama Büyücüsü</b><i>Kademe 2</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/ultimate-baseball-kid.png" alt="" /><span
+          ><b>Ultimate Beyzbol Çocuğu</b><i>Kademe 2</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/big-koala.png" alt="" /><span
+          ><b>Büyük Koala</b><i>Kademe 2</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/sorcerer-of-dark-magic.png" alt="" /><span
+          ><b>Kara Büyü Büyücüsü</b><i>Kademe 2</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/shane-jordan.png" alt="" /><span
+          ><b>Shane Jordan</b><i>Kademe 2</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/bone-tower.png" alt="" /><span
+          ><b>Bone Tower</b><i>Kademe 2</i></span
+        >
+      </div>
+      <div>
+        <img
+          src="assets/opponents/van-dalgyon-the-dark-dragon-lord.png"
+          alt=""
+        /><span><b>Van'Dalgyon</b><i>Kademe 2</i></span>
+      </div>
+      <div>
+        <img src="assets/opponents/don-zaloog.png" alt="" /><span
+          ><b>Don Zaloog</b><i>Kademe 3</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/wattkid.png" alt="" /><span
+          ><b>Volt Çocuk</b><i>Kademe 3</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/black-luster-soldier.png" alt="" /><span
+          ><b>Kara Parıltılı Asker</b><i>Kademe 3</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/heishin.png" alt="" /><span
+          ><b>Heishin</b><i>Kademe 3</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/dueling-engine-portrait.png" alt="" /><span
+          ><b>Jinzo</b><i>Kademe 3</i></span
+        >
+      </div>
+      <div>
+        <img src="assets/opponents/orichalcos-soldier.png" alt="" /><span
+          ><b>Orichalcos Soldier</b><i>Kademe 3</i></span
+        >
+      </div>
+      <div>
+        <img
+          src="assets/opponents/tytannial-princess-of-camellias.png"
+          alt=""
+        /><span><b>Tytannial</b><i>Kademe 3 + Sonsuz</i></span>
+      </div>
+      <div>
+        <img src="assets/opponents/infernal-flame-emperor.png" alt="" /><span
+          ><b>Cehennem Alev İmparatoru</b><i>Sonsuz</i></span
+        >
+      </div>
+    </div>
+    <p class="pn0_2_62-lead">
+      Desteler:
+      <b
+        >Araw, UberTrainer3000, Xaddgx, DingoStarr, Kyky, Eriko, Grandiloquent
+        Goblin, MAGIKYLE, Ago and Nazz</b
+      >.
+    </p>
+    <p class="pn0_2_62-lead">
+      <b>Tanıdık düellocular için yeni desteler</b>, yalnızca henüz hiç
+      desteleri olmadığı kademelerde: <b>Duke Devlin</b> (Kademe 1 ve Kademe 2
+      zar desteleri, Ago tarafından); <b>Serseri</b> (Şampiyon 2003 destesi,
+      Sonsuzda, Nazz tarafından); <b>Strings</b> (Sonsuz destesi, MAGIKYLE
+      tarafından).
+    </p>
+  </section>
+
+  <section class="pn0_2_62-big">
+    <em>Serbest Düellolar</em>
+    <h3>Turnuvalar &amp; kaydedilmiş desteler</h3>
+    <div class="pn0_2_62-tiles">
+      <div>
+        <b>Takım turnuvaları</b>Bir <b>Takım Düellosu</b> anahtarı, Serbest
+        Düellolarda ve CPU düellosu İzlede her yuvayı CPsini paylaşan iki
+        kişilik bir takım yapar. CPU partnerini kendi yuvandan seç.
+      </div>
+      <div>
+        <b>Başarımlar</b>Serbest Düellolar <b>turnuvasında</b> oynadığın
+        düellolar artık başarımlara ve kart kılıflarına sayılır. Diğer Serbest
+        Düellolar hâlâ sayılmaz ve ekran bunu söyler.
+      </div>
+      <div>
+        <b>Desten, rastgele rakipler</b>Herhangi bir karakter destesiyle veya
+        destelerinden biriyle oyna. Rakipler her kademeden çekilir ve izlenen
+        CPU düelloları atlanabilir.
+      </div>
+      <div>
+        <b>Kaydedilmiş destelere ekle</b>Bir serüvenin bitiş ekranı final
+        destesini <b>kaydedilmiş destelerine</b> kaydedebilir; Serbest
+        Düellolar, turnuvalar ve CPU düellosu İzle için hazırdır.
+      </div>
+    </div>
+    <p class="pn0_2_62-lead">
+      Usta Koleksiyoncüler, ödünç aldıkları yüze sahip düellocuya benzememek
+      için parantez içinde bir <b>UC</b> etiketi taşır. Taslak
+      <b>Hızlı Maç</b> artık hep 1e1, 5 üzerinden en iyi, yadigârlar açık,
+      başlangıç yadigârı yok.
+    </p>
+  </section>
+
+  <section class="pn0_2_62-big">
+    <em>Yadigârlar</em>
+    <h3>Yeni ve değişen yadigârlar</h3>
+    <div class="pn0_2_62-rel">
+      <div>
+        <img src="assets/relics/82301904.jpg" alt="" /><span
+          ><b class="pn0_2_62-n">Saf Kaos · yeni</b>Efekti,
+          <b>şu anki Desten</b> için zarla belirlenir ve her düellodan sonra
+          değişir. Hep yararlı bir efekt; dükkân satın almadan önce geçerli
+          olanı gösterir.</span
+        >
+      </div>
+      <div>
+        <img src="assets/relics/Unbound%20Rite.png" alt="" /><span
+          ><b class="pn0_2_62-n">Sınır Tanımayan Ritüel · yeniden işlendi</b
+          >Elinden veya Ekstra Destenden <b>Ritüel Büyüsü olmadan</b> Ritüel
+          Çağırma yapabilirsin, istediğin kadar sık ve artık Normal Çağırma
+          yerine değil. Ritüel Büyülerin Feda olmadan herhangi bir Ritüel
+          Canavarını çağırabilir.</span
+        >
+      </div>
+      <div>
+        <img
+          src="assets/relics/Ultimate%20Gate%20Combination.png"
+          alt=""
+        /><span
+          ><b class="pn0_2_62-n">Daha açık yadigâr metni</b>Bir yadigârın
+          canavarlarına verdiği efektler artık <b>●</b>, modern kartlardaki gibi
+          listelenir; böylece canavarların kendi efektleri hâline geldiklerini
+          görebilirsin.
+          <div class="pn0_2_62-ex">
+            Ultimate Gate Combination: Kapı canavarları bu efekti kazanır: ●
+            Desteninden "Kapı Muhafızı"nı Özel Çağır…
+          </div></span
+        >
+      </div>
+      <div>
+        <img src="assets/relics/Relic%20Picker.png" alt="" /><span
+          ><b class="pn0_2_62-n">Yadigâr teklifleri</b>Birleşik bir yadigârın
+          hâlâ ihtiyaç duyduğu <b>son gölge yadigârı</b> artık patron
+          ödüllerinde çok daha sık çıkar. Başlangıç Yadigârı Seçici, Kart
+          Seçici, Ad Değiştirici ve ağırlıklı yadigârlar seçimlerini serüvenin
+          başında, tek oyunculu ve Takım serüvenlerinde sorar.</span
+        >
+      </div>
+    </div>
+  </section>
+
+  <section class="pn0_2_62-big">
+    <em>Yadigâr resimleri</em>
+    <h3>Nori ve Deds tarafından 23 kesim daha</h3>
+    <div class="pn0_2_62-art">
+      <img src="assets/relics/Corpse%20Ritual.png" alt="" /><img
+        src="assets/relics/Thousand-Hand%20Rite.png"
+        alt=""
+      /><img src="assets/relics/Final%20Message.png" alt="" /><img
+        src="assets/relics/Sealed%20Fate.png"
+        alt=""
+      /><img src="assets/relics/Masterwork%20Blade.png" alt="" /><img
+        src="assets/relics/Living%20Monolith.png"
+        alt=""
+      /><img src="assets/relics/Ultimate%20Armory.png" alt="" /><img
+        src="assets/relics/Unionize.png"
+        alt=""
+      /><img src="assets/relics/Union%20Buster.png" alt="" /><img
+        src="assets/relics/Union%20Hangar.png"
+        alt=""
+      /><img src="assets/relics/Substitution%20Jutsu.png" alt="" /><img
+        src="assets/relics/Typhoon.png"
+        alt=""
+      /><img src="assets/relics/Tailwind.png" alt="" /><img
+        src="assets/relics/Cursed%20Restock.png"
+        alt=""
+      /><img src="assets/relics/Resupply.png" alt="" /><img
+        src="assets/relics/Pollinator.png"
+        alt=""
+      /><img src="assets/relics/Cyclone%20Crown.png" alt="" /><img
+        src="assets/relics/Ocean%20Dominion.png"
+        alt=""
+      /><img src="assets/relics/Graceful%20%26%20Skull%20Dice.png" alt="" /><img
+        src="assets/relics/Harpie%20Feather.png"
+        alt=""
+      /><img src="assets/relics/Speed%20Duelist.png" alt="" /><img
+        src="assets/relics/Phoenix%20Feather.png"
+        alt=""
+      /><img src="assets/relics/Sudden%20Death.png" alt="" />
+    </div>
+    <p class="pn0_2_62-lead">
+      Ceset Ritüeli, Bin El Ayini, Son Mesaj, Mühürlü Kader, Usta İşi Kılıç,
+      Yaşayan Monolit, Nihai Cephanelik, Birlik yadigârları, Yer Değiştirme
+      Jutsu'su, Tayfun, Arka Rüzgar, Lanetli Stok Yenileme, Yeniden İkmal, Polen
+      Taşıyıcı, Kasırga Tacı, Okyanus Hâkimiyeti, Graceful &amp; Skull Dice,
+      Harpie Tüyü, Hız Düellocusu, Phoenix Feather and Sudden Death. Thank you,
+      Nori and Deds! Nori is now in the Credits too.
+    </p>
+  </section>
+
+  <section class="pn0_2_62-big pn0_2_62-mm">
+    <em>Modlar</em>
+    <h3>Mod Maker &amp; modlar</h3>
+    <div class="pn0_2_62-two">
+      <ul class="pn0_2_62-bul">
+        <li>
+          Mod düellocularında <b>garantili başlangıç çekirdekleri</b> olabilir
+          (<b>gonferzika</b>).
+        </li>
+        <li>
+          Bir mod yadigârının "<b>Lua SLD/SVN değişiklikleri</b> canavarın
+          penceresinde yadigârın simgesinin altında ve eldeki "Sahada"
+          istatistiklerinde gösterilir.
+        </li>
+        <li>
+          Bir mod, arketipine kendi <b>set kodunu</b> verebilir ve Mod
+          Yöneticisi modlar arasındaki çakışmaları adlandırır.
+        </li>
+        <li>
+          Bir modu güncellemek, eski kopyayı ikinci bir kopya açık bırakmak
+          yerine <b>değiştirir</b>.
+        </li>
+        <li>
+          Oyun modları yüklerken durduysa sonraki başlangıçta
+          <b>modları bir kez atlar</b> ve tekrar çökmez.
+        </li>
+        <li>
+          Artık var olmayan bir kartı adlandıran paket serüvenleri durdurmaz.
+          Mod ZIPlerindeki vurgulu dosya adları korunur.
+        </li>
+        <li>
+          Serüven kazanma/kaybetme kuralları her düellodan sonra değil, serüven
+          başına bir kez tetiklenir.
+        </li>
+      </ul>
+      <ul class="pn0_2_62-bul">
+        <li>
+          Bir kartı kaldırmak onu her paketten, nadirlikten, desteden ve
+          dosyadan da çıkarır; <b>Geri Al</b> hepsini geri getirir.
+        </li>
+        <li>
+          <b>Test ve dışa aktarma</b> bölümünde kalan kartlar ve dosyalar için
+          düzeltme düğmeleri vardır.
+        </li>
+        <li>
+          Kart seçicide daha ince <b>filtreler</b> (Nitelik, Tür, Seviye,
+          kaynak, seçilenleri gizle) ve bir paketin kartlarında arama vardır.
+        </li>
+        <li>
+          Paket resimleri: <b>Bir tanesini yap…</b> oyununkine benzeyen bir
+          karakter paketi çizer, ayrıca bir <b>Kart resmi paketi</b> şablonu.
+        </li>
+        <li>
+          Yadigâr resimleri: <b>Bir karttan…</b>, ve yer tutucu olarak Zaman
+          Büyücüsü.
+        </li>
+      </ul>
+    </div>
+    <div class="pn0_2_62-url">mod-maker.ygo-rogue.pages.dev</div>
+  </section>
+  <div style="height: 18px"></div>
+
+  <section class="pn0_2_62-cols">
+    <div>
+      <h2>Değişiklikler</h2>
+      <ul class="pn0_2_62-small">
+        <li>
+          <span>🛒</span
+          ><span
+            >Telefon dükkânı: <b>6 veya daha fazla yadigâr</b> artık kaydırdığın
+            tek bir tam boyutlu sıra olarak kalır; resim kaplı iki küçük sıra
+            yerine.</span
+          >
+        </li>
+        <li>
+          <span>📦</span
+          ><span
+            ><b>Garantili Paketler</b> rakip seçim ekranında işaretlenir.</span
+          >
+        </li>
+        <li>
+          <span>🎮</span
+          ><span
+            >Denetleyici imleci <b>yeniden küçük</b>, 0.2.58 öncesindeki gibi,
+            şimdi ışıltılı pastel sarı.</span
+          >
+        </li>
+        <li>
+          <span>💬</span
+          ><span
+            >Efekt pencereleri <b>doğru kaynağı</b> adlandırır: bir yadigârın
+            adı bir sonraki kartın sorusuna yapışmaz ve bir yadigârın canavarına
+            verdiği efektler hangi yadigâr olduğunu söyler.</span
+          >
+        </li>
+        <li>
+          <span>🔄</span
+          ><span
+            >Kalp Değişiminden sonra, Bitiş Aşaması penceresi
+            <b>Kontrol Geri Dönüyor</b> gösterir, kartın efektinin ikinci bir
+            kopyası yerine.</span
+          >
+        </li>
+        <li>
+          <span>🐉</span
+          ><span
+            >İlk Bin Ejderha kılıfı artık <b>Yüz Ejderha</b>, gösterdiği
+            resim.</span
+          >
+        </li>
+        <li>
+          <span>📊</span
+          ><span
+            ><b>50K anketi sonuçları</b> ve Yüksek mi Alçak mı artık zil
+            simgesindeki yama notları penceresinde, açılır pencere olmadan yer
+            alır.</span
+          >
+        </li>
+      </ul>
+    </div>
+    <div>
+      <h2>Düzeltmeler</h2>
+      <ul class="pn0_2_62-small">
+        <li>
+          <span>📱</span
+          ><span
+            >Düellolar <b>daha eski telefonlarda ve tarayıcılarda</b> yeniden
+            başlar ("p.checkVisibility is not a function").</span
+          >
+        </li>
+        <li>
+          <span>🤝</span
+          ><span
+            >Takım: Başlangıç yadigârı olarak Yadigâr Seçici artık
+            <b>ilk dükkânı kilitlemez</b>. <b>Illusionary Tribute</b> her iki
+            düellocu için de çalışır.</span
+          >
+        </li>
+        <li>
+          <span>🌐</span
+          ><span
+            >Taslak ve UC: düellolar arasında ayrılan oyuncu hükmen yenilir,
+            seni sonsuza dek "Yeniden bağlanılıyor 0:00" ekranında
+            bırakmaz.</span
+          >
+        </li>
+        <li>
+          <span>✨</span
+          ><span
+            ><b>Lekeli Tanrıça Lütfu</b> yalnızca 2 malzemeli Füzyonları
+            gösterir. Ra'nın Feda Ödemesi seçilen Fedaları işaretler. Kapat
+            düğmesi, gerekli seçim isteyen pencerelerde çalışır. Genetik
+            Geçersiz Kılma kılıf başarımları için sayılır.</span
+          >
+        </li>
+        <li>
+          <span>🎲</span
+          ><span
+            >Rastgeleleştirici: Çağırma Büyüleri
+            <b>dolu sahayla</b> etkinleştirilemez, elden kendi kendine çağırma
+            bunu belirtir ve asla karşılanamayacak koşullar artık
+            oluşturulmaz.</span
+          >
+        </li>
+        <li>
+          <span>🤖</span
+          ><span
+            >CPU: <b>Açgözlülük Potu</b> kartını ilk oynar, Solemn Yadigârına ve
+            koruma yadigârlarına saygı duyar, son Canavar Bölgesine canavar
+            diriltmez; Nephthys'in Eli en zayıf canavarını Feda eder, Blast
+            Magician ve King Dragun iyileştirilir.</span
+          >
+        </li>
+      </ul>
+    </div>
+  </section>
+</div>

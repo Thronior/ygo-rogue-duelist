@@ -3,6 +3,7 @@
 **Hands show the right cards again:** since 0.2.57, hands could show blank cards, a card twice, or the opponent holding just one card. That is fixed, along with every other hand glitch I found while checking 17,000 replays: multi-card draws (Pot of Greed, Card Destruction) show every card, played and discarded cards leave the hand as they fly, Robbin' Goblin and Great Phantom Thief take the right card, relic-added cards appear at once, and Free Duels Tag hands switch with the partner.
 
 **Mod Maker & mods** (mod-maker.ygo-rogue.pages.dev):
+
 - Install a mod from its GitHub link in the Mods window, not only from a .zip file.
 - Variables, and folders for your cards and relics.
 - Cards join an archetype by their name, like real cards; mods can make new archetypes.
@@ -22,6 +23,7 @@
 **New relic art** by Nori and Deds for 24 relics, among them Court Audience, Solar Covenant, Sacred Phoenix and Bond of Egypt. Thank you, Nori and Deds!
 
 **Changes:**
+
 - Machine King's Coating adds 1 "Metalmorph" to your starting hand, like Metal Coating.
 - Machine Duplication's Machine Clone Token has its own picture.
 - Bounty List only offers Fusion and Ritual bounties you can actually make.
@@ -36,6 +38,7 @@
 - Windows app: a graphics-driver crash no longer throws you back to the menu; the apps no longer show "Download the app".
 
 **Fixes:**
+
 - The Chain and Log buttons no longer cover your hand after rotating or resizing.
 - Chain sometimes offers Appropriate after draws outside the Draw Phase.
 - Randomizer: the Spell Counter cost can be paid; Trap of Board Eraser stops the damage again.

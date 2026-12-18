@@ -20,15 +20,36 @@ game starts (see [README.md](README.md) for where it is). Everything below is op
   "requires": [],
   "loadAfter": [],
   "options": [
-    {"id": "hard_shop", "label": "Hard shop", "type": "bool", "default": false},
-    {"id": "style", "label": "Style", "type": "choice", "choices": ["calm", "wild"], "default": "calm"},
-    {"id": "bonus", "label": "Bonus", "type": "number", "min": 0, "max": 50, "default": 10, "hint": "Coins per shop"}
+    {
+      "id": "hard_shop",
+      "label": "Hard shop",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "id": "style",
+      "label": "Style",
+      "type": "choice",
+      "choices": ["calm", "wild"],
+      "default": "calm"
+    },
+    {
+      "id": "bonus",
+      "label": "Bonus",
+      "type": "number",
+      "min": 0,
+      "max": 50,
+      "default": 10,
+      "hint": "Coins per shop"
+    }
   ],
   "variables": [
-    {"id": "stars", "label": "Stars", "start": 0, "min": 0, "max": 10},
-    {"id": "gems", "label": "Gems", "keep": true}
+    { "id": "stars", "label": "Stars", "start": 0, "min": 0, "max": 10 },
+    { "id": "gems", "label": "Gems", "keep": true }
   ],
-  "changelog": [{"version": "1.0.0", "date": "2026-12-09", "notes": ["First version."]}],
+  "changelog": [
+    { "version": "1.0.0", "date": "2026-12-09", "notes": ["First version."] }
+  ],
   "updateUrl": "https://github.com/you/my-mod"
 }
 ```
@@ -71,6 +92,7 @@ game starts (see [README.md](README.md) for where it is). Everything below is op
 
   The game reaches GitHub directly or through `gh-proxy.org` (for players where GitHub is blocked). Any other
   address is reported in the Mod Manager ("updates must come from GitHub") and never contacted.
+
 - The game checks each mod at most once a day, a few seconds after the title screen is up; it never holds up the
   start and does not check during a Maker test. The Mod Manager then offers "Update to vX": it downloads the ZIP,
   checks its sha256, id and version, and opens the normal install window with "What's new". It also has "Update
@@ -122,18 +144,32 @@ renamable folders); the game ignores it.
       "type": "Flip Effect Monster",
       "race": "Winged Beast",
       "attribute": "WIND",
-      "level": 2, "atk": 300, "defense": 400,
+      "level": 2,
+      "atk": 300,
+      "defense": 400,
       "desc": "",
       "effects": [
-        {"kind": "activated", "conds": [{"k": "flip"}],
-         "acts": [{"k": "move_target", "side": "both", "zone": "field", "kind": "monster", "n": 1, "to": "hand"}]}
+        {
+          "kind": "activated",
+          "conds": [{ "k": "flip" }],
+          "acts": [
+            {
+              "k": "move_target",
+              "side": "both",
+              "zone": "field",
+              "kind": "monster",
+              "n": 1,
+              "to": "hand"
+            }
+          ]
+        }
       ],
-      "packs": [{"pack": "EN-LOB", "rarity": "Rare"}, "MOD-SKY"],
-      "decks": [{"deck": "opponent-22-tier-1", "copies": 2}]
+      "packs": [{ "pack": "EN-LOB", "rarity": "Rare" }, "MOD-SKY"],
+      "decks": [{ "deck": "opponent-22-tier-1", "copies": 2 }]
     }
   ],
   "change": {
-    "40640057": {"atk": 500, "data": {"attack": 500}}
+    "40640057": { "atk": 500, "data": { "attack": 500 } }
   }
 }
 ```
@@ -216,7 +252,7 @@ renamable folders); the game ignores it.
   with both mods. `0xa00` to `0xfff` is free of EDOPro's archetypes; EDOPro's own codes are refused (`0x3b` is
   "Red-Eyes"), and a new sub-archetype of one (`0x103b`) is fine. Every mod that uses the name gets the given code: two
   mods' "Crew Member" stay one archetype. A name given two codes keeps the first mod's. Relic blocks (`set:Crew
-  Member`) and Fusion materials by archetype follow the code by themselves; card effect blocks save the code, and the
+Member`) and Fusion materials by archetype follow the code by themselves; card effect blocks save the code, and the
   Mod Maker moves them to the new one when the dialog changes it (Lua scripts are yours to change).
 - **Art:** `cards/art/<id>.jpg` (or `.png`; EDOPro's `pics/<id>.jpg` works too). The same path also replaces an official card's picture (the whole card).
   To change only an official card's artwork, the Mod Maker's "Only the artwork" on a changed game card puts your
@@ -236,13 +272,13 @@ renamable folders); the game ignores it.
   combined original ATK/DEF of the monsters Tributed for its Summon) and `self_atk_per_summon_tribute` (gains {n} ATK
   for each of them). Example: "You can Normal Summon this card by Tributing 1 monster. If this card is Tribute Summoned
   by Tributing 1 monster: This card's original ATK becomes 1800." is `{"kind": "continuous", "acts": [{"k":
-  "tribute_summon_n", "n": 1}]}` and `{"conds": [{"k": "tribute_summoned_n", "n": 1, "mandatory": true}], "acts":
-  [{"k": "self_base_atk_set", "n": 1800}]}`.
+"tribute_summon_n", "n": 1}]}` and `{"conds": [{"k": "tribute_summoned_n", "n": 1, "mandatory": true}], "acts":
+[{"k": "self_base_atk_set", "n": 1800}]}`.
 - **Coin tosses and die rolls:** one of these in an effect's `others` wraps its actions. `{"k": "coin"}` runs the
   actions on Heads and its `tails_acts` (a list of action blocks) on Tails; `coins` (1-5) and `heads` (how many must be
   Heads, all when left out) toss several coins. `{"k": "call"}` is a called toss: a right call runs the actions, a
   wrong one runs `tails_acts`. `{"k": "dice_mult"}` multiplies the actions' amounts by a six-sided die. `{"k":
-  "dice_branch", "bands": [{"lo": 1, "hi": 2, "acts": [...]}, {"lo": 3, "hi": 6, "acts": [...]}]}` runs the actions of
+"dice_branch", "bands": [{"lo": 1, "hi": 2, "acts": [...]}, {"lo": 3, "hi": 6, "acts": [...]}]}` runs the actions of
   the range the die lands in (ranges may not share a result; a result no range covers does nothing). A range may also
   have its own `costs` and `limits`: the costs are paid when that result comes up ("1-2: Pay 500 LP, and if you do,
   draw 2 cards"; nothing happens if they cannot be), and only paying LP, discarding, sending from the hand,
@@ -278,15 +314,27 @@ hint). Every CPU reads them: opponents in runs, Watch CPU Duel, Tag and Draft CP
 ```json
 {
   "cards": {
-    "201100001": {"activate": "when", "when": [{"k": "opp_monsters", "min": 2}], "priority": 8},
-    "55144522":  {"activate": "never"},
-    "201100002": {"summon": "set", "keep": true, "when": [{"k": "being_attacked"}]},
-    "201100003": {"targets": "weakest", "fodder": "never"},
-    "201100004": {"set": "always", "note": "bait for removal"},
-    "201100005": {"attack_it": "never", "remove_it": "never", "note": "burns whoever attacks it"}
+    "201100001": {
+      "activate": "when",
+      "when": [{ "k": "opp_monsters", "min": 2 }],
+      "priority": 8
+    },
+    "55144522": { "activate": "never" },
+    "201100002": {
+      "summon": "set",
+      "keep": true,
+      "when": [{ "k": "being_attacked" }]
+    },
+    "201100003": { "targets": "weakest", "fodder": "never" },
+    "201100004": { "set": "always", "note": "bait for removal" },
+    "201100005": {
+      "attack_it": "never",
+      "remove_it": "never",
+      "note": "burns whoever attacks it"
+    }
   },
   "combos": [
-    {"name": "Sky line", "with": [201100003], "play": [201100002, 201100001]}
+    { "name": "Sky line", "with": [201100003], "play": [201100002, 201100001] }
   ]
 }
 ```
@@ -354,40 +402,102 @@ from the same seeds.
 
 ```json
 {
-  "appearance": {"shop_chance": 0.1, "pack_size": 9, "copycat_pool": 1000},
+  "appearance": { "shop_chance": 0.1, "pack_size": 9, "copycat_pool": 1000 },
   "shapes": {
-    "kinds": {"monster": 1391, "spell": 418, "trap": 304},
-    "frames": {"normal": 586, "effect": 708, "fusion": 77, "ritual": 20},
-    "spell_types": {"Normal": 192, "Quick-Play": 43, "Continuous": 72, "Equip": 85, "Field": 26},
-    "trap_types": {"Normal": 187, "Continuous": 97, "Counter": 20},
-    "levels": {"effect": {"7": 300, "8": 200}},
-    "types": {"Dragon": 400, "Zombie": 0},
-    "attributes": {"LIGHT": 300},
-    "monster_kinds": {"spirit": 0.02, "toon": 0, "union": 0.01},
+    "kinds": { "monster": 1391, "spell": 418, "trap": 304 },
+    "frames": { "normal": 586, "effect": 708, "fusion": 77, "ritual": 20 },
+    "spell_types": {
+      "Normal": 192,
+      "Quick-Play": 43,
+      "Continuous": 72,
+      "Equip": 85,
+      "Field": 26
+    },
+    "trap_types": { "Normal": 187, "Continuous": 97, "Counter": 20 },
+    "levels": { "effect": { "7": 300, "8": 200 } },
+    "types": { "Dragon": 400, "Zombie": 0 },
+    "attributes": { "LIGHT": 300 },
+    "monster_kinds": { "spirit": 0.02, "toon": 0, "union": 0.01 },
     "type_match": 0.9
   },
   "effects": {
-    "count_decay": {"conds": 0.3, "costs": 0.3, "acts": 0.62, "limits": 0.26, "others": 0.08},
-    "max_pieces": {"conds": 2, "costs": 1, "acts": 2, "limits": 1, "others": 1},
-    "effect_chance": {"m_fusion": 0.8, "m_ritual": 0.8, "s_ritual": 0.75},
-    "structure": {"m_main": {"always_on": 0.35, "timing": 0.79, "state": 0.02, "aura_state": 0.01, "cost": 0.19}},
-    "power_decay": {"conds": [0.15, 0.35, 0.8], "costs": [0.12, 0.4, 0.9]},
+    "count_decay": {
+      "conds": 0.3,
+      "costs": 0.3,
+      "acts": 0.62,
+      "limits": 0.26,
+      "others": 0.08
+    },
+    "max_pieces": {
+      "conds": 2,
+      "costs": 1,
+      "acts": 2,
+      "limits": 1,
+      "others": 1
+    },
+    "effect_chance": { "m_fusion": 0.8, "m_ritual": 0.8, "s_ritual": 0.75 },
+    "structure": {
+      "m_main": {
+        "always_on": 0.35,
+        "timing": 0.79,
+        "state": 0.02,
+        "aura_state": 0.01,
+        "cost": 0.19
+      }
+    },
+    "power_decay": { "conds": [0.15, 0.35, 0.8], "costs": [0.12, 0.4, 0.9] },
     "power_mult": [0.8, 1.3, 1.7],
-    "crazy": 0.03, "stat_jitter": 500, "tilt": -3, "tilt_per_condition": 1.6, "genre_cap": 3,
-    "equip_only": 0.55, "win_min_conditions": 2,
-    "tiers": {"common": 8, "uncommon": 4, "rare": 2, "very rare": 1}, "unique_tier": 0.028,
-    "families": {"burn": 2, "negate": 0.5},
-    "durations": {"end_phase": 6, "opp_turn": 2, "battle_phase": 1, "permanent": 1},
-    "coin": {"coin_tails": {"none": 5, "damage": 4, "skip_turn": 1, "mill_opp_gy": 1},
-             "call_tails": {"none": 8, "damage": 2, "skip_turn": 1, "mill_opp_gy": 1}, "amounts": [500, 1000]}
+    "crazy": 0.03,
+    "stat_jitter": 500,
+    "tilt": -3,
+    "tilt_per_condition": 1.6,
+    "genre_cap": 3,
+    "equip_only": 0.55,
+    "win_min_conditions": 2,
+    "tiers": { "common": 8, "uncommon": 4, "rare": 2, "very rare": 1 },
+    "unique_tier": 0.028,
+    "families": { "burn": 2, "negate": 0.5 },
+    "durations": {
+      "end_phase": 6,
+      "opp_turn": 2,
+      "battle_phase": 1,
+      "permanent": 1
+    },
+    "coin": {
+      "coin_tails": {
+        "none": 5,
+        "damage": 4,
+        "skip_turn": 1,
+        "mill_opp_gy": 1
+      },
+      "call_tails": {
+        "none": 8,
+        "damage": 2,
+        "skip_turn": 1,
+        "mill_opp_gy": 1
+      },
+      "amounts": [500, 1000]
+    }
   },
   "blocks": {
-    "blocks": {"draw": 0, "damage": 3, "coin": 2},
-    "texts": {"damage": "inflict {n} damage to your opponent"}
+    "blocks": { "draw": 0, "damage": 3, "coin": 2 },
+    "texts": { "damage": "inflict {n} damage to your opponent" }
   },
-  "names": {"exclude": ["Dark Magician"], "exclude_art": [46986414], "extra": [201000001], "only": [], "art_matches_type": true},
-  "dealer": {"real_cards": true, "rolled_share": 0.12, "whimsy": 0.22, "whimsy_copy": 0.9,
-             "free_hand_summon": 0.05, "hand_cost_share": 0.5}
+  "names": {
+    "exclude": ["Dark Magician"],
+    "exclude_art": [46986414],
+    "extra": [201000001],
+    "only": [],
+    "art_matches_type": true
+  },
+  "dealer": {
+    "real_cards": true,
+    "rolled_share": 0.12,
+    "whimsy": 0.22,
+    "whimsy_copy": 0.9,
+    "free_hand_summon": 0.05,
+    "hand_cost_share": 0.5
+  }
 }
 ```
 
@@ -462,10 +572,15 @@ from the same seeds.
 ```json
 {
   "add": [
-    {"id": "MOD-SKY", "name": "Skyborne Legends", "common": [23771716, 40387124], "rare": [],
-     "shop_chance": 0.5}
+    {
+      "id": "MOD-SKY",
+      "name": "Skyborne Legends",
+      "common": [23771716, 40387124],
+      "rare": [],
+      "shop_chance": 0.5
+    }
   ],
-  "change": {"EN-LOB": {"common": {"+": [201100003]}}}
+  "change": { "EN-LOB": { "common": { "+": [201100003] } } }
 }
 ```
 
@@ -508,16 +623,53 @@ New things to buy, price changes and the shop screen's looks (the Mod Maker's Sh
 ```json
 {
   "items": [
-    {"id": "tent", "name": "Healer's tent", "text": "Gain 1000 LP.", "price": 30, "icon": "assets/shop/tent.png",
-     "chance": 1, "limit": 2, "characters": [2, "aria"], "unlock": {"achievement": "boss-hunter"},
-     "gives": {"lp": 1000, "lose_lp": 0, "coins": 0, "cards": [46986414], "random_cards": {"from": [89631139], "n": 1},
-               "relic": "mage", "reset_rerolls": true}},
-    {"id": "trader", "name": "Card trader", "text": "Trade cards for coins.", "menu": "card_trader", "button": true}
+    {
+      "id": "tent",
+      "name": "Healer's tent",
+      "text": "Gain 1000 LP.",
+      "price": 30,
+      "icon": "assets/shop/tent.png",
+      "chance": 1,
+      "limit": 2,
+      "characters": [2, "aria"],
+      "unlock": { "achievement": "boss-hunter" },
+      "gives": {
+        "lp": 1000,
+        "lose_lp": 0,
+        "coins": 0,
+        "cards": [46986414],
+        "random_cards": { "from": [89631139], "n": 1 },
+        "relic": "mage",
+        "reset_rerolls": true
+      }
+    },
+    {
+      "id": "trader",
+      "name": "Card trader",
+      "text": "Trade cards for coins.",
+      "menu": "card_trader",
+      "button": true
+    }
   ],
-  "prices": {"single": 1, "pack": 1.5, "deck": 1, "relic": 0.8, "reroll": 0.5},
-  "ui": {"lines": {"welcome": ["Welcome to Pegasus's shop!"], "pack": ["Fresh packs!"]}, "keeper": "assets/shop/keeper.png",
-         "keeper_name": "Pegasus", "background": "assets/shop/bg.jpg", "accent": "#bcdff6",
-         "labels": {"relics": "Trinkets", "specials": "Specials"}, "hide": ["buy_all", "reroll"]}
+  "prices": {
+    "single": 1,
+    "pack": 1.5,
+    "deck": 1,
+    "relic": 0.8,
+    "reroll": 0.5
+  },
+  "ui": {
+    "lines": {
+      "welcome": ["Welcome to Pegasus's shop!"],
+      "pack": ["Fresh packs!"]
+    },
+    "keeper": "assets/shop/keeper.png",
+    "keeper_name": "Pegasus",
+    "background": "assets/shop/bg.jpg",
+    "accent": "#bcdff6",
+    "labels": { "relics": "Trinkets", "specials": "Specials" },
+    "hide": ["buy_all", "reroll"]
+  }
 }
 ```
 
@@ -537,8 +689,8 @@ New things to buy, price changes and the shop screen's looks (the Mod Maker's Sh
   `singles`, `packs`, `relics`, `balance`, `scorecard`, `relic_ledger`, `tour`, `keeper`).
 - **Code:** a trusted mod's `code/python/hooks.py` gets `on_shop_stocked(run, items, rng)` after each new stock (add,
   change or remove items; an item `{"kind": "mod", "id": "...", "name": "...", "text": "...", "icon": "...",
-  "price": 10, "sold": false, "code": true}` is sold by your code alone) and `on_shop_item_bought(run, item, rng,
-  obtained)` after any purchase. `code/main.js` gets `api.on('shop', ({root, run, content, addButton}) => ...)` after
+"price": 10, "sold": false, "code": true}` is sold by your code alone) and `on_shop_item_bought(run, item, rng,
+obtained)` after any purchase. `code/main.js` gets `api.on('shop', ({root, run, content, addButton}) => ...)` after
   every draw of the shop screen: change `root` as you like, or `addButton('Label', () => ...)` beside the Relics button.
 
 ## Starter decks: starter-decks.json
@@ -566,17 +718,42 @@ Example: `examples/roster-sample`.
 ```json
 {
   "add": [
-    {"key": "aria", "name": "Aria the Skybound", "sprite": "characters/aria.png",
-     "background": "characters/aria-background.jpg", "pack": "DRAFT-ARIA",
-     "starting_packs": ["DRAFT-ARIA", "DRAFT-ARIA", "EN-LOB", "EN-MRD"], "starting_relic": "flame",
-     "cards": ["Harpie Lady"], "race": "Winged Beast", "attribute": "WIND", "theme": "Winged Beast / WIND",
-     "loadout_name": "Skybound",
-     "loadouts": [{"name": "Storm Caller", "starting_relic": "spring", "supporting_packs": ["EN-PSV", "EN-LON"], "unlock_level": 1}]}
+    {
+      "key": "aria",
+      "name": "Aria the Skybound",
+      "sprite": "characters/aria.png",
+      "background": "characters/aria-background.jpg",
+      "pack": "DRAFT-ARIA",
+      "starting_packs": ["DRAFT-ARIA", "DRAFT-ARIA", "EN-LOB", "EN-MRD"],
+      "starting_relic": "flame",
+      "cards": ["Harpie Lady"],
+      "race": "Winged Beast",
+      "attribute": "WIND",
+      "theme": "Winged Beast / WIND",
+      "loadout_name": "Skybound",
+      "loadouts": [
+        {
+          "name": "Storm Caller",
+          "starting_relic": "spring",
+          "supporting_packs": ["EN-PSV", "EN-LON"],
+          "unlock_level": 1
+        }
+      ]
+    }
   ],
-  "change": {"1": {"starting_relic": "buckler"}},
-  "loadouts": {"2": [{"name": "Lucky Gambler", "starting_relic": "small", "supporting_packs": ["EN-MRL", "EN-PSV"],
-                      "cards": ["Time Wizard"], "unlock_level": 0}]},
-  "roster": {"order": ["aria"], "hide": [24]}
+  "change": { "1": { "starting_relic": "buckler" } },
+  "loadouts": {
+    "2": [
+      {
+        "name": "Lucky Gambler",
+        "starting_relic": "small",
+        "supporting_packs": ["EN-MRL", "EN-PSV"],
+        "cards": ["Time Wizard"],
+        "unlock_level": 0
+      }
+    ]
+  },
+  "roster": { "order": ["aria"], "hide": [24] }
 }
 ```
 
@@ -585,7 +762,7 @@ Example: `examples/roster-sample`.
   ship `assets/characters/aria.png` and write `"sprite": "characters/aria.png"`. `background` is the big picture
   behind the portrait.
 - **Duel backgrounds**: `duel_background` on a new duelist, or `"duel_backgrounds": {"9": "duel-aurora",
-  "storm_mage": "backgrounds/storm-field.jpg"}` for any opponent (a game id or a mod key), is the backdrop behind the
+"storm_mage": "backgrounds/storm-field.jpg"}` for any opponent (a game id or a mod key), is the backdrop behind the
   duel field when they duel. One of the game's eight (`duel` Spiral, `duel-summoning`, `duel-glyphs`, `duel-embers`,
   `duel-stars`, `duel-aurora`, `duel-ripples`, `duel-rays`) or a picture of the mod under `assets/` (.png, .jpg, .webp;
   landscape, about 1920 × 1080), shown as a still picture. Left out, the opponent keeps the game's own backdrop.
@@ -600,7 +777,7 @@ Example: `examples/roster-sample`.
 - Optional `starter_core` adds guaranteed cards by name after the signature cards. A loadout can provide its own
   list or use `[]` to clear an inherited list. The core follows the same starting pool and Deck rules as signature cards.
 - A new duelist is unlocked from the start, unless it has `"unlock": {"metric": "won_as:0", "target": 1,
-  "description": "Win a run with Yami Yugi"}` or `"unlock": {"achievement": "<id>"}` (see "Unlocks" under
+"description": "Win a run with Yami Yugi"}` or `"unlock": {"achievement": "<id>"}` (see "Unlocks" under
   Achievements). `"playable": false` keeps it off the roster.
 - **change** edits existing duelists by id (the `id` of the game's characters; 0 is Yami Yugi, 1 Seto Kaiba...).
   `"pack"` gives one a new character pack: their shop offers it, and it takes the old pack's places in every
@@ -628,10 +805,18 @@ Example: `examples/relic-sample`.
 ```json
 {
   "add": [
-    {"key": "storm_charm", "name": "Storm Charm", "price": 90, "effect": "atk", "amount": 400,
-     "filter": "Winged Beast", "tag": "offense", "art": "storm-charm.png"}
+    {
+      "key": "storm_charm",
+      "name": "Storm Charm",
+      "price": 90,
+      "effect": "atk",
+      "amount": 400,
+      "filter": "Winged Beast",
+      "tag": "offense",
+      "art": "storm-charm.png"
+    }
   ],
-  "change": {"seal": {"price": 70}},
+  "change": { "seal": { "price": 70 } },
   "remove": ["rulebook"]
 }
 ```
@@ -651,11 +836,23 @@ Example: `examples/relic-sample`.
   The game writes the relic's Lua and its text from them (`mod_relic_blocks.py`), so no trust prompt. Example:
 
   ```json
-  {"key": "storm_tithe", "name": "Storm Tithe", "price": 80, "blocks": [
-    {"when": {"k": "duel_start"}, "do": [{"k": "gain_lp", "n": 1000}]},
-    {"when": {"k": "standby", "whose": "you"}, "if": [{"k": "lp_at_most", "n": 4000}, {"k": "once_per_turn"}],
-     "do": [{"k": "gain_lp", "n": 500}]},
-    {"when": {"k": "always"}, "do": [{"k": "boost_atk", "monster": "Winged Beast", "n": 100}]}]}
+  {
+    "key": "storm_tithe",
+    "name": "Storm Tithe",
+    "price": 80,
+    "blocks": [
+      { "when": { "k": "duel_start" }, "do": [{ "k": "gain_lp", "n": 1000 }] },
+      {
+        "when": { "k": "standby", "whose": "you" },
+        "if": [{ "k": "lp_at_most", "n": 4000 }, { "k": "once_per_turn" }],
+        "do": [{ "k": "gain_lp", "n": 500 }]
+      },
+      {
+        "when": { "k": "always" },
+        "do": [{ "k": "boost_atk", "monster": "Winged Beast", "n": 100 }]
+      }
+    ]
+  }
   ```
 
   - `when` (one): `duel_start`, `turn_start`, `standby`, `battle_phase`, `end_phase` (`whose`); `summon`,
@@ -709,9 +906,10 @@ Example: `examples/relic-sample`.
     - `atk_mult` and `def_mult`: `equal` (the default), `half` (rounded up), `double` or `triple`.
 
     For example, `{"k": "token", "n": 1, "token": 900000001, "position": "attack", "atk_from": "opp_highest",
-    "atk_mult": "half", "def_from": "atk"}` makes 1 of your mod's Token 900000001 in Attack Position with ATK equal to
+"atk_mult": "half", "def_from": "atk"}` makes 1 of your mod's Token 900000001 in Attack Position with ATK equal to
     half the highest ATK among your opponent's monsters, and the same DEF. In the Mod Maker, the "Special Summon ...
     Token" block has a row for each: its Token card menu lists your mod's Token cards first.
+
   - **"It": the monster of the moment.** At these moments "it" is a monster: the one Summoned or flipped, the
     attacker (`attack_declared`, `direct_attack`, and `damage_step_end` after the battle), the attacked monster (`attack_targeted`), that side's monster in the
     battle (`destroys_by_battle`, `battle_damage`), and the card destroyed, sent to the GY, banished, Tributed or that
@@ -761,10 +959,27 @@ Example: `examples/relic-sample`.
       (the next shop reroll is free again), and only a `chance` condition.
 
     ```json
-    {"key": "haggler", "name": "Haggler's Charm", "price": 90, "blocks": [
-      {"when": {"k": "always"}, "do": [{"k": "shop_discount", "n": 10}, {"k": "extra_relic_slot", "n": 1}]},
-      {"when": {"k": "pack_bought"}, "if": [{"k": "chance", "n": 25}], "do": [{"k": "gain_coins", "n": 10}]}]}
+    {
+      "key": "haggler",
+      "name": "Haggler's Charm",
+      "price": 90,
+      "blocks": [
+        {
+          "when": { "k": "always" },
+          "do": [
+            { "k": "shop_discount", "n": 10 },
+            { "k": "extra_relic_slot", "n": 1 }
+          ]
+        },
+        {
+          "when": { "k": "pack_bought" },
+          "if": [{ "k": "chance", "n": 25 }],
+          "do": [{ "k": "gain_coins", "n": 10 }]
+        }
+      ]
+    }
     ```
+
   - **Summon procedures** (relics like Blue-Eyes Radiance): the `when` block `summon_procedure` or
     `summon_procedure_ignoring` (`card`: a card name; `from`: `hand`, `deck`, `hand_deck`, `gy` or `hand_gy`) gives each
     copy of that card a way to be Special Summoned ("ignoring its Summoning conditions" with the second one). The player
@@ -780,15 +995,36 @@ Example: `examples/relic-sample`.
     monster that was Summoned. Blue-Eyes Radiance as blocks:
 
     ```json
-    {"key": "shining_call", "name": "Shining Call", "price": 85, "blocks": [
-      {"when": {"k": "summon_procedure_ignoring", "card": "Blue-Eyes Shining Dragon", "from": "hand_deck"},
-       "if": [{"k": "once_per_turn"}, {"k": "cost_send", "n": 3, "card": "Blue-Eyes White Dragon", "from_field": "hand_field"}],
-       "do": [{"k": "it_unaffected"}]}]}
+    {
+      "key": "shining_call",
+      "name": "Shining Call",
+      "price": 85,
+      "blocks": [
+        {
+          "when": {
+            "k": "summon_procedure_ignoring",
+            "card": "Blue-Eyes Shining Dragon",
+            "from": "hand_deck"
+          },
+          "if": [
+            { "k": "once_per_turn" },
+            {
+              "k": "cost_send",
+              "n": 3,
+              "card": "Blue-Eyes White Dragon",
+              "from_field": "hand_field"
+            }
+          ],
+          "do": [{ "k": "it_unaffected" }]
+        }
+      ]
+    }
     ```
 
     Its text: "Once per turn: You can send 3 "Blue-Eyes White Dragon" from your hand and/or field to the GY; Special
     Summon 1 "Blue-Eyes Shining Dragon" from your hand or Deck, ignoring its Summoning conditions. It is unaffected by
     other card effects until the end of your opponent's next turn."
+
   - **Named cards** (`do`): one card the player names, from one place, sent where `to` says. `card` is a card name;
     the player picks which copy. `named_from_deck` (`to`: `hand`, `summon`, `gy`, `banish`), `named_from_hand`
     (`summon`, `gy`, `banish`, `deck`), `named_from_gy` (`hand`, `summon`, `banish`, `deck`; not under Necrovalley),
@@ -809,6 +1045,7 @@ Example: `examples/relic-sample`.
     can Special Summon ...". To Special Summon a card when something happens, use a `do` block (`named_from_hand`
     with `"to": "summon"`, `revive`, `summon_from_deck`...).
   - The Mod Maker edits these as drag-and-drop blocks ("Build an effect from blocks…" on a relic), with a search box.
+
 - **Effects with code:** `relics/<key>.lua` runs in every duel while the player owns the relic (the player is
   player 0). Lua is code: players are asked to trust the mod. Give a `description`. `Relic.Show()` (its picture over
   the field) and `Relic.Flash()` (its icon flashes) show the player when it acts; examples and the moments that work
@@ -818,15 +1055,23 @@ Example: `examples/relic-sample`.
   optional:
 
   ```python
-  def amount(run, kind):          # adds to a total the game reads outside duels: 'discount', 'gold', 'interest'...
-      return 20 if kind == 'discount' else 0
+  def amount(
+      run, kind
+  ):  # adds to a total the game reads outside duels: 'discount', 'gold', 'interest'...
+      return 20 if kind == "discount" else 0
 
-  def on_duel_won(run, info):     # also on_boss_won, on_duel_lost, on_acquired, on_shop_opened, on_shop_rerolled,
-      run['gold'] += 10           # on_item_bought, on_relic_bought, on_pack_bought, on_single_bought
+
+  def on_duel_won(
+      run, info
+  ):  # also on_boss_won, on_duel_lost, on_acquired, on_shop_opened, on_shop_rerolled,
+      run["gold"] += (
+          10  # on_item_bought, on_relic_bought, on_pack_bought, on_single_bought
+      )
   ```
 
   `run` is the run's save (`run['gold']`, `run['lp']`, `run['shop_rerolls']`...); `info` has `rng` (random
   numbers), `relic` (the key) and, for purchases, `item`. A function that fails is reported and skipped.
+
 - **Shadow relics:** a key that starts with `cursed_` (or `"shadow": true`, which then needs that key) makes a shadow
   relic. It is offered after boss duels beside the game's shadow relics and never sold in shops.
 - **Fused relics:** `"fused_from": ["ember", "tide"]` (2 or more relic keys, the game's or the mod's) makes a fused
@@ -834,9 +1079,16 @@ Example: `examples/relic-sample`.
   of 3 or more pieces fuse. Without a `price`, it is worth what its pieces cost. A relic is not both shadow and fused.
 
   ```json
-  {"key": "steam_heart", "name": "Steam Heart", "fused_from": ["ember", "tide"],
-   "blocks": [{"when": {"k": "duel_start"}, "do": [{"k": "gain_lp", "n": 1500}]}]}
+  {
+    "key": "steam_heart",
+    "name": "Steam Heart",
+    "fused_from": ["ember", "tide"],
+    "blocks": [
+      { "when": { "k": "duel_start" }, "do": [{ "k": "gain_lp", "n": 1500 }] }
+    ]
+  }
   ```
+
 - **art:** a picture in the mod's `assets/relics/` (`"storm-charm.png"`) or a card name. A changed game relic keeps
   the game's picture unless its change gives `art`. The picture is found whatever its letter case or folder
   (`"Storm-Charm.PNG"`, `"assets/relics/storm-charm.png"`) and with another image type (`.jpg` for `.png`). A relic
@@ -848,9 +1100,22 @@ Example: `examples/relic-sample`.
 - **Price, rarity, levels and locks** (new relics, and `change` on a game relic):
 
   ```json
-  {"key": "storm_charm", "name": "Storm Charm", "price": 90, "effect": "atk", "amount": 200,
-   "rarity": "rare", "never_for": [1, "aria"], "levels": 3, "level_up": {"when": "boss_won", "every": 1},
-   "unlock": {"metric": "mod:bosses_beaten", "target": 3, "description": "Beat 3 bosses"}}
+  {
+    "key": "storm_charm",
+    "name": "Storm Charm",
+    "price": 90,
+    "effect": "atk",
+    "amount": 200,
+    "rarity": "rare",
+    "never_for": [1, "aria"],
+    "levels": 3,
+    "level_up": { "when": "boss_won", "every": 1 },
+    "unlock": {
+      "metric": "mod:bosses_beaten",
+      "target": 3,
+      "description": "Beat 3 bosses"
+    }
+  }
   ```
 
   - `price`: the shop price (default 80).
@@ -865,6 +1130,7 @@ Example: `examples/relic-sample`.
     those moments while owned. Shadow relics have no levels.
   - `unlock`: not offered (in shops, offers or shadow relic choices) until its achievement is done; the relic's window
     says "Locked: ...". See "Unlocks" under Achievements.
+
 - **change** edits a game or mod relic (`name`, `price`, `description`, `amount`, `filter`, `art`...). Its `blocks`,
   `relics/<key>.lua` and `relics/<key>.py` run beside the relic's own effect; with `"replace": true` they run
   instead of it, in duels and outside them (the game's own effect stops, shop and reward parts included). A code file
@@ -879,10 +1145,29 @@ Curses come with boss duels. A mod adds curses to the same pool, changes the gam
 ```json
 {
   "add": [
-    {"key": "heavy_chains", "name": "Heavy Chains", "icon": "heavy-chains.png",
-     "blocks": [{"when": {"k": "standby", "whose": "you"}, "do": [{"k": "lose_lp", "n": 300}]}]}
+    {
+      "key": "heavy_chains",
+      "name": "Heavy Chains",
+      "icon": "heavy-chains.png",
+      "blocks": [
+        {
+          "when": { "k": "standby", "whose": "you" },
+          "do": [{ "k": "lose_lp", "n": 300 }]
+        }
+      ]
+    }
   ],
-  "change": {"frailty": {"name": "Cracked Sword", "blocks": [{"when": {"k": "duel_start"}, "do": [{"k": "opponent_gain_lp", "n": 1000}]}]}},
+  "change": {
+    "frailty": {
+      "name": "Cracked Sword",
+      "blocks": [
+        {
+          "when": { "k": "duel_start" },
+          "do": [{ "k": "opponent_gain_lp", "n": 1000 }]
+        }
+      ]
+    }
+  },
   "remove": ["relic_seal"]
 }
 ```
@@ -906,12 +1191,24 @@ How likely each relic is to be offered. Example in `examples/relic-sample`.
 
 ```json
 {
-  "categories": {"storm": {"name": "Storm relics", "relics": ["storm_charm", "wing"], "multiplier": 1.2}},
-  "relics": {"gale_ward": {"weight": 0.5}, "wing": {"deck": false}},
+  "categories": {
+    "storm": {
+      "name": "Storm relics",
+      "relics": ["storm_charm", "wing"],
+      "multiplier": 1.2
+    }
+  },
+  "relics": { "gale_ward": { "weight": 0.5 }, "wing": { "deck": false } },
   "rules": [
-    {"category": "storm", "character": 2, "multiplier": 2},
-    {"category": "storm", "character": "aria", "loadout": 1, "multiplier": 3},
-    {"relic": "storm_charm", "card": 76812113, "multiplier": 2, "per_copy": true, "max": 3}
+    { "category": "storm", "character": 2, "multiplier": 2 },
+    { "category": "storm", "character": "aria", "loadout": 1, "multiplier": 3 },
+    {
+      "relic": "storm_charm",
+      "card": 76812113,
+      "multiplier": 2,
+      "per_copy": true,
+      "max": 3
+    }
   ]
 }
 ```
@@ -940,7 +1237,7 @@ The shop weighs relics and cards by the run's Deck and duelist. Every input of t
 - **relic_themes** `{"<relic>": [{"categories": [...], "kind": "broad|common|narrow|set"}]}`: which categories a
   relic follows.
 - **loadout_relics** `{"<duelist id or key>:<loadout>": [relics]}`, **named_cards** `{"<relic>": {"cards": [...],
-  "need": 1}}` (relics only offered with those cards), **relic_rarity**, **relic_groups** (`shop_relics`,
+"need": 1}}` (relics only offered with those cards), **relic_rarity**, **relic_groups** (`shop_relics`,
   `heal_between`, `heal_in_duel`, `last_stand`, families: `{"add": [...], "remove": [...]}`), **card_weights**
   `{"<card id>": n}` and **tuning** `{"NAME": n}` (the numbers behind all of it, listed in the Mod Maker).
 
@@ -951,15 +1248,23 @@ Example: `examples/rules-sample`.
 ```json
 {
   "rules": [
-    {"when": "run_start", "if": {"character": 2}, "do": {"coins": 60}},
-    {"when": "duel_start", "if": {"boss": true}, "do": {"enemy_lp": {"add": 1000}, "enemy_atk": 200}},
-    {"when": "duel_start", "if": {"duel": {"min": 1, "max": 3}}, "do": {"hand": 1}},
-    {"when": "boss_won", "do": {"coins": 25, "count": "bosses_beaten"}}
+    { "when": "run_start", "if": { "character": 2 }, "do": { "coins": 60 } },
+    {
+      "when": "duel_start",
+      "if": { "boss": true },
+      "do": { "enemy_lp": { "add": 1000 }, "enemy_atk": 200 }
+    },
+    {
+      "when": "duel_start",
+      "if": { "duel": { "min": 1, "max": 3 } },
+      "do": { "hand": 1 }
+    },
+    { "when": "boss_won", "do": { "coins": 25, "count": "bosses_beaten" } }
   ],
   "duels": {
-    "1": {"remove": [4]},
-    "3": {"decks": {"2": "opponent-2-tier-3"}},
-    "boss": {"add": ["aria"]}
+    "1": { "remove": [4] },
+    "3": { "decks": { "2": "opponent-2-tier-3" } },
+    "boss": { "add": ["aria"] }
   }
 }
 ```
@@ -1022,9 +1327,11 @@ Example: `examples/rules-sample`.
     "4": {"opponents": [1, 2], "fill": false, "rewards": {"2": {"category": "Dragon", "relic": "none"}}}
   }
   ```
+
   With a rule like `{"when": "duel_won", "if": {"final_blow": {"card": "Blue-Eyes White Dragon"}}, "do":
-  {"next_opponent": {"opponents": ["78"], "only": true}}}`, a Blue-Eyes final blow brings Kisara (78) next.
+{"next_opponent": {"opponents": ["78"], "only": true}}}`, a Blue-Eyes final blow brings Kisara (78) next.
   Trusted mods can go further with code: `code/opponent-select.js` and `on_routes` (see Code).
+
 - The run's length (9 duels) and its bosses (every third duel) are the game's; a run timeline changes them (see Run
   timelines below).
 - New duelists can be opponents: add `"opponent": {"decks": ["tier-1 deck", "tier-2 deck", "tier-3 deck"]}` to them
@@ -1040,24 +1347,53 @@ each one and with which deck, what happens when it starts, is won or lost, and a
 {
   "default": "gauntlet",
   "timelines": [
-    {"id": "gauntlet", "name": "Storm Gauntlet", "description": "Five duels, two bosses.", "endless": false,
-     "stops": [
-       {"type": "packs"},
-       {"type": "choose"},
-       {"type": "duel", "name": "The Gate"},
-       {"type": "event", "do": [{"text": "You rest by the road."}, {"coins": 25}]},
-       {"type": "duel", "tier": 2, "opponents": [1, 2], "start": {"enemy_lp": {"add": 500}}},
-       {"type": "shop", "code": "market"},
-       {"type": "menu", "menu": "crossroads"},
-       {"type": "duel", "tier": 1, "boss": true, "curses": 2, "decks": {"1": "opponent-2-tier-3"}, "lua": "timeline/storm.lua"},
-       {"type": "packs", "packs": ["EN-LOB", "EN-MRD"]},
-       {"type": "shop"},
-       {"type": "choose"},
-       {"type": "duel", "tier": 3, "heal": 1000, "reveal": true, "count": 3},
-       {"type": "shop", "python": "timeline/last-shop.py"},
-       {"type": "duel", "tier": 3, "boss": true, "name": "The Storm King", "won": {"coins": 100}},
-       {"type": "event", "do": [{"image": "assets/events/victory.png", "seconds": 4}]}
-     ]}
+    {
+      "id": "gauntlet",
+      "name": "Storm Gauntlet",
+      "description": "Five duels, two bosses.",
+      "endless": false,
+      "stops": [
+        { "type": "packs" },
+        { "type": "choose" },
+        { "type": "duel", "name": "The Gate" },
+        {
+          "type": "event",
+          "do": [{ "text": "You rest by the road." }, { "coins": 25 }]
+        },
+        {
+          "type": "duel",
+          "tier": 2,
+          "opponents": [1, 2],
+          "start": { "enemy_lp": { "add": 500 } }
+        },
+        { "type": "shop", "code": "market" },
+        { "type": "menu", "menu": "crossroads" },
+        {
+          "type": "duel",
+          "tier": 1,
+          "boss": true,
+          "curses": 2,
+          "decks": { "1": "opponent-2-tier-3" },
+          "lua": "timeline/storm.lua"
+        },
+        { "type": "packs", "packs": ["EN-LOB", "EN-MRD"] },
+        { "type": "shop" },
+        { "type": "choose" },
+        { "type": "duel", "tier": 3, "heal": 1000, "reveal": true, "count": 3 },
+        { "type": "shop", "python": "timeline/last-shop.py" },
+        {
+          "type": "duel",
+          "tier": 3,
+          "boss": true,
+          "name": "The Storm King",
+          "won": { "coins": 100 }
+        },
+        {
+          "type": "event",
+          "do": [{ "image": "assets/events/victory.png", "seconds": 4 }]
+        }
+      ]
+    }
   ]
 }
 ```
@@ -1142,16 +1478,24 @@ and shops. The Modes page picks a mode's timeline.
 
 ```json
 {
-  "min": 20, "max": 45, "extra": 10, "copies": 3, "banlist": "opening",
+  "min": 20,
+  "max": 45,
+  "extra": 10,
+  "copies": 3,
+  "banlist": "opening",
   "changes": [
-    {"every": "duel", "add": {"min": 1}},
-    {"if": {"duel": {"min": 4}}, "set": {"banlist": "late"}},
-    {"every": "boss", "add": {"min": 5}},
-    {"if": {"character": ["aria", 2]}, "set": {"copies": 2}}
+    { "every": "duel", "add": { "min": 1 } },
+    { "if": { "duel": { "min": 4 } }, "set": { "banlist": "late" } },
+    { "every": "boss", "add": { "min": 5 } },
+    { "if": { "character": ["aria", 2] }, "set": { "copies": 2 } }
   ],
   "banlists": {
-    "opening": {"limited": ["Pot of Greed"]},
-    "late": {"forbidden": [55144522], "limited": ["Raigeki"], "semi_limited": [12580477]}
+    "opening": { "limited": ["Pot of Greed"] },
+    "late": {
+      "forbidden": [55144522],
+      "limited": ["Raigeki"],
+      "semi_limited": [12580477]
+    }
   }
 }
 ```
@@ -1184,16 +1528,45 @@ Retunes Easy mode and Endless Mode, and adds new modes that players pick beside 
 
 ```json
 {
-  "easy": {"heal": 1000, "coin_bonus": 10, "removal": ["Fissure", "Mystical Space Typhoon"], "curses": 1},
-  "endless": {"final_loop": 20, "attack": 200, "defense": 200, "lp": 3000, "curses_per_loop": 2},
+  "easy": {
+    "heal": 1000,
+    "coin_bonus": 10,
+    "removal": ["Fissure", "Mystical Space Typhoon"],
+    "curses": 1
+  },
+  "endless": {
+    "final_loop": 20,
+    "attack": 200,
+    "defense": 200,
+    "lp": 3000,
+    "curses_per_loop": 2
+  },
   "modes": [
-    {"id": "storm-run", "name": "Storm Run", "description": "Start poor, heal after every duel; bosses bring 1, 2, then 3 curses.",
-     "coins": {"set": 0}, "lp": {"add": 2000}, "relics": ["storm_charm"], "cards": ["Harpie Lady"], "heal": 1000,
-     "curses": [1, 2, 3], "skip_shadow": true, "unlocks": true, "endless": false,
-     "order": [null, null, "aria"],
-     "rules": [{"when": "boss_won", "do": {"coins": 30}}],
-     "achievements": [{"id": "storm-won", "name": "Through the Storm", "description": "Win a Storm Run.",
-                       "metric": "mod:mode_storm-run_wins", "target": 1}]}
+    {
+      "id": "storm-run",
+      "name": "Storm Run",
+      "description": "Start poor, heal after every duel; bosses bring 1, 2, then 3 curses.",
+      "coins": { "set": 0 },
+      "lp": { "add": 2000 },
+      "relics": ["storm_charm"],
+      "cards": ["Harpie Lady"],
+      "heal": 1000,
+      "curses": [1, 2, 3],
+      "skip_shadow": true,
+      "unlocks": true,
+      "endless": false,
+      "order": [null, null, "aria"],
+      "rules": [{ "when": "boss_won", "do": { "coins": 30 } }],
+      "achievements": [
+        {
+          "id": "storm-won",
+          "name": "Through the Storm",
+          "description": "Win a Storm Run.",
+          "metric": "mod:mode_storm-run_wins",
+          "target": 1
+        }
+      ]
+    }
   ]
 }
 ```
@@ -1236,7 +1609,13 @@ Every key is optional; a missing one keeps the game's value.
 ## Boss rules: bosses.json
 
 ```json
-{"1": {"only_boss": true, "duel_start": {"enemy_hand": 1}, "duel_won": {"coins": 50}}}
+{
+  "1": {
+    "only_boss": true,
+    "duel_start": { "enemy_hand": 1 },
+    "duel_won": { "coins": 50 }
+  }
+}
 ```
 
 Rules for one opponent (by id or a mod duelist's key) with the same `do` actions as `run.json`, under `duel_start`,
@@ -1244,9 +1623,16 @@ Rules for one opponent (by id or a mod duelist's key) with the same `do` actions
 `"lua": "bosses/kaiba.lua"` (code).
 
 ```json
-{"1": {"intro": {"image": "assets/bosses/kaiba-intro.png", "line": "Face the might of the Blue-Eyes!",
-                 "sound": "assets/sfx/kaiba-intro.mp3"},
-       "curses": ["heavy_chains"]}}
+{
+  "1": {
+    "intro": {
+      "image": "assets/bosses/kaiba-intro.png",
+      "line": "Face the might of the Blue-Eyes!",
+      "sound": "assets/sfx/kaiba-intro.mp3"
+    },
+    "curses": ["heavy_chains"]
+  }
+}
 ```
 
 - `intro` (`image`, `line`, `sound`): when the boss reel lands on this opponent, the reveal shows the picture and the
@@ -1256,8 +1642,20 @@ Rules for one opponent (by id or a mod duelist's key) with the same `do` actions
 ## Challenge Levels: challenges.json
 
 ```json
-{"levels": {"2": {"description": "Amplified Boss Curses; bosses gain 300 ATK",
-                  "rules": [{"when": "duel_start", "if": {"boss": true}, "do": {"enemy_atk": 300}}]}}}
+{
+  "levels": {
+    "2": {
+      "description": "Amplified Boss Curses; bosses gain 300 ATK",
+      "rules": [
+        {
+          "when": "duel_start",
+          "if": { "boss": true },
+          "do": { "enemy_atk": 300 }
+        }
+      ]
+    }
+  }
+}
 ```
 
 A level's `description` replaces its text, and its `rules` (run.json rules) apply from that level up. Levels -1 to 6
@@ -1269,15 +1667,35 @@ game's. A level without a `description` reads "No new modifiers". A level can al
 `blocks` can also use the outside-duel moments and lasting shop effects (a shop discount, more relic slots...).
 
 ```json
-{"levels": {"7": {"description": "Cheaper shops; opponents start with 1000 more LP",
-                  "blocks": [{"when": {"k": "always"}, "do": [{"k": "shop_discount", "n": 20}]}],
-                  "opponent_blocks": [{"when": {"k": "duel_start"}, "do": [{"k": "gain_lp", "n": 1000}]}]}}}
+{
+  "levels": {
+    "7": {
+      "description": "Cheaper shops; opponents start with 1000 more LP",
+      "blocks": [
+        { "when": { "k": "always" }, "do": [{ "k": "shop_discount", "n": 20 }] }
+      ],
+      "opponent_blocks": [
+        { "when": { "k": "duel_start" }, "do": [{ "k": "gain_lp", "n": 1000 }] }
+      ]
+    }
+  }
+}
 ```
 
 A level can also change which curses bosses bring:
 
 ```json
-{"levels": {"3": {"curses": {"add": ["heavy_chains"], "remove": ["frailty"], "forced": ["relic_seal"]}}}}
+{
+  "levels": {
+    "3": {
+      "curses": {
+        "add": ["heavy_chains"],
+        "remove": ["frailty"],
+        "forced": ["relic_seal"]
+      }
+    }
+  }
+}
 ```
 
 - `add`: the curse joins the pool from this level up. Before that level it is never drawn.
@@ -1288,8 +1706,19 @@ A level can also change which curses bosses bring:
 ## Achievements: achievements.json
 
 ```json
-{"add": [{"id": "boss-hunter", "name": "Boss Hunter", "description": "Beat 3 bosses with the Rules Sample on.",
-          "metric": "mod:bosses_beaten", "target": 3, "reward": "Bragging rights", "image": "cards/89631139.jpg"}]}
+{
+  "add": [
+    {
+      "id": "boss-hunter",
+      "name": "Boss Hunter",
+      "description": "Beat 3 bosses with the Rules Sample on.",
+      "metric": "mod:bosses_beaten",
+      "target": 3,
+      "reward": "Bragging rights",
+      "image": "cards/89631139.jpg"
+    }
+  ]
+}
 ```
 
 `metric` is a counter of yours (`mod:<name>`, from `count`), `won_as:<id or key>`, or a number the game keeps
@@ -1327,8 +1756,23 @@ set. Each achievement shows what it unlocks.
 A mod's own coin rewards for things done in a duel, paid and listed beside the game's coin rewards.
 
 ```json
-{"feats": [{"label": "Storm Rider", "metric": "attacks", "threshold": 5, "coins": 20},
-           {"label": "Pot Lover", "metric": "card_activated:55144522", "threshold": 2, "coins": 10, "hidden": true}]}
+{
+  "feats": [
+    {
+      "label": "Storm Rider",
+      "metric": "attacks",
+      "threshold": 5,
+      "coins": 20
+    },
+    {
+      "label": "Pot Lover",
+      "metric": "card_activated:55144522",
+      "threshold": 2,
+      "coins": 10,
+      "hidden": true
+    }
+  ]
+}
 ```
 
 - `label` (up to 60 characters) is the name in the coin list. An optional `id` names the feat.
@@ -1345,12 +1789,35 @@ Example: `examples/events-sample`.
 ```json
 {
   "events": [
-    {"on": "run_start", "do": [{"text": "A storm gathers over your journey...", "seconds": 3}, {"sound": "assets/sfx/perfect-chime.wav"}]},
-    {"on": "duel_start", "if": {"boss": true}, "do": [{"bubble": "You will not pass this storm!", "side": "opponent", "delay": 900}]},
-    {"on": "duel_won", "if": {"duel": 9}, "do": [{"image": "assets/events/victory.png", "seconds": 4}]},
-    {"on": "shop", "once": "run", "do": [{"menu": "tips"}]}
+    {
+      "on": "run_start",
+      "do": [
+        { "text": "A storm gathers over your journey...", "seconds": 3 },
+        { "sound": "assets/sfx/perfect-chime.wav" }
+      ]
+    },
+    {
+      "on": "duel_start",
+      "if": { "boss": true },
+      "do": [
+        {
+          "bubble": "You will not pass this storm!",
+          "side": "opponent",
+          "delay": 900
+        }
+      ]
+    },
+    {
+      "on": "duel_won",
+      "if": { "duel": 9 },
+      "do": [{ "image": "assets/events/victory.png", "seconds": 4 }]
+    },
+    { "on": "shop", "once": "run", "do": [{ "menu": "tips" }] }
   ],
-  "emotes": [{"text": "Bring it on!"}, {"image": "assets/emotes/wave.png", "sound": "assets/sfx/wave.mp3"}]
+  "emotes": [
+    { "text": "Bring it on!" },
+    { "image": "assets/emotes/wave.png", "sound": "assets/sfx/wave.mp3" }
+  ]
 }
 ```
 
@@ -1393,13 +1860,35 @@ Example: `examples/events-sample`.
 In-duel events happen during a duel:
 
 ```json
-{"events": [
-  {"on": "lp_below", "below": 3000, "whose": "opponent", "if": {"boss": true},
-   "do": [{"text": "The storm rages!"}, {"sound": "assets/sfx/thunder.mp3"}, {"atk": 500, "side": "opponent"},
-          {"lp": 2000, "side": "opponent"}]},
-  {"on": "card_played", "card": 55144522, "whose": "you", "repeat": true, "do": [{"toast": "Greedy!"}]},
-  {"on": "turn_start", "whose": "you", "if": {"turn": {"min": 5}, "chance": 0.5}, "do": [{"draw": 1}]}
-]}
+{
+  "events": [
+    {
+      "on": "lp_below",
+      "below": 3000,
+      "whose": "opponent",
+      "if": { "boss": true },
+      "do": [
+        { "text": "The storm rages!" },
+        { "sound": "assets/sfx/thunder.mp3" },
+        { "atk": 500, "side": "opponent" },
+        { "lp": 2000, "side": "opponent" }
+      ]
+    },
+    {
+      "on": "card_played",
+      "card": 55144522,
+      "whose": "you",
+      "repeat": true,
+      "do": [{ "toast": "Greedy!" }]
+    },
+    {
+      "on": "turn_start",
+      "whose": "you",
+      "if": { "turn": { "min": 5 }, "chance": 0.5 },
+      "do": [{ "draw": 1 }]
+    }
+  ]
+}
 ```
 
 - **In-duel moments** (`on`):
@@ -1424,12 +1913,30 @@ In-duel events happen during a duel:
 
 ```json
 {
-  "menus": {"tips": {"title": "Storm Tips", "items": [
-    {"title": "Welcome to the storm"}, {"text": "Bosses hit harder in this mod."},
-    {"image": "assets/events/victory.png"},
-    {"button": "Play the storm sound", "close": false, "do": [{"sound": "assets/sfx/perfect-chime.wav"}]},
-    {"button": "Close"}]}},
-  "main": [{"label": "Storm Tips", "art": "storm-tips", "subtitle": "Read the tips.", "menu": "tips"}]
+  "menus": {
+    "tips": {
+      "title": "Storm Tips",
+      "items": [
+        { "title": "Welcome to the storm" },
+        { "text": "Bosses hit harder in this mod." },
+        { "image": "assets/events/victory.png" },
+        {
+          "button": "Play the storm sound",
+          "close": false,
+          "do": [{ "sound": "assets/sfx/perfect-chime.wav" }]
+        },
+        { "button": "Close" }
+      ]
+    }
+  },
+  "main": [
+    {
+      "label": "Storm Tips",
+      "art": "storm-tips",
+      "subtitle": "Read the tips.",
+      "menu": "tips"
+    }
+  ]
 }
 ```
 
@@ -1446,9 +1953,15 @@ In-duel events happen during a duel:
 ## Screen edits: ui/layout.json and ui/*.css
 
 ```json
-[{"screen": "title", "selector": ".title-version", "style": {"color": "#bcdff6", "font-weight": "700"}},
- {"screen": "shop", "selector": ".some-element", "hide": true},
- {"selector": ".game-logo", "class": "my-logo"}]
+[
+  {
+    "screen": "title",
+    "selector": ".title-version",
+    "style": { "color": "#bcdff6", "font-weight": "700" }
+  },
+  { "screen": "shop", "selector": ".some-element", "hide": true },
+  { "selector": ".game-logo", "class": "my-logo" }
+]
 ```
 
 - Each entry finds elements by CSS `selector` on one `screen` (or every screen) and can `hide` them, replace their
@@ -1464,11 +1977,19 @@ Maker's "Looks & sound" group has a page for each.
 ```json
 {
   "add": [
-    {"id": "storm-dragon", "name": "Storm Dragon", "image": "assets/sleeves/storm-dragon.png",
-     "text": "Weather 3 storms.", "rule": {"metric": "mod:storms", "target": 3}, "tier": "silver"},
-    {"id": "storm-starter", "name": "Storm", "rule": {"kind": "default"}}
+    {
+      "id": "storm-dragon",
+      "name": "Storm Dragon",
+      "image": "assets/sleeves/storm-dragon.png",
+      "text": "Weather 3 storms.",
+      "rule": { "metric": "mod:storms", "target": 3 },
+      "tier": "silver"
+    },
+    { "id": "storm-starter", "name": "Storm", "rule": { "kind": "default" } }
   ],
-  "change": {"dark-magician": {"text": "Summon Dark Magician.", "tier": "gold"}},
+  "change": {
+    "dark-magician": { "text": "Summon Dark Magician.", "tier": "gold" }
+  },
   "remove": ["kuriboh"]
 }
 ```
@@ -1504,12 +2025,22 @@ Maker's "Looks & sound" group has a page for each.
 
 ```json
 {
-  "tracks": [{"id": "storm-theme", "title": "Storm Theme", "file": "assets/music/storm-theme.mp3"},
-             {"id": "storm-boss", "title": "Eye of the Storm"}],
-  "screens": {"title": ["storm-theme"], "shop": ["storm-theme", "ygo-tf3-11"], "victory": ["storm-theme"]},
-  "opponents": {"5": "storm-theme", "aria": "storm-theme"},
-  "bosses": {"1": "storm-boss"},
-  "characters": {"0": "storm-theme"}
+  "tracks": [
+    {
+      "id": "storm-theme",
+      "title": "Storm Theme",
+      "file": "assets/music/storm-theme.mp3"
+    },
+    { "id": "storm-boss", "title": "Eye of the Storm" }
+  ],
+  "screens": {
+    "title": ["storm-theme"],
+    "shop": ["storm-theme", "ygo-tf3-11"],
+    "victory": ["storm-theme"]
+  },
+  "opponents": { "5": "storm-theme", "aria": "storm-theme" },
+  "bosses": { "1": "storm-boss" },
+  "characters": { "0": "storm-theme" }
 }
 ```
 
@@ -1536,14 +2067,24 @@ Maker's "Looks & sound" group has a page for each.
 {
   "opponents": {
     "1": {
-      "start": ["Prepare yourself!", {"text": "The storm answers only to me.", "voice": "assets/voices/kaiba-start.mp3"}],
-      "boss_start": [{"text": "You made it this far? Impressive. It ends here."}],
-      "win": [{"text": "As expected.", "voice": "assets/voices/kaiba-win.mp3"}],
+      "start": [
+        "Prepare yourself!",
+        {
+          "text": "The storm answers only to me.",
+          "voice": "assets/voices/kaiba-start.mp3"
+        }
+      ],
+      "boss_start": [
+        { "text": "You made it this far? Impressive. It ends here." }
+      ],
+      "win": [
+        { "text": "As expected.", "voice": "assets/voices/kaiba-win.mp3" }
+      ],
       "lose": "Impossible...",
       "win_picture": "assets/opponents/kaiba-win.png",
       "lose_picture": "assets/opponents/kaiba-lose.png"
     },
-    "aria": {"start": ["Let the winds decide!"]}
+    "aria": { "start": ["Let the winds decide!"] }
   }
 }
 ```
@@ -1563,14 +2104,28 @@ Maker's "Looks & sound" group has a page for each.
 ```json
 {
   "add": [
-    {"id": "storm-field", "name": "Storm Field", "base": "shadow-realm", "preview": "assets/looks/storm-preview.png",
-     "settings": {
-       "accent": "#bcdff6", "active": "#1d4f73",
-       "buttonBackground": "linear-gradient(#1b2a3a,#0b1420)", "buttonBorder": "#5d8fb0", "buttonRadius": "6px",
-       "duelPicture": "assets/looks/storm-field.jpg", "duelBackground": "#06121acc",
-       "zoneBackground": "#0a1c2a99", "zoneBorder": "#5d8fb0", "zoneRadius": "8px",
-       "lifeMeter": "linear-gradient(#5aa0e6,#1d4f8c)", "enemyLifeMeter": "linear-gradient(#c45b70,#5e1730)",
-       "font": "card", "cardBack": "assets/looks/storm-back.jpg"}}
+    {
+      "id": "storm-field",
+      "name": "Storm Field",
+      "base": "shadow-realm",
+      "preview": "assets/looks/storm-preview.png",
+      "settings": {
+        "accent": "#bcdff6",
+        "active": "#1d4f73",
+        "buttonBackground": "linear-gradient(#1b2a3a,#0b1420)",
+        "buttonBorder": "#5d8fb0",
+        "buttonRadius": "6px",
+        "duelPicture": "assets/looks/storm-field.jpg",
+        "duelBackground": "#06121acc",
+        "zoneBackground": "#0a1c2a99",
+        "zoneBorder": "#5d8fb0",
+        "zoneRadius": "8px",
+        "lifeMeter": "linear-gradient(#5aa0e6,#1d4f8c)",
+        "enemyLifeMeter": "linear-gradient(#c45b70,#5e1730)",
+        "font": "card",
+        "cardBack": "assets/looks/storm-back.jpg"
+      }
+    }
   ]
 }
 ```
@@ -1650,12 +2205,13 @@ Maker's "Looks & sound" group has a page for each.
     cards (`'bottom'`). `render` fills `root` and runs again after every change to the deck.
 
   A card is `{index, id, name, desc, typeName, kind ("Monster", "Spell" or "Trap"), extra, level, atk, def, race,
-  attribute, archetypes (set codes), type (EDOPro type bits), inDeck}`; `atk` and `def` are what the player sees,
+attribute, archetypes (set codes), type (EDOPro type bits), inDeck}`; `atk` and `def` are what the player sees,
   relics included. `ctx` has `cards()` (the whole collection), `deck()` (the cards in the deck), `run` (`lp`,
   `coins`, `round`, `duelist`), `readOnly` (a fixed deck), `add(index)` and `remove(index)` (like the player's own
   taps: copy limits and fixed decks still apply), `toast(text)`, `redraw()` and `mod`. Ids are letters, digits,
   `-` and `_`; the same id again replaces the old one. A part that throws shows one message and the screen goes on
   without it. A mod's Sort option is not remembered after the game closes.
+
 - `code/opponent-select.js`: the "choose your next opponent" screen: how it looks and what picking does.
   `export default function (screen) {...}` runs once at start and gets only `screen`:
   - `screen.decorate({id, card(el, opponent, ctx)})`: change each opponent's card (`el`) after it is drawn.
@@ -1668,12 +2224,13 @@ Maker's "Looks & sound" group has a page for each.
     promise of false) to stay on the screen, for example to ask something first.
 
   An opponent is `{id, name, picture, revealed, boss, reward: {category, label, pack, packName, relic, relicName},
-  curses}`. A hidden opponent's name is given too: show it only when `revealed` is true, unless your mod means to.
+curses}`. A hidden opponent's name is given too: show it only when `revealed` is true, unless your mod means to.
   `ctx` has `opponents()`, `run` (`lp`, `coins`, `round`, `duel`, `loop`, `boss`, `duelist`), `choose(id)` (starts
   that duel, as the player's own tap), `reveal(id)` (pays the usual price; resolves to false when the player
   cannot), `gameScreen(root)`, `toast(text)`, `redraw()`, `command(name, value)` (this mod's `code/python/commands.py`)
   and `mod`. A part that throws shows one message and the screen goes on without it. Styles in `ui/*.css` change the
   screen's look too (`.route-page`, `.routes`, `.opponent`).
+
 - Run timelines: `api.on('stop', s => ...)` in `code/main.js` hears of every stop of the run's timeline (see Run
   timelines: "Code at any stop").
 - `code/python/hooks.py`: functions `on_content_loaded(content)` and `on_cards_installed(game)`, and
@@ -1681,7 +2238,7 @@ Maker's "Looks & sound" group has a page for each.
   ids), `run["route_rewards"]` (`{"<id>": {"key", "label", "pack", "relic"}}`), `run["revealed_opponents"]` and
   `run["route_curses"]` as you like.
 - `code/python/commands.py`: the mod's own commands, for screens and modes of its own. `api.command('mod:<mod id>:<name>',
-  value)` calls `dispatch(name, value, save)` there and resolves to what it returns.
+value)` calls `dispatch(name, value, save)` there and resolves to what it returns.
   `save.read(default)` and `save.write(data)` keep one JSON file of the mod's own, `saves/mod-<mod id>.json`, at most
   2 MB; it is kept with the save the mods play on and left alone when the mod is off. The game's own save files are
   not handed over. Other `code/python/` files sit beside it: `.py` modules (`from . import helper`) and the data they
@@ -1753,7 +2310,7 @@ end
   - A Quick Effect: `EFFECT_TYPE_QUICK_O`, `EVENT_FREE_CHAIN` (or an event) and `SetRange`.
   - Always-on (gains ATK, cannot be destroyed...): `EFFECT_TYPE_SINGLE` or `EFFECT_TYPE_FIELD`, a code like
     `EFFECT_UPDATE_ATTACK` and `SetValue`; a field one also `SetRange` and `SetTargetRange`.
-  `EFFECT_FLAG_DELAY` makes a trigger an "If" (it can activate after the chain) instead of a "When".
+    `EFFECT_FLAG_DELAY` makes a trigger an "If" (it can activate after the chain) instead of a "When".
 - **Target and operation:** the target function is called first with `chk==0`: it only answers whether the effect can
   be activated (`return true` or `false`) and must change nothing. Then it is called again to choose targets and
   announce what will happen (`Duel.SetOperationInfo`). The operation does it. `tp` is the player who activated the
@@ -1968,12 +2525,12 @@ s.rand={slot="s_normal",frame="spell",effects={
 function s.initial_effect(c) Randomizer.BuildReal(c,s,id) end
 ```
 
-  `s.rand` is the card's blocks, as in `cards/cards.json`'s `effects` (each with `conds`, `costs`, `acts`, `limits`,
-  `others`). `slot` is the kind of card: `m_main` (a main deck monster), `m_fusion`, `m_ritual`, `s_normal`,
-  `s_quick`, `s_cont`, `s_equip`, `s_field`, `s_ritual`, `t_normal`, `t_cont` or `t_counter`; `frame` is `effect`,
-  `fusion`, `ritual`, `spell` or `trap`. The other blocks must be the game's: their keys are the `k` of the blocks in
-  your `cards/cards.json` `effects` (make a card of them in the Mod Maker and look there). `Randomizer.Act.mill_both or`
-  keeps the game's own block once it is in the game.
+`s.rand` is the card's blocks, as in `cards/cards.json`'s `effects` (each with `conds`, `costs`, `acts`, `limits`,
+`others`). `slot` is the kind of card: `m_main` (a main deck monster), `m_fusion`, `m_ritual`, `s_normal`,
+`s_quick`, `s_cont`, `s_equip`, `s_field`, `s_ritual`, `t_normal`, `t_cont` or `t_counter`; `frame` is `effect`,
+`fusion`, `ritual`, `spell` or `trap`. The other blocks must be the game's: their keys are the `k` of the blocks in
+your `cards/cards.json` `effects` (make a card of them in the Mod Maker and look there). `Randomizer.Act.mill_both or`
+keeps the game's own block once it is in the game.
 
 ## Large mods
 

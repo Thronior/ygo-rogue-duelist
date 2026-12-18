@@ -1,170 +1,823 @@
-<style>@font-face{font-family:Bebas;src:url('assets/fonts/BebasNeue-Regular.ttf')}
-.patch-notes-sheet.pn0_2_63,.patch-notes-sheet.pn0_2_63 *{box-sizing:border-box}
-.patch-notes-sheet.pn0_2_63{width:1400px;margin-bottom:40px;color:#eef3f0;font-family:Arial,sans-serif;background:linear-gradient(#061419d9,#061419f2 300px,#061419),url('assets/character-select-background.png') top/cover;padding:44px 48px 48px}
-.patch-notes-sheet.pn0_2_63 h1{font:400 104px/0.95 Bebas;margin:0;letter-spacing:2px;color:#f3d78e}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-kick{font:400 34px Bebas;letter-spacing:5px;color:#8fd8d2}
-.patch-notes-sheet.pn0_2_63 h2{font:400 38px Bebas;letter-spacing:3px;color:#f3d78e;margin:0 0 14px;border-bottom:2px solid #b5824a;padding-bottom:4px}
-.patch-notes-sheet.pn0_2_63 section{margin-top:30px}
-.patch-notes-sheet.pn0_2_63 b{color:#ffe7a8;font-weight:700}
-.patch-notes-sheet.pn0_2_63 ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.patch-notes-sheet.pn0_2_63 li{display:flex;align-items:flex-start;gap:12px;font-size:18px;line-height:1.3}
-.patch-notes-sheet.pn0_2_63 li>span:first-child{font-size:22px;width:30px;text-align:center;flex:none}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-big{position:relative;background:#10232d;border:1px solid #b5824a;border-radius:12px;padding:20px 22px;overflow:hidden}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-big .pn0_2_63-bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.14}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-big>*{position:relative}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-big h3{font:400 50px Bebas;letter-spacing:2px;margin:0;color:#fff}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-big em{font:400 22px Bebas;letter-spacing:2px;color:#8fd8d2;font-style:normal}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-big p.pn0_2_63-lead{font-size:20px;margin:4px 0 0;line-height:1.3}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-small li{font-size:17px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-ways{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:16px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-way{display:flex;gap:14px;align-items:flex-start;background:#0b1a22cc;border:1px solid #b5824a77;border-radius:10px;padding:12px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-way img,.patch-notes-sheet.pn0_2_63 .pn0_2_63-way .pn0_2_63-art{width:110px;height:110px;object-fit:cover;border-radius:8px;border:2px solid #b5824a;flex:none}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-way .pn0_2_63-art{background-size:136% auto;background-position:50% 27%;background-repeat:no-repeat;background-color:#0b1a22}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-way .pn0_2_63-sprite{object-fit:contain;background:radial-gradient(#2a3f4c,#0b1a22)}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-way p{margin:0;font-size:16px;line-height:1.32}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-way p b:first-child{font-size:21px;display:block;margin-bottom:4px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-way p i{color:#8fd8d2;font-style:normal}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-relics .pn0_2_63-way p{font-size:15px;line-height:1.3}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-packs .pn0_2_63-way p{font-size:16.5px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-marks{display:inline-flex;gap:8px;vertical-align:middle;margin:0 4px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-mark{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 17px/1 Arial,sans-serif;background:#07171acc;border:2px solid #9fb4ba;color:#9fb4ba}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-mark.pn0_2_63-yes{background:#3a2a07ee;border-color:#ffd76a;color:#ffd76a;box-shadow:0 0 12px #ffd76a88}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-mark.pn0_2_63-no{background:#3a0b0bee;border-color:#ff6b6b;color:#ff8a8a}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-gear{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:8px;background:#0d2028;border:2px solid #ffe3af;vertical-align:middle;margin:0 4px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-chip{display:inline-block;font:700 15px/1 Arial,sans-serif;padding:4px 8px;border-radius:12px;background:#2a1406;border:1px solid #ffb24a;color:#ffd38a;vertical-align:middle}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-fixhi{background:#2a1416;border-color:#d0675e}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-bal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:12px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-bal h4{font:400 26px Bebas;letter-spacing:2px;margin:0 0 8px;color:#8fd8d2}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-bal ul{gap:6px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-bal li{font-size:17px;gap:8px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-bal li>span:first-child{font-size:16px;width:auto;color:#8fd8d2}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-trade{display:inline-block;font:700 16px/1 Arial,sans-serif;padding:7px 12px;border-radius:6px;background:linear-gradient(#ffd86e,#f0a23a);border:1px solid #fff0b8;color:#2a1600;box-shadow:0 0 10px #ffb84a66;vertical-align:middle}
-.patch-notes-sheet.pn0_2_63 h1,.patch-notes-sheet.pn0_2_63 h2{color:#bcdff6}
-.patch-notes-sheet.pn0_2_63 h2{border-bottom-color:#bcdff633}
-.patch-notes-sheet.pn0_2_63 b{color:#fff}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-gold{color:#efca79}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-big,.patch-notes-sheet.pn0_2_63 .pn0_2_63-way,.patch-notes-sheet.pn0_2_63 .pn0_2_63-way img,.patch-notes-sheet.pn0_2_63 .pn0_2_63-way .pn0_2_63-art{border-color:transparent}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-big{background:#0a1e27b3}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-bul{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-bul li{display:block;background:#ffffff0d;border-radius:10px;padding:9px 13px;font-size:16.5px;line-height:1.35}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-two{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin-top:10px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-two .pn0_2_63-bul{margin:0}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-url{font:400 30px Bebas;letter-spacing:1.5px;color:#bcdff6;margin-top:14px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-lead{font-size:17px;color:#dfe9ec;margin:8px 0 0;line-height:1.35}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:12px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-tiles div{background:#ffffff0d;border-radius:12px;padding:12px 14px;font-size:15.5px;line-height:1.35;color:#dfe9ec}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-tiles div b:first-child{display:block;font:400 26px/1.05 Bebas;letter-spacing:1.3px;color:#bcdff6;margin-bottom:5px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-duel{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-duel div{display:flex;gap:12px;align-items:flex-start;background:#ffffff0d;border-radius:12px;padding:10px 12px;font-size:15px;line-height:1.33;color:#dfe9ec}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-duel img{width:78px;height:78px;object-fit:cover;object-position:50% 15%;border-radius:10px;flex:none;background:#0b1a22}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-duel b.pn0_2_63-n{display:block;font:400 24px/1.05 Bebas;letter-spacing:1.2px;color:#bcdff6;margin-bottom:3px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-rel{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-rel div{display:flex;gap:12px;align-items:center;background:#ffffff0d;border-radius:12px;padding:10px 13px;font-size:15.5px;line-height:1.35;color:#dfe9ec}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-rel img{width:78px;height:78px;object-fit:contain;filter:drop-shadow(0 4px 8px #000c);flex:none}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-rel b.pn0_2_63-n{display:block;font:400 25px/1.05 Bebas;letter-spacing:1.2px;color:#bcdff6;margin-bottom:3px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-rel .pn0_2_63-wide{grid-column:1/-1}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-art{display:grid;grid-template-columns:repeat(11,1fr);gap:8px;margin-top:12px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-art img{width:100%;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 6px 10px #000c)}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-mm{background:#0b2419c7!important;box-shadow:inset 0 0 0 1px #6fe3a033}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-mm em{color:#7ee8a8}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-mm h3{color:#c9f7dc}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-mm b{color:#a8f0c6}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-mm .pn0_2_63-bul li{background:#6fe3a014;color:#e4f7ec}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-mm .pn0_2_63-url{color:#7ee8a8}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-opp{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin-top:12px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-opp div{position:relative;padding:0!important;overflow:hidden;aspect-ratio:1}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-opp div img{width:100%;height:100%;margin:0!important;border-radius:10px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-opp div span{position:absolute;left:0;right:0;bottom:0;padding:14px 6px 5px;background:linear-gradient(#0000,#000d 55%);border-radius:0 0 10px 10px;line-height:1}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-opp div span b{display:block;font:400 15px/1.05 Bebas;letter-spacing:.8px;color:#fff}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-opp div span i{font:400 12.5px Bebas;letter-spacing:.8px;color:#bcdff6;font-style:normal}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-opp div{background:#ffffff0d;border-radius:12px;padding:9px 11px;font-size:14px;line-height:1.3;color:#dfe9ec}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-opp i.pn0_2_63-ph{display:grid;place-items:center;width:100%;aspect-ratio:1;border-radius:10px;background:#0b1a22;margin-bottom:8px;font:400 72px Bebas;color:#bcdff644;font-style:normal}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-opp img{width:100%;aspect-ratio:1;object-fit:cover;object-position:50% 12%;border-radius:10px;background:#0b1a22;margin-bottom:8px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-opp b.pn0_2_63-n{display:block;font:400 22px/1.05 Bebas;letter-spacing:1.2px;color:#bcdff6}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-opp .pn0_2_63-t{display:inline-block;font:400 17px Bebas;letter-spacing:1.2px;color:#06121a;background:#bcdff6;border-radius:6px;padding:1px 7px;margin:3px 0 6px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-art{grid-template-columns:repeat(12,1fr)}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-ex{margin-top:8px;font-size:14.5px;color:#cfdde3;background:#00000033;border-radius:8px;padding:8px 11px;line-height:1.45}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-look{margin-top:10px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:10px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-side{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px;align-items:center;margin:0}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-side .pn0_2_63-bul{margin:0}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-look img{width:100%;border-radius:10px;border:2px solid #bcdff6;box-shadow:0 10px 28px #000a}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-look p{font-size:16px;line-height:1.55;margin:0;color:#e6eff3}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-opph{margin-top:16px}
-.patch-notes-sheet.pn0_2_63 section{margin-top:18px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-big{padding:14px 20px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-big h3{font-size:42px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-tiles{margin-top:8px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-bul{gap:6px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-bul li{padding:7px 12px;font-size:16px}
-.patch-notes-sheet.pn0_2_63 h1{font-size:88px}
-.patch-notes-sheet.pn0_2_63 .pn0_2_63-two-t{grid-template-columns:1fr 1fr}</style><div class="patch-notes-sheet pn0_2_63"><div class="pn0_2_63-kick">YGO Rogue Duelist</div><h1>Update 0.2.63</h1>
+<style>
+  @font-face {
+    font-family: Bebas;
+    src: url("assets/fonts/BebasNeue-Regular.ttf");
+  }
+  .patch-notes-sheet.pn0_2_63,
+  .patch-notes-sheet.pn0_2_63 * {
+    box-sizing: border-box;
+  }
+  .patch-notes-sheet.pn0_2_63 {
+    width: 1400px;
+    margin-bottom: 40px;
+    color: #eef3f0;
+    font-family: Arial, sans-serif;
+    background:
+      linear-gradient(#061419d9, #061419f2 300px, #061419),
+      url("assets/character-select-background.png") top/cover;
+    padding: 44px 48px 48px;
+  }
+  .patch-notes-sheet.pn0_2_63 h1 {
+    font: 400 104px/0.95 Bebas;
+    margin: 0;
+    letter-spacing: 2px;
+    color: #f3d78e;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-kick {
+    font: 400 34px Bebas;
+    letter-spacing: 5px;
+    color: #8fd8d2;
+  }
+  .patch-notes-sheet.pn0_2_63 h2 {
+    font: 400 38px Bebas;
+    letter-spacing: 3px;
+    color: #f3d78e;
+    margin: 0 0 14px;
+    border-bottom: 2px solid #b5824a;
+    padding-bottom: 4px;
+  }
+  .patch-notes-sheet.pn0_2_63 section {
+    margin-top: 30px;
+  }
+  .patch-notes-sheet.pn0_2_63 b {
+    color: #ffe7a8;
+    font-weight: 700;
+  }
+  .patch-notes-sheet.pn0_2_63 ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+  }
+  .patch-notes-sheet.pn0_2_63 li {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    font-size: 18px;
+    line-height: 1.3;
+  }
+  .patch-notes-sheet.pn0_2_63 li > span:first-child {
+    font-size: 22px;
+    width: 30px;
+    text-align: center;
+    flex: none;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 30px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-big {
+    position: relative;
+    background: #10232d;
+    border: 1px solid #b5824a;
+    border-radius: 12px;
+    padding: 20px 22px;
+    overflow: hidden;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-big .pn0_2_63-bg {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    opacity: 0.14;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-big > * {
+    position: relative;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-big h3 {
+    font: 400 50px Bebas;
+    letter-spacing: 2px;
+    margin: 0;
+    color: #fff;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-big em {
+    font: 400 22px Bebas;
+    letter-spacing: 2px;
+    color: #8fd8d2;
+    font-style: normal;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-big p.pn0_2_63-lead {
+    font-size: 20px;
+    margin: 4px 0 0;
+    line-height: 1.3;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-small li {
+    font-size: 17px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-ways {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+    margin-top: 16px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-way {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    background: #0b1a22cc;
+    border: 1px solid #b5824a77;
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-way img,
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-way .pn0_2_63-art {
+    width: 110px;
+    height: 110px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 2px solid #b5824a;
+    flex: none;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-way .pn0_2_63-art {
+    background-size: 136% auto;
+    background-position: 50% 27%;
+    background-repeat: no-repeat;
+    background-color: #0b1a22;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-way .pn0_2_63-sprite {
+    object-fit: contain;
+    background: radial-gradient(#2a3f4c, #0b1a22);
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-way p {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.32;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-way p b:first-child {
+    font-size: 21px;
+    display: block;
+    margin-bottom: 4px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-way p i {
+    color: #8fd8d2;
+    font-style: normal;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-relics .pn0_2_63-way p {
+    font-size: 15px;
+    line-height: 1.3;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-packs .pn0_2_63-way p {
+    font-size: 16.5px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-marks {
+    display: inline-flex;
+    gap: 8px;
+    vertical-align: middle;
+    margin: 0 4px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font:
+      700 17px/1 Arial,
+      sans-serif;
+    background: #07171acc;
+    border: 2px solid #9fb4ba;
+    color: #9fb4ba;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-mark.pn0_2_63-yes {
+    background: #3a2a07ee;
+    border-color: #ffd76a;
+    color: #ffd76a;
+    box-shadow: 0 0 12px #ffd76a88;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-mark.pn0_2_63-no {
+    background: #3a0b0bee;
+    border-color: #ff6b6b;
+    color: #ff8a8a;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-gear {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: #0d2028;
+    border: 2px solid #ffe3af;
+    vertical-align: middle;
+    margin: 0 4px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-chip {
+    display: inline-block;
+    font:
+      700 15px/1 Arial,
+      sans-serif;
+    padding: 4px 8px;
+    border-radius: 12px;
+    background: #2a1406;
+    border: 1px solid #ffb24a;
+    color: #ffd38a;
+    vertical-align: middle;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-fixhi {
+    background: #2a1416;
+    border-color: #d0675e;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-bal {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 26px;
+    margin-top: 12px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-bal h4 {
+    font: 400 26px Bebas;
+    letter-spacing: 2px;
+    margin: 0 0 8px;
+    color: #8fd8d2;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-bal ul {
+    gap: 6px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-bal li {
+    font-size: 17px;
+    gap: 8px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-bal li > span:first-child {
+    font-size: 16px;
+    width: auto;
+    color: #8fd8d2;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-trade {
+    display: inline-block;
+    font:
+      700 16px/1 Arial,
+      sans-serif;
+    padding: 7px 12px;
+    border-radius: 6px;
+    background: linear-gradient(#ffd86e, #f0a23a);
+    border: 1px solid #fff0b8;
+    color: #2a1600;
+    box-shadow: 0 0 10px #ffb84a66;
+    vertical-align: middle;
+  }
+  .patch-notes-sheet.pn0_2_63 h1,
+  .patch-notes-sheet.pn0_2_63 h2 {
+    color: #bcdff6;
+  }
+  .patch-notes-sheet.pn0_2_63 h2 {
+    border-bottom-color: #bcdff633;
+  }
+  .patch-notes-sheet.pn0_2_63 b {
+    color: #fff;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-gold {
+    color: #efca79;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-big,
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-way,
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-way img,
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-way .pn0_2_63-art {
+    border-color: transparent;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-big {
+    background: #0a1e27b3;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-bul {
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 8px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-bul li {
+    display: block;
+    background: #ffffff0d;
+    border-radius: 10px;
+    padding: 9px 13px;
+    font-size: 16.5px;
+    line-height: 1.35;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-two {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 18px;
+    margin-top: 10px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-two .pn0_2_63-bul {
+    margin: 0;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-url {
+    font: 400 30px Bebas;
+    letter-spacing: 1.5px;
+    color: #bcdff6;
+    margin-top: 14px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-lead {
+    font-size: 17px;
+    color: #dfe9ec;
+    margin: 8px 0 0;
+    line-height: 1.35;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-tiles {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-tiles div {
+    background: #ffffff0d;
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 15.5px;
+    line-height: 1.35;
+    color: #dfe9ec;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-tiles div b:first-child {
+    display: block;
+    font: 400 26px/1.05 Bebas;
+    letter-spacing: 1.3px;
+    color: #bcdff6;
+    margin-bottom: 5px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-duel {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-duel div {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    background: #ffffff0d;
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 15px;
+    line-height: 1.33;
+    color: #dfe9ec;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-duel img {
+    width: 78px;
+    height: 78px;
+    object-fit: cover;
+    object-position: 50% 15%;
+    border-radius: 10px;
+    flex: none;
+    background: #0b1a22;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-duel b.pn0_2_63-n {
+    display: block;
+    font: 400 24px/1.05 Bebas;
+    letter-spacing: 1.2px;
+    color: #bcdff6;
+    margin-bottom: 3px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-rel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-rel div {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    background: #ffffff0d;
+    border-radius: 12px;
+    padding: 10px 13px;
+    font-size: 15.5px;
+    line-height: 1.35;
+    color: #dfe9ec;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-rel img {
+    width: 78px;
+    height: 78px;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 8px #000c);
+    flex: none;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-rel b.pn0_2_63-n {
+    display: block;
+    font: 400 25px/1.05 Bebas;
+    letter-spacing: 1.2px;
+    color: #bcdff6;
+    margin-bottom: 3px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-rel .pn0_2_63-wide {
+    grid-column: 1/-1;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-art {
+    display: grid;
+    grid-template-columns: repeat(11, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-art img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: contain;
+    filter: drop-shadow(0 6px 10px #000c);
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-mm {
+    background: #0b2419c7 !important;
+    box-shadow: inset 0 0 0 1px #6fe3a033;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-mm em {
+    color: #7ee8a8;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-mm h3 {
+    color: #c9f7dc;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-mm b {
+    color: #a8f0c6;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-mm .pn0_2_63-bul li {
+    background: #6fe3a014;
+    color: #e4f7ec;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-mm .pn0_2_63-url {
+    color: #7ee8a8;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-opp {
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-opp div {
+    position: relative;
+    padding: 0 !important;
+    overflow: hidden;
+    aspect-ratio: 1;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-opp div img {
+    width: 100%;
+    height: 100%;
+    margin: 0 !important;
+    border-radius: 10px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-opp div span {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 14px 6px 5px;
+    background: linear-gradient(#0000, #000d 55%);
+    border-radius: 0 0 10px 10px;
+    line-height: 1;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-opp div span b {
+    display: block;
+    font: 400 15px/1.05 Bebas;
+    letter-spacing: 0.8px;
+    color: #fff;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-opp div span i {
+    font: 400 12.5px Bebas;
+    letter-spacing: 0.8px;
+    color: #bcdff6;
+    font-style: normal;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-opp div {
+    background: #ffffff0d;
+    border-radius: 12px;
+    padding: 9px 11px;
+    font-size: 14px;
+    line-height: 1.3;
+    color: #dfe9ec;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-opp i.pn0_2_63-ph {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 10px;
+    background: #0b1a22;
+    margin-bottom: 8px;
+    font: 400 72px Bebas;
+    color: #bcdff644;
+    font-style: normal;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-opp img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    object-position: 50% 12%;
+    border-radius: 10px;
+    background: #0b1a22;
+    margin-bottom: 8px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-opp b.pn0_2_63-n {
+    display: block;
+    font: 400 22px/1.05 Bebas;
+    letter-spacing: 1.2px;
+    color: #bcdff6;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-opp .pn0_2_63-t {
+    display: inline-block;
+    font: 400 17px Bebas;
+    letter-spacing: 1.2px;
+    color: #06121a;
+    background: #bcdff6;
+    border-radius: 6px;
+    padding: 1px 7px;
+    margin: 3px 0 6px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-art {
+    grid-template-columns: repeat(12, 1fr);
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-ex {
+    margin-top: 8px;
+    font-size: 14.5px;
+    color: #cfdde3;
+    background: #00000033;
+    border-radius: 8px;
+    padding: 8px 11px;
+    line-height: 1.45;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-look {
+    margin-top: 10px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    margin-top: 10px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-side {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 14px;
+    align-items: center;
+    margin: 0;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-side .pn0_2_63-bul {
+    margin: 0;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-look img {
+    width: 100%;
+    border-radius: 10px;
+    border: 2px solid #bcdff6;
+    box-shadow: 0 10px 28px #000a;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-look p {
+    font-size: 16px;
+    line-height: 1.55;
+    margin: 0;
+    color: #e6eff3;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-opph {
+    margin-top: 16px;
+  }
+  .patch-notes-sheet.pn0_2_63 section {
+    margin-top: 18px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-big {
+    padding: 14px 20px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-big h3 {
+    font-size: 42px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-tiles {
+    margin-top: 8px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-bul {
+    gap: 6px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-bul li {
+    padding: 7px 12px;
+    font-size: 16px;
+  }
+  .patch-notes-sheet.pn0_2_63 h1 {
+    font-size: 88px;
+  }
+  .patch-notes-sheet.pn0_2_63 .pn0_2_63-two-t {
+    grid-template-columns: 1fr 1fr;
+  }
+</style>
+<div class="patch-notes-sheet pn0_2_63">
+  <div class="pn0_2_63-kick">YGO Rogue Duelist</div>
+  <h1>Update 0.2.63</h1>
 
-<section class="pn0_2_63-big"><em>Duels</em><h3>Faster attacks</h3>
-<div class="pn0_2_63-tiles pn0_2_63-two-t">
-<div><b>Drag to attack from Main Phase 1</b>Drag a monster at its target and the game enters the <b>Battle Phase</b> for you, step by step, so your opponent still gets every chance to respond.</div>
-<div><b>Direct attacks anywhere past their field</b>With their field open, drop the attacker on their <b>hand</b> or anywhere above their monsters.</div>
-</div></section>
+  <section class="pn0_2_63-big">
+    <em>Duels</em>
+    <h3>Faster attacks</h3>
+    <div class="pn0_2_63-tiles pn0_2_63-two-t">
+      <div>
+        <b>Drag to attack from Main Phase 1</b>Drag a monster at its target and
+        the game enters the <b>Battle Phase</b> for you, step by step, so your
+        opponent still gets every chance to respond.
+      </div>
+      <div>
+        <b>Direct attacks anywhere past their field</b>With their field open,
+        drop the attacker on their <b>hand</b> or anywhere above their monsters.
+      </div>
+    </div>
+  </section>
 
-<section class="pn0_2_63-big"><em>New look</em><h3>Deck builder, menu &amp; Paper &amp; Ink</h3>
-<div class="pn0_2_63-pair">
-<div class="pn0_2_63-look pn0_2_63-side"><img src="assets/patch-notes/0.2.63/paper-ink-deck-editor.webp" alt=""><p><b>One deck builder:</b> every deck editor shares one <b>filter bar</b> (frame, Attribute, Type, Level, effects, live search). Main menu cards are now real <b>card pictures</b>, translated.</p></div>
-<div class="pn0_2_63-look pn0_2_63-side"><img src="assets/patch-notes/0.2.63/paper-ink-duel.webp" alt=""><p><b>Paper &amp; Ink:</b> a new <b>Duel Look</b> with white paper boxes and black ink borders on a blackboard. Pick it in <b>Cosmetics &gt; Duel Look</b>.</p></div>
-</div></section>
+  <section class="pn0_2_63-big">
+    <em>New look</em>
+    <h3>Deck builder, menu &amp; Paper &amp; Ink</h3>
+    <div class="pn0_2_63-pair">
+      <div class="pn0_2_63-look pn0_2_63-side">
+        <img
+          src="assets/patch-notes/0.2.63/paper-ink-deck-editor.webp"
+          alt=""
+        />
+        <p>
+          <b>One deck builder:</b> every deck editor shares one
+          <b>filter bar</b> (frame, Attribute, Type, Level, effects, live
+          search). Main menu cards are now real <b>card pictures</b>,
+          translated.
+        </p>
+      </div>
+      <div class="pn0_2_63-look pn0_2_63-side">
+        <img src="assets/patch-notes/0.2.63/paper-ink-duel.webp" alt="" />
+        <p>
+          <b>Paper &amp; Ink:</b> a new <b>Duel Look</b> with white paper boxes
+          and black ink borders on a blackboard. Pick it in
+          <b>Cosmetics &gt; Duel Look</b>.
+        </p>
+      </div>
+    </div>
+  </section>
 
-<section class="pn0_2_63-big"><em>Your wishes</em><h3>More from the 50K survey</h3>
-<div class="pn0_2_63-two">
-<ul class="pn0_2_63-bul">
-<li>A <b>Fullscreen</b> switch in browsers.</li>
-<li>Music <b>crossfades</b> between screens.</li>
-<li>Card search: <b>ATK and DEF ranges</b>.</li>
-</ul>
-<ul class="pn0_2_63-bul">
-<li>Shop packs show how many of your <b>★ cards</b> they hold.</li>
-<li>Run relics can be <b>searched, filtered and sorted</b>.</li>
-<li>Shops lean toward <b>economy relics</b> early and missing <b>fused relic pieces</b>. <b>Polymerization</b> is now a Common.</li>
-</ul>
-</div></section>
+  <section class="pn0_2_63-big">
+    <em>Your wishes</em>
+    <h3>More from the 50K survey</h3>
+    <div class="pn0_2_63-two">
+      <ul class="pn0_2_63-bul">
+        <li>A <b>Fullscreen</b> switch in browsers.</li>
+        <li>Music <b>crossfades</b> between screens.</li>
+        <li>Card search: <b>ATK and DEF ranges</b>.</li>
+      </ul>
+      <ul class="pn0_2_63-bul">
+        <li>Shop packs show how many of your <b>★ cards</b> they hold.</li>
+        <li>Run relics can be <b>searched, filtered and sorted</b>.</li>
+        <li>
+          Shops lean toward <b>economy relics</b> early and missing
+          <b>fused relic pieces</b>. <b>Polymerization</b> is now a Common.
+        </li>
+      </ul>
+    </div>
+  </section>
 
-<section class="pn0_2_63-big pn0_2_63-mm"><em>Mods</em><h3>Mod Maker &amp; mods</h3>
-<div class="pn0_2_63-two">
-<ul class="pn0_2_63-bul">
-<li>Any opponent can get its own <b>duel background</b>.</li>
-<li>One <b>Extra Deck</b> rule: Fusion, Synchro, Xyz and Link.</li>
-<li>New relic block: <b>"its Level is N or lower"</b>.</li>
-</ul>
-<ul class="pn0_2_63-bul">
-<li>Extra Normal Summons work after a <b>"when"</b> block.</li>
-<li>Drag pack cards between <b>Common and Rare</b>.</li>
-<li>Import added cards straight into a <b>folder</b>.</li>
-</ul>
+  <section class="pn0_2_63-big pn0_2_63-mm">
+    <em>Mods</em>
+    <h3>Mod Maker &amp; mods</h3>
+    <div class="pn0_2_63-two">
+      <ul class="pn0_2_63-bul">
+        <li>Any opponent can get its own <b>duel background</b>.</li>
+        <li>One <b>Extra Deck</b> rule: Fusion, Synchro, Xyz and Link.</li>
+        <li>New relic block: <b>"its Level is N or lower"</b>.</li>
+      </ul>
+      <ul class="pn0_2_63-bul">
+        <li>Extra Normal Summons work after a <b>"when"</b> block.</li>
+        <li>Drag pack cards between <b>Common and Rare</b>.</li>
+        <li>Import added cards straight into a <b>folder</b>.</li>
+      </ul>
+    </div>
+    <div class="pn0_2_63-url">mod-maker.ygo-rogue.pages.dev</div>
+  </section>
+  <div style="height: 18px"></div>
+
+  <section class="pn0_2_63-cols">
+    <div>
+      <h2>Changes</h2>
+      <ul class="pn0_2_63-small">
+        <li>
+          <span>🖥️</span
+          ><span
+            ><b>Dual screens:</b> a second screen shows the field, your hand and
+            the duel log. On by itself on built-in second screens, or
+            <b>Settings &gt; Gameplay &gt; Dual screens</b>. Thank you,
+            <b>SoulSuma</b>, for the AYN Thor version!</span
+          >
+        </li>
+        <li>
+          <span>🧩</span
+          ><span
+            >Each material of a fused relic you've found lists the
+            <b>other materials</b> it needs; in a run, the ones you own are
+            marked.</span
+          >
+        </li>
+        <li>
+          <span>👆</span
+          ><span
+            >Hand and field cards lose the Inspect button: <b>right-click</b> or
+            <b>hold</b> a card to read it.</span
+          >
+        </li>
+        <li>
+          <span>📺</span
+          ><span
+            >Watch CPU duel: open both <b>Decks and Extra Decks</b>; Exit goes
+            back to the duelist selection.</span
+          >
+        </li>
+        <li>
+          <span>🐦</span
+          ><span
+            >The CPU <b>surrenders</b> after 3 turns stuck under a Yata-Garasu
+            lock.</span
+          >
+        </li>
+        <li>
+          <span>🔁</span
+          ><span
+            >Press <b>R three times</b> to restart a run, as well as holding
+            it.</span
+          >
+        </li>
+        <li>
+          <span>👕</span
+          ><span
+            >Right-click or long-press an unlocked <b>sleeve</b> to see what
+            earned it.</span
+          >
+        </li>
+        <li>
+          <span>🃏</span
+          ><span
+            >The deck button on the <b>shadow relic</b> screen shows your
+            decklist instead of opening the editor.</span
+          >
+        </li>
+        <li>
+          <span>💬</span
+          ><span
+            >Option windows of <b>randomized cards</b> with two effects show
+            which effect the choice belongs to.</span
+          >
+        </li>
+        <li>
+          <span>🌐</span
+          ><span
+            >Traditional Chinese fixes from <b>冷到零度 C</b>'s language pack
+            1.1.1, with 86 texts that were still in English.</span
+          >
+        </li>
+      </ul>
+    </div>
+    <div>
+      <h2>Fixes</h2>
+      <ul class="pn0_2_63-small">
+        <li>
+          <span>🦂</span
+          ><span
+            ><b>Steel Scorpion</b> no longer asks to be activated at every End
+            Phase.</span
+          >
+        </li>
+        <li>
+          <span>⚔️</span
+          ><span
+            >Trap Monsters no longer share a zone with a Set card.
+            <b>Mausoleum of the Emperor</b> works on their side. The greyed
+            Attack button names Shield Bash and Messenger of Peace.</span
+          >
+        </li>
+        <li>
+          <span>🎯</span
+          ><span
+            ><b>Cancel attack</b> shows again after dragging onto a monster that
+            can't be attacked.</span
+          >
+        </li>
+        <li>
+          <span>🤖</span
+          ><span
+            >CPU: no revive combos under <b>Necrovalley</b>, Monster Reborn
+            picks by DEF when that's better, smarter Limiter Removal, Mirror
+            Wall, Scapegoat, Dandylion and Command Knight, no Warriors into
+            Cipher Soldier.</span
+          >
+        </li>
+      </ul>
+      <h2 class="pn0_2_63-opph">Opponents</h2>
+      <ul class="pn0_2_63-small">
+        <li>
+          <span>🔪</span
+          ><span
+            ><b>The Bistro Butcher</b> has a new portrait and moves up to
+            <b>Tier 2</b>.</span
+          >
+        </li>
+        <li>
+          <span>⚾</span
+          ><span><b>Ultimate Baseball Kid</b> moves up to <b>Tier 3</b>.</span>
+        </li>
+        <li>
+          <span>🧱</span
+          ><span
+            ><b>Stall decks</b> (burn, lock and wall decks) come up
+            <b>half as often</b>.</span
+          >
+        </li>
+        <li>
+          <span>📖</span
+          ><span
+            >Eight of the new duelists from 0.2.62 have <b>Gallery info</b> when
+            you tap their portrait.</span
+          >
+        </li>
+      </ul>
+    </div>
+  </section>
 </div>
-<div class="pn0_2_63-url">mod-maker.ygo-rogue.pages.dev</div></section>
-<div style="height:18px"></div>
-
-<section class="pn0_2_63-cols">
-<div><h2>Changes</h2><ul class="pn0_2_63-small">
-<li><span>🖥️</span><span><b>Dual screens:</b> a second screen shows the field, your hand and the duel log. On by itself on built-in second screens, or <b>Settings &gt; Gameplay &gt; Dual screens</b>. Thank you, <b>SoulSuma</b>, for the AYN Thor version!</span></li>
-<li><span>🧩</span><span>Each material of a fused relic you've found lists the <b>other materials</b> it needs; in a run, the ones you own are marked.</span></li>
-<li><span>👆</span><span>Hand and field cards lose the Inspect button: <b>right-click</b> or <b>hold</b> a card to read it.</span></li>
-<li><span>📺</span><span>Watch CPU duel: open both <b>Decks and Extra Decks</b>; Exit goes back to the duelist selection.</span></li>
-<li><span>🐦</span><span>The CPU <b>surrenders</b> after 3 turns stuck under a Yata-Garasu lock.</span></li>
-<li><span>🔁</span><span>Press <b>R three times</b> to restart a run, as well as holding it.</span></li>
-<li><span>👕</span><span>Right-click or long-press an unlocked <b>sleeve</b> to see what earned it.</span></li>
-<li><span>🃏</span><span>The deck button on the <b>shadow relic</b> screen shows your decklist instead of opening the editor.</span></li>
-<li><span>💬</span><span>Option windows of <b>randomized cards</b> with two effects show which effect the choice belongs to.</span></li>
-<li><span>🌐</span><span>Traditional Chinese fixes from <b>冷到零度 C</b>'s language pack 1.1.1, with 86 texts that were still in English.</span></li>
-</ul></div>
-<div><h2>Fixes</h2><ul class="pn0_2_63-small">
-<li><span>🦂</span><span><b>Steel Scorpion</b> no longer asks to be activated at every End Phase.</span></li>
-<li><span>⚔️</span><span>Trap Monsters no longer share a zone with a Set card. <b>Mausoleum of the Emperor</b> works on their side. The greyed Attack button names Shield Bash and Messenger of Peace.</span></li>
-<li><span>🎯</span><span><b>Cancel attack</b> shows again after dragging onto a monster that can't be attacked.</span></li>
-<li><span>🤖</span><span>CPU: no revive combos under <b>Necrovalley</b>, Monster Reborn picks by DEF when that's better, smarter Limiter Removal, Mirror Wall, Scapegoat, Dandylion and Command Knight, no Warriors into Cipher Soldier.</span></li>
-</ul><h2 class="pn0_2_63-opph">Opponents</h2><ul class="pn0_2_63-small">
-<li><span>🔪</span><span><b>The Bistro Butcher</b> has a new portrait and moves up to <b>Tier 2</b>.</span></li>
-<li><span>⚾</span><span><b>Ultimate Baseball Kid</b> moves up to <b>Tier 3</b>.</span></li>
-<li><span>🧱</span><span><b>Stall decks</b> (burn, lock and wall decks) come up <b>half as often</b>.</span></li>
-<li><span>📖</span><span>Eight of the new duelists from 0.2.62 have <b>Gallery info</b> when you tap their portrait.</span></li>
-</ul></div>
-</section></div>

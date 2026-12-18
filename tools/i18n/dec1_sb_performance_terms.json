@@ -1,4 +1,22 @@
 {
-  "Performance mode": {"de":"Leistungsmodus","es":"Modo de rendimiento","fr":"Mode performance","it":"Modalità prestazioni","pt":"Modo de desempenho","ja":"パフォーマンスモード","ko":"성능 모드","zh":"性能模式"},
-  "Only attack arrows and activated cards move. Easier on slower phones.": {"de":"Nur Angriffspfeile und aktivierte Karten bewegen sich. Schont langsamere Handys.","es":"Solo se mueven las flechas de ataque y las cartas activadas. Más ligero en móviles lentos.","fr":"Seules les flèches d'attaque et les cartes activées bougent. Plus léger pour les téléphones lents.","it":"Si muovono solo le frecce d'attacco e le carte attivate. Più leggero sui telefoni lenti.","pt":"Só as setas de ataque e as cartas ativadas se movem. Mais leve em celulares lentos.","ja":"攻撃の矢印と発動したカードだけが動きます。動作の遅いスマホでも軽くなります。","ko":"공격 화살표와 발동한 카드만 움직입니다. 느린 휴대폰에서도 가볍습니다.","zh":"只有攻击箭头和发动的卡片会动。在较慢的手机上更流畅。"}
+  "Performance mode": {
+    "de": "Leistungsmodus",
+    "es": "Modo de rendimiento",
+    "fr": "Mode performance",
+    "it": "Modalità prestazioni",
+    "pt": "Modo de desempenho",
+    "ja": "パフォーマンスモード",
+    "ko": "성능 모드",
+    "zh": "性能模式"
+  },
+  "Only attack arrows and activated cards move. Easier on slower phones.": {
+    "de": "Nur Angriffspfeile und aktivierte Karten bewegen sich. Schont langsamere Handys.",
+    "es": "Solo se mueven las flechas de ataque y las cartas activadas. Más ligero en móviles lentos.",
+    "fr": "Seules les flèches d'attaque et les cartes activées bougent. Plus léger pour les téléphones lents.",
+    "it": "Si muovono solo le frecce d'attacco e le carte attivate. Più leggero sui telefoni lenti.",
+    "pt": "Só as setas de ataque e as cartas ativadas se movem. Mais leve em celulares lentos.",
+    "ja": "攻撃の矢印と発動したカードだけが動きます。動作の遅いスマホでも軽くなります。",
+    "ko": "공격 화살표와 발동한 카드만 움직입니다. 느린 휴대폰에서도 가볍습니다.",
+    "zh": "只有攻击箭头和发动的卡片会动。在较慢的手机上更流畅。"
+  }
 }

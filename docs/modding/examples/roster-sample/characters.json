@@ -16,17 +16,34 @@
       "bonus": "Winged Beasts that strike from above.",
       "loadout_name": "Skybound",
       "loadouts": [
-        {"name": "Storm Caller", "starting_relic": "spring", "supporting_packs": ["EN-PSV", "EN-LON"], "unlock_level": 1}
+        {
+          "name": "Storm Caller",
+          "starting_relic": "spring",
+          "supporting_packs": ["EN-PSV", "EN-LON"],
+          "unlock_level": 1
+        }
       ]
     }
   ],
   "change": {
-    "1": {"starting_relic": "buckler"}
+    "1": { "starting_relic": "buckler" }
   },
   "loadouts": {
     "2": [
-      {"name": "Lucky Gambler", "starting_relic": "small", "supporting_packs": ["EN-MRL", "EN-PSV"], "cards": ["Time Wizard", "Graceful Dice"], "unlock_level": 0},
-      {"name": "Flame Swordsman", "starting_relic": "blade", "supporting_packs": ["EN-LOB", "EN-MRD"], "cards": ["Flame Swordsman"], "unlock_level": 3}
+      {
+        "name": "Lucky Gambler",
+        "starting_relic": "small",
+        "supporting_packs": ["EN-MRL", "EN-PSV"],
+        "cards": ["Time Wizard", "Graceful Dice"],
+        "unlock_level": 0
+      },
+      {
+        "name": "Flame Swordsman",
+        "starting_relic": "blade",
+        "supporting_packs": ["EN-LOB", "EN-MRD"],
+        "cards": ["Flame Swordsman"],
+        "unlock_level": 3
+      }
     ]
   },
   "roster": {

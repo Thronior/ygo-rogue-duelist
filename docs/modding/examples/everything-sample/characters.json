@@ -12,28 +12,15 @@
       "bonus": "Winged Beasts that ride the storm.",
       "loadout_name": "Tailwind",
       "pack": "MOD-TEMPEST",
-      "starting_packs": [
-        "MOD-TEMPEST",
-        "MOD-TEMPEST",
-        "EN-LOB",
-        "EN-MRD"
-      ],
+      "starting_packs": ["MOD-TEMPEST", "MOD-TEMPEST", "EN-LOB", "EN-MRD"],
       "starting_relic": "wing",
-      "cards": [
-        "Harpie Lady",
-        "Gale Sentinel"
-      ],
+      "cards": ["Harpie Lady", "Gale Sentinel"],
       "loadouts": [
         {
           "name": "Eye of the Storm",
           "starting_relic": "spring",
-          "supporting_packs": [
-            "EN-PSV",
-            "EN-LON"
-          ],
-          "cards": [
-            "Tempest Charge"
-          ],
+          "supporting_packs": ["EN-PSV", "EN-LON"],
+          "cards": ["Tempest Charge"],
           "unlock": {
             "achievement": "storm-chaser"
           }
@@ -49,11 +36,7 @@
       "attribute": "WIND",
       "pack": "MOD-TEMPEST",
       "opponent": {
-        "decks": [
-          "storm-warden",
-          "storm-warden",
-          "storm-warden"
-        ]
+        "decks": ["storm-warden", "storm-warden", "storm-warden"]
       }
     }
   ]

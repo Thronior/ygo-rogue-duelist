@@ -1,6 +1,6 @@
 # Shadow Run online rooms
 
-The public endpoint is configured in `android/web/multiplayer-config.json`. Players select a character, host or join with a five-character code, and can reconnect with that code on the same device. No player account, URL input, port forwarding, or TURN subscription is needed.
+The public endpoint is configured in `android/web/public/multiplayer-config.json`. Players select a character, host or join with a five-character code, and can reconnect with that code on the same device. No player account, URL input, port forwarding, or TURN subscription is needed.
 
 Every room has one hibernating WebSocket hub per room code. Rooms never poll: an idle socket costs nothing, a connect is one Worker request, and the runtime answers `ping` without waking the object.
 
@@ -15,13 +15,13 @@ Deploy `wrangler.jsonc` using Wrangler on Workers Free. `/health` reports `relay
 
 Seat tokens authenticate reconnects and relay sockets; knowing a room code cannot steal an occupied seat. Rooms expire after one day of inactivity. Creation/join rate limits, room capacity, signaling queues and packet sizes are bounded. Worker observability is disabled. No user passwords or Cloudflare keys are shipped with the game.
 
-Checks: `node --test test.mjs`; `android/test_tag_peer.cjs --endpoint=<public HTTPS URL>` with and without `--relay`. Tests use isolated saves.
+Checks: `node --test test.mjs`; `_legacy/tests/android/test_tag_peer.cjs --endpoint=<public HTTPS URL>` with and without `--relay`. Tests use isolated saves.
 
 ## Netcode deployment
 
 The hubs add Durable Object migration `v7` (`TagHub`, `MatchHub`). Deploy this Worker before publishing clients: new clients need `/v3/*`, and old clients keep working through `/v2`. Tag rooms refuse mixed versions in the `hello` handshake (protocol 4), and Draft/Collector rooms refuse them at join. A Draft or Collector match already running when a player updates cannot move to the hub, so publish when few matches are live.
 
-Tests: `npm test` here, then with a local `wrangler dev --port 8799`: `android/test_tag_peer.cjs` (with and without `--relay`) and `android/test_online_browser.cjs --mode=draft|tag|collector`. `android/test_tag_lockstep.mjs` needs no services.
+Tests: `npm test` here, then with a local `wrangler dev --port 8799`: `_legacy/tests/android/test_tag_peer.cjs` (with and without `--relay`) and `_legacy/tests/android/test_online_browser.cjs --mode=draft|tag|collector`. `_legacy/tests/android/test_tag_lockstep.mjs` needs no services.
 
 ## Online play versions
 
@@ -31,14 +31,14 @@ Release order when online play changes version: deploy this Worker with `allow`,
 
 ## 2v2 Draft rooms
 
-A normal Draft host option since 2026-11-26 ("2v2 (4 players)"). A Draft host with draft protocol 5 can ask for `size: 4`. The room then takes four players in join order, and seats never move. The lobby has four slots: slots 1–2 are always Team A and 3–4 Team B (`room.slots`, slot → seat). Joiners fill the first open slot, and before the draft the host drags a player to another slot (the `move` call, `{from, to}`). `room.teams` (seat → team) follows the slots. `room.first`, `room.winner` and `room.score` count teams. The helpers live in `android/web/collector-rules.js` (`teamOf`, `teamSeats`, `duelOrder`).
+A normal Draft host option since 2026-11-26 ("2v2 (4 players)"). A Draft host with draft protocol 5 can ask for `size: 4`. The room then takes four players in join order, and seats never move. The lobby has four slots: slots 1–2 are always Team A and 3–4 Team B (`room.slots`, slot → seat). Joiners fill the first open slot, and before the draft the host drags a player to another slot (the `move` call, `{from, to}`). `room.teams` (seat → team) follows the slots. `room.first`, `room.winner` and `room.score` count teams. The helpers live in `android/web/src/collector/collector-rules.js` (`teamOf`, `teamSeats`, `duelOrder`).
 
 - The Draft Screen offers 5 relics and 5 packs. The teams alternate picks, losing team first.
 - A surrender loses the duel for the team. Leaving, or one player running out of disconnect time or turn time, loses the match for the team.
 - `MatchHub` reads `size` from the registry summary. It takes seats 0–3. Clock and result votes need every seat that is online, and at least two.
 - The clients play EDOPro's tag duel in TagDuel's `team` mode.
 - Random Pack ids for seats 2 and 3 sit in the upper halves of seat 0's and seat 1's blocks.
-- Tests: `draft-2v2.test.mjs`, `android/test_draft_2v2_duel.mjs`, and `android/test_draft_2v2_browser.cjs`, which runs four Chrome clients against `wrangler dev`.
+- Tests: `draft-2v2.test.mjs`, `_legacy/tests/android/test_draft_2v2_duel.mjs`, and `_legacy/tests/android/test_draft_2v2_browser.cjs`, which runs four Chrome clients against `wrangler dev`.
 
 ## Room tool route
 
@@ -51,7 +51,7 @@ A normal Draft host option since 2026-11-26 ("2v2 (4 players)"). A Draft host wi
   stores and never forwards.
 - Draft rooms: `DraftRegistry` changes pool cards and relics itself. `MatchHub` adds duel changes to the event list
   (seat -1) and broadcasts text and emotes.
-- Tests: `admin.test.mjs`, `android/test_room_admin.mjs` and `tools/test_tag_room_admin.py`.
+- Tests: `admin.test.mjs`, `_legacy/tests/android/test_room_admin.mjs` and `_legacy/tests/game/test_tag_room_admin.py`.
 - Deploy: this Worker goes out before the clients. Then set the secret once, on stdin (see `tools/room-admin/README.md`).
 
 ## Quick Match (2026-12-10)

@@ -7,10 +7,7 @@
       "total": 60,
       "common": 52,
       "rare": 8,
-      "support_packs": [
-        "EN-PGD",
-        "EN-LOB"
-      ],
+      "support_packs": ["EN-PGD", "EN-LOB"],
       "cards": [
         {
           "id": 15013468,
@@ -381,10 +378,7 @@
       "total": 60,
       "common": 48,
       "rare": 12,
-      "support_packs": [
-        "EN-MFC",
-        "JP-303"
-      ],
+      "support_packs": ["EN-MFC", "JP-303"],
       "cards": [
         {
           "id": 99789342,
@@ -755,10 +749,7 @@
       "total": 60,
       "common": 41,
       "rare": 19,
-      "support_packs": [
-        "EN-PSV",
-        "EN-MRD"
-      ],
+      "support_packs": ["EN-PSV", "EN-MRD"],
       "cards": [
         {
           "id": 86198326,
@@ -1129,10 +1120,7 @@
       "total": 60,
       "common": 49,
       "rare": 11,
-      "support_packs": [
-        "EN-PGD",
-        "EN-MRD"
-      ],
+      "support_packs": ["EN-PGD", "EN-MRD"],
       "cards": [
         {
           "id": 20277860,
@@ -1503,10 +1491,7 @@
       "total": 60,
       "common": 53,
       "rare": 7,
-      "support_packs": [
-        "EN-LOD",
-        "EN-MRD"
-      ],
+      "support_packs": ["EN-LOD", "EN-MRD"],
       "cards": [
         {
           "id": 67049542,
@@ -1877,10 +1862,7 @@
       "total": 60,
       "common": 53,
       "rare": 7,
-      "support_packs": [
-        "EN-PSV",
-        "EN-MFC"
-      ],
+      "support_packs": ["EN-PSV", "EN-MFC"],
       "cards": [
         {
           "id": 303660,
@@ -2251,10 +2233,7 @@
       "total": 60,
       "common": 56,
       "rare": 4,
-      "support_packs": [
-        "JP-308",
-        "EN-MRL"
-      ],
+      "support_packs": ["JP-308", "EN-MRL"],
       "cards": [
         {
           "id": 16135253,
@@ -2625,10 +2604,7 @@
       "total": 64,
       "common": 42,
       "rare": 22,
-      "support_packs": [
-        "EN-MRD",
-        "EN-LOD"
-      ],
+      "support_packs": ["EN-MRD", "EN-LOD"],
       "cards": [
         {
           "id": 64428736,
@@ -3023,10 +2999,7 @@
       "total": 60,
       "common": 49,
       "rare": 11,
-      "support_packs": [
-        "JP-SM",
-        "EN-LON"
-      ],
+      "support_packs": ["JP-SM", "EN-LON"],
       "cards": [
         {
           "id": 5556668,
@@ -3397,10 +3370,7 @@
       "total": 60,
       "common": 49,
       "rare": 11,
-      "support_packs": [
-        "EN-IOC",
-        "EN-MRL"
-      ],
+      "support_packs": ["EN-IOC", "EN-MRL"],
       "cards": [
         {
           "id": 23771716,
@@ -3771,10 +3741,7 @@
       "total": 60,
       "common": 34,
       "rare": 26,
-      "support_packs": [
-        "EN-LON",
-        "EN-PSV"
-      ],
+      "support_packs": ["EN-LON", "EN-PSV"],
       "cards": [
         {
           "id": 64428736,
@@ -4145,10 +4112,7 @@
       "total": 60,
       "common": 40,
       "rare": 20,
-      "support_packs": [
-        "EN-MRL",
-        "EN-LON"
-      ],
+      "support_packs": ["EN-MRL", "EN-LON"],
       "cards": [
         {
           "id": 25655502,
@@ -4519,10 +4483,7 @@
       "total": 60,
       "common": 35,
       "rare": 25,
-      "support_packs": [
-        "EN-LOB",
-        "EN-LOD"
-      ],
+      "support_packs": ["EN-LOB", "EN-LOD"],
       "cards": [
         {
           "id": 88819587,
@@ -4893,10 +4854,7 @@
       "total": 60,
       "common": 48,
       "rare": 12,
-      "support_packs": [
-        "EN-LOD",
-        "JP-308"
-      ],
+      "support_packs": ["EN-LOD", "JP-308"],
       "cards": [
         {
           "id": 2134346,
@@ -5267,10 +5225,7 @@
       "total": 60,
       "common": 52,
       "rare": 8,
-      "support_packs": [
-        "EN-PSV",
-        "EN-PGD"
-      ],
+      "support_packs": ["EN-PSV", "EN-PGD"],
       "cards": [
         {
           "id": 29401950,
@@ -5641,10 +5596,7 @@
       "total": 60,
       "common": 46,
       "rare": 14,
-      "support_packs": [
-        "EN-MRD",
-        "EN-LON"
-      ],
+      "support_packs": ["EN-MRD", "EN-LON"],
       "cards": [
         {
           "id": 6840573,
@@ -6015,10 +5967,7 @@
       "total": 60,
       "common": 33,
       "rare": 27,
-      "support_packs": [
-        "EN-MRD",
-        "EN-LOB"
-      ],
+      "support_packs": ["EN-MRD", "EN-LOB"],
       "cards": [
         {
           "id": 51228280,
@@ -6389,10 +6338,7 @@
       "total": 60,
       "common": 46,
       "rare": 14,
-      "support_packs": [
-        "EN-DCR",
-        "EN-MRL"
-      ],
+      "support_packs": ["EN-DCR", "EN-MRL"],
       "cards": [
         {
           "id": 85489096,
@@ -6763,10 +6709,7 @@
       "total": 60,
       "common": 42,
       "rare": 18,
-      "support_packs": [
-        "EN-MFC",
-        "EN-MRL"
-      ],
+      "support_packs": ["EN-MFC", "EN-MRL"],
       "cards": [
         {
           "id": 11384280,
@@ -7137,10 +7080,7 @@
       "total": 60,
       "common": 49,
       "rare": 11,
-      "support_packs": [
-        "EN-LOB",
-        "EN-IOC"
-      ],
+      "support_packs": ["EN-LOB", "EN-IOC"],
       "cards": [
         {
           "id": 87564352,
@@ -7511,10 +7451,7 @@
       "total": 60,
       "common": 50,
       "rare": 10,
-      "support_packs": [
-        "EN-MRL",
-        "JP-308"
-      ],
+      "support_packs": ["EN-MRL", "JP-308"],
       "cards": [
         {
           "id": 40633297,
@@ -7885,10 +7822,7 @@
       "total": 70,
       "common": 40,
       "rare": 30,
-      "support_packs": [
-        "EN-LOB",
-        "EN-MFC"
-      ],
+      "support_packs": ["EN-LOB", "EN-MFC"],
       "cards": [
         {
           "id": 28596933,
@@ -8319,10 +8253,7 @@
       "total": 60,
       "common": 42,
       "rare": 18,
-      "support_packs": [
-        "EN-LOB",
-        "EN-MFC"
-      ],
+      "support_packs": ["EN-LOB", "EN-MFC"],
       "cards": [
         {
           "id": 85639257,
@@ -8693,10 +8624,7 @@
       "total": 60,
       "common": 43,
       "rare": 17,
-      "support_packs": [
-        "EN-LOB",
-        "EN-MRL"
-      ],
+      "support_packs": ["EN-LOB", "EN-MRL"],
       "cards": [
         {
           "id": 38520918,
@@ -9067,10 +8995,7 @@
       "total": 60,
       "common": 46,
       "rare": 14,
-      "support_packs": [
-        "JP-308",
-        "EN-MRL"
-      ],
+      "support_packs": ["JP-308", "EN-MRL"],
       "cards": [
         {
           "id": 93221206,
@@ -9441,10 +9366,7 @@
       "total": 60,
       "common": 48,
       "rare": 12,
-      "support_packs": [
-        "EN-LOD",
-        "EN-MFC"
-      ],
+      "support_packs": ["EN-LOD", "EN-MFC"],
       "cards": [
         {
           "id": 48305365,
@@ -9815,10 +9737,7 @@
       "total": 60,
       "common": 50,
       "rare": 10,
-      "support_packs": [
-        "EN-MRD",
-        "EN-IOC"
-      ],
+      "support_packs": ["EN-MRD", "EN-IOC"],
       "cards": [
         {
           "id": 89091579,
@@ -10189,10 +10108,7 @@
       "total": 60,
       "common": 45,
       "rare": 15,
-      "support_packs": [
-        "EN-LON",
-        "EN-PGD"
-      ],
+      "support_packs": ["EN-LON", "EN-PGD"],
       "cards": [
         {
           "id": 97077563,
@@ -10563,10 +10479,7 @@
       "total": 60,
       "common": 42,
       "rare": 18,
-      "support_packs": [
-        "EN-LON",
-        "EN-IOC"
-      ],
+      "support_packs": ["EN-LON", "EN-IOC"],
       "cards": [
         {
           "id": 29401950,
@@ -11034,24 +10947,8 @@
     }
   ],
   "new_cards": [
-    15013468,
-    53569894,
-    51402177,
-    87997872,
-    9287078,
-    25280974,
-    28378427,
-    57046845,
-    75417459,
-    36708764,
-    33767325,
-    13955608,
-    3103067,
-    53347303,
-    59750328,
-    52624755,
-    25236056,
-    38520918,
-    59546797
+    15013468, 53569894, 51402177, 87997872, 9287078, 25280974, 28378427,
+    57046845, 75417459, 36708764, 33767325, 13955608, 3103067, 53347303,
+    59750328, 52624755, 25236056, 38520918, 59546797
   ]
 }

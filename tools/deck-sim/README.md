@@ -1,6 +1,6 @@
 # Deck balance simulator
 
-Local dev tool. Not part of the APK or webapp build. It plays CPU-vs-CPU duels in the real duel core (`android/web/duel.js`) with no AI or LLM input. Both seats use the game's CPU policy (`engine.auto()` answers whichever seat the prompt belongs to). The setup matches Watch CPU Duel: 8,000 LP, five-card hands, a seeded CPU shuffle, no relics or curses. Each pairing alternates who goes first.
+Local dev tool. Not part of the APK or webapp build. It plays CPU-vs-CPU duels in the real duel core (`android/web/src/engine/duel.js`) with no AI or LLM input. Both seats use the game's CPU policy (`engine.auto()` answers whichever seat the prompt belongs to). The setup matches Watch CPU Duel: 8,000 LP, five-card hands, a seeded CPU shuffle, no relics or curses. Each pairing alternates who goes first.
 
 Start it from the desktop shortcut **YGO Deck Balance Sim**, or run `Deck Balance Sim.cmd` here. That starts `deck_sim_ui.mjs`, a small server on `http://127.0.0.1:47830/` (local only), and opens it in an Edge app window. The page uses the game's own `mobile.css`, logo and menu-card art from `android/web`. The minimized console window is the server: closing it, or the page's **Quit** button, stops the simulator. With no window open and nothing running, it quits by itself after 5 minutes.
 
@@ -21,16 +21,16 @@ A custom entry saves one image, `...-matchups.png`: the deck name, five of its k
 
 ## settings.json
 
-| Key | Default | Meaning |
-|---|---|---|
-| `useActiveGameDecks` | `true` | Read the campaign's live opponent list on every run: `list_active_decks.py` calls `content.eligible_opponents()` and `content.opponent_record()` for stages 1/4/7 (T1/T2/T3), which read `data/decks/*.ydk`. When `false`, it uses the packaged catalog in `android/web/content.json`. |
-| `includeTier4` | `false` | Full list only: also play the Tier 4 pool (`list_active_decks.py --tier4`: stage 9 of the Endless loop, or the "Endless" decks of the packaged catalog) as a fourth tier. Custom entries always play T1–T3. `deck_sim.mjs full --tier4` turns it on for one terminal run. |
-| `gamesPerMatchup` | `50` | Full list: duels per pairing within a tier. |
-| `customGamesPerMatchup` | `10` | Custom entry: duels against each opponent deck. |
-| `maxTurns` | `80` | Turn cap; a duel still running after this turn is a draw. |
-| `maxDecisionsPerDuel` | `10000` | Safety cap on CPU decisions; hitting it also counts as a draw. |
-| `workers` | `0` | Worker threads. `0` starts with what free RAM allows (250 MB budgeted each, 1 GB kept free). It adds one worker every 5 s while RAM allows, up to CPU threads − 1. A number fixes the count. |
-| `outputFolder` | `exports/deck-sim` | Where result files go (relative to the repo root). |
+| Key                     | Default            | Meaning                                                                                                                                                                                                                                                                                |
+| ----------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useActiveGameDecks`    | `true`             | Read the campaign's live opponent list on every run: `list_active_decks.py` calls `content.eligible_opponents()` and `content.opponent_record()` for stages 1/4/7 (T1/T2/T3), which read `data/decks/*.ydk`. When `false`, it uses the packaged catalog in `android/web/public/content.json`. |
+| `includeTier4`          | `false`            | Full list only: also play the Tier 4 pool (`list_active_decks.py --tier4`: stage 9 of the Endless loop, or the "Endless" decks of the packaged catalog) as a fourth tier. Custom entries always play T1–T3. `deck_sim.mjs full --tier4` turns it on for one terminal run.              |
+| `gamesPerMatchup`       | `50`               | Full list: duels per pairing within a tier.                                                                                                                                                                                                                                            |
+| `customGamesPerMatchup` | `10`               | Custom entry: duels against each opponent deck.                                                                                                                                                                                                                                        |
+| `maxTurns`              | `80`               | Turn cap; a duel still running after this turn is a draw.                                                                                                                                                                                                                              |
+| `maxDecisionsPerDuel`   | `10000`            | Safety cap on CPU decisions; hitting it also counts as a draw.                                                                                                                                                                                                                         |
+| `workers`               | `0`                | Worker threads. `0` starts with what free RAM allows (250 MB budgeted each, 1 GB kept free). It adds one worker every 5 s while RAM allows, up to CPU threads − 1. A number fixes the count.                                                                                           |
+| `outputFolder`          | `exports/deck-sim` | Where result files go (relative to the repo root).                                                                                                                                                                                                                                     |
 
 ## Speed and memory
 
@@ -39,4 +39,4 @@ A custom entry saves one image, `...-matchups.png`: the deck name, five of its k
 - If a worker crashes, only its current pairing is lost. That pairing runs once more on a fresh worker, and if it crashes again its games count as failed.
 - Measured on the i7-10750H (6 cores / 12 threads): 11 workers play about 20 duels/s with the 80-turn cap. The within-tier full list (3,162 pairings) runs at about 16–17 duels/s: about 30 minutes at 10 duels per pairing, and about 2½ hours at the default 50 (158,100 duels). The old all-tier list (94,530 duels) took 1 h 10 m, and a custom entry (1,380 duels) takes about 1 minute.
 
-T4 (Endless: `data/tier4-decks.json`, `data/fallen-collectors.json` and the Tier 4-only opponents) is left out unless `includeTier4` is on, and only the full list (and a focus re-test of such a run) plays it. The phone app has no Tier 4 option. Card data comes from `android/web/content.json`, so rebuild it if a live deck uses a card the packaged data does not know yet. The tool stops and names the card.
+T4 (Endless: `data/tier4-decks.json`, `data/fallen-collectors.json` and the Tier 4-only opponents) is left out unless `includeTier4` is on, and only the full list (and a focus re-test of such a run) plays it. The phone app has no Tier 4 option. Card data comes from `android/web/public/content.json`, so rebuild it if a live deck uses a card the packaged data does not know yet. The tool stops and names the card.

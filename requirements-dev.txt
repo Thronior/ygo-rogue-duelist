@@ -1,0 +1,4 @@
+# Python packages for building and testing: python -m pip install -r requirements-dev.txt
+pillow
+pytest>=9
+ruff

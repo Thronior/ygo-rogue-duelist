@@ -7,9 +7,7 @@
       "line": "Kaiba calls down the storm!",
       "sound": "assets/sfx/perfect-chime.wav"
     },
-    "curses": [
-      "howling_gale"
-    ],
+    "curses": ["howling_gale"],
     "boss_won": {
       "coins": 20
     }

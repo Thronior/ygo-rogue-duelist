@@ -1,0 +1,689 @@
+{
+  "_about": "Gallery portrait info (dev's Discord #feedback idea, approved by the user 2026-12-09: \"take all the trivia straight from the wikis, don't invent anything\"). Every entry is a short paraphrase of the Yugipedia page in its source (fetched 2026-12-09); episode numbers follow Yugipedia's numbering of the Yu-Gi-Oh! (Duel Monsters) anime. Duels list opponents only. Characters the wikis have nothing on (the game's own duelists, monsters, the Shopkeeper) have no entry and show the portrait alone. Keys are content.json character names. English only for now. Added 2026-12-15 for the v0.2.62 opponents: Yugipedia refused automated reads that day, so those entries paraphrase Yugipedia's text as quoted by web search, and leave out anything the search did not state.",
+  "characters": {
+    "Yami Yugi": {
+      "who": "The spirit of Pharaoh Atem, sealed in the Millennium Puzzle and sharing Yugi Muto's body. Together with Yugi he holds the title \"King of Games\", having won Duelist Kingdom, Battle City and the Grand Championship.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 1 \"The Heart of the Cards\"",
+        "Manga: Yu-Gi-Oh! chapter 1 (as Dark Yugi)"
+      ],
+      "duels": [
+        "Seto Kaiba",
+        "Maximillion Pegasus",
+        "Yami Bakura",
+        "Yami Marik",
+        "Weevil Underwood",
+        "Mai Valentine",
+        "PaniK",
+        "Strings",
+        "Johnny Steps",
+        "Rafael"
+      ],
+      "source": "https://yugipedia.com/wiki/Yami_Yugi"
+    },
+    "Seto Kaiba": {
+      "who": "Mokuba's older brother, adopted into the Kaiba family as an orphan, who runs KaibaCorp, the world's largest gaming company. He is the modern-day counterpart of the ancient priest Seto, who controlled the Blue-Eyes White Dragon.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 1 \"The Heart of the Cards\"",
+        "Manga: Yu-Gi-Oh! chapter 9"
+      ],
+      "duels": [
+        "Yugi Muto / Yami Yugi (episodes 1, 22-24, 129-134)",
+        "Maximillion Pegasus (episodes 26-27)",
+        "Lumis and Umbra, with Yami Yugi (episodes 70-73)",
+        "Ishizu Ishtar (episodes 93-94)",
+        "Noah Kaiba (episodes 114-116)",
+        "Gozaburo Kaiba (episodes 120-121)",
+        "Joey Wheeler (episodes 16, 135-137)",
+        "Alister (episodes 149-150, 166-167)",
+        "Dartz, with Yami Yugi (episodes 177-182)",
+        "Zigfried von Schroeder (episodes 194-195)"
+      ],
+      "source": "https://yugipedia.com/wiki/Seto_Kaiba"
+    },
+    "Joey Wheeler": {
+      "who": "Yugi Muto's best friend, called Katsuya Jonouchi in Japan. He starts out as an inexperienced Duelist and grows into one of the best in the world.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 1 \"The Heart of the Cards\"",
+        "Manga: Yu-Gi-Oh! chapter 1 (as Katsuya Jonouchi)"
+      ],
+      "duels": [
+        "Rex Raptor (episodes 11-12, 160-162)",
+        "Seto Kaiba (episodes 16, 135-137)",
+        "The Paradox Brothers, with Yami Yugi (episodes 19-21)",
+        "Bandit Keith (episodes 31-32)",
+        "Espa Roba (episodes 58-59)",
+        "Weevil Underwood (episodes 63-64)",
+        "Odion (episodes 86-89)",
+        "Yami Marik (episodes 125-128)",
+        "Valon (episodes 169-172)",
+        "Mai Valentine (episodes 6, 172-173)"
+      ],
+      "source": "https://yugipedia.com/wiki/Joey_Wheeler"
+    },
+    "Mai Valentine": {
+      "who": "A recurring Duelist of the anime, known as Mai Kujaku in the Japanese version.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 3 \"Journey to the Duelist Kingdom\"",
+        "Manga: Yu-Gi-Oh! Duelist chapter 5 (as Mai Kujaku)"
+      ],
+      "duels": [
+        "Rex Raptor (episode 3)",
+        "Joey Wheeler (episodes 6, 172-173)",
+        "PaniK (episode 14)",
+        "Tea Gardner (episode 25)",
+        "Yugi Muto / Yami Yugi (episodes 29-30)",
+        "Yami Marik (episodes 90-92)",
+        "Valon (episode 152, flashback)",
+        "Rafael (episode 174, flashback)"
+      ],
+      "source": "https://yugipedia.com/wiki/Mai_Valentine"
+    },
+    "Bandit Keith": {
+      "who": "A former U.S. Duel Monsters champion whose career fell apart after Pegasus humiliated him. His grudge brought him to Duelist Kingdom, where he clashed with Yugi and his friends. His Japanese name is Keith Howard.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 16 \"The Scars of Defeat\"",
+        "Manga: Yu-Gi-Oh! Duelist chapter 28 (as Keith Howard)"
+      ],
+      "duels": [
+        "Maximillion Pegasus (episode 16, flashback)",
+        "Joey Wheeler (episodes 31-32)",
+        "Yugi Muto (episodes 50-51, while controlled by Marik)"
+      ],
+      "source": "https://yugipedia.com/wiki/Bandit_Keith"
+    },
+    "Lumis and Umbra": {
+      "who": "A tag team from Marik Ishtar's Rare Hunters, the Masks of Light and Darkness in Japan, who boast that they cannot be beaten as a pair. Lumis wears the white, smiling mask; Umbra the black, frowning one.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 70 \"Double Duel, Part 1\"",
+        "Manga: Yu-Gi-Oh! chapter 183"
+      ],
+      "duels": ["Yami Yugi and Seto Kaiba, a tag Duel (episodes 70-73)"],
+      "source": "https://yugipedia.com/wiki/Lumis_and_Umbra"
+    },
+    "Yami Bakura": {
+      "who": "The evil spirit of the Millennium Ring, which lets him possess Bakura Ryou. He returns as an antagonist through most of the series and is the final villain of its last arc.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 12 \"Trial by Red Eyes\"",
+        "Manga: Yu-Gi-Oh! chapter 50 (as Dark Bakura)"
+      ],
+      "duels": [
+        "Yami Yugi (episodes 13, 82-84)",
+        "Bonz (episode 79)",
+        "Yami Marik (episodes 96-97)",
+        "Seto Kaiba (episode 200)",
+        "Yugi Muto (episodes 215-218)"
+      ],
+      "source": "https://yugipedia.com/wiki/Yami_Bakura"
+    },
+    "Maximillion Pegasus": {
+      "who": "The president of Industrial Illusions and creator of Duel Monsters, called Pegasus J. Crawford in Japan. He is the main villain of the Duelist Kingdom arc but later redeems himself.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 1 \"The Heart of the Cards\"",
+        "Manga: Yu-Gi-Oh! Duelist chapter 1"
+      ],
+      "duels": [
+        "Yugi Muto / Yami Yugi (episodes 2, 35-39)",
+        "Bandit Keith (episode 16, flashback)",
+        "Seto Kaiba (episodes 26-27)",
+        "Mai Valentine (episode 151, flashback)"
+      ],
+      "source": "https://yugipedia.com/wiki/Maximillion_Pegasus"
+    },
+    "Rex Raptor": {
+      "who": "A Dinosaur Duelist, Dinosaur Ryuzaki in Japan. After losing to Joey Wheeler he treats Joey as his rival; arrogant as he is, he plays fair.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 2 \"The Gauntlet Is Thrown\"",
+        "Manga: Yu-Gi-Oh! Duelist chapter 1 (as Dinosaur Ryuzaki)"
+      ],
+      "duels": [
+        "Weevil Underwood (episode 2)",
+        "Mai Valentine (episode 3)",
+        "Joey Wheeler (episodes 11-12, 160-162)",
+        "Espa Roba (episode 58)",
+        "Zigfried von Schroeder, with Weevil (episode 189)"
+      ],
+      "source": "https://yugipedia.com/wiki/Rex_Raptor"
+    },
+    "Bonz": {
+      "who": "One of Bandit Keith's former lackeys, called Ghost Kotsuzuka in Japan.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 17 \"Arena of Lost Souls, Part 1\"",
+        "Manga: Yu-Gi-Oh! Duelist chapter 29 (as Ghost Kozuka)"
+      ],
+      "duels": ["Joey Wheeler (episodes 17-18)", "Yami Bakura (episode 79)"],
+      "source": "https://yugipedia.com/wiki/Bonz"
+    },
+    "Weevil Underwood": {
+      "who": "An Insect Duelist, Insector Haga in Japan, who grows jealous of Yugi Muto after losing to him at Duelist Kingdom.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 2 \"The Gauntlet Is Thrown\"",
+        "Manga: Yu-Gi-Oh! Duelist chapter 1 (as Insector Haga)"
+      ],
+      "duels": [
+        "Rex Raptor (episode 2)",
+        "Yugi Muto (episodes 4-5)",
+        "Joey Wheeler (episodes 63-64)",
+        "Yami Yugi (episodes 160-162)",
+        "Zigfried von Schroeder, with Rex (episode 189)"
+      ],
+      "source": "https://yugipedia.com/wiki/Weevil_Underwood"
+    },
+    "Yami Marik": {
+      "who": "Marik Ishtar's alter ego, born from his hatred and pain, and the main villain of the Battle City finals. He is called Dark Marik in Japan.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 89 \"Awakening of Evil, Part 4\"",
+        "Manga: Yu-Gi-Oh! Duelist chapter 157 (as Dark Marik)"
+      ],
+      "duels": [
+        "Mai Valentine (episodes 90-92)",
+        "Yami Bakura (episodes 96-97)",
+        "Yami Yugi, Joey Wheeler and Seto Kaiba (episodes 122-124)",
+        "Joey Wheeler (episodes 125-128)",
+        "Yugi Muto / Yami Yugi (episodes 138-142)"
+      ],
+      "source": "https://yugipedia.com/wiki/Yami_Marik"
+    },
+    "Tristan Taylor": {
+      "who": "A Domino High School student and friend of Yugi, Joey, Tea and Bakura, called Hiroto Honda in Japan.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 1 \"The Heart of the Cards\"",
+        "Manga: Yu-Gi-Oh! chapter 1 (as Hiroto Honda)"
+      ],
+      "duels": [
+        "Nezbitt, with Duke Devlin and Serenity Wheeler (episodes 106-107)"
+      ],
+      "source": "https://yugipedia.com/wiki/Tristan_Taylor"
+    },
+    "Yugi Muto": {
+      "who": "The main protagonist: a kind-hearted boy who is great at games and puzzles, Duel Monsters above all. He shares his body with the spirit of Yami Yugi.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 1 \"The Heart of the Cards\"",
+        "Manga: Yu-Gi-Oh! chapter 1 (as Yugi Mutou)"
+      ],
+      "duels": [
+        "Weevil Underwood (episodes 4-5)",
+        "Rebecca Hawkins (episodes 41-42)",
+        "Bandit Keith (episodes 50-51)",
+        "Joey Wheeler",
+        "Yami Bakura (episodes 215-218)"
+      ],
+      "source": "https://yugipedia.com/wiki/Yugi_Muto"
+    },
+    "Ishizu Ishtar": {
+      "who": "Marik's older sister, a wise and caring woman, and the modern-day counterpart of Priestess Isis.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 52 \"The Past is Present\"",
+        "Manga: Yu-Gi-Oh! chapter 146"
+      ],
+      "duels": [
+        "Marik Ishtar (episode 93, flashback)",
+        "Seto Kaiba (episodes 93-94)"
+      ],
+      "source": "https://yugipedia.com/wiki/Ishizu_Ishtar"
+    },
+    "Odion": {
+      "who": "The adoptive older brother of Marik and Ishizu, called Rishid in Japan, who stays loyal to Marik even when mistreated.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 60 \"The Master of Magicians, Part 1\""
+      ],
+      "duels": ["Joey Wheeler (episodes 86-89)"],
+      "source": "https://yugipedia.com/wiki/Odion"
+    },
+    "Espa Roba": {
+      "who": "A Duelist who claims to have ESP, but really has his younger brothers spy on his opponents' hands for him.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 54 \"Obelisk the Tormentor\"",
+        "Manga: Yu-Gi-Oh! Duelist chapter 91 (as Esper Roba)"
+      ],
+      "duels": ["Rex Raptor (episode 58)", "Joey Wheeler (episodes 58-59)"],
+      "source": "https://yugipedia.com/wiki/Espa_Roba"
+    },
+    "Arkana": {
+      "who": "A Rare Hunter in Battle City, called Pandora in Japan, who plays his own Dark Magician in red and gold robes.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 60 \"The Master of Magicians, Part 1\"",
+        "Manga: Yu-Gi-Oh! chapter 160 (as Pandora)"
+      ],
+      "duels": ["Yugi Muto / Yami Yugi (episodes 60-62)"],
+      "source": "https://yugipedia.com/wiki/Arkana"
+    },
+    "Mako Tsunami": {
+      "who": "A fisherman, Ryota Kajiki in Japan, who wants to be the greatest fisherman ever in honour of his father, lost in a shipwreck. His Deck is mostly WATER monsters.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 7 \"Attack from the Deep\"",
+        "Manga: Yu-Gi-Oh! Duelist chapter 12 (as Ryota Kajiki)"
+      ],
+      "duels": ["Yugi Muto (episode 7)", "Joey Wheeler (episodes 68-69)"],
+      "source": "https://yugipedia.com/wiki/Mako_Tsunami"
+    },
+    "Duke Devlin": {
+      "who": "The creator of Dungeon Dice Monsters, Ryuji Otogi in Japan, whose game shop rivals Solomon Muto's Kame Game Store.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 46 \"Dungeon Dice Monsters, Part 1\"",
+        "Manga: Yu-Gi-Oh! chapter 134 (as Ryuji Otogi)"
+      ],
+      "duels": [
+        "Joey Wheeler (episode 46)",
+        "Nezbitt, with Tristan and Serenity (episodes 106-107)",
+        "Valon, with Rebecca Hawkins (episode 165)"
+      ],
+      "source": "https://yugipedia.com/wiki/Duke_Devlin"
+    },
+    "Noah Kaiba": {
+      "who": "Gozaburo Kaiba's biological son and the main villain of the Virtual World arc, until Yami Yugi beats him.",
+      "first": ["Anime: Yu-Gi-Oh! episode 98 \"A Virtual Nightmare\""],
+      "duels": ["Seto Kaiba and Yami Yugi (episodes 114-119)"],
+      "source": "https://yugipedia.com/wiki/Noah_Kaiba"
+    },
+    "Paradox Brothers": {
+      "who": "The twin brothers Para and Dox, a tag team who talk in rhyme, called the Labyrinth Brothers in Japan.",
+      "first": ["Anime: Yu-Gi-Oh! episode 19 \"Double Trouble Duel, Part 1\""],
+      "duels": ["Yami Yugi and Joey Wheeler (episodes 19-21)"],
+      "source": "https://yugipedia.com/wiki/Paradox_Brothers"
+    },
+    "Tea Gardner": {
+      "who": "Yugi's childhood friend, Anzu Mazaki in Japan, a gifted dancer who wants to dance professionally.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 1 \"The Heart of the Cards\"",
+        "Manga: Yu-Gi-Oh! chapter 1 (as Anzu Mazaki)"
+      ],
+      "duels": [
+        "Joey Wheeler (episode 2)",
+        "Mai Valentine (episode 25)",
+        "Crump (episodes 102-103)"
+      ],
+      "source": "https://yugipedia.com/wiki/Téa_Gardner"
+    },
+    "Solomon Muto": {
+      "who": "Yugi's grandfather, Sugoroku Mutou in Japan, who gave him the Millennium Puzzle and owns the Kame Game Store. He is the modern-day counterpart of Shimon Muran.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 1 \"The Heart of the Cards\"",
+        "Manga: Yu-Gi-Oh! chapter 1 (as Sugoroku Mutou)"
+      ],
+      "duels": [
+        "Seto Kaiba (episode 1, off-screen)",
+        "Arthur Hawkins (episodes 41-42, flashback)",
+        "Joey Wheeler (episodes 187-188)"
+      ],
+      "source": "https://yugipedia.com/wiki/Solomon_Muto"
+    },
+    "Mokuba Kaiba": {
+      "who": "Seto Kaiba's younger brother, the only person Seto ever shows real love to.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 1 \"The Heart of the Cards\"",
+        "Manga: Yu-Gi-Oh! chapter 24"
+      ],
+      "duels": ["Yugi Muto / Yami Yugi (episode 8)"],
+      "source": "https://yugipedia.com/wiki/Mokuba_Kaiba"
+    },
+    "Rebecca Hawkins": {
+      "who": "Arthur Hawkins's granddaughter. In the Japanese version she is the youngest person ever to become the American Duel Monsters champion.",
+      "first": ["Anime: Yu-Gi-Oh! episode 41 \"The Wrath of Rebecca\""],
+      "duels": [
+        "Yugi Muto (episodes 41-42)",
+        "Valon, with Duke Devlin (episode 165)",
+        "Leon Wilson (episodes 192-193)"
+      ],
+      "source": "https://yugipedia.com/wiki/Rebecca_Hawkins"
+    },
+    "Serenity Wheeler": {
+      "who": "Joey's younger sister, Shizuka Kawai in Japan, separated from him when their parents divorced.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 3 \"Journey to the Duelist Kingdom\"",
+        "Manga: Yu-Gi-Oh! Duelist chapter 4 (as Shizuka Kawai)"
+      ],
+      "duels": [
+        "Nezbitt, with Duke Devlin and Tristan Taylor (episodes 106-107)"
+      ],
+      "source": "https://yugipedia.com/wiki/Serenity_Wheeler"
+    },
+    "Marik Ishtar": {
+      "who": "Heir to the Tomb Keepers and founder of the Rare Hunters, the villain of Battle City until his alter ego Yami Marik takes over.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 50 \"The Mystery Duelist, Part 1\"",
+        "Manga: Yu-Gi-Oh! chapter 151"
+      ],
+      "duels": [
+        "Yugi Muto, through Bandit Keith (episodes 50-51)",
+        "Yami Yugi, through Strings (episodes 65-67)",
+        "Yugi Muto / Yami Yugi, through Joey Wheeler (episodes 75-78)",
+        "Yami Yugi (episode 142)"
+      ],
+      "source": "https://yugipedia.com/wiki/Marik_Ishtar"
+    },
+    "Anubis": {
+      "who": "The main villain of Yu-Gi-Oh! The Movie: Pyramid of Light, named after the Egyptian god of the dead.",
+      "first": ["Movie: Yu-Gi-Oh! The Movie: Pyramid of Light"],
+      "duels": ["Yami Yugi (the movie)"],
+      "source": "https://yugipedia.com/wiki/Anubis"
+    },
+    "Shadi": {
+      "who": "A mysterious man who held the Millennium Key and the Millennium Scale.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 8 \"Everything's Relative\"",
+        "Manga: Yu-Gi-Oh! chapter 13"
+      ],
+      "source": "https://yugipedia.com/wiki/Shadi"
+    },
+    "PaniK": {
+      "who": "A player eliminator hired by Pegasus to prey on Duelists with many Star Chips, the Player Killer of Darkness in Japan.",
+      "first": ["Anime: Yu-Gi-Oh! episode 13 \"Evil Spirit of the Ring\""],
+      "duels": [
+        "Mai Valentine (episode 14)",
+        "Yugi Muto / Yami Yugi (episodes 14-15)"
+      ],
+      "source": "https://yugipedia.com/wiki/PaniK"
+    },
+    "Dartz": {
+      "who": "The last king of Atlantis and the main villain of the Waking the Dragons arc.",
+      "first": ["Anime: Yu-Gi-Oh! episode 145 \"A New Evil - Part 1\""],
+      "duels": ["Seto Kaiba and Yami Yugi (episodes 177-182)"],
+      "source": "https://yugipedia.com/wiki/Dartz"
+    },
+    "Rafael": {
+      "who": "The strongest of Dartz's Swordsmen of Doma, and one of the first characters shown to see Duel Spirits.",
+      "first": ["Anime: Yu-Gi-Oh! episode 145 \"A New Evil - Part 1\""],
+      "duels": [
+        "Yugi Muto / Yami Yugi (episodes 156-158, 174-176)",
+        "Mai Valentine (episode 174, flashback)"
+      ],
+      "source": "https://yugipedia.com/wiki/Rafael"
+    },
+    "Ryou Bakura": {
+      "who": "Yugi's classmate and friend, whose Millennium Ring lets the spirit Yami Bakura possess him.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 1 \"The Heart of the Cards\"",
+        "Manga: Yu-Gi-Oh! chapter 50 (as Ryo Bakura)"
+      ],
+      "duels": ["Yami Yugi (episode 13)"],
+      "source": "https://yugipedia.com/wiki/Bakura_Ryou"
+    },
+    "Roland": {
+      "who": "Seto Kaiba's right-hand man at KaibaCorp and the MC of its tournaments, Isono in Japan.",
+      "first": ["Manga: Yu-Gi-Oh! Duelist chapter 142 (as Isono)"],
+      "source": "https://yugipedia.com/wiki/Roland"
+    },
+    "Arthur Hawkins": {
+      "who": "An American professor, friend of Solomon Muto and grandfather of Rebecca Hawkins.",
+      "first": ["Anime: Yu-Gi-Oh! episode 41 \"The Wrath of Rebecca\""],
+      "duels": ["Solomon Muto (episode 42, flashback)"],
+      "source": "https://yugipedia.com/wiki/Arthur_Hawkins"
+    },
+    "Leon von Schroeder": {
+      "who": "Zigfried's younger brother, a famous Duelist under the alias Leon Wilson, who entered the KC Grand Championship to help his brother's revenge on KaibaCorp.",
+      "first": ["Anime: Yu-Gi-Oh! episode 185 \"Unwanted Guest - Part 1\""],
+      "duels": [
+        "Ethan Shark (episodes 190-191)",
+        "Rebecca Hawkins (episodes 192-193)",
+        "Yugi Muto / Yami Yugi (episodes 196-198)"
+      ],
+      "source": "https://yugipedia.com/wiki/Leon_von_Schroeder"
+    },
+    "Kemo": {
+      "who": "One of Maximillion Pegasus's suits, called Saruwatari in Japan.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 3 \"Journey to the Duelist Kingdom\""
+      ],
+      "source": "https://yugipedia.com/wiki/Kemo"
+    },
+    "Leichter": {
+      "who": "A member of the Big Five, Kogoro Daimon in Japan, once assistant to Gozaburo and then to Seto Kaiba.",
+      "first": ["Anime: Yu-Gi-Oh! episode 8 \"Everything's Relative\""],
+      "duels": [
+        "Seto Kaiba (episodes 108-109)",
+        "Yugi Muto / Yami Yugi and Joey Wheeler, as the Big Five (episodes 111-113)"
+      ],
+      "source": "https://yugipedia.com/wiki/Leichter"
+    },
+    "Weevil's helper": {
+      "who": "A boy Weevil Underwood hired to help him cheat in his Duel against Joey Wheeler.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 63 \"Playing with a Parasite, Part 1\""
+      ],
+      "source": "https://yugipedia.com/wiki/Weevil%27s_helper"
+    },
+    "Sid": {
+      "who": "One of Bandit Keith's former henchmen, alongside Bonz and Zygor, called Kiyoshi Takaido in Japan.",
+      "first": ["Anime: Yu-Gi-Oh! episode 17 \"Arena of Lost Souls, Part 1\""],
+      "source": "https://yugipedia.com/wiki/Sid"
+    },
+    "Crump": {
+      "who": "A member of the Big Five and KaibaCorp's former accountant, Shuzo Otaki in Japan.",
+      "first": ["Anime: Yu-Gi-Oh! episode 8 \"Everything's Relative\""],
+      "duels": [
+        "Tea Gardner (episodes 102-103)",
+        "Yugi Muto / Yami Yugi and Joey Wheeler, as the Big Five (episodes 111-113)"
+      ],
+      "source": "https://yugipedia.com/wiki/Crump"
+    },
+    "Nezbitt": {
+      "who": "A member of the Big Five, Soichiro Ota in Japan, and KaibaCorp's former chief technical officer.",
+      "first": ["Anime: Yu-Gi-Oh! episode 8 \"Everything's Relative\""],
+      "duels": [
+        "Tristan Taylor, Duke Devlin and Serenity Wheeler (episodes 106-107)",
+        "Yugi Muto / Yami Yugi and Joey Wheeler, as the Big Five (episodes 111-113)"
+      ],
+      "source": "https://yugipedia.com/wiki/Nezbitt"
+    },
+    "Valon": {
+      "who": "One of Dartz's three most trusted henchmen in Waking the Dragons, who led Mai Valentine to Dartz.",
+      "first": ["Anime: Yu-Gi-Oh! episode 145 \"A New Evil - Part 1\""],
+      "duels": [
+        "Mai Valentine (episode 152, flashback)",
+        "Duke Devlin and Rebecca Hawkins (episode 165)",
+        "Joey Wheeler (episodes 169-172)"
+      ],
+      "source": "https://yugipedia.com/wiki/Valon"
+    },
+    "Alister": {
+      "who": "One of the villains of Waking the Dragons, Amelda in Japan, who redeems himself once Doma is freed.",
+      "first": ["Anime: Yu-Gi-Oh! episode 145 \"A New Evil - Part 1\""],
+      "duels": ["Seto Kaiba (episodes 149-150, 166-167)"],
+      "source": "https://yugipedia.com/wiki/Alister"
+    },
+    "Gansley": {
+      "who": "The oldest member and founder of the Big Five, Konosuke Oshita in Japan, once KaibaCorp's Vice-President of Business Strategy.",
+      "first": ["Anime: Yu-Gi-Oh! episode 8 \"Everything's Relative\""],
+      "duels": [
+        "Yugi Muto / Yami Yugi (episodes 99-101)",
+        "Yugi Muto / Yami Yugi and Joey Wheeler, as the Big Five (episodes 111-113)"
+      ],
+      "source": "https://yugipedia.com/wiki/Gansley"
+    },
+    "Johnson": {
+      "who": "A member of the Big Five, Chikuzen Ooka in Japan, and KaibaCorp's former legal adviser.",
+      "first": ["Anime: Yu-Gi-Oh! episode 8 \"Everything's Relative\""],
+      "duels": [
+        "Joey Wheeler (episodes 104-105)",
+        "Yugi Muto / Yami Yugi and Joey Wheeler, as the Big Five (episodes 111-113)"
+      ],
+      "source": "https://yugipedia.com/wiki/Johnson"
+    },
+    "Princess Adena": {
+      "who": "The princess of Sin Lau in KaibaCorp's Legendary Heroes game, Princess Mary in Japan, designed by the Big Five after Mokuba Kaiba.",
+      "first": ["Anime: Yu-Gi-Oh! episode 44 \"Legendary Heroes, Part 2\""],
+      "source": "https://yugipedia.com/wiki/Princess_Adena"
+    },
+    "Yami Alexander": {
+      "who": "The main villain of Yu-Gi-Oh! Capsule Monsters: the evil persona that split from Alexander's spirit because of the Millennium Ring.",
+      "first": ["Anime: Yu-Gi-Oh! Capsule Monsters"],
+      "source": "https://yugipedia.com/wiki/Yami_Alexander"
+    },
+    "Aknadin": {
+      "who": "Father of the priest Seto and younger brother of Pharaoh Aknamkanon. He first held the Millennium Eye, made the Millennium Items, and was turned by Zorc Necrophades into the Great Shadow Magus.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 201 \"Memoirs of a Pharaoh\"",
+        "Manga: Yu-Gi-Oh! chapter 282 (as Akhenaden)"
+      ],
+      "source": "https://yugipedia.com/wiki/Aknadin"
+    },
+    "Shimon Muran / Simon": {
+      "who": "A vizier of Pharaoh Atem and the ancient counterpart of Solomon Muto.",
+      "first": ["Anime: Yu-Gi-Oh! episode 201 \"Memoirs of a Pharaoh\""],
+      "source": "https://yugipedia.com/wiki/Shimon_Muran"
+    },
+    "Zorc Necrophades": {
+      "who": "The great evil god behind the Pharaoh's Memories arc, born from the darkness in people's hearts. His power was used to make the Millennium Items.",
+      "first": ["Anime: Yu-Gi-Oh! episode 204 \"Makings of a Magician\""],
+      "source": "https://yugipedia.com/wiki/Zorc_Necrophades"
+    },
+    "Strings": {
+      "who": "One of Marik Ishtar's Rare Hunters in Battle City, also called the Quiet One.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 63 \"Playing with a Parasite, Part 1\""
+      ],
+      "duels": [
+        "Yugi Muto / Yami Yugi, while controlled by Marik (episodes 65-67)"
+      ],
+      "source": "https://yugipedia.com/wiki/Strings"
+    },
+    "Mahad": {
+      "who": "A priest of Pharaoh Atem and his childhood friend, who held the Millennium Ring and gave his life to become the Dark Magician.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 201 \"Memoirs of a Pharaoh\"",
+        "Manga: Yu-Gi-Oh! chapter 282 (as Mahado)"
+      ],
+      "source": "https://yugipedia.com/wiki/Mahad"
+    },
+    "Seeker": {
+      "who": "An unnamed Rare Hunter of Marik's. The anime only calls him Rare Hunter; \"Seeker\" is his name in several English video games.",
+      "first": ["Anime: Yu-Gi-Oh! episode 55 \"Stalked by the Rare Hunters\""],
+      "duels": [
+        "Joey Wheeler (episode 55)",
+        "Yugi Muto / Yami Yugi (episodes 56-57)"
+      ],
+      "source": "https://yugipedia.com/wiki/Seeker"
+    },
+    "Siegfried von Schroeder": {
+      "who": "Zigfried von Schroeder in the English anime: CEO of Schroeder Corp, a rival of KaibaCorp, and the main villain of the Grand Championship.",
+      "first": ["Anime: Yu-Gi-Oh! episode 185 \"Unwanted Guest - Part 1\""],
+      "duels": [
+        "Weevil Underwood and Rex Raptor (episode 189)",
+        "Joey Wheeler (episodes 190-191)",
+        "Seto Kaiba (episodes 194-195)"
+      ],
+      "source": "https://yugipedia.com/wiki/Zigfried_von_Schroeder"
+    },
+    "Kisara": {
+      "who": "A mysterious woman who carries the spirit of the Blue-Eyes White Dragon.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 94 \"A Duel with Destiny, Part 2 - Kaiba vs. Ishizu\"",
+        "Manga: Yu-Gi-Oh! chapter 229"
+      ],
+      "source": "https://yugipedia.com/wiki/Kisara"
+    },
+    "Cecelia Pegasus": {
+      "who": "Pegasus's lost love, seen in his flashbacks, called Cyndia in the manga and Japanese anime.",
+      "first": ["Anime: Yu-Gi-Oh! episode 8 \"Everything's Relative\""],
+      "source": "https://yugipedia.com/wiki/Cecelia_Pegasus"
+    },
+    "Bobasa": {
+      "who": "A comic-relief character in the Dark RPG who, once fed enough, leads the way to the Pharaoh's tomb.",
+      "first": ["Anime: Yu-Gi-Oh! episode 205 \"Birth of the Blue-Eyes\""],
+      "source": "https://yugipedia.com/wiki/Bobasa"
+    },
+    "Gozaburo Kaiba": {
+      "who": "The former CEO of KaibaCorp, adoptive father of Seto and Mokuba, Noah's biological father and the final villain of the Virtual World arc.",
+      "first": ["Anime: Yu-Gi-Oh! episode 97"],
+      "duels": ["Seto Kaiba (episodes 120-121)"],
+      "source": "https://yugipedia.com/wiki/Gozaburo_Kaiba"
+    },
+    "Johnny Steps": {
+      "who": "A dancer, Step Johnny in Japan, who challenged Tea Gardner to a dance game.",
+      "first": ["Anime: Yu-Gi-Oh! episode 53 \"Steppin' Out\""],
+      "duels": ["Yugi Muto / Yami Yugi (episode 53)"],
+      "source": "https://yugipedia.com/wiki/Johnny_Steps"
+    },
+    "Ethan Shark": {
+      "who": "An Australian Duelist in the KC Grand Championship.",
+      "first": ["Anime: Yu-Gi-Oh! episode 186 \"Unwanted Guest - Part 2\""],
+      "duels": [
+        "Sergei Ivanoff (episodes 187-188)",
+        "Leon Wilson (episodes 190-191)"
+      ],
+      "source": "https://yugipedia.com/wiki/Ethan_Shark"
+    },
+    "Sergei Ivanoff": {
+      "who": "A big Russian Duelist dressed like a heavyweight champion, whom Roland called \"the Siberian Muscle\". He lost to Ethan Shark in the first round of the Grand Championship.",
+      "first": ["Anime: Yu-Gi-Oh! episode 186 \"Unwanted Guest - Part 2\""],
+      "duels": ["Ethan Shark (episodes 187-188)"],
+      "source": "https://yugipedia.com/wiki/Sergei_Ivanoff"
+    },
+    "Paul McGregor": {
+      "who": "An English Duelist in the Grand Championship who dresses like Sherlock Holmes.",
+      "first": ["Anime: Yu-Gi-Oh! episode 186 \"Unwanted Guest - Part 2\""],
+      "duels": [
+        "Shane Jordan (episodes 187-189)",
+        "Balfry Ginger (episodes 190-191)"
+      ],
+      "source": "https://yugipedia.com/wiki/Paul_McGregor"
+    },
+    "Aknamkanon": {
+      "who": "Pharaoh Atem's father, Aknadin's older brother and the first owner of the Millennium Puzzle.",
+      "first": ["Anime: Yu-Gi-Oh! episode 202 \"The Intruder - Part 1\""],
+      "source": "https://yugipedia.com/wiki/Aknamkanon"
+    },
+    "The Vagabond": {
+      "who": "A character of Yu-Gi-Oh! Duel Links who looks like the Duel Links version of the player from the Tag Force games.",
+      "first": ["Game: Yu-Gi-Oh! Duel Links"],
+      "source": "https://yugipedia.com/wiki/The_Vagabond"
+    },
+    "Para": {
+      "who": "One of the Paradox Brothers (Mei in Japan), tag-duel specialists Pegasus hired as Player Killers in Duelist Kingdom. With his brother Dox he duels on a labyrinth field, and their deck leads to Gate Guardian.",
+      "first": ["Anime: Yu-Gi-Oh! episode 19 \"Double Trouble Duel, Part 1\""],
+      "duels": [
+        "Yami Yugi and Joey Wheeler (Tag Duel)",
+        "Jaden Yuki and Syrus Truesdale (Tag Duel, GX)"
+      ],
+      "source": "https://yugipedia.com/wiki/Para"
+    },
+    "Dox": {
+      "who": "The other Paradox Brother (Kyu in Japan), who duels as a team with Para for Pegasus in Duelist Kingdom. He opens their duel against Yugi and Joey with Labyrinth Wall, turning the field into a maze.",
+      "first": ["Anime: Yu-Gi-Oh! episode 19 \"Double Trouble Duel, Part 1\""],
+      "duels": [
+        "Yami Yugi and Joey Wheeler (Tag Duel)",
+        "Jaden Yuki and Syrus Truesdale (Tag Duel, GX)"
+      ],
+      "source": "https://yugipedia.com/wiki/Dox"
+    },
+    "Miho Nosaka": {
+      "who": "A classmate of Yugi and his friends who works as the school's student librarian, and the girl Honda has a crush on. She appears in only one manga chapter, but Toei's 1998 anime made her a main character.",
+      "first": [
+        "Manga: Yu-Gi-Oh! chapter 7 \"The Face of Truth\"",
+        "Anime: Yu-Gi-Oh! (Toei, 1998) episode 11"
+      ],
+      "source": "https://yugipedia.com/wiki/Miho_Nosaka"
+    },
+    "Yako Tenma": {
+      "who": "Maximillion Pegasus's adopted son and protégé, and the main villain of the Yu-Gi-Oh! R manga. Blaming Yugi for Pegasus's death, he takes over KaibaCorp while Kaiba is away and duels with the Wicked God cards.",
+      "first": ["Manga: Yu-Gi-Oh! R Duel Round 1 \"A Wicked Shadow!\""],
+      "duels": ["Yami Yugi"],
+      "source": "https://yugipedia.com/wiki/Yako_Tenma"
+    },
+    "Heishin": {
+      "who": "The power-hungry High Mage of the Amenhotep Dynasty, who wants the Millennium Items for himself. While searching for the Millennium Puzzle he invades the palace and attacks Simon Muran with the Millennium Rod.",
+      "first": ["Game: Yu-Gi-Oh! Forbidden Memories"],
+      "duels": ["The prince (the player)"],
+      "source": "https://yugipedia.com/wiki/Heishin"
+    },
+    "Card Shop Manager": {
+      "who": "The man who runs the card shop that sold the Duel Disks for Battle City. Secretly helping the Rare Hunters, he raises Joey's duelist level from 2 to 5 so Joey can get a Duel Disk and be pulled into an ante duel.",
+      "first": ["Anime: Yu-Gi-Oh! episode 55 \"Stalked by the Rare Hunters\""],
+      "source": "https://yugipedia.com/wiki/Card_shop_manager"
+    },
+    "Shadow Coliseum Manager": {
+      "who": "The organiser of the battles at the Shadow Coliseum (the Dark Coliseum in Japan). His poster offering a prize card to anyone who beats the village champion draws Yugi, Joey and Mokuba into the arena.",
+      "first": ["Anime: Yu-Gi-Oh! \"Legendary Heroes, Part 1\""],
+      "source": "https://yugipedia.com/wiki/Shadow_Coliseum_manager"
+    },
+    "Shane Jordan": {
+      "who": "An American duelist in a cowboy hat who carries a guitar, called Essel Jansen in the Japanese version. He enters KaibaCorp's Grand Championship.",
+      "first": [
+        "Anime: Yu-Gi-Oh! episode 187 \"Let the Games Begin, Part 1\" (Round 1 pairings)"
+      ],
+      "duels": ["Paul McGregor (Grand Championship Round 1, not shown)"],
+      "source": "https://yugipedia.com/wiki/Shane_Jordan"
+    }
+  }
+}

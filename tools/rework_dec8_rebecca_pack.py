@@ -17,79 +17,144 @@ Blue-Eyes White Dragon, Fiend's Sanctuary, Mesmeric Control, Silent Doom, Des Vo
 Re-running changes nothing. Afterwards run tools/build_android.py --sync-only (it also regenerates the Draft catalog,
 which means a rooms Worker deploy at release).
 """
+
 import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PACK = 'DRAFT-REBECCA-HAWKINS'
+PACK = "DRAFT-REBECCA-HAWKINS"
 REMOVE = [
     # Fairies and LP gain (her Grand Championship "Anti-Cure" deck, not this loadout)
-    'Cure Mermaid', 'Fire Princess', 'Solemn Wishes',
-    'Poison of the Old Man', 'Shining Angel', 'The Forgiving Maiden',
-    'St. Joan', 'Guardian Angel Joan', 'Gravity Bind',
+    "Cure Mermaid",
+    "Fire Princess",
+    "Solemn Wishes",
+    "Poison of the Old Man",
+    "Shining Angel",
+    "The Forgiving Maiden",
+    "St. Joan",
+    "Guardian Angel Joan",
+    "Gravity Bind",
     # Gravekeeper's (Necrovalley also locks her own Graveyard) and the Ghost Destroyer
-    "Gravekeeper's Assailant", "Gravekeeper's Spear Soldier", "Gravekeeper's Cannonholder", "Gravekeeper's Spy",
-    'Necrovalley', 'Kycoo the Ghost Destroyer',
+    "Gravekeeper's Assailant",
+    "Gravekeeper's Spear Soldier",
+    "Gravekeeper's Cannonholder",
+    "Gravekeeper's Spy",
+    "Necrovalley",
+    "Kycoo the Ghost Destroyer",
     # Extra Spellcasters and other off-theme cards
-    'Skilled White Magician', 'A Man with Wdjat', "Magician's Valkyria", 'Maha Vailo', 'The Stern Mystic',
-    'Hannibal Necromancer', 'Pixie Knight', 'White Magician Pikeru', 'Dark Elf', 'Skilled Dark Magician',
-    'Breaker the Magical Warrior', 'Buster Blader', 'Dark Magician', 'Good Goblin Housekeeping', 'Rescue Cat',
-    'Catnipped Kitty', 'Book of Moon',
+    "Skilled White Magician",
+    "A Man with Wdjat",
+    "Magician's Valkyria",
+    "Maha Vailo",
+    "The Stern Mystic",
+    "Hannibal Necromancer",
+    "Pixie Knight",
+    "White Magician Pikeru",
+    "Dark Elf",
+    "Skilled Dark Magician",
+    "Breaker the Magical Warrior",
+    "Buster Blader",
+    "Dark Magician",
+    "Good Goblin Housekeeping",
+    "Rescue Cat",
+    "Catnipped Kitty",
+    "Book of Moon",
 ]
 ADD_COMMON = [
     # Discard and self-mill: fill her own Graveyard for Shadow Ghoul
-    'The Cheerful Coffin', 'Lightning Vortex', 'Painful Choice', 'Phoenix Wing Wind Blast', 'Morphing Jar',
-    'Magical Merchant', 'Reasoning', 'Monster Gate',
+    "The Cheerful Coffin",
+    "Lightning Vortex",
+    "Painful Choice",
+    "Phoenix Wing Wind Blast",
+    "Morphing Jar",
+    "Magical Merchant",
+    "Reasoning",
+    "Monster Gate",
     # Hand destruction
-    'Delinquent Duo', 'Confiscation', 'Mind Crush', 'Drop Off', "Robbin' Goblin", 'Spirit Reaper', 'Don Zaloog',
+    "Delinquent Duo",
+    "Confiscation",
+    "Mind Crush",
+    "Drop Off",
+    "Robbin' Goblin",
+    "Spirit Reaper",
+    "Don Zaloog",
     # Deck destruction
-    'Needle Worm', 'Goblin Zombie', "Gravekeeper's Servant",
+    "Needle Worm",
+    "Goblin Zombie",
+    "Gravekeeper's Servant",
     # Dragons: her canon Gem Dragon support, and Dragons that fill or use the Graveyard
-    "Dragon's Gunfire", "Dragon's Rage", 'Rope of Life', 'Return of the Doomed', 'Spirit Ryu', 'Troop Dragon',
-    'Twin-Headed Behemoth', 'Curse of Dragon',
+    "Dragon's Gunfire",
+    "Dragon's Rage",
+    "Rope of Life",
+    "Return of the Doomed",
+    "Spirit Ryu",
+    "Troop Dragon",
+    "Twin-Headed Behemoth",
+    "Curse of Dragon",
 ]
-ADD_RARE = ['Mirror Force', 'Kaiser Glider', 'Tyrant Dragon']
+ADD_RARE = ["Mirror Force", "Kaiser Glider", "Tyrant Dragon"]
 # Healing commons back on Dec 9, by the ID the pack held before Dec 8 (Dian Keto's is its alternate art).
-HEALING_BACK = {'Nimble Momonga': 22567609, 'Numinous Healer': 2130625, 'Hysteric Fairy': 21297224,
-                'Dian Keto the Cure Master': 84257639}
+HEALING_BACK = {
+    "Nimble Momonga": 22567609,
+    "Numinous Healer": 2130625,
+    "Hysteric Fairy": 21297224,
+    "Dian Keto the Cure Master": 84257639,
+}
 
 
 def main():
-    by_name = {c['name']: c['id'] for c in json.loads((ROOT / 'data/cards.json').read_text(encoding='utf8'))}
-    path = ROOT / 'data/packs.json'
-    packs = json.loads(path.read_text(encoding='utf8'))
-    pack = next(p for p in packs if p['id'] == PACK)
+    by_name = {
+        c["name"]: c["id"]
+        for c in json.loads((ROOT / "data/cards.json").read_text(encoding="utf8"))
+    }
+    path = ROOT / "data/packs.json"
+    packs = json.loads(path.read_text(encoding="utf8"))
+    pack = next(p for p in packs if p["id"] == PACK)
     before = json.dumps(pack, sort_keys=True)
     # Packs can hold an alternate-art ID (Dark Magician 46986414, Dian Keto 84257639, The Forgiving Maiden 84080938),
     # so cards leave by name, whatever ID the pack uses.
     import sys
+
     sys.path.insert(0, str(ROOT))
+    sys.path.insert(0, str(ROOT / "game"))
+    import game_path
+
+    game_path.install()
     import campaign as g
+
     gone = set(REMOVE)
-    for key in ('common', 'rare', 'rare_display'):
-        drop = [x for x in pack.get(key, []) if g.BY_ID.get(x, {}).get('name') in gone]
+    for key in ("common", "rare", "rare_display"):
+        drop = [x for x in pack.get(key, []) if g.BY_ID.get(x, {}).get("name") in gone]
         pack[key] = [x for x in pack.get(key, []) if x not in drop]
         for x in drop:
-            pack.get('rarities', {}).pop(str(x), None)
-    for names, key, rarity in ((ADD_COMMON, 'common', 'Common'), (ADD_RARE, 'rare', 'Rare')):
+            pack.get("rarities", {}).pop(str(x), None)
+    for names, key, rarity in (
+        (ADD_COMMON, "common", "Common"),
+        (ADD_RARE, "rare", "Rare"),
+    ):
         for name in names:
             cid = by_name[name]
             if cid not in pack[key]:
                 pack[key].append(cid)
-            if key == 'rare' and cid not in pack['rare_display']:
-                pack['rare_display'].append(cid)
-            pack['rarities'][str(cid)] = [rarity]
+            if key == "rare" and cid not in pack["rare_display"]:
+                pack["rare_display"].append(cid)
+            pack["rarities"][str(cid)] = [rarity]
     for name, cid in HEALING_BACK.items():
-        assert g.BY_ID[cid]['name'] == name, name
-        if not any(g.BY_ID.get(x, {}).get('name') == name for x in pack['common'] + pack['rare']):
-            pack['common'].append(cid)
-        pack['rarities'][str(cid)] = ['Common']
+        assert g.BY_ID[cid]["name"] == name, name
+        if not any(
+            g.BY_ID.get(x, {}).get("name") == name
+            for x in pack["common"] + pack["rare"]
+        ):
+            pack["common"].append(cid)
+        pack["rarities"][str(cid)] = ["Common"]
     if json.dumps(pack, sort_keys=True) != before:
-        path.write_text(json.dumps(packs, ensure_ascii=False, indent=2) + '\n', encoding='utf8')
+        path.write_text(
+            json.dumps(packs, ensure_ascii=False, indent=2) + "\n", encoding="utf8"
+        )
         print(f"{PACK}: {len(pack['common'])} commons, {len(pack['rare'])} rares")
     else:
-        print('unchanged')
+        print("unchanged")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

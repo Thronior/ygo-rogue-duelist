@@ -1,12 +1,6 @@
 {
   "notes": "Append-only opponent identities. Authoritative tier_decks select first-journey tiers; Tier 4-only identities are listed in tier4-decks.json.",
-  "excluded_source_ids": [
-    1,
-    2,
-    16,
-    22,
-    27
-  ],
+  "excluded_source_ids": [1, 2, 16, 22, 27],
   "opponents": [
     {
       "character": 39,
@@ -200,14 +194,7 @@
         "2": "wct2004-crump-tier2",
         "3": "wct2004-crump"
       },
-      "reward_themes": [
-        "field",
-        "Fish",
-        "WATER",
-        "normal",
-        "stall",
-        "Aqua"
-      ],
+      "reward_themes": ["field", "Fish", "WATER", "normal", "stall", "Aqua"],
       "reward_pack": "WC4-24"
     },
     {
@@ -429,14 +416,7 @@
         "2": "opponent-55-tier-2",
         "3": "wct2004-princess-adena"
       },
-      "reward_themes": [
-        "heal",
-        "burn",
-        "Fairy",
-        "FIRE",
-        "continuous",
-        "field"
-      ],
+      "reward_themes": ["heal", "burn", "Fairy", "FIRE", "continuous", "field"],
       "reward_pack": "WC4-24",
       "limit_exceptions": {
         "Graceful Charity": 2
@@ -613,11 +593,7 @@
       "sprite": "opponents/amazoness-paladin.png",
       "background": "character-backgrounds/3.jpg",
       "theme": "Amazoness Warriors supported by Village, equips and battle traps.",
-      "reward_themes": [
-        "Warrior",
-        "equip",
-        "battle"
-      ],
+      "reward_themes": ["Warrior", "equip", "battle"],
       "reward_pack": "EN-MFC",
       "limit_exceptions": {
         "Mystical Space Typhoon": 2,
@@ -1155,14 +1131,7 @@
       "sprite": "opponents/the-vagabond.png",
       "background": "character-backgrounds/44.jpg",
       "theme": "A space shooter deck that sends Gradius into battle with Gradius' Option, equip Spells and battle Traps.",
-      "reward_themes": [
-        "Machine",
-        "equip",
-        "union",
-        "LIGHT",
-        "trap",
-        "battle"
-      ],
+      "reward_themes": ["Machine", "equip", "union", "LIGHT", "trap", "battle"],
       "source": "Player decklist (Nazz, Discord #The Vagabond (Tag Force/Konami Guy) T1, 2026-11-29; CPU deck review 2026-11-29), placed by the user as The Vagabond Tier 1, 2026-11-29; portrait: Nazz's picture with the bottom half cropped; Tier 2 list: Fish Force v2 (Nazz's Fish Force with stronger fish, the user's version, 2026-11-30; deck sim 73.0% T1 / 51.3% T2 / 20.2% T3), attached by the user as The Vagabond Tier 2, 2026-11-30; Tier 4 deck: Nazz's Discord cpu-decks forum list \"The Vagabond T1 | T2 | new T3 | Endless (Champion 2003 list)\" (41+0), deck sim 93.8% T1 / 90.8% T2 / 74.5% T3, placed (user, 2026-12-15: \"Yes, add them all\"; existing duelists get a deck only in a tier where they have none)",
       "fixed": true,
       "reward_pack": "WC4-23"
@@ -1278,14 +1247,7 @@
       "sprite": "opponents/lava-golem.png",
       "background": "character-backgrounds/49.jpg",
       "theme": "A burn deck that gives Lava Golem to the opponent and takes it back with Owner's Seal, while Mystic Tomato and Gravity Bind hold the line.",
-      "reward_themes": [
-        "burn",
-        "FIRE",
-        "flip",
-        "stall",
-        "Fiend",
-        "trap"
-      ],
+      "reward_themes": ["burn", "FIRE", "flip", "stall", "Fiend", "trap"],
       "source": "Player decklist (Yarashi Kaminato, Discord \"Gateway Lava Return\", 2026-11-29; CPU deck review 2026-11-30; deck sim 2026-11-30: 85.9% T1 / 80.4% T2 / 62.5% T3, too strong for every tier), placed by the user as Lava Golem Tier 4 (Endless), 2026-12-01; portrait: the user's picture",
       "fixed": true,
       "reward_pack": "WC4-23"
@@ -1301,14 +1263,7 @@
       "sprite": "shadi.png",
       "background": "character-backgrounds/32.jpg",
       "theme": "A flip lock deck whose Des Lacooda, Golem Sentry and Medusa Worm flip again and again, while Threatening Roar and Gravity Bind stop attacks.",
-      "reward_themes": [
-        "flip",
-        "stall",
-        "control",
-        "trap",
-        "Rock",
-        "EARTH"
-      ],
+      "reward_themes": ["flip", "stall", "control", "trap", "Rock", "EARTH"],
       "source": "Player decklist (Araw, Discord \"Pacman\", 2026-11-30; CPU deck review 2026-11-30; deck sim 90.0% T1 / 89.3% T2 / 73.8% T3, too strong for Tier 3), placed by the user as Shadi Tier 4 (Endless), 2026-12-01; the playable Shadi's portrait and background, as PaniK's opponent identity 97 does",
       "fixed": true,
       "reward_pack": "WC4-23"
@@ -1499,14 +1454,7 @@
       "sprite": "opponents/jafar-shin.png",
       "background": "character-backgrounds/56.jpg",
       "theme": "A curry stall deck: Mooyan Curry, Bean Soldier and Mystic Tomato hold the line while Final Flame, Just Desserts and Pineapple Blast wear the opponent down.",
-      "reward_themes": [
-        "Plant",
-        "Insect",
-        "heal",
-        "burn",
-        "stall",
-        "lowlevel"
-      ],
+      "reward_themes": ["Plant", "Insect", "heal", "burn", "stall", "lowlevel"],
       "source": "Player decklist (Araw, Discord cpu-decks forum \"Satyr Spirit Caller Curry deck\", 2026-12-14; CPU deck review 2026-12-14; user swaps 2026-12-14: 2 Mushroom Man, 1 Red Archery Girl and 1 Emergency Provisions out, Pot of Greed, Tribute to the Doomed, Compulsory Evacuation Device and Back to Square One in; deck sim 2026-12-14: 38.5% T1 / 23.4% T2 / 9.5% T3, placed at Tier 1 by the user), placed as Jafar Shin Tier 1, 2026-12-14; portrait: the user's cutout",
       "fixed": true,
       "reward_pack": "WC4-24"
@@ -1568,14 +1516,7 @@
       "sprite": "opponents/miho-nosaka.png",
       "background": "character-backgrounds/59.jpg",
       "theme": "Mermaid Knight, Cure Mermaid and Abyss Soldier rule A Legendary Ocean, while King of the Swamp and Fusion Gate call up her ocean Fusion Monsters.",
-      "reward_themes": [
-        "Aqua",
-        "Fish",
-        "WATER",
-        "fusion",
-        "field",
-        "heal"
-      ],
+      "reward_themes": ["Aqua", "Fish", "WATER", "fusion", "field", "heal"],
       "source": "Player decklist (UberTrainer3000, Discord cpu-decks forum \"Miho Nosaka (T1)\", 2026-12-06; CPU deck review 2026-12-14; user changes 2026-12-14: third copies of Polymerization, Fusion Gate, Enchanting Mermaid and Amazon of the Seas -> Pot of Greed, Swords of Revealing Light, Trap Hole, Sakuretsu Armor, then Ice Water, Enchanting Mermaid, Amazon of the Seas, Supply and Red Archery Girl -> Mermaid Knight, 2 Cure Mermaid, 2 Abyss Soldier; deck sim 2026-12-14: 50.0% T1 / 35.6% T2 / 14.4% T3, rated Tier 1), placed as Miho Nosaka Tier 1 (user, 2026-12-14: \"Yes, add her\"); portrait: the user's cutout",
       "fixed": true,
       "reward_pack": "WC4-24"
@@ -2060,14 +2001,7 @@
       "sprite": "opponents/the-bistro-butcher.png",
       "background": "character-backgrounds/79.jpg",
       "theme": "The Bistro Butcher leads this deck, backed by Greed and Hiro's Shadow Scout.",
-      "reward_themes": [
-        "draw",
-        "burn",
-        "stall",
-        "Fiend",
-        "flip",
-        "lowlevel"
-      ],
+      "reward_themes": ["draw", "burn", "stall", "Fiend", "flip", "lowlevel"],
       "source": "Player decklist (Grandiloquent Goblin, Discord cpu-decks forum \"Butcher's Greed\"; CPU deck review 2026-12-14); Tier 1: butchers-greed (40+0), deck sim 40.6% T1 / 35.9% T2 / 22.4% T3; placed (user, 2026-12-15: \"Yes, add them all\"; existing duelists get a deck only in a tier where they have none); portrait: placeholder from the card art of The Bistro Butcher Moved up a tier (user, 2026-12-15: \"bistro butcher should be T2 and baseball kid T3\").",
       "fixed": true,
       "reward_pack": "WC4-24"

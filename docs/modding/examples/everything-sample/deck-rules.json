@@ -20,9 +20,7 @@
   ],
   "banlists": {
     "tempest": {
-      "limited": [
-        12580477
-      ]
+      "limited": [12580477]
     }
   }
 }

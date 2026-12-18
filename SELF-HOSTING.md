@@ -2,16 +2,16 @@
 
 The game's online features run on three [Cloudflare Workers](https://developers.cloudflare.com/workers/):
 
-| Worker | Folder | What it does |
-|---|---|---|
-| `shadow-run-rooms` | `multiplayer/cloudflare/` | Tag and Draft rooms, Ultimate Collector, cloud saves, linking devices |
-| `ygo-rogue-replays` | `multiplayer/replays/` | Duel replays and behaviour reports ("Flag behaviour") |
-| `ygo-rogue-stats` | `multiplayer/global-stats/` | Anonymous global statistics |
+| Worker              | Folder                      | What it does                                                          |
+| ------------------- | --------------------------- | --------------------------------------------------------------------- |
+| `shadow-run-rooms`  | `multiplayer/cloudflare/`   | Tag and Draft rooms, Ultimate Collector, cloud saves, linking devices |
+| `ygo-rogue-replays` | `multiplayer/replays/`      | Duel replays and behaviour reports ("Flag behaviour")                 |
+| `ygo-rogue-stats`   | `multiplayer/global-stats/` | Anonymous global statistics                                           |
 
 **The official servers only serve the official releases.** Each official build signs its build ID with a private key that
 never leaves the maintainer's PC, and the official Workers check that signature
 (`multiplayer/shared/official-build.mjs`). A fork or a modified build can't sign its own ID, so the official servers answer
-it with *"Online play needs the latest official version of the game. Modified versions need their own servers."*
+it with _"Online play needs the latest official version of the game. Modified versions need their own servers."_
 
 If you make your own version of the game, run your own copies of the Workers. It takes a few minutes, and Cloudflare's free
 plan covers a small player base.
@@ -38,7 +38,7 @@ Optional settings (all in `wrangler.jsonc` or as `npx wrangler secret put <NAME>
 
 ## 2. Point your build at them
 
-All three addresses live in **one file**, `android/web/multiplayer-config.json`:
+All three addresses live in **one file**, `android/web/public/multiplayer-config.json`:
 
 ```json
 {
@@ -48,7 +48,7 @@ All three addresses live in **one file**, `android/web/multiplayer-config.json`:
 }
 ```
 
-Then rebuild, which writes the page's security policy and `android/web/official-build.js` from that file:
+Then rebuild, which writes the page's security policy and `android/web/src/generated/official-build.js` from that file:
 
 ```sh
 python tools/build_android.py --sync-only

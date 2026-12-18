@@ -1,40 +1,248 @@
 /* Offline only: styles for duel-scenes.js. The stage is 1024 x 1024; the exporter steps every animation by hand. */
-html,body{margin:0;width:1024px;height:1024px;overflow:hidden;background:#000}
-.bgx{position:absolute;inset:0;overflow:hidden;--c:512px}
-.bgx .l{position:absolute;pointer-events:none}
-.bgx .still{position:absolute;inset:0;pointer-events:none}
-.bgx .scroll{left:0;top:0;animation:bgx-scroll linear infinite}
-@keyframes bgx-scroll{to{transform:translate(var(--to))}}
-.bgx .round{left:calc(var(--c) - var(--r));top:calc(var(--c) - var(--r));width:calc(var(--r)*2);height:calc(var(--r)*2);background:center/100% 100% no-repeat;animation:bgx-turn linear infinite}
-@keyframes bgx-turn{to{rotate:var(--turn)}}
-.bgx.summoning{background:radial-gradient(circle at 50% 50%,#22323c,#0b1218 58%,#05080c)}
-.bgx.summoning .glow{background:radial-gradient(circle at 50% 50%,rgba(232,190,105,.24),transparent 42%);animation:bgx-breathe 6s ease-in-out infinite alternate}
-@keyframes bgx-breathe{from{opacity:.4}to{opacity:1}}
-.bgx.stars{background:radial-gradient(ellipse at 50% 42%,#1b2748,#070a16 72%)}
-.bgx.embers{background:radial-gradient(ellipse 70% 62% at 50% 92%,#7a2a14,#2e100d 56%,#0d0808 92%)}
+html,
+body {
+  margin: 0;
+  width: 1024px;
+  height: 1024px;
+  overflow: hidden;
+  background: #000;
+}
+.bgx {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  --c: 512px;
+}
+.bgx .l {
+  position: absolute;
+  pointer-events: none;
+}
+.bgx .still {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.bgx .scroll {
+  left: 0;
+  top: 0;
+  animation: bgx-scroll linear infinite;
+}
+@keyframes bgx-scroll {
+  to {
+    transform: translate(var(--to));
+  }
+}
+.bgx .round {
+  left: calc(var(--c) - var(--r));
+  top: calc(var(--c) - var(--r));
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  background: center/100% 100% no-repeat;
+  animation: bgx-turn linear infinite;
+}
+@keyframes bgx-turn {
+  to {
+    rotate: var(--turn);
+  }
+}
+.bgx.summoning {
+  background: radial-gradient(circle at 50% 50%, #22323c, #0b1218 58%, #05080c);
+}
+.bgx.summoning .glow {
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(232, 190, 105, 0.24),
+    transparent 42%
+  );
+  animation: bgx-breathe 6s ease-in-out infinite alternate;
+}
+@keyframes bgx-breathe {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.bgx.stars {
+  background: radial-gradient(ellipse at 50% 42%, #1b2748, #070a16 72%);
+}
+.bgx.embers {
+  background: radial-gradient(
+    ellipse 70% 62% at 50% 92%,
+    #7a2a14,
+    #2e100d 56%,
+    #0d0808 92%
+  );
+}
 /* Natural curtains (user, 2026-11-23): each layer is a tile of uneven rays drawn by curtain() in duel-scenes.js,
    bright along a wavy lower edge and fading through green to violet. Tiles scroll a whole tile per 48 s; the wrappers
    rise, stretch and brighten slowly on periods of 48, 24 and 48 s (the loop is 48 s). */
-.bgx.aurora{background:linear-gradient(#060c1a,#0a1828 40%,#0d2833 62%,#0b2029 80%,#08141a)}
-.bgx.aurora .sky{-webkit-mask:linear-gradient(#000 15%,transparent 65%);mask:linear-gradient(#000 15%,transparent 65%);opacity:.5}
-.bgx.aurora .haze{left:-10%;right:-10%;top:8%;height:80%;background:radial-gradient(ellipse 75% 30% at 50% 62%,rgba(40,170,150,.14),transparent),radial-gradient(ellipse 60% 45% at 45% 55%,rgba(50,200,150,.16),transparent),radial-gradient(ellipse 40% 35% at 70% 35%,rgba(130,90,220,.1),transparent);animation:bgx-haze 24s ease-in-out infinite alternate}
-.bgx.aurora .sway{inset:0;mix-blend-mode:screen;transform-origin:50% 70%}
-.bgx.aurora .sway.a{animation:bgx-rise-a 24s ease-in-out infinite alternate}
-.bgx.aurora .sway.b{animation:bgx-rise-b 12s ease-in-out -6s infinite alternate}
-.bgx.aurora .sway.c{animation:bgx-rise-c 24s ease-in-out -10s infinite alternate}
-.bgx.aurora .curtain{animation:bgx-scroll linear infinite}
-@keyframes bgx-rise-a{from{transform:translateY(10px) scaleY(.9);opacity:.75}to{transform:translateY(-14px) scaleY(1.08);opacity:.95}}
-@keyframes bgx-rise-b{from{transform:translateY(-8px) scaleY(1.05);opacity:.5}to{transform:translateY(12px) scaleY(.92);opacity:.8}}
-@keyframes bgx-rise-c{from{transform:translateY(6px) scaleY(.95);opacity:.45}to{transform:translateY(-10px) scaleY(1.06);opacity:.7}}
-@keyframes bgx-haze{from{opacity:.7}to{opacity:1}}
-.bgx.ripples{background:radial-gradient(circle at 50% 50%,#0f3a48,#061319 70%)}
-.bgx.ripples .ring{left:calc(var(--c) - 760px);top:calc(var(--c) - 760px);width:1520px;height:1520px;box-sizing:border-box;border:9px solid #7fe0e6;border-radius:50%;opacity:0;animation:bgx-ripple 16s linear infinite}
-@keyframes bgx-ripple{0%{transform:scale(.03);opacity:0}12%{opacity:.55}100%{transform:scale(1);opacity:0}}
-.bgx.rays{background:radial-gradient(ellipse at 50% 4%,#5f4618,#1d150a 60%,#0a0806)}
-.bgx.rays .fan{left:calc(var(--c) - 1500px);top:-1560px;width:3000px;height:3000px;border-radius:50%;animation:bgx-rays linear infinite}
-.bgx.rays .a{background:repeating-conic-gradient(transparent 0,rgba(255,214,120,.13) 5deg,transparent 11deg,transparent 22deg);animation-duration:24s;--to:22deg}
-.bgx.rays .b{background:repeating-conic-gradient(transparent 0,rgba(255,235,180,.1) 8deg,transparent 16deg,transparent 31deg);animation-duration:24s;--to:-31deg}
-@keyframes bgx-rays{to{rotate:var(--to)}}
-.bgx.rays .fade{background:linear-gradient(transparent 40%,#0a0806 98%)}
-.bgx.glyphs{background:radial-gradient(ellipse at 50% 50%,#2a2413,#0b0d0a 78%)}
-.bgx.glyphs .fade{background:radial-gradient(ellipse 80% 80% at 50% 50%,transparent 40%,#0b0d0acc)}
+.bgx.aurora {
+  background: linear-gradient(
+    #060c1a,
+    #0a1828 40%,
+    #0d2833 62%,
+    #0b2029 80%,
+    #08141a
+  );
+}
+.bgx.aurora .sky {
+  -webkit-mask: linear-gradient(#000 15%, transparent 65%);
+  mask: linear-gradient(#000 15%, transparent 65%);
+  opacity: 0.5;
+}
+.bgx.aurora .haze {
+  left: -10%;
+  right: -10%;
+  top: 8%;
+  height: 80%;
+  background:
+    radial-gradient(
+      ellipse 75% 30% at 50% 62%,
+      rgba(40, 170, 150, 0.14),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 60% 45% at 45% 55%,
+      rgba(50, 200, 150, 0.16),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 40% 35% at 70% 35%,
+      rgba(130, 90, 220, 0.1),
+      transparent
+    );
+  animation: bgx-haze 24s ease-in-out infinite alternate;
+}
+.bgx.aurora .sway {
+  inset: 0;
+  mix-blend-mode: screen;
+  transform-origin: 50% 70%;
+}
+.bgx.aurora .sway.a {
+  animation: bgx-rise-a 24s ease-in-out infinite alternate;
+}
+.bgx.aurora .sway.b {
+  animation: bgx-rise-b 12s ease-in-out -6s infinite alternate;
+}
+.bgx.aurora .sway.c {
+  animation: bgx-rise-c 24s ease-in-out -10s infinite alternate;
+}
+.bgx.aurora .curtain {
+  animation: bgx-scroll linear infinite;
+}
+@keyframes bgx-rise-a {
+  from {
+    transform: translateY(10px) scaleY(0.9);
+    opacity: 0.75;
+  }
+  to {
+    transform: translateY(-14px) scaleY(1.08);
+    opacity: 0.95;
+  }
+}
+@keyframes bgx-rise-b {
+  from {
+    transform: translateY(-8px) scaleY(1.05);
+    opacity: 0.5;
+  }
+  to {
+    transform: translateY(12px) scaleY(0.92);
+    opacity: 0.8;
+  }
+}
+@keyframes bgx-rise-c {
+  from {
+    transform: translateY(6px) scaleY(0.95);
+    opacity: 0.45;
+  }
+  to {
+    transform: translateY(-10px) scaleY(1.06);
+    opacity: 0.7;
+  }
+}
+@keyframes bgx-haze {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.bgx.ripples {
+  background: radial-gradient(circle at 50% 50%, #0f3a48, #061319 70%);
+}
+.bgx.ripples .ring {
+  left: calc(var(--c) - 760px);
+  top: calc(var(--c) - 760px);
+  width: 1520px;
+  height: 1520px;
+  box-sizing: border-box;
+  border: 9px solid #7fe0e6;
+  border-radius: 50%;
+  opacity: 0;
+  animation: bgx-ripple 16s linear infinite;
+}
+@keyframes bgx-ripple {
+  0% {
+    transform: scale(0.03);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+.bgx.rays {
+  background: radial-gradient(ellipse at 50% 4%, #5f4618, #1d150a 60%, #0a0806);
+}
+.bgx.rays .fan {
+  left: calc(var(--c) - 1500px);
+  top: -1560px;
+  width: 3000px;
+  height: 3000px;
+  border-radius: 50%;
+  animation: bgx-rays linear infinite;
+}
+.bgx.rays .a {
+  background: repeating-conic-gradient(
+    transparent 0,
+    rgba(255, 214, 120, 0.13) 5deg,
+    transparent 11deg,
+    transparent 22deg
+  );
+  animation-duration: 24s;
+  --to: 22deg;
+}
+.bgx.rays .b {
+  background: repeating-conic-gradient(
+    transparent 0,
+    rgba(255, 235, 180, 0.1) 8deg,
+    transparent 16deg,
+    transparent 31deg
+  );
+  animation-duration: 24s;
+  --to: -31deg;
+}
+@keyframes bgx-rays {
+  to {
+    rotate: var(--to);
+  }
+}
+.bgx.rays .fade {
+  background: linear-gradient(transparent 40%, #0a0806 98%);
+}
+.bgx.glyphs {
+  background: radial-gradient(ellipse at 50% 50%, #2a2413, #0b0d0a 78%);
+}
+.bgx.glyphs .fade {
+  background: radial-gradient(
+    ellipse 80% 80% at 50% 50%,
+    transparent 40%,
+    #0b0d0acc
+  );
+}
