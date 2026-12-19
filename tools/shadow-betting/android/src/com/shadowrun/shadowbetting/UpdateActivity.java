@@ -143,7 +143,7 @@ public final class UpdateActivity extends Activity {
                 UpdateError mismatch=candidate==null?new UpdateError("Android could not read the downloaded update. Please try again.","安卓无法读取下载的更新，请重试。"):
                     !getPackageName().equals(candidate.packageName)||!version.equals(candidate.versionName)?new UpdateError("The downloaded file is not version "+version+". Please try again.","下载的文件不是版本 "+version+"，请重试。"):
                     candidate.getLongVersionCode()<=installed.getLongVersionCode()?new UpdateError("Your installed game is already newer than version "+version+".","你安装的游戏已经比版本 "+version+" 更新。"):
-                    !sameSigners(installed,candidate)?new UpdateError("This copy of the game wasn’t installed from the official release, so Android can’t update it.\n\nUninstall this copy and install Shadow-Betting.apk from its GitHub release page.",
+                    signersDiffer(installed,candidate,apk)?new UpdateError("This copy of the game wasn’t installed from the official release, so Android can’t update it.\n\nUninstall this copy and install Shadow-Betting.apk from its GitHub release page.",
                         "这份游戏不是从官方发布版本安装的，因此安卓无法更新它。\n\n请卸载这份游戏，再从 GitHub 发布页面安装 Shadow-Betting.apk。"):null;
                 if(mismatch!=null){
                     android.util.Log.i("GameUpdate","Candidate rejected: "+(candidate==null?"unreadable":candidate.packageName+" "+candidate.versionName+" "+candidate.getLongVersionCode()+" signers="+(candidate.signingInfo!=null))+" installed="+installed.versionName+" "+installed.getLongVersionCode()+" signers="+(installed.signingInfo!=null));
@@ -173,6 +173,22 @@ public final class UpdateActivity extends Activity {
     private static boolean sameSigners(PackageInfo a,PackageInfo b){
         if(a.signingInfo==null||b.signingInfo==null)return false;
         return new HashSet<>(Arrays.asList(a.signingInfo.getApkContentsSigners())).equals(new HashSet<>(Arrays.asList(b.signingInfo.getApkContentsSigners())));
+    }
+    /** Discord Dec 19 #54 (Hellson, Android 10): official updates, downloaded in full, were refused with "This copy of
+     *  the game wasn't installed from the official release": Android 10 can leave signingInfo empty for a downloaded APK
+     *  file, and an empty one counted as "different". Then the older signatures field is compared; when Android gives
+     *  neither, the update goes on, since Android's installer itself refuses an APK signed by someone else. */
+    @SuppressWarnings("deprecation")
+    private boolean signersDiffer(PackageInfo installed,PackageInfo candidate,File file){
+        if(installed.signingInfo!=null&&candidate.signingInfo!=null)return !sameSigners(installed,candidate);
+        try{
+            PackageInfo a=getPackageManager().getPackageInfo(getPackageName(),PackageManager.GET_SIGNATURES);
+            PackageInfo b=file==null?null:getPackageManager().getPackageArchiveInfo(file.getAbsolutePath(),PackageManager.GET_SIGNATURES);
+            if(a!=null&&b!=null&&a.signatures!=null&&b.signatures!=null&&a.signatures.length>0&&b.signatures.length>0)
+                return !new HashSet<>(Arrays.asList(a.signatures)).equals(new HashSet<>(Arrays.asList(b.signatures)));
+        }catch(Exception error){android.util.Log.i("GameUpdate","Signatures unreadable: "+error);}
+        android.util.Log.i("GameUpdate","Signers unknown on this Android version; Android's installer checks them.");
+        return false;
     }
     private void requestInstall(){
         if(apk==null||!apk.isFile()){fail("The update file is no longer available. Please try again.","更新文件已不存在，请重试。");return;}
