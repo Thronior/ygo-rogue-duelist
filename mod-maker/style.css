@@ -442,3 +442,8 @@ details.folder:not(:has(.folder-rows>[data-find]))>summary{opacity:.75;font-styl
 /* Duel background chooser (opponents, user Dec 15). */
 .duel-bg-row{align-items:center}.duel-bg-row>.duel-bg-preview{flex:none}.duel-bg-preview{width:112px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;border:1px solid var(--line);background:#05080c}
 .duel-bg-item{display:grid;gap:4px}
+/* Dependencies (deps.js, Discord #51/58): one tab per mod, read-only. */
+.dep-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.dep-tabs button.on{background:#183f50;border-color:var(--accent2)}
+.dep-panel h3 small{font-weight:400}.dep-card-name{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dep-files{list-style:none;padding:0;margin:0;display:grid;gap:2px;max-height:480px;overflow:auto}
+.dep-file{max-height:320px;overflow:auto;white-space:pre-wrap;font-size:12px;background:#05080c;border:1px solid var(--line);border-radius:6px;padding:8px;margin:4px 0}

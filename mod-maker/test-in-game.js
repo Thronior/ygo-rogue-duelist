@@ -3,6 +3,8 @@
 // version to the same game tab, which restarts with it. The game sends back its start, the mod's problems and errors.
 // The live webapp has the mod loader since 0.2.56 (2026-12-09), so every Maker opens it (user, 2026-12-09: the
 // mod-game test build is no longer updated).
+// The mods it needs (deps.js, Discord #51/58) go with it; the game loads them for the test without installing them.
+import {dependencyZips} from './deps.js';
 const KEY='ygo-mod-maker-game-url',DEFAULT='https://ygo-rogue.pages.dev/';
 export const gameURL=()=>{try{return localStorage.getItem(KEY)||DEFAULT}catch{return DEFAULT}};
 export function setGameURL(value){
@@ -21,7 +23,7 @@ function set(text,level=''){testState.text=text;testState.level=level;listener()
 function log(text,level='error'){testState.log.unshift({level,text,at:new Date().toLocaleTimeString()});testState.log.length=Math.min(testState.log.length,100);listener()}
 
 // scenario: a "Test in a duel" setup (test-duel.js) the game opens a duel with once it has started, or null.
-function send({bytes,scenario}){win.postMessage({type:'ygo-mod-test',zip:bytes,scenario},origin(),[bytes])}
+function send({bytes,scenario}){const deps=dependencyZips();win.postMessage({type:'ygo-mod-test',zip:bytes,scenario,deps},origin(),[bytes,...deps])}
 // makeZip: () => Promise<Blob>.
 export async function testInGame(makeZip,scenario=null){
  if(!scenario||typeof scenario!=='object'||scenario instanceof Event)scenario=null;  // a click handler's event is no scenario

@@ -5,7 +5,7 @@
   "version": "1.1.0",
   "author": "YGO Rogue Duelist",
   "icon": "icon.png",
-  "description": "The full example: one small thing for every page of the Mod Maker, around a storm theme. A new duelist (Tempest Rider Lyra) with her pack and a locked loadout, a new opponent with his deck, lines and music, two new cards, a relic with levels, a curse, a mode, a Challenge Level, an achievement, a duel feat, events, a menu, a sleeve, a Duel Look, deck rules, a CPU hint, randomizer tweaks, an option and French texts. No code.",
+  "description": "The full example: one small thing for every page of the Mod Maker, around a storm theme. A new duelist (Tempest Rider Lyra) with her pack and a locked loadout, a new opponent with his deck, lines and music, two new cards, a relic with levels, a curse, a mode, a Challenge Level, an achievement, a duel feat, events, a menu, a sleeve, a Duel Look, deck rules, a CPU hint, randomizer tweaks, an option, a run timeline (the game's own run, screen by screen, to edit) and French texts. No code.",
   "options": [
     {
       "id": "stormy_shop",

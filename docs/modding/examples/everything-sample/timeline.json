@@ -1,0 +1,80 @@
+{
+  "timelines": [
+    {
+      "id": "storm-run",
+      "name": "Storm Run (the game's run)",
+      "description": "The game's own run, screen by screen, to start from: the opening packs, then 9 duels with a boss every third one, an opponent choice before each duel and a shop between duels. Copy it and change the stops to make your own run; pick it in \"Every run plays\" or on a mode to play it.",
+      "stops": [
+        {
+          "type": "packs"
+        },
+        {
+          "type": "choose"
+        },
+        {},
+        {
+          "type": "shop"
+        },
+        {
+          "type": "choose"
+        },
+        {},
+        {
+          "type": "shop"
+        },
+        {
+          "type": "choose"
+        },
+        {
+          "boss": true
+        },
+        {
+          "type": "shop"
+        },
+        {
+          "type": "choose"
+        },
+        {},
+        {
+          "type": "shop"
+        },
+        {
+          "type": "choose"
+        },
+        {},
+        {
+          "type": "shop"
+        },
+        {
+          "type": "choose"
+        },
+        {
+          "boss": true
+        },
+        {
+          "type": "shop"
+        },
+        {
+          "type": "choose"
+        },
+        {},
+        {
+          "type": "shop"
+        },
+        {
+          "type": "choose"
+        },
+        {},
+        {
+          "type": "shop"
+        },
+        {
+          "type": "choose"
+        },
+        {
+          "boss": true
+        }
+      ]
+    }
+  ]
+}

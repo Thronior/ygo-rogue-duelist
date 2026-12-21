@@ -80,21 +80,40 @@ const LUA_TEMPLATE=(id,name)=>`-- ${name||'My card'}\nlocal s,id=GetID()\nfuncti
 // The verb, and where the card goes after "it" (randomizer._fmt and _act_text: "return it to the hand").
 const TO_VERB={destroy:'destroy',banish:'banish',hand:'return',gy:'send',grave:'send',deck:'shuffle',decktop:'place',facedown:'turn face-down',defense:'change to Defense Position',attack:'change to Attack Position',field:'Special Summon',summon:'Special Summon',set:'Set'};
 const TO_DEST={hand:' to the hand',gy:' to the GY',grave:' to the GY',deck:' into the Deck',decktop:' on top of the Deck'};
-const FROM_PILE=p=>p.to==='hand'&&['gy','deck','banished'].includes(p.zone);   // a card from the GY is added, not returned
+const PILES=['gy','deck','banished','deck_gy'];
+const FROM_PILE=p=>p.to==='hand'&&PILES.includes(p.zone);   // a card from the GY is added, not returned
 const orList=a=>a.length>1?a.slice(0,-1).join(', ')+' or '+a[a.length-1]:a[0]||'';
 const ordinal=n=>n+(n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th');
 // A chosen (not targeted) move, as randomizer._move_select_text writes it ("destroy 1 monster your opponent controls").
+// Where chosen cards come from when the block has no filter words (randomizer._select_where; Discord Dec 19 #56/57).
+const SELECT_WHERE={mzone:['you control','your opponent controls','on the field'],st:['you control','your opponent controls','on the field'],
+ field:['you control','your opponent controls','on the field'],hand:['in your hand',"in your opponent's hand","in either player's hand"],
+ gy:['in your GY',"in your opponent's GY",'in either GY'],banished:['among your banished cards',"among your opponent's banished cards",'among the banished cards'],
+ deck:['from your Deck',"from your opponent's Deck","from either player's Deck"],deck_gy:['from your Deck or GY',"from your opponent's Deck or GY","from either player's Deck or GY"],
+ hand_gy:['from your hand or GY',"from your opponent's hand or GY","from either player's hand or GY"]};
+function selectFilter(p){
+ const n=p.n||1,noun={spell:'Spell Card',trap:'Trap Card',st:'Spell/Trap Card',card:'card'}[p.kind];
+ const lvl=p.level_max?`Level ${p.level_max} or lower `:p.level_min?`Level ${p.level_min} or higher `:'',words=[p.attr,p.race].filter(Boolean).join(' ');
+ const base=noun?noun+(n>1?'s':''):lvl+(words?words+' ':'')+(n>1?'monsters':'monster')+(p.atk_max?` with ${p.atk_max} or less ATK`:'');
+ const w=SELECT_WHERE[p.zone||'mzone'];return w?`${base} ${w[{opp:1,both:2}[p.side]||0]}`:base;
+}
 function moveSelectText(p){
- const n=p.n||1;let f=String(p.filter||'monster').trim().replace(/\s+(?:to (?:your|the|its owner's) hand|to the GY|into (?:your|the) Deck(?: and shuffle)?|to the top of (?:your|the) Deck|on top of (?:your|the) Deck)$/,'').replace(/\bGraveyard\b/gi,'GY');
+ const n=p.n||1;let f=String(String(p.filter||'').trim()?p.filter:selectFilter(p)).trim().replace(/\s+(?:to (?:your|the|its owner's) hand|to the GY|into (?:your|the) Deck(?: and shuffle)?|to the top of (?:your|the) Deck|on top of (?:your|the) Deck)$/,'').replace(/\bGraveyard\b/gi,'GY');
  if(!/^(up to |any number of |all |\d|"[^"]+"$)/i.test(f))f=(p.up_to?`up to ${n} `:`${n} `)+f;else if(/^"[^"]+"$/.test(f))f=`${n} ${f}`;
  const oppHand=p.zone==='hand'&&p.side==='opp';if(oppHand)f=f.replace(/ in your opponent's hand$/,' from it');
- const body={hand:['gy','deck','banished'].includes(p.zone)?`add ${f} to your hand`:`return ${f} to the hand`,grave:`send ${f} to the GY`,banish:`banish ${f}`,deck:`shuffle ${f} into the Deck`,
+ const body={hand:PILES.includes(p.zone)?`add ${f} to your hand`:`return ${f} to the hand`,grave:`send ${f} to the GY`,banish:`banish ${f}`,deck:`shuffle ${f} into the Deck`,
   decktop:`place ${f} on top of the Deck`,destroy:`destroy ${f}`,facedown:`change ${f} to face-down Defense Position`,defense:`change ${f} to Defense Position`,attack:`change ${f} to Attack Position`,
   toggle:`change the battle position of ${f}`}[p.to||'destroy']||`destroy ${f}`;
  return oppHand?"look at your opponent's hand and "+body:body;
 }
+// A filter that repeats the block's own count or zone ("1 \"Dark Magician\" from your hand or Deck") loses them, so the
+// block's count, "up to" and zone say it (randomizer._bare_filter; Discord Dec 19 #56/57).
+const bareFilter=f=>String(f||'').trim().replace(/^(?:up to \d+|any number of|\d+)\s+(?=\S)/i,'')
+ .replace(/\s+(?:from|in) (?:your|the) (?:hand|Deck|GY|Graveyard|banished cards)(?:,? (?:or|and\/or|and)? ?(?:your )?(?:hand|Deck|GY|Graveyard|banished cards))*$/,'');
 function fillBlock(text,p){
  if(p.k==='move_select')return moveSelectText(p);
+ if(/\{filter\} from your \{zone\}/.test(text||'')&&p.filter){const f=bareFilter(p.filter);if(f)p={...p,filter:f}}
+ if(p.up_to&&/\} from your \{zone\}/.test(text||'')&&!/up to \{n\}/.test(text))text=String(text).replace(/\{n\} (?=\{(?:filter|names_or)\})/,'up to {n} ');
  text=String(text||'').replace('{position}',{attack:' in face-up Attack Position',defense:' in Defense Position'}[p.position]||'');
  const n=p.n??1,v={n,s:n===1?'':'s',def_n:p.def_n??n,race:p.race||'',attr:p.attr||'',level:p.level??2,six:n*12,nth:ordinal(n),name:p.name||'',
   names:orList((p.names||[]).map(x=>`"${x}"`)),names_or:orList((p.names||[]).map(x=>`"${x}"`)),races_or:orList(p.races||[]),
@@ -107,7 +126,9 @@ function fillBlock(text,p){
   // The card named by "Must be Special Summoned by" (blocks-editor.js saves its code and name).
   board:p.board_name||(typeof p.board==='string'?p.board:''),
   // randomizer._fmt's zone names and "increase"/"gain" words ("from your GY", "Increase the ATK of ...").
-  zone:{deck:'Deck',hand:'hand',gy:'GY',banished:'banished cards',deck_gy:'Deck or GY',deck_hand:'hand or Deck',deck_hand_gy:'hand, Deck, or GY'}[p.zone]||'Deck',
+  zone:{deck:'Deck',hand:'hand',gy:'GY',banished:'banished cards',deck_gy:'Deck or GY',deck_hand:'hand or Deck',hand_gy:'hand or GY',deck_hand_gy:'hand, Deck, or GY'}[p.zone]||'Deck',
+  // Once per turn, not destroyed (Discord Dec 19 #52): by battle, card effects, or both.
+  indes_by:['battle','card effects'].includes(p.by)?p.by:'battle or card effects',
   change_verb:{minus:'decrease',plus:'increase'}[p.sign]||'change',attr_change_verb:{minus:'lose',plus:'gain'}[p.sign]||'change',
   // how long an ATK/DEF change lasts (randomizer.STAT_DURATIONS): the End Phase unless the block's duration says otherwise
   duration_text:game.statDurations?.[p.duration]??game.statDurations?.end_phase??' until the End Phase'};
@@ -530,11 +551,13 @@ function effectBox(card,rerender){
    // Blocks become the Lua script that does the same (user, Dec 12: "allow players to edit the lua of a card's
    // effect even if that effect was built with blocks"). The card keeps the text the blocks wrote, since the game
    // only writes text for cards that still have blocks.
-   if(card.effects?.length){const ok=await ask({title:'Edit the effect as Lua?',icon:'code',text:'The blocks become a Lua script that does exactly the same, which you can then change or add to. The card keeps its text (you can undo).',buttons:[{label:'Turn the blocks into Lua',value:true,kind:'primary'},{label:'Keep the blocks',value:false}]});if(!ok)return;
+   // No question first (Farn Magi on Discord, Dec 19 #55; user: "auto convert when there are blocks present and you
+   // press on lua"): the toast's Undo gives the blocks back.
+   if(card.effects?.length){
     const old={effects:card.effects,desc:card.desc,script:project.text[script]};
     if(!card.desc?.trim())card.desc=cardText(card);
     project.text[script]=editableBlockScript(card);delete card.effects;
-    toast('The blocks are now a Lua script.',{level:'ok',action:{label:'Undo',icon:'undo',run:()=>{card.effects=old.effects;if(old.desc===undefined)delete card.desc;else card.desc=old.desc;
+    toast('The blocks are now a Lua script that does the same.',{level:'ok',seconds:10,action:{label:'Undo',icon:'undo',run:()=>{card.effects=old.effects;if(old.desc===undefined)delete card.desc;else card.desc=old.desc;
      if(old.script===undefined)delete project.text[script];else project.text[script]=old.script;luaChosen.delete(card);changed();rerender()}}})}
    // An imported real card starts from its official script, not the example: the example (draw 1 card when Normal
    // Summoned) replaced the card's own effect, so imported Ritual Monsters became "bricks with no effect" (Kageaki on
@@ -556,6 +579,9 @@ function effectBox(card,rerender){
   el('button',{type:'button',role:'radio','aria-checked':String(mode==='blocks'),class:mode==='blocks'?'on':'',onclick:()=>choose('blocks')},icon('blocks'),el('span',{text:'Blocks (no code)'})),
   el('button',{type:'button',role:'radio','aria-checked':String(mode==='lua'),class:mode==='lua'?'on':'',onclick:()=>choose('lua')},icon('code'),el('span',{text:'One Lua script'})));
  const box=el('section',{class:'panel'},el('h4',{class:'section'},icon('event'),el('span',{text:'Effect'})),seg);
+ // An existing card whose effect was changed here (blocks, or a Lua script that is not its official one) can go back to
+ // its own effect (Discord Dec 19 #55; user: "add a reset button if it's an edited existing card").
+ if(isRealCard(id)&&(card.effects?.length||hasScript))box.append(resetEffect(card,rerender));
  if(card.type==='Normal Monster'){box.append(el('p',{class:'hint',text:'A Normal Monster has no effect: its text is flavour text.'}));return box}
  if(mode==='blocks'){
   const text=effectText(card.effects,card);
@@ -570,6 +596,18 @@ function effectBox(card,rerender){
    el('small',{class:'hint',text:'Leave the card text empty and the game writes it from the blocks, in every language.'}));
  }else box.append(luaHelp(script,id,card.name,rerender,'An EDOPro card script: the whole effect is this one file; paste it or open a .lua file.'),codeEditor(script,{template:LUA_TEMPLATE(id,card.name)}),effectNames(card,script));
  return box;
+}
+// "Reset its effect": the blocks and the mod's script go, so the card runs its official EDOPro script again, as it did when
+// it was imported. Undo puts them back.
+function resetEffect(card,rerender){
+ const script=scriptPath(card.id);
+ const run=()=>{
+  const old={effects:card.effects,script:project.text[script],lua:luaChosen.has(card)};
+  delete card.effects;delete project.text[script];luaChosen.delete(card);changed();rerender();
+  toast(`${card.name||'The card'} has its official effect again.`,{level:'ok',seconds:10,action:{label:'Undo',icon:'undo',run:()=>{
+   if(old.effects)card.effects=old.effects;if(old.script!==undefined)project.text[script]=old.script;if(old.lua)luaChosen.add(card);changed();rerender()}}});
+ };
+ return el('div',{class:'row wrap'},el('button',{type:'button',title:'Remove this mod\'s blocks and script from the card: it runs its official EDOPro script again',onclick:run},icon('undo'),el('span',{text:'Reset to its official effect'})));
 }
 // An imported real card's official script copied into the mod, to edit it in the Lua box (user, Dec 12: "if players
 // import cards with lua script allow them to directly edit the lua of the imported cards in the editor").
@@ -683,7 +721,10 @@ function editChange(id,c,rerender){
   el('p',{class:'hint',text:'Only what you fill in changes; empty fields keep the game\'s value (shown in grey).'}),
   form(CHANGE_FIELDS(base,id,{onArt:removed=>storeChangedArt(id,removed).then(()=>{changed();rerender()},e=>toast(e.message,{level:'error'}))}),c,rerender),
   el('details',{class:'code-field',open:!!project.text[script]},el('summary',{},icon('code'),el('span',{text:'Replace its effect with a Lua script'}),el('span',{class:'muted',text:'optional'})),
-   luaHelp(script,id,base.name,rerender,'One EDOPro script replaces the card\'s whole effect.'),codeEditor(script,{template:LUA_TEMPLATE(id,base.name)})),
+   luaHelp(script,id,base.name,rerender,'One EDOPro script replaces the card\'s whole effect.'),codeEditor(script,{template:LUA_TEMPLATE(id,base.name)}),
+   // Discord Dec 19 #55: back to the game's own effect.
+   project.text[script]!==undefined?el('div',{class:'row wrap'},el('button',{type:'button',title:'Delete this script: the card has the game\'s own effect again',onclick:()=>{const old=project.text[script];delete project.text[script];changed();rerender();
+    toast(`${base.name||'The card'} has the game's own effect again.`,{level:'ok',seconds:10,action:{label:'Undo',icon:'undo',run:()=>{project.text[script]=old;changed();rerender()}}})}},icon('undo'),el('span',{text:'Reset to the game\'s effect'}))):null),
   cpuSection(id,rerender));
  body.addEventListener('input',live);body.addEventListener('change',live);
  return [body,preview(merged(),own,merged().desc,whole(),true)];

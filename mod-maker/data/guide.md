@@ -41,6 +41,10 @@ game starts (see [README.md](README.md) for where it is). Everything below is op
   separate save never touches the normal save, and each set of mods on separate saves has its own.
 - `loadAfter`: ids of mods this one must load after (it wins over them). `requires` (the Mod Maker's "Required mods"):
   mods that must be on too. Turning this mod on in the Mods window turns them on as well, and they load before it.
+  Building on another mod (its cards in your packs, decks or effects): the Mod Maker's **Dependencies** page takes that
+  mod's ZIP. It goes in `requires`, its cards and archetypes join the Maker's lists, its files stay in a read-only tab
+  of their own, and "Test in game" sends it along (the game loads it for the test without installing it). Your ZIP does
+  not include it: players install both.
 - `options` (up to 20): settings players change with the Mod Manager's "Options…" button. Each has an `id` (lowercase
   letters, digits and `_`), a `label`, a `type` (`bool`, `choice` with its `choices`, or `number` with `min` and
   `max`), a `default` and an optional `hint`. Entries that break these rules are dropped. New values apply after a
@@ -207,6 +211,12 @@ renamable folders); the game ignores it.
   Cards that search like "E - Emergency Call": the `search_sel` block ("add {n} {filter} from your {zone} to your
   hand") with an archetype in `setcode` searches that archetype, a mod's own included; the `search_named` block ("Search
   by card name") searches the cards it names (`names` or `codes`).
+- **subtype** (monsters, Discord Dec 19): a kind of monster like Toon or Spirit, as `"subtype": "Manga"`. `Spirit`,
+  `Toon`, `Union`, `Gemini`, `Tuner` and `Flip` give the card that Type for real (cards that look for Tuners find it).
+  Any other name (up to 30 letters, no `/` or brackets) is the mod's own subtype: the type line says it
+  ("[Dragon/Manga/Effect]"), the inspect window shows it, and it is an archetype of that name (its first one), so
+  relics (`set:Manga`), card effect blocks (`setcode`) and Lua (`c:IsSetCard(code)`) pick these cards by it. What the
+  subtype does (a Spirit's return to the hand, say) comes from the card's own effect. The Mod Maker's Subtype box sets it.
 - **An archetype's set code:** made from its name unless the mod gives one. With no code: in the Mod Maker, Archetypes
   → "New archetype…" on a card has a "Set code" box (the same dialog with an archetype the mod already has changes its
   code). In `cards/cards.json`: `"archetypes": [{"name": "Crew Member", "code": "0xa42"}]` (a number or `"0x..."`; plain

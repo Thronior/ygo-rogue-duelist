@@ -10,6 +10,7 @@ import {assetURL} from './assets.js';
 import {game} from './schemas.js';
 import {gameURL} from './test-in-game.js';
 import {peekable} from './card-peek.js';
+import {depAssetURL} from './deps.js';
 
 const PAGE=48;
 const TYPES=[[0,'All types'],[1,'Monsters'],[2,'Spells'],[4,'Traps']];
@@ -23,7 +24,7 @@ export function allCards(){
  for(const c of project.files['cards/cards.json']?.add||[])if(c.id)out.set(Number(c.id),{id:Number(c.id),name:c.name||'New card',type:c.type||'',race:c.race||'',attribute:c.attribute||'',level:c.level||0,atk:c.atk||0,def:c.defense||0,desc:c.desc||'',mod:true});
  return out;
 }
-const pictureOf=id=>assetURL(`cards/art/${id}.jpg`)||new URL(`assets/cards/${id}.jpg`,gameURL()).href;
+const pictureOf=id=>assetURL(`cards/art/${id}.jpg`)||depAssetURL(`cards/art/${id}.jpg`)||new URL(`assets/cards/${id}.jpg`,gameURL()).href;
 
 // True lazy loading (user 2026-12-07): a tile's picture is only asked for once it comes within a screen of view, so
 // closed lists, the hidden pane and other pages never load theirs. Each picker has its own observer, dropped on redraw.

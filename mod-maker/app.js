@@ -16,6 +16,8 @@ import {renderDeckBuilder} from './deck-builder.js';
 import {INTROS,SEARCH_EXTRA,helpFor} from './help.js';
 import {watch,withTerms,openGuide} from './explain.js';
 import {setArchetypeRows} from './archetypes.js';
+import {loadDeps} from './deps.js';
+import {renderDependencies} from './pages/dependencies.js';
 
 const main=document.querySelector('#main'),nav=document.querySelector('#nav');
 watch(main);
@@ -145,7 +147,7 @@ function render(){
   if(editor.extra)main.append(form(editor.extra,{},rerender));
   return;
  }
- ({home:renderHome,assets:renderAssets,texts:renderTexts,code:renderCode,check:renderCheck,decks:r=>renderDeckBuilder(main,r)})[page](rerender);
+ ({home:renderHome,assets:renderAssets,texts:renderTexts,code:renderCode,check:renderCheck,decks:r=>renderDeckBuilder(main,r),deps:r=>renderDependencies(main,r)})[page](rerender);
 }
 
 function datalists(){
@@ -437,7 +439,7 @@ const data=await (await fetch('data/game-data.json')).json();
 // EDOPro's archetype names and set codes for a card's "Archetypes" (tools/export_mod_maker_data.py archetype_names).
 data.archetypes=await fetch('data/archetypes.json').then(r=>r.ok?r.json():[]).catch(()=>[]);
 setArchetypeRows(data.archetypes);
-setGame(data);setupBlocks(data);setBlockEditor(openBlockEditor,relicText);await load();if(migrateStartingPacks())saveSoon();header();fetchRealPicturesSoon(()=>render());page=hashPage();history.replaceState({page},'',page==='home'?location.pathname+location.search:'#'+page);render();
+setGame(data);setupBlocks(data);setBlockEditor(openBlockEditor,relicText);await load();await loadDeps(data);if(migrateStartingPacks())saveSoon();header();fetchRealPicturesSoon(()=>render());page=hashPage();history.replaceState({page},'',page==='home'?location.pathname+location.search:'#'+page);render();
 if(renumbered.length)toast(`Card IDs moved to 201,000,000 and up (the old ones belong to the game's randomized cards): ${renumbered.map(([a,b])=>a+' → '+b).join(', ')}.`,{seconds:12});
 saveState.replaceChildren(icon('check'),el('span',{text:'Saved on this device'}));saveState.className='save-state saved';
 globalThis.modMaker={project,game:()=>game,render,cardId,go};

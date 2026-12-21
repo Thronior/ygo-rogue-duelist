@@ -61,6 +61,8 @@ export function ownArchetypes(){
  const file=cardsFile();
  for(const entry of Array.isArray(file.archetypes)?file.archetypes:[])add(typeof entry==='string'?entry:entry?.name);
  for(const card of file.add||[])for(const a of Array.isArray(card?.archetypes)?card.archetypes:[])if(!isCode(a)&&!knownArchetype(a))add(a);
+ // a card's own subtype is an archetype of its name (mod-merge.js cardSubtype; Discord Dec 19 #54)
+ for(const card of file.add||[]){const s=String(card?.subtype??'').trim().replace(/\s+/g,' ');if(s&&!/^(spirit|union|gemini|tuner|flip|toon)$/i.test(s)&&!knownArchetype(s))add(s)}
  return [...out.values()];
 }
 // The set code of an archetype written by name: the mod's own first (with the code it gives), then EDOPro's or name-made.

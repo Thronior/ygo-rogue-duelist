@@ -25,9 +25,14 @@ export function typeLine(c){
  const kind={'Normal Monster':[],'Effect Monster':['Effect'],'Flip Effect Monster':['Flip','Effect'],'Fusion Monster':['Fusion'],'Ritual Monster':['Ritual'],'Ritual Effect Monster':['Ritual','Effect'],
   'Token':['Token'],'Spirit Monster':['Spirit','Effect'],'Toon Monster':['Toon','Effect'],'Union Effect Monster':['Union','Effect'],'Gemini Monster':['Gemini','Effect']}[c.type]||['Effect'];
  if(c.type==='Fusion Monster'&&c.effects?.length)kind.push('Effect');
+ // a subtype (Discord Dec 19 #54): "[Dragon/Manga/Effect]"; an official one (Toon, Tuner...) once, before the rest
+ const sub=String(c.subtype||'').trim().replace(/\s+/g,' ');
+ if(sub&&!kind.some(k=>k.toLowerCase()===sub.toLowerCase())){kind.unshift(sub);if(kind.length===1&&c.type==='Normal Monster')kind.push('Normal')}
  return `[${[c.race||'Warrior',...kind].join('/')}]`;
 }
-const TYPE_BITS=c=>c.type==='Spell Card'?2:c.type==='Trap Card'?4:c.type==='Token'?0x4011:1|(c.type!=='Normal Monster'?0x20:0)|(/Fusion/.test(c.type)?0x40:0)|(/Ritual/.test(c.type)?0x80:0);
+const SPELL_BITS={'Quick-Play':0x10000,Continuous:0x20000,Equip:0x40000,Field:0x80000,Ritual:0x80},TRAP_BITS={Continuous:0x20000,Counter:0x100000};
+const SUB_BITS={spirit:0x200,union:0x400,gemini:0x800,tuner:0x1000,flip:0x200000,toon:0x400000};
+const TYPE_BITS=c=>c.type==='Spell Card'?2|(SPELL_BITS[c.race]||0):c.type==='Trap Card'?4|(TRAP_BITS[c.race]||0):c.type==='Token'?0x4011:1|(c.type!=='Normal Monster'?0x20:0)|(/Fusion/.test(c.type)?0x40:0)|(/Ritual/.test(c.type)?0x80:0)|(SUB_BITS[String(c.subtype||'').trim().toLowerCase()]||0);
 
 const ART_BOX=[0.1148,0.1822,0.8803,0.707];   // the art box of a card scan, as parts of its width and height
 // The art: the uploaded picture drawn into the art box of a canvas the size of a scan (the renderer cuts the box out

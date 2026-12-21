@@ -448,7 +448,8 @@ function blockRand(card){
 // A mod card's EDOPro row (the same numbers the game gives it, mod-merge.js normalizeCard).
 function cdbRow(c){
  const monster=!['Spell Card','Trap Card'].includes(c.type),d=c.data||{};
- let type=d.type;if(type==null){type=c.type==='Spell Card'?0x2|(SPELL_KINDS[c.race]??0):c.type==='Trap Card'?0x4|(TRAP_KINDS[c.race]??0):(MONSTER_TYPES[c.type]??0x21);
+ // A kept type number counts only when it is still the card's kind (a Field Spell set in the form after an import).
+ let type=d.type;if(type!=null&&!monster)type=null;if(type==null){type=c.type==='Spell Card'?0x2|(SPELL_KINDS[c.race]??0):c.type==='Trap Card'?0x4|(TRAP_KINDS[c.race]??0):(MONSTER_TYPES[c.type]??0x21)|({spirit:0x200,union:0x400,gemini:0x800,tuner:0x1000,flip:0x200000,toon:0x400000}[String(c.subtype||'').trim().toLowerCase()]??0);
   if(c.type==='Fusion Monster'&&(c.effects?.length||project.text[`cards/scripts/c${c.id}.lua`]))type|=0x20}
  // Its archetypes as the game gives them: picked, and those its name says (archetypes.js).
  let setcode=0n;cardSetcodes(c).forEach((s,i)=>{setcode|=BigInt(Number(s)&0xffff)<<BigInt(16*i)});
@@ -529,7 +530,7 @@ export async function importCustomCards(files){
  }
  const text=v=>typeof v==='string'?v:new TextDecoder().decode(v);
  const data=file('cards/cards.json');data.add??=[];
- const gameIds=new Set(game.cards.map(c=>c[0])),moved=new Map(),problems=[],real=[];let added=0,replaced=0,pics=0,scripts=0;
+ const gameIds=new Set(game.cards.map(c=>c[0])),moved=new Map(),problems=[],real=[],keptReal=[];let added=0,replaced=0,pics=0,scripts=0;
  // A real card (a YGOPRODeck list gives words, no engine numbers) takes EDOPro's: its archetypes ("Elemental HERO"
  // searches found none, Discord Dec 11) and Type bits. The game runs it with its official script.
  const edoMap=await edoproCards().catch(()=>new Map());
@@ -542,6 +543,7 @@ export async function importCustomCards(files){
    if(!(c.id>0)||gameIds.has(c.id)){const old=c.id;c.id=nextCardId();if(old>0)moved.set(old,c.id)}
    const i=data.add.findIndex(x=>Number(x.id)===c.id);if(i>=0){data.add[i]=c;replaced++}else{data.add.push(c);added++}
    if(e)real.push(e.id);
+   if(isRealCard(c.id))keptReal.push(c);
   }
  }
  // Real cards bring the tokens their effects make; card-studio.js fetchRealPictures gets those tokens' pictures.
@@ -558,6 +560,14 @@ export async function importCustomCards(files){
  // new one, so the card keeps its effect and its Lua can be edited in the card's Lua box. Scripts start with GetID().
  for(const [old,id] of moved){const path=`cards/scripts/c${id}.lua`;if(project.text[path]||!isRealCard(old))continue;
   const official=await officialScript(old);if(official){project.text[path]=official;scripts++}}
+ // Discord Dec 19 #53 (Farn Magi): a real card that kept its ID but whose script the game does not ship (pre-release
+ // cards, cards newer than the game's EDOPro scripts, edopro-cards.json script 0) did nothing in a duel until it was
+ // switched to "One Lua script", which fetched the script. It now comes with the import, as "Add cards" does
+ // (fetchEdoproFiles). Cards with blocks or a script of their own, and Normal Monsters, need none.
+ const lacking=keptReal.filter(c=>{const row=edoMap.get(Number(c.id));return !c.effects?.length&&c.type!=='Normal Monster'&&!(row&&(row.script||!hasEffect(row)))&&!project.text[`cards/scripts/c${c.id}.lua`]});
+ let nextScript=0;
+ await Promise.all(Array.from({length:6},async()=>{while(nextScript<lacking.length){const c=lacking[nextScript++],official=await officialScript(c.id).catch(()=>null);
+  if(official){project.text[`cards/scripts/c${c.id}.lua`]=official;scripts++}else problems.push(`${c.name}: no script for ${c.id} in EDOPro (no internet?); it has no effect in duels until it gets one.`)}}));
  // Its real picture too, unless the import brought one (user, Dec 12: imported cards get their pictures by themselves;
  // cards that kept a real ID get theirs from card-studio.js fetchRealPictures).
  const art=id=>project.assets[`cards/art/${id}.jpg`]||project.assets[`cards/art/${id}.png`];

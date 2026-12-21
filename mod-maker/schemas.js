@@ -351,6 +351,9 @@ export const CARD_FIELDS=({renamed,retitled=()=>{}})=>({
    // Summon settings that only fit the old type go with it (card-studio.js summonBox).
    if(!/Fusion/.test(c.type))delete c.materials;if(c.type!=='Spell Card'||c.race!=='Ritual')delete c.ritual_for}},
   {key:'race',label:'Type',type:'select',options:RACES,show:isMonster},
+  // Eriko on Discord, Dec 17 (user, Dec 19: "yes"): new subtypes like Toon or Spirit (mod-merge.js cardSubtype).
+  {key:'subtype',label:'Subtype',type:'text',placeholder:'None',show:c=>isMonster(c)&&c.type!=='Token',
+   hint:'Like Toon or Spirit. Spirit, Toon, Union, Gemini, Tuner or Flip make it one for real. Any other name is your own: the type line says it ([Dragon/Manga/Effect]) and blocks, relics and Lua pick it by name, like an archetype.'},
   {key:'race',label:'Spell kind',type:'select',options:SPELL_KINDS,show:c=>c.type==='Spell Card',rerender:true,after:c=>{if(c.race!=='Ritual')delete c.ritual_for}},
   {key:'race',label:'Trap kind',type:'select',options:TRAP_KINDS,show:c=>c.type==='Trap Card'},
   {key:'attribute',label:'Attribute',type:'select',options:ATTRIBUTES,show:isMonster},
@@ -381,15 +384,19 @@ export const CARD_FIELDS=({renamed,retitled=()=>{}})=>({
 // onArt). A changed card uses one or the other: each field hides while the other one holds a picture.
 const artOnly=id=>project.assets[`cards/art/${id}.jpg`]?.artOnly;
 const cardArtOnly=(id,onArt)=>({key:'_artonly',label:'Only the artwork',type:'asset',kind:'image',own:true,fixed:()=>artSourcePath(id)||ART_SOURCE(id)[0],
- show:()=>!!artSourcePath(id)||!['jpg','png'].some(x=>project.assets[`cards/art/${id}.${x}`]),
+ // Discord Dec 19 #52 (Yoshi, Dec 17: "is it possible to just change a card image and leave the rest untouched? ... i dont
+ // find it"): a card picture made from art whose art file was then deleted (Pictures & sounds) hid both picture fields.
+ // This one now also shows then, and the whole-card one shows whenever no art file is there.
+ show:()=>!!artSourcePath(id)||artOnly(id)||!['jpg','png'].some(x=>project.assets[`cards/art/${id}.${x}`]),
  suggest:(o,f,ext)=>`cards/art-source/${id}.${ext==='png'?'png':'jpg'}`,uploaded:(o,path)=>{for(const p of ART_SOURCE(id))if(p!==path)delete project.assets[p];onArt?.()},removed:()=>onArt?.(true),
  hint:'Art for the art box: the card keeps its own name, frame, stars and text, and only its artwork changes.'});
+// The pictures come first (Discord Dec 19 #52): changing only a card's picture is the most common change.
 export const CHANGE_FIELDS=(base,id,{onArt}={})=>[
+ cardArtOnly(id,onArt),
+ {...cardArt(id),show:()=>!artSourcePath(id)},
  {key:'name',label:'Name',type:'text',placeholder:base.name||''},
  {key:'atk',label:'ATK (text)',type:'number',placeholder:base.atk??'',show:()=>MONSTER_TYPES.includes(base.type)},
  {key:'defense',label:'DEF (text)',type:'number',placeholder:base.defense??'',show:()=>MONSTER_TYPES.includes(base.type)},
- {...cardArt(id),show:()=>!artSourcePath(id)&&!artOnly(id)},
- cardArtOnly(id,onArt),
  {key:'desc',label:'Card text',type:'textarea',rows:6,base:base.desc||'',placeholder:base.desc||'',hint:'Starts as the game\'s text: edit it here. Empty it to go back to the game\'s text.'},
  {key:'data',label:'What duels use (EDOPro data)',type:'json',hint:'Change it with the text and stats, e.g. {"attack": 500, "defense": 400, "level": 4}.'}];
 export function nextCardId(){const used=new Set((mine('cards/cards.json').add||[]).map(c=>Number(c.id)));let id=201000001;while(used.has(id))id++;return id}
@@ -1028,7 +1035,8 @@ function menuItemTitle(i){return i.title?`Heading: ${i.title}`:i.button?`Button:
 
 // The sidebar: groups of pages. "home", "assets", "texts", "code" and "check" are drawn by app.js.
 export const CATEGORIES=[
- {title:'Start',pages:[{id:'home',title:'Overview',icon:'home'},'mod']},
+ {title:'Start',pages:[{id:'home',title:'Overview',icon:'home'},'mod',{id:'deps',title:'Dependencies',icon:'folder',
+  intro:'Other mods yours builds on, so cards from two mods work together. Add a mod\'s ZIP: its cards join your card lists (packs, decks, blocks), it goes in your Required mods, the game loads it before yours, and Test in game sends it along. Its files stay in its own tab here, read-only, apart from your work.'}]},
  {title:'Cards & packs',pages:['cards','packs','shop','starters','deckrules']},
  {title:'Duelists',pages:['duelists','opponents',{id:'decks',title:'Deck builder',icon:'deck'}]},
  {title:'Relics',pages:['relics','curses','weights']},

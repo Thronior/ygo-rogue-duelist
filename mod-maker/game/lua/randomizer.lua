@@ -884,6 +884,9 @@ R.Event={
 }
 
 ---------------------------------------------------------------- costs
+--The LP a "Tribute 1 monster you control to gain LP based on its ATK or DEF" cost was paid for, per activated effect
+--(operation() gains it when the effect has no recover_tribute_stat action; that action reads the label).
+R.TributeLP=setmetatable({},{__mode='k'})
 R.Cost={
 	discard={check=function(e,tp,p) return Duel.IsExistingMatchingCard(Card.IsDiscardable,tp,LOCATION_HAND,0,p.n,e:GetHandler()) end,
 		pay=function(e,tp,p) Duel.DiscardHand(tp,Card.IsDiscardable,p.n,p.n,REASON_COST+REASON_DISCARD,e:GetHandler()) end},
@@ -1041,6 +1044,7 @@ R.Cost={
 				local n=c:GetTextAttack()
 				if n<0 then n=0 end
 				e:SetLabel(n)
+				R.TributeLP[e]=n
 				Duel.SendtoGrave(c,REASON_COST)
 			else
 				c=Duel.SelectReleaseGroupCost(tp,function(tc) return tc:GetAttack()>0 or tc:GetDefense()>0 end,1,1,false,nil,nil):GetFirst()
@@ -1048,6 +1052,7 @@ R.Cost={
 				local useatk=atk>0
 				if atk>0 and def>0 then useatk=Duel.SelectOption(tp,R.Text.lp_atk,R.Text.lp_def)==0 end
 				e:SetLabel(useatk and atk or def)
+				R.TributeLP[e]=useatk and atk or def
 				Duel.Release(c,REASON_COST)
 			end
 		end},
@@ -1134,6 +1139,8 @@ local function real_ss_loc(p)
 	if p.zone=='gy' then return LOCATION_GRAVE end
 	if p.zone=='banished' then return LOCATION_REMOVED end
 	if p.zone=='deck_hand' then return LOCATION_DECK|LOCATION_HAND end
+	if p.zone=='deck_gy' then return LOCATION_DECK|LOCATION_GRAVE end
+	if p.zone=='hand_gy' then return LOCATION_HAND|LOCATION_GRAVE end
 	if p.zone=='deck_hand_gy' then return LOCATION_DECK|LOCATION_HAND|LOCATION_GRAVE end
 	return LOCATION_HAND
 end
@@ -1186,7 +1193,10 @@ real_sel=function(c,p)
 	return true
 end
 local REAL_LOC={mzone=LOCATION_MZONE,st=LOCATION_SZONE,field=LOCATION_ONFIELD,gy=LOCATION_GRAVE,hand=LOCATION_HAND,
-	deck=LOCATION_DECK,banished=LOCATION_REMOVED,field_gy=LOCATION_MZONE|LOCATION_GRAVE}
+	deck=LOCATION_DECK,banished=LOCATION_REMOVED,field_gy=LOCATION_MZONE|LOCATION_GRAVE,
+	--Deck zones for mods' blocks (Discord Dec 19 #56/57: choose from the Deck too)
+	deck_gy=LOCATION_DECK|LOCATION_GRAVE,deck_hand=LOCATION_DECK|LOCATION_HAND,hand_gy=LOCATION_HAND|LOCATION_GRAVE,
+	deck_hand_gy=LOCATION_DECK|LOCATION_HAND|LOCATION_GRAVE}
 --The two location arguments (yours, your opponent's) of a block with side (you|opp|both) and zone.
 local function real_locs(p)
 	local l=p.zone=='hand_field' and (LOCATION_HAND|LOCATION_ONFIELD) or REAL_LOC[p.zone or 'mzone']
@@ -4751,7 +4761,8 @@ R.Act.copy_stats_target={cat=CATEGORY_ATKCHANGE+CATEGORY_DEFCHANGE,target=true,
 		ed:SetReset(RESET_EVENT|RESETS_STANDARD_DISABLE) c:RegisterEffect(ed)
 	end}
 --Add p.n (default 1) cards the selector names from the Deck, the GY or both to your hand.
-local function real_search_loc(p) return p.zone=='gy' and LOCATION_GRAVE or (p.zone=='deck_gy' and (LOCATION_DECK|LOCATION_GRAVE) or LOCATION_DECK) end
+local REAL_SEARCH_LOC={gy=LOCATION_GRAVE,deck_gy=LOCATION_DECK|LOCATION_GRAVE,banished=LOCATION_REMOVED,gy_banished=LOCATION_GRAVE|LOCATION_REMOVED}
+local function real_search_loc(p) return REAL_SEARCH_LOC[p.zone] or LOCATION_DECK end
 local function real_search_filter(c,p) return real_sel(c,p) and c:IsAbleToHand() end
 R.Act.search_sel={cat=CATEGORY_TOHAND+CATEGORY_SEARCH,
 	check=function(e,tp,eg,ep,ev,re,r,rp,p) return Duel.IsExistingMatchingCard(real_search_filter,tp,real_search_loc(p),0,1,nil,p) end,
@@ -4763,7 +4774,7 @@ R.Act.search_sel={cat=CATEGORY_TOHAND+CATEGORY_SEARCH,
 		if #g>0 then
 			Duel.SendtoHand(g,nil,REASON_EFFECT)
 			Duel.ConfirmCards(1-tp,g)
-			if p.zone~='gy' then Duel.ShuffleDeck(tp) end
+			if real_search_loc(p)&LOCATION_DECK~=0 then Duel.ShuffleDeck(tp) end
 		end
 	end}
 --Search by name (Dennis on Discord, Dec 11): search_sel with the named cards (p.codes, real_sel).
@@ -4811,6 +4822,11 @@ R.Act.move_select={cat=0,catf=function(p) return REAL_MOVE_CAT[p.to or 'destroy'
 		local g=Duel.SelectMatchingCard(tp,aux.NecroValleyFilter(real_target_filter),tp,l1,l2,p.up_to and 1 or n,n,nil,nil,tp,p)
 		if p.zone=='hand' and p.side=='opp' then Duel.ShuffleHand(1-tp) end
 		real_move(g,p)
+		--cards added from a Deck are shown to the opponent (Discord Dec 19 #56/57: choose from the Deck)
+		if p.to=='hand' then
+			local og=Duel.GetOperatedGroup():Filter(Card.IsPreviousLocation,nil,LOCATION_DECK)
+			if #og>0 then Duel.ConfirmCards(1-tp,og) end
+		end
 	end}
 R.Act.recover_opp={cat=CATEGORY_RECOVER,
 	prep=function(e,tp,eg,ep,ev,re,r,rp,p) Duel.SetOperationInfo(0,CATEGORY_RECOVER,nil,0,1-tp,p.n) end,
@@ -13927,7 +13943,18 @@ end
 
 local function operation(rand)
 	local w=wrapper(rand)
+	--"Tribute 1 monster you control to gain LP based on its ATK or DEF" (Mystik Wok's cost) promises the LP itself, but the
+	--gain was Mystik Wok's own action (recover_tribute_stat): dealt beside any other action, nothing gained LP (Discord
+	--#bugs, Sigma, Dec 17: a randomized Unity "gave a DEF choice but no LP"). Without that action the LP is gained first.
+	local cost_lp=false
+	for _,p in ipairs(rand.costs or {}) do if p.k=='tribute_recover_stat' then cost_lp=true end end
+	for _,p in ipairs(rand.acts) do if p.k=='recover_tribute_stat' then cost_lp=false end end
 	return function(e,tp,eg,ep,ev,re,r,rp)
+		if cost_lp then
+			local n=R.TributeLP[e] or 0
+			R.TributeLP[e]=nil
+			if n>0 and Duel.Recover(tp,n,REASON_EFFECT)>0 then Duel.BreakEffect() end
+		end
 		local function run(list,m)
 			local last
 			for i,p in ipairs(list) do
@@ -13983,6 +14010,7 @@ local function activated(c,id,rand)
 	e:SetDescription(aux.Stringid(id,rand.desc or 0))
 	local cat=0
 	for _,p in ipairs(rand.acts) do cat=cat|(R.Act[p.k].catf and R.Act[p.k].catf(p) or R.Act[p.k].cat) end
+	for _,p in ipairs(rand.costs or {}) do if p.k=='tribute_recover_stat' then cat=cat|CATEGORY_RECOVER end end
 	local w=wrapper(rand)
 	if w and (w.k=='coin' or w.k=='call') then cat=cat|CATEGORY_COIN end
 	if w and (w.k=='dice_mult' or w.k=='dice_branch') then cat=cat|CATEGORY_DICE end
@@ -14024,6 +14052,11 @@ local function activated(c,id,rand)
 	if evt and evt.delay then prop=prop|EFFECT_FLAG_DELAY end
 	if evt and evt.damage_step then prop=prop|EFFECT_FLAG_DAMAGE_STEP end
 	for _,p in ipairs(rand.acts) do if R.Act[p.k].damage_step then prop=prop|EFFECT_FLAG_DAMAGE_STEP end end
+	--Official rule: an effect that negates the activation of a card or effect can be activated in the Damage Step and
+	--during damage calculation (real scripts set both flags, as Herald of Orange Light; Counter Traps get it from the core).
+	--Randomized monster Quick Effects and Normal/Continuous Traps that negate an activation could not (Discord #bugs, Sigma,
+	--Dec 17: a randomized negate could not answer a flip in the Damage Step).
+	if evt and evt.code==EVENT_CHAINING and (cat&CATEGORY_NEGATE)~=0 then prop=prop|EFFECT_FLAG_DAMAGE_STEP|EFFECT_FLAG_DAMAGE_CAL end
 	if evt and evt.no_turn_reset then prop=prop|EFFECT_FLAG_NO_TURN_RESET end
 	if limit(rand,'unnegatable') then prop=prop|EFFECT_FLAG_CANNOT_DISABLE|EFFECT_FLAG_CANNOT_NEGATE|EFFECT_FLAG_CANNOT_INACTIVATE end
 	if e:IsHasType(EFFECT_TYPE_QUICK_O) or slot=='s_quick' or (ONE_SHOT[slot] and slot:sub(1,1)=='t') then
@@ -24328,8 +24361,11 @@ R.Act.self_to_deck_top={cat=CATEGORY_TODECK,
 	prep=function(e) Duel.SetOperationInfo(0,CATEGORY_TODECK,e:GetHandler(),1,0,0) end,
 	op=function(e)
 		local c=e:GetHandler()
-		if c:IsRelateToEffect(e) then return Duel.SendtoDeck(c,nil,SEQ_DECKTOP,REASON_EFFECT) end
-		return 0
+		if not c:IsRelateToEffect(e) then return 0 end
+		-- a resolving Spell/Trap is kept from the GY first, like the real cards' scripts: without it the card went to
+		-- the GY and never to the Deck (audit Dec 20, a Normal Spell "Place this card on top of your Deck")
+		if c:IsSpellTrap() then c:CancelToGrave() end
+		return Duel.SendtoDeck(c,nil,SEQ_DECKTOP,REASON_EFFECT)
 	end}
 R.State.hand_at_most=function(e,tp,p) return Duel.GetFieldGroupCount(tp,LOCATION_HAND,0)<=(p.n or 0) end
 R.Aura.self_atk_aura=function(e,p)
@@ -24750,7 +24786,9 @@ R.Rule.equip_destroy_after_turns={reg=function(c,rand,p,range,cond)
 		if h:GetFlagEffect(191999240)>0 and h:GetFlagEffectLabel(191999240)~=fid then h:ResetFlagEffect(191999240) end
 		h:RegisterFlagEffect(191999240,RESET_EVENT|RESETS_STANDARD,0,1,fid)
 		if h:GetFlagEffect(191999240)<(p.n or 2) then return end
-		if Duel.Destroy(tc,REASON_EFFECT)>0 and h:IsOnField() then
+		--the equip card loses its target with the monster and is sent to the GY in the same destruction, so it returns
+		--from there, as Ekibyo Drakmord does (flag Dec 20, 7c009a1d: a randomized "Dark Energy" stayed in the GY)
+		if Duel.Destroy(tc,REASON_EFFECT)>0 and (h:IsOnField() or h:IsLocation(LOCATION_GRAVE) and h:IsReason(REASON_LOST_TARGET)) then
 			Duel.SendtoHand(h,nil,REASON_EFFECT)
 			Duel.ConfirmCards(1-tp,h)
 		end
@@ -24826,6 +24864,26 @@ R.Aura.self_indes_spell_trap=function(e)
 	e:SetType(EFFECT_TYPE_SINGLE)
 	e:SetCode(EFFECT_INDESTRUCTABLE_EFFECT)
 	e:SetValue(function(se,re) return re:IsSpellTrapEffect() end)
+end
+--Once per turn, not destroyed (Discord Dec 19 #52; randomizer.py AURAS self_indes_once, own_indes_once): as official
+--cards write it. p.by: "battle", "card effects", or both (empty).
+local function indes_once_value(p)
+	local r=p.by=='battle' and REASON_BATTLE or p.by=='card effects' and REASON_EFFECT or REASON_BATTLE|REASON_EFFECT
+	return function(e,re,reason,rp) return reason&r~=0 end
+end
+R.Aura.self_indes_once=function(e,p)
+	e:SetType(EFFECT_TYPE_SINGLE)
+	e:SetCode(EFFECT_INDESTRUCTABLE_COUNT)
+	e:SetCountLimit(1)
+	e:SetValue(indes_once_value(p))
+end
+--No count limit on the field effect: the core counts each monster on its own, once per turn (Traptrix Garden).
+R.Aura.own_indes_once=function(e,p)
+	e:SetType(EFFECT_TYPE_FIELD)
+	e:SetCode(EFFECT_INDESTRUCTABLE_COUNT)
+	e:SetTargetRange(LOCATION_MZONE,0)
+	e:SetTarget(function(se,c) return real_sel(c,p) end)
+	e:SetValue(indes_once_value(p))
 end
 R.Aura.self_destroy_unless_gy_named=function(e,p)
 	e:SetType(EFFECT_TYPE_SINGLE)
@@ -26240,7 +26298,7 @@ R.Act.send_summoned_and_own_to_gy={cat=CATEGORY_TOGRAVE,target=true,loc1=LOCATIO
 --or a Ritual Summon before it, or a mod relic, keeps the question.
 R.Act.ss_optional={cat=CATEGORY_SPECIAL_SUMMON,
 	from=function(p)
-		return ({hand=LOCATION_HAND,deck=LOCATION_DECK,gy=LOCATION_GRAVE,deck_gy=LOCATION_DECK|LOCATION_GRAVE,deck_hand=LOCATION_DECK|LOCATION_HAND,deck_hand_gy=LOCATION_DECK|LOCATION_HAND|LOCATION_GRAVE})[p.zone or 'hand'] or LOCATION_HAND
+		return ({hand=LOCATION_HAND,deck=LOCATION_DECK,gy=LOCATION_GRAVE,deck_gy=LOCATION_DECK|LOCATION_GRAVE,deck_hand=LOCATION_DECK|LOCATION_HAND,deck_hand_gy=LOCATION_DECK|LOCATION_HAND|LOCATION_GRAVE,banished=LOCATION_REMOVED,hand_gy=LOCATION_HAND|LOCATION_GRAVE})[p.zone or 'hand'] or LOCATION_HAND
 	end,
 	whole=function(e,p,rand)
 		return rand and rand.acts and rand.acts[1]==p and rand.slot~='s_ritual' and not wrapper(rand)
@@ -27923,9 +27981,11 @@ R.Act.place_counter_self={cat=0,
 			c:RegisterFlagEffect(1961207603,RESET_EVENT|RESETS_STANDARD,0,1)
 			local permit=Effect.CreateEffect(c)
 			permit:SetType(EFFECT_TYPE_SINGLE)
-			permit:SetCode(EFFECT_COUNTER_PERMIT)
+			-- the permit's code carries the counter type and its value the zones, like Card.EnableCounterPermit:
+			-- EFFECT_COUNTER_PERMIT alone allowed no counter, so the card never got one (audit Dec 20, D. Human)
+			permit:SetCode(EFFECT_COUNTER_PERMIT+ct)
 			permit:SetProperty(EFFECT_FLAG_CANNOT_DISABLE)
-			permit:SetValue(ct)
+			permit:SetValue(LOCATION_ONFIELD)
 			permit:SetReset(RESET_EVENT|RESETS_STANDARD)
 			c:RegisterEffect(permit)
 			local leave=Effect.CreateEffect(c)
