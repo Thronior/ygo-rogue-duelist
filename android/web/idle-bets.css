@@ -646,7 +646,7 @@
 /* Cheer bar (user, 2026-11-28) */
 .db-cheer{position:relative;flex:none;height:10px;margin:6px 8px 0;border-radius:5px;border:1px solid #3d6270;background:#0b1d26;overflow:hidden}
 .db-cheer i{position:absolute;inset:0;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,#d65cff,#ff5fa2,#f2cf83)}
-.db-cheer.on i{background:linear-gradient(90deg,#ff3b3b,#ffd93b,#3bff7a,#3bc8ff,#b03bff);background-size:200% 100%;animation:db-rgb-slide 1.2s linear infinite}
+.db-cheer.on i{background:linear-gradient(90deg,#ff3b3b,#ffd93b,#3bff7a,#3bc8ff,#b03bff);background-size:200% 100%;animation:db-rgb-slide 1.2s steps(24) infinite}
 @keyframes db-rgb-slide{to{background-position:200% 0}}
 /* Double income: RGB lights around the screen and two sweeping spotlights */
 .db-frenzy::before{content:'';position:fixed;inset:0;z-index:40;pointer-events:none;border:5px solid transparent;border-image:linear-gradient(90deg,#ff3b3b,#ffd93b,#3bff7a,#3bc8ff,#b03bff,#ff3b3b) 1;animation:db-rgb-hue 2s linear infinite;box-shadow:inset 0 0 30px #ff5fa255}
@@ -689,7 +689,7 @@
 /* Exodia cheat: the card itself, glowing gold (user, 2026-11-29) */
 .db-cheat.exodia{width:clamp(46px,16cqw,78px);aspect-ratio:1;filter:none;animation:db-cheat-pop 5s ease both}
 /* the artwork box of a 59x86 card: x 7-52, y 16-61 */
-.db-cheat.exodia .ex-ring{position:absolute;inset:0;border-radius:10px;overflow:hidden;animation:db-ex-glow 1.1s ease-in-out infinite alternate}
+.db-cheat.exodia .ex-ring{position:absolute;inset:0;border-radius:10px;overflow:hidden;animation:db-ex-glow 1.1s steps(22) infinite alternate}
 .db-cheat.exodia .ex-ring::before{content:'';position:absolute;inset:-60%;background:conic-gradient(#fff6b0,#ffb300,#ff7a1a,#ff4fd8,#7ce8ff,#fff6b0,#ffb300,#fff6b0);animation:db-ex-spin 1.8s linear infinite}
 .db-cheat.exodia .ex-art{position:absolute;inset:4px;border-radius:7px;background-size:131% 191%;background-position:50% 39%;box-shadow:inset 0 0 10px #ffd76acc,inset 0 0 0 1px #fff8}
 .db-cheat.exodia .ex-spark{position:absolute;width:9px;height:9px;pointer-events:none;background:radial-gradient(circle,#fff 0 20%,#fff6b0 35%,transparent 70%);clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:db-ex-twinkle 1.4s ease-in-out infinite}

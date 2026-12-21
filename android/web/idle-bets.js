@@ -251,8 +251,8 @@ export class DuelBets{
    const sk=e.target.closest('[data-sk]');if(sk){this.treeSel=sk.dataset.sk;for(const b of dlg.querySelectorAll('.db-sk'))b.classList.toggle('sel',b===sk);dlg.querySelector('.db-sk-info').innerHTML=this.treeInfo(this.treeSel);return}
    const node=e.target.closest('[data-node]');if(node){if(M.buyNode(this.state,node.dataset.node)){this.dirty=true;this.boardSound('assets/sfx/purchase-coins.wav',.7);dlg.querySelector('.db-modal-body').innerHTML=this.prestigeHTML();this.skApply(dlg);this.paintTotal(true);this.refreshShop()}return}
    if(e.target.closest('[data-newrun]')){dlg.close();return}
-   const go=e.target.closest('[data-regress]');if(go){if(!go.dataset.armed){go.dataset.armed='1';go.textContent='Tap again: start over for '+M.starsFor(this.state)+' ★';return}dlg.close();this.regressNow()}});
-  d.classList.add('db-prestige-modal');this.skApply(d);this.skPanZoom(d);d.addEventListener('close',()=>this.finishRegress());
+   const go=e.target.closest('[data-regress]');if(go){if(!go.dataset.armed){go.dataset.armed='1';go.textContent='Tap again: start over for '+M.starsFor(this.state)+' ★';return}dlg.dataset.regressing='1';dlg.close();this.regressNow()}});
+  d.classList.add('db-prestige-modal');this.skApply(d);this.skPanZoom(d);d.addEventListener('close',()=>{if(!d.dataset.regressing)this.finishRegress()});// the Regress tap's own close must not start the run: the tree reopens first (TheWrestlingNerd, Discord 2026-12-16)
   // Hover shows a node without picking it; leaving the tree shows the picked one again.
   d.addEventListener('pointerover',e=>{if(e.pointerType!=='mouse')return;const sk=e.target.closest('[data-sk]'),info=d.querySelector('.db-sk-info');if(sk&&info)info.innerHTML=this.treeInfo(sk.dataset.sk)});
   d.addEventListener('pointerout',e=>{if(e.pointerType!=='mouse')return;const sk=e.target.closest('[data-sk]');if(sk&&!sk.contains(e.relatedTarget)){const info=d.querySelector('.db-sk-info');if(info)info.innerHTML=this.treeInfo(this.treeSel)}})}

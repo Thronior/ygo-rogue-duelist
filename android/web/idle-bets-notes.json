@@ -2,6 +2,57 @@
  "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: the public Shadow Betting version this entry ships in (1.0, 1.1...; tools/shadow_betting_version.py); tools/publish_shadow_betting.py refuses to publish a version without its entry.",
  "entries": [
   {
+   "version": "1.15",
+   "date": "2026-12-21",
+   "notes": {
+    "en": [
+     "Regress opens the skill tree before the new run starts, so \"start with\" upgrades you buy there apply.",
+     "On Android 10, the updater no longer claims the app wasn't installed from the official release.",
+     "Updated to YGO Rogue Duelist 0.2.65: about 60 CPU fixes, real pack pull rates and card rule fixes. The rainbow badges also cost less on low-end phones."
+    ],
+    "de": [
+     "Neustart öffnet den Fähigkeitenbaum, bevor der neue Lauf beginnt, sodass dort gekaufte \"Start mit\"-Upgrades gelten.",
+     "Unter Android 10 behauptet die Update-Funktion nicht mehr, die App sei nicht aus der offiziellen Version installiert.",
+     "Aktualisiert auf YGO Rogue Duelist 0.2.65: rund 60 CPU-Verbesserungen, echte Pack-Zugraten und Regelkorrekturen. Die Regenbogen-Abzeichen sind auf schwachen Handys sparsamer."
+    ],
+    "es": [
+     "Retroceder abre el árbol de habilidades antes de que empiece la nueva partida, así que las mejoras \"empieza con\" que compres ahí se aplican.",
+     "En Android 10, el actualizador ya no dice que la app no se instaló desde la versión oficial.",
+     "Actualizado a YGO Rogue Duelist 0.2.65: unas 60 mejoras de la CPU, probabilidades reales de los sobres y correcciones de reglas. Las insignias arcoíris gastan menos en móviles modestos."
+    ],
+    "fr": [
+     "Régresser ouvre l'arbre de compétences avant le début de la nouvelle partie, donc les améliorations « commencer avec » achetées là s'appliquent.",
+     "Sur Android 10, la mise à jour ne prétend plus que l'appli n'a pas été installée depuis la version officielle.",
+     "Mis à jour vers YGO Rogue Duelist 0.2.65 : environ 60 corrections du CPU, les vrais taux des boosters et des corrections de règles. Les badges arc-en-ciel consomment moins sur les petits téléphones."
+    ],
+    "it": [
+     "Regredire apre l'albero delle abilità prima che inizi la nuova partita, così i potenziamenti \"inizia con\" comprati lì si applicano.",
+     "Su Android 10, l'aggiornamento non dice più che l'app non è stata installata dalla versione ufficiale.",
+     "Aggiornato a YGO Rogue Duelist 0.2.65: circa 60 correzioni della CPU, le vere probabilità delle buste e correzioni delle regole. I badge arcobaleno pesano meno sui telefoni meno potenti."
+    ],
+    "ja": [
+     "リグレスは新しいランが始まる前にスキルツリーを開くので、そこで買った「開始時」アップグレードが反映されます。",
+     "Android 10で、アップデーターが「公式リリースからインストールされていない」と誤って表示しなくなりました。",
+     "YGO Rogue Duelist 0.2.65に更新：CPUの修正約60件、実際のパック封入率、カードルールの修正。虹色のバッジも低スペック端末で軽くなりました。"
+    ],
+    "ko": [
+     "회귀가 새 런이 시작되기 전에 스킬 트리를 열어, 거기서 산 \"시작 시\" 업그레이드가 적용됩니다.",
+     "Android 10에서 업데이터가 앱이 공식 릴리스에서 설치되지 않았다고 잘못 말하지 않습니다.",
+     "YGO Rogue Duelist 0.2.65로 업데이트: CPU 수정 약 60건, 실제 팩 등장 확률, 카드 규칙 수정. 무지개 배지도 저사양 폰에서 더 가볍습니다."
+    ],
+    "pt": [
+     "Regredir abre a árvore de habilidades antes de a nova partida começar, então as melhorias \"começar com\" compradas ali valem.",
+     "No Android 10, o atualizador não diz mais que o app não foi instalado da versão oficial.",
+     "Atualizado para YGO Rogue Duelist 0.2.65: cerca de 60 correções da CPU, as taxas reais dos pacotes e correções de regras. Os emblemas arco-íris pesam menos em celulares fracos."
+    ],
+    "zh": [
+     "“回溯”会在新一轮开始前打开技能树，在那里购买的“开局携带”升级会生效。",
+     "在 Android 10 上，更新程序不再误报应用不是从官方版本安装的。",
+     "更新到 YGO Rogue Duelist 0.2.65：约 60 项 CPU 修正、真实的卡包出率和卡牌规则修正。彩虹徽章在低端手机上也更省资源。"
+    ]
+   }
+  },
+  {
    "version": "1.14",
    "date": "2026-12-15",
    "notes": {
