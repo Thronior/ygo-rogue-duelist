@@ -14035,7 +14035,15 @@ local function activated(c,id,rand)
 		e:SetCode(evt and evt.code or EVENT_FREE_CHAIN)
 	elseif not evt then
 		--No timing: an ignition effect (Continuous Traps use a Quick Effect, as Traps cannot have ignition effects).
-		if slot=='t_cont' then e:SetType(EFFECT_TYPE_QUICK_O) e:SetCode(EVENT_FREE_CHAIN) else e:SetType(EFFECT_TYPE_IGNITION) end
+		--"If it is your opponent's turn: You can Special Summon this card from your hand" (or another effect used from the
+		--hand) on a card dealt before flag 558ec0ab (review Dec 21) could never be used as an ignition effect, which is only
+		--used in your own Main Phase: it is a Quick Effect from the hand.
+		local opp_hand=false
+		if MONSTER[slot] and range&LOCATION_HAND~=0 then
+			for _,q in ipairs(rand.conds) do if q.k=='opp_turn' then opp_hand=true end end
+		end
+		if opp_hand then e:SetType(EFFECT_TYPE_QUICK_O) e:SetCode(EVENT_FREE_CHAIN) range=LOCATION_HAND
+		elseif slot=='t_cont' then e:SetType(EFFECT_TYPE_QUICK_O) e:SetCode(EVENT_FREE_CHAIN) else e:SetType(EFFECT_TYPE_IGNITION) end
 		e:SetRange(range)
 	elseif evt.single then
 		e:SetType(EFFECT_TYPE_SINGLE+(evt.flip and EFFECT_TYPE_FLIP or 0)+(evt.forced and EFFECT_TYPE_TRIGGER_F or EFFECT_TYPE_TRIGGER_O))
@@ -20409,6 +20417,35 @@ end,
 		local group=Duel.SelectReleaseGroupCost(tp,Card.IsAttribute,4,4,false,elemental_burst_spcheck,nil,ELEMENTAL_BURST_ATTRIBUTES)
 		Duel.Release(group,REASON_COST)
 	end}
+--"If it is your opponent's turn, you can Special Summon this card from your hand" (flag 558ec0ab, review Dec 21): a Quick
+--Effect from the hand, Summon type 1 like the procedure it replaces (R.Act.ss_self_hand), so "Special Summoned from
+--your hand by its own effect" still applies. cond is the effect's dealt conditions (it includes the opponent's turn).
+function R.opp_turn_hand_summon(c,rand,cond)
+	local opp=false
+	for _,q in ipairs(rand and rand.conds or {}) do if q.k=='opp_turn' then opp=true end end
+	if not opp then return false end
+	local e=Effect.CreateEffect(c)
+	e:SetDescription(aux.Stringid(c:GetOriginalCode(),rand.desc or 0))
+	e:SetCategory(CATEGORY_SPECIAL_SUMMON)
+	e:SetType(EFFECT_TYPE_QUICK_O)
+	e:SetCode(EVENT_FREE_CHAIN)
+	e:SetRange(LOCATION_HAND)
+	e:SetHintTiming(0,TIMINGS_CHECK_MONSTER+TIMING_END_PHASE)
+	e:SetCondition(function(se,tp) return Duel.IsTurnPlayer(1-tp) and (not cond or cond(se)) end)
+	e:SetTarget(function(se,tp,eg,ep,ev,re,r,rp,chk)
+		local h=se:GetHandler()
+		if chk==0 then return Duel.GetLocationCount(tp,LOCATION_MZONE)>0 and h:IsCanBeSpecialSummoned(se,1,tp,false,false) end
+		Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,h,1,tp,LOCATION_HAND)
+	end)
+	e:SetOperation(function(se,tp)
+		local h=se:GetHandler()
+		if h:IsRelateToEffect(se) and h:IsLocation(LOCATION_HAND) and Duel.GetLocationCount(tp,LOCATION_MZONE)>0 then
+			Duel.SpecialSummon(h,1,tp,tp,false,false,POS_FACEUP)
+		end
+	end)
+	c:RegisterEffect(e)
+	return true
+end
 R.Rule.guardian_grarl_rule={reg=function(c,rand,p)
 	local function has_axe(tp)
 		return Duel.IsExistingMatchingCard(function(tc) return tc:IsFaceup() and tc:IsCode(p.code) end,
@@ -20446,6 +20483,11 @@ R.Rule.total_defense_shogun_attack_rule={reg=function(c)
 	c:RegisterEffect(e)
 end}
 R.Rule.gilasaurus_ss_proc={reg=function(c,rand,p,range,cond)
+	--Cards dealt before flag 558ec0ab (review Dec 21) read "If it is your opponent's turn, you can Special Summon this card
+	--from your hand". A Summon procedure is only used in your own Main Phase, so it never prompted: such a card gets a
+	--Quick Effect from the hand instead, used in the opponent's turn as its text says (its other conditions still apply).
+	--randomizer.py no longer deals the line.
+	if R.opp_turn_hand_summon(c,rand,cond) then return end
 	local e=Effect.CreateEffect(c)
 	e:SetType(EFFECT_TYPE_FIELD)
 	e:SetCode(EFFECT_SPSUMMON_PROC)

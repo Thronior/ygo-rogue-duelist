@@ -170,7 +170,15 @@ the curse's icon the same way. Effects that set the stat to a value (`EFFECT_SET
 Extra Deck, or Set, also shows its "On the field" ATK/DEF with your relic's field effects added: the game asks each
 effect's range, condition, target and value as if the card were face-up in Attack Position in your Monster Zone, so a
 target that checks `c:IsFaceup()` counts there too, and so do values set (the final one is the stat). A boost the
-relic's code gives when the monster is Summoned comes in only through `Relic.Forecast` (above). A relic whose "Crew
+relic's code gives when the monster is Summoned comes in only through `Relic.Forecast` (above). Level changes
+(`EFFECT_UPDATE_LEVEL`, `EFFECT_CHANGE_LEVEL`) show there too ("+1 Level").
+
+The deck builder counts your relic as well, with nothing extra written: when the mods load, the game reads your relic's
+script (or blocks) once and notes each stat effect it registers, with its amount and the monsters its target reaches
+(`c:IsRace`, `c:IsAttribute`, `c:IsType`, `c:IsSetCard`, `c:IsCode`, `c:IsLevelAbove`/`Below`, joined with `and`, `or`,
+`not`). A fixed amount on such a target is added to the card's ATK/DEF in the deck builder. An effect only the duel can
+work out (a `SetCondition`, a value given by a function, a target that asks about the field, or a boost given when a
+monster is Summoned) puts a `*` on the stats it reaches instead of a number that could be wrong. A relic whose "Crew
 Member" monsters gain 400 ATK (`0xa42` is the set code the mod gives "Crew Member", see **An archetype's set code**
 under Cards; a made code is in the README of the Mod Maker's "Export the cards for EDOPro"):
 

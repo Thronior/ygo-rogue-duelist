@@ -16,7 +16,7 @@ JSON_FILES.push('starter-decks.json');   // the shop's Starter and Structure Dec
 // these an imported mod kept them as untouched files and their pages showed nothing.
 JSON_FILES.push('sleeves.json','music.json','lines.json','looks.json','deck-rules.json','feats.json');
 export const TEXT_FILE=/\.(js|mjs|py|lua|css|txt|md|ydk)$/i;
-export const LANGUAGES=['de','es','fr','it','ja','ko','pt','zh','tr'];
+export const LANGUAGES=['de','es','fr','it','ja','ko','pt','zh','tr','id'];
 // The game's languages plus the ones this mod adds (i18n/<code>.json with "language": {"name", "locale", "flag"}).
 export const modLanguages=()=>Object.keys(project.files).map(p=>/^i18n\/([a-z]{2,3}(?:-[a-z0-9]{2,8})?)\.json$/.exec(p)?.[1]).filter(c=>c&&!LANGUAGES.includes(c)&&project.files[`i18n/${c}.json`]?.language).sort();
 export const allLanguages=()=>[...LANGUAGES,...modLanguages()];

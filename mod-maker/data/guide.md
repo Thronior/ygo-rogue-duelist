@@ -169,7 +169,12 @@ renamable folders); the game ignores it.
   Link cards are left out.
 - **type:** `Normal Monster`, `Effect Monster`, `Flip Effect Monster`, `Fusion Monster`, `Ritual Monster`,
   `Ritual Effect Monster`, `Spirit Monster`, `Toon Monster`, `Union Effect Monster`, `Gemini Monster`, `Token`,
-  `Spell Card`, `Trap Card`.
+  `Spell Card`, `Trap Card`, and `Synchro Monster`, `Synchro Tuner Monster`, `Xyz Monster`, `Pendulum Normal Monster`,
+  `Pendulum Effect Monster`, `Link Monster`. Any other monster type in words (`Synchro Pendulum Effect Monster`...)
+  loads when `data.type` gives its EDOPro type number. Synchro, Xyz, Pendulum and Link Monsters load and go in the
+  Extra Deck (Pendulums in the Main Deck); their summons come from their scripts (EDOPro's official script for a real
+  card), and the duel's own selection windows pick the materials. The game has no screens or CPU plans of its own
+  for them yet (no Pendulum Zones on the field, no Link Arrows), so test such cards in a duel.
 - **Fusion Materials:** a `Fusion Monster` lists them in `materials`, one entry per material: `{"k": "code", "v": <card ID>}`
   (that card), `{"k": "race", "v": "Dragon"}` (any monster of a Type), `{"k": "attr", "v": "DARK"}` (any monster of an
   Attribute), `{"k": "normal"}` (any Normal Monster), `{"k": "low"}` (Level 4 or lower) or `{"k": "high"}` (Level 5 or
@@ -500,6 +505,11 @@ More pack fields:
 ```
 
 - `price`: coins before discounts (default 35). Discounts, price relics and refunds apply as to the game's packs.
+- `admin_only: true`: a pack only an online room's admin may give (Mod Studio). The game has no such admin, so the
+  pack is left out.
+- `slot_weights` (Mod Studio): one `{"<rarity>": weight}` per card slot, read as `slots` with `"from": "any"`.
+  `rarity_draw_weights` alone is one weighting for the whole pack. A pack's own `slots` win. `foil_weights` are
+  ignored (the game has no foils).
 - `cards_per_pack` (1-30, default 9): the game's pack shape at another size (1 card from the rare list, up to 3
   Normal-Summonable Level 1-4 monsters, the rest commons).
 - `slots` (instead of `cards_per_pack`): each slot draws `count` cards `from` `common`, `rare`, `any` or a list of
@@ -609,6 +619,11 @@ Example: `examples/roster-sample`.
   same fields the game's own duelists have.
 - Optional `starter_core` adds guaranteed cards by name after the signature cards. A loadout can provide its own
   list or use `[]` to clear an inherited list. The core follows the same starting pool and Deck rules as signature cards.
+- **As an opponent:** `"opponent": {"decks": ["<tier 1 deck>", "<tier 2 deck>", "<tier 3 deck>"]}` (names from
+  `data/decks/index.json` or `.ydk` file names). Optional: `"tiers": [2, 3]` keeps them to those tiers' duels,
+  `"boss": false` keeps them out of boss duels, and `"limited_list": false` lets their decks hold 3 of a card the
+  Limited List limits. Mod Studio's `studio_tiers`, `boss_allowed: false` and `deck_alternatives` (the first deck of
+  each tier is played; with them, `limited_list` defaults to false) are read the same way.
 - A new duelist is unlocked from the start, unless it has `"unlock": {"metric": "won_as:0", "target": 1,
   "description": "Win a run with Yami Yugi"}` or `"unlock": {"achievement": "<id>"}` (see "Unlocks" under
   Achievements). `"playable": false` keeps it off the roster.
@@ -1690,6 +1705,10 @@ Maker's "Looks & sound" group has a page for each.
   `on_routes(run, rng)` after each "choose your next opponent" screen is made: change `run["routes"]` (the opponent
   ids), `run["route_rewards"]` (`{"<id>": {"key", "label", "pack", "relic"}}`), `run["revealed_opponents"]` and
   `run["route_curses"]` as you like.
+  More hooks: `on_opponents(run, ids, boss)` before the screen is made (and before a boss is planned): take opponent
+  ids out of `ids`, in place, to keep them out of this duel (an empty list is ignored); `on_shop_stocked(run, items,
+  rng)` and `on_shop_item_bought(run, item, rng, obtained)` for the shop; `on_relic_allowed(run, key)`: return `False`
+  to keep a relic out of this run's shop and relic choices (anything else changes nothing).
 - `code/python/commands.py`: the mod's own commands, for screens and modes of its own. `api.command('mod:<mod id>:<name>',
   value)` calls `dispatch(name, value, save)` there and resolves to what it returns.
   `save.read(default)` and `save.write(data)` keep one JSON file of the mod's own, `saves/mod-<mod id>.json`, at most
@@ -1703,6 +1722,23 @@ Maker's "Looks & sound" group has a page for each.
 - Locks from Python (`mod_unlocks`): `register(kind, key, name, unlock, mod)`, `available(kind, key, profile)` and
   `lock_text(kind, key)`. In the page, `profile.mod_locks["<kind>:<key>"]` is `{id, text, done}` (`modLocked` and
   `modLockText` in `mod-unlocks.js`).
+
+## Mods made with the Mod Studio
+
+Sairox's "YGO Rogue Mod Studio" writes this format (`format: 1`, `.ygomod` files install like `.zip`). Its extra
+fields load as described above: Synchro and Xyz cards, `slot_weights`, `admin_only`, `studio_tiers`, `boss_allowed`,
+`deck_alternatives`, `won_as:<key>` unlocks, and relics.json `studio_effects` (`[{"kind", "amount", "filter"}]`, up
+to 4: any of the game's relic effect kinds, `archetype_atk` with an archetype code like `"0xf"`, and
+`archetype_szone_atk`: monsters of the archetype gain `amount` ATK for each monster card of it face-up in your Spell &
+Trap Zone; the game writes their Lua, so they need no trust). Not read: `era` (eras are a mod's own rules, written
+with the hooks above), `foil_weights`, `studio_deck_ai`, `admin.json`, `wiki/`, `editor/`.
+
+**Pictures of real cards:** a card a mod adds by its real ID (below 191,000,000) without a picture in the mod gets
+it the way the Maker's import does: after the game starts, the game downloads it from the Maker's picture relay
+(`https://mod-maker.ygo-rogue.pages.dev/card-pic/<id>.jpg`, YGOPRODeck's picture), scales it to 288 × 420 and keeps it
+on the device (`android/web/mod-card-pictures.js`). Until then, and offline, the card shows a drawn stand-in; from the
+next start it shows at once. Kept pictures are not mod files, so they change nothing for online pairing. A picture in
+the mod (`cards/art/<id>.jpg`) always wins and needs no connection; cards of the mod's own IDs need one.
 
 ## Writing Lua card scripts
 
@@ -1864,7 +1900,15 @@ the curse's icon the same way. Effects that set the stat to a value (`EFFECT_SET
 Extra Deck, or Set, also shows its "On the field" ATK/DEF with your relic's field effects added: the game asks each
 effect's range, condition, target and value as if the card were face-up in Attack Position in your Monster Zone, so a
 target that checks `c:IsFaceup()` counts there too, and so do values set (the final one is the stat). A boost the
-relic's code gives when the monster is Summoned comes in only through `Relic.Forecast` (above). A relic whose "Crew
+relic's code gives when the monster is Summoned comes in only through `Relic.Forecast` (above). Level changes
+(`EFFECT_UPDATE_LEVEL`, `EFFECT_CHANGE_LEVEL`) show there too ("+1 Level").
+
+The deck builder counts your relic as well, with nothing extra written: when the mods load, the game reads your relic's
+script (or blocks) once and notes each stat effect it registers, with its amount and the monsters its target reaches
+(`c:IsRace`, `c:IsAttribute`, `c:IsType`, `c:IsSetCard`, `c:IsCode`, `c:IsLevelAbove`/`Below`, joined with `and`, `or`,
+`not`). A fixed amount on such a target is added to the card's ATK/DEF in the deck builder. An effect only the duel can
+work out (a `SetCondition`, a value given by a function, a target that asks about the field, or a boost given when a
+monster is Summoned) puts a `*` on the stats it reaches instead of a number that could be wrong. A relic whose "Crew
 Member" monsters gain 400 ATK (`0xa42` is the set code the mod gives "Crew Member", see **An archetype's set code**
 under Cards; a made code is in the README of the Mod Maker's "Export the cards for EDOPro"):
 
