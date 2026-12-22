@@ -2,6 +2,39 @@
  "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: the public Shadow Betting version this entry ships in (1.0, 1.1...; tools/shadow_betting_version.py); tools/publish_shadow_betting.py refuses to publish a version without its entry.",
  "entries": [
   {
+   "version": "1.16",
+   "date": "2026-12-22",
+   "notes": {
+    "en": [
+     "Updated to YGO Rogue Duelist 0.2.66: 19 CPU decks had their staples nerfed, 24 more CPU fixes and card rule fixes (Dark Ruler's Court, Hieroglyph Lithograph, Dark Spirit of the Silent and more)."
+    ],
+    "de": [
+     "Aktualisiert auf YGO Rogue Duelist 0.2.66: 19 CPU-Decks wurden bei ihren Standardkarten abgeschwächt, 24 weitere CPU-Verbesserungen und Regelkorrekturen (Hof des Dunklen Herrschers, Hieroglyphen-Lithographie, Dunkler Geist der Stille und mehr)."
+    ],
+    "es": [
+     "Actualizado a YGO Rogue Duelist 0.2.66: 19 mazos de la CPU tienen sus cartas básicas debilitadas, 24 mejoras más de la CPU y correcciones de reglas (Corte del Señor Oscuro, Litografía Hieroglifo, Espíritu Oscuro de los Silenciosos y más)."
+    ],
+    "fr": [
+     "Mis à jour vers YGO Rogue Duelist 0.2.66 : les cartes de base de 19 decks du CPU ont été affaiblies, 24 corrections du CPU de plus et des corrections de règles (Cour du Seigneur des Ténèbres, Lithographie de Hiéroglyphes, Esprit Noir du Silence et plus)."
+    ],
+    "it": [
+     "Aggiornato a YGO Rogue Duelist 0.2.66: 19 mazzi della CPU hanno le carte base indebolite, altre 24 correzioni della CPU e correzioni delle regole (Corte del Signore Oscuro, Geroglifico Litografo, Spirito Oscuro del Silenzio e altro)."
+    ],
+    "ja": [
+     "YGO Rogue Duelist 0.2.66に更新：CPUデッキ19個の定番カードを弱体化、CPUの修正24件、カードルールの修正（暗黒の支配者の宮廷、ヒエログリフの石版、沈黙の邪悪霊など）。"
+    ],
+    "ko": [
+     "YGO Rogue Duelist 0.2.66으로 업데이트: CPU 덱 19개의 필수 카드 약화, CPU 수정 24건 추가, 카드 규칙 수정(암흑 지배자의 궁정, 상형문자의 석판, 침묵의 사악령 등)."
+    ],
+    "pt": [
+     "Atualizado para YGO Rogue Duelist 0.2.66: 19 decks da CPU tiveram suas cartas básicas enfraquecidas, mais 24 correções da CPU e correções de regras (Corte do Soberano Sombrio, Hieróglifo Litografado, Espírito Negro dos Silênciosos e mais)."
+    ],
+    "zh": [
+     "更新到 YGO Rogue Duelist 0.2.66：削弱了 19 套 CPU 卡组的常用卡，新增 24 项 CPU 修正和卡牌规则修正（暗黑支配者的宫廷、圣书体石板、沉默的邪恶灵等）。"
+    ]
+   }
+  },
+  {
    "version": "1.15",
    "date": "2026-12-21",
    "notes": {
