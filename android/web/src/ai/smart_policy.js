@@ -99,6 +99,15 @@ const SET_GADGET = 0x51;
 const SET_HARPIE = 0x64;
 // Card id of Don Zaloog (a Dark Scorpion by text, not by set code).
 const DON_ZALOOG = 76922029;
+// Final Countdown: its 2000 LP cost, and the draws we still make before it wins (it wins at the end of the 20th turn,
+// counting its own: 9 more Draw Phases of ours).
+const FINAL_COUNTDOWN_COST = 2000;
+const FINAL_COUNTDOWN_OWN_DRAWS = 9;
+// The LP Final Countdown leaves us at least, whatever their board shows now (sim: paid down to 1100, one attack ended it).
+const FINAL_COUNTDOWN_LP_FLOOR = 2000;
+// Gilford the Lightning, and its 3-Tribute summon procedure: that option is the card's first string (id << 20).
+const GILFORD_THE_LIGHTNING = 36354007;
+const GILFORD_THREE_TRIBUTES = BigInt(GILFORD_THE_LIGHTNING) << 20n;
 // EDOPro positions (c.position).
 const POS_FACEUP_ATTACK = 0x1;
 const POS_FACEUP_DEFENSE = 0x4;
@@ -1555,6 +1564,28 @@ export function smartContext(e, p, L, prompt = null) {
   function resourceOption(options) {
     const effectName = e.name(e.effect?.code),
       find = (value) => options.findIndex((x) => BigInt(x) === BigInt(value));
+    // cpu-decks forum review Dec 24 (g1, High Mage Kepura): Gilford the Lightning's summon asks for 2 Tributes or its 3-Tribute
+    // procedure, which destroys every monster they control; the first option (2) was always taken. Three when what it
+    // destroys is worth more than the third Tribute.
+    if (find(GILFORD_THREE_TRIBUTES) >= 0) {
+      const third = own.map((x) => expendable(x)).sort((a, b) => a - b)[2],
+        gain = enemy
+          .filter((x) =>
+            removalAffects(
+              { code: GILFORD_THE_LIGHTNING, controller: p, location: L.HAND },
+              x,
+              "Gilford the Lightning",
+              { destroy: true, targeting: false },
+            ),
+          )
+          .reduce((sum, x) => sum + targetValue(x), 0);
+      if (third !== undefined && gain > third)
+        return find(GILFORD_THREE_TRIBUTES);
+      const two = options.findIndex(
+        (x) => BigInt(x) !== GILFORD_THREE_TRIBUTES,
+      );
+      if (two >= 0) return two;
+    }
     // cpu-decks forum review 2026-12-14 (elements group, Judge Man T1): Light of Judgment, option 0 = send 1 card they
     // control to the GY, option 1 = look at their hand and discard 1.
     if (effectName === "Light of Judgment") {
@@ -11645,6 +11676,36 @@ export function smartContext(e, p, L, prompt = null) {
         return -1;
       return loss <= 300 ? 88 : -1;
     }
+    // cpu-decks forum review Dec 24 (g1, High Mage Secmeton): Special Hurricane had no rule and was never played (153
+    // offers in 50 duels). It discards a card to destroy every Special Summoned monster: played when what it destroys of
+    // theirs clearly beats what it destroys of ours (a Fusion of Magical Scientist that leaves anyway costs nothing) plus
+    // the cheapest discard.
+    if (cardName === "Special Hurricane") {
+      const hit = (side) =>
+          side.filter(
+            (x) =>
+              e.specialSummoned?.(x) &&
+              removalAffects(c, x, cardName, {
+                destroy: true,
+                targeting: false,
+              }),
+          ),
+        theirs = hit(enemy),
+        discards = hand.filter((x) => !same(x, c));
+      if (chain || !theirs.length || !discards.length) return -1;
+      const gain = theirs.reduce((sum, x) => sum + targetValue(x), 0),
+        loss = hit(own).reduce(
+          (sum, x) => sum + (e.returnsAtEnd?.(x) ? 0 : targetValue(x)),
+          0,
+        ),
+        discard = Math.min(...discards.map(handLoss)),
+        ownBest = Math.max(0, ...own.filter(face).map(atk));
+      // It costs two cards: one monster of theirs is only worth it when our monsters cannot beat it in battle (it took a
+      // 1700 Juragedo beside two 1900 Skilled Dark Magicians in the sim).
+      if (theirs.length < 2 && !theirs.some((x) => power(x) >= ownBest))
+        return -1;
+      return gain - loss > discard + 300 ? 100 : -1;
+    }
     // Draw spells: used while the Deck can pay the draws (optionalDrawSafe). Number = cards drawn.
     if (
       [
@@ -13419,6 +13480,18 @@ export function smartContext(e, p, L, prompt = null) {
         theirBack.length > back.filter((x) => x.code !== c.code).length
         ? 115
         : -1;
+    // cpu-decks forum review Dec 24 (g1, High Mage Atenza): A Wingbeat of Giant Dragon had no rule and was never played (210
+    // offers in 50 duels). It is a Heavy Storm paid for by returning a Level 5+ Dragon of ours to the hand (wingbeatDragon):
+    // one more card of theirs is needed when that Dragon is a Fusion, which goes back to the Extra Deck.
+    if (cardName === "A Wingbeat of Giant Dragon") {
+      const dragon = wingbeatDragon();
+      if (chain || !dragon) return -1;
+      const ours = back.filter((x) => !same(x, c)).length,
+        needed = data(dragon).type & TYPE_FUSION ? 3 : 2;
+      return (theirBack.length >= needed || lockUp) && theirBack.length > ours
+        ? 105
+        : -1;
+    }
     if (cardName === "Harpie's Feather Duster")
       return theirBack.length ? 115 : -1;
     if (
@@ -14381,6 +14454,16 @@ export function smartContext(e, p, L, prompt = null) {
         ? 90
         : -1;
     }
+    // cpu-decks forum review Dec 24 (g1, High Mage Anubisius): Magical Arm Shield had no rule and was never activated (21
+    // offers in 50 duels). On their attack it takes another face-up monster of theirs, which is attacked instead: worth it
+    // when that battle destroys one of their monsters (armShieldValue) and its battle damage does not finish us.
+    if (cardName === "Magical Arm Shield")
+      return chain &&
+        e.player === 1 - p &&
+        e.attackCard?.controller === 1 - p &&
+        enemy.some((x) => (armShieldValue(x) ?? 0) > 0)
+        ? 85
+        : -1;
     // Magic Cylinder: negates an attack and burns its ATK as effect damage.
     if (cardName === "Magic Cylinder") {
       if (
@@ -15152,6 +15235,17 @@ export function smartContext(e, p, L, prompt = null) {
     // Destiny Board, Spirit Message: the Destiny Board line; Spirit Message letters are never activated by hand.
     if (cardName === "Destiny Board") return back.length <= 1 ? 80 : -1;
     if (cardName.startsWith("Spirit Message")) return -1;
+    // cpu-decks forum review Dec 24 (g1, Darknite): Final Countdown had no rule and was never played (797 offers in 50
+    // duels) while 30 of the 39 losses were deck-outs after turn 40 behind Gravity Bind and Messenger of Peace. It is paid
+    // while the LP left (2000 or more) still survive their next attacks and our Deck lasts until it wins.
+    if (cardName === "Final Countdown")
+      return !chain &&
+        e.lp[p] - FINAL_COUNTDOWN_COST >=
+          Math.max(FINAL_COUNTDOWN_LP_FLOOR, nextTurnDamage() + 1) &&
+        (myDeckOutTurns >= FINAL_COUNTDOWN_OWN_DRAWS ||
+          oppDeckOutTurns < myDeckOutTurns)
+        ? 88
+        : -1;
     // hidden info Dec 1: only their monsters it can see or remembers count; a Set monster's Level is not public.
     if (cardName === "Gravity Bind")
       return own.every((x) => (e.cards.get(x.code)?.level || 0) < 4) &&
@@ -15793,6 +15887,39 @@ export function smartContext(e, p, L, prompt = null) {
     if (cardName === "Barrel Dragon") return enemy.length ? 105 : -1;
     // Everything else: null = no specific rule, generic scoring handles it.
     return null;
+  }
+  // A Wingbeat of Giant Dragon (cpu-decks forum review Dec 24, g1): what returning our face-up Level 5+ Dragon `x` costs;
+  // a Fusion goes back to the Extra Deck and is lost.
+  function wingbeatCost(x) {
+    return expendable(x) + (data(x).type & TYPE_FUSION ? 3000 : 0);
+  }
+  // The Dragon it returns: our cheapest face-up Level 5 or higher Dragon, or undefined.
+  function wingbeatDragon() {
+    return own
+      .filter((x) => face(x) && race(x) === "Dragon" && lvl(x) >= 5)
+      .sort((a, b) => wingbeatCost(a) - wingbeatCost(b))[0];
+  }
+  // Magical Arm Shield (cpu-decks forum review Dec 24, g1): what taking their face-up monster `t` is worth while their
+  // attack is redirected onto it, or null when `t` cannot be taken (the attacker itself, face-down). The battle destroys the
+  // weaker of the two (both of theirs); we take the battle damage while `t` is ours, and they take a stronger `t`'s.
+  function armShieldValue(t) {
+    const attacker = e.attackCard && enemy.find((x) => same(x, e.attackCard));
+    if (!attacker || same(t, attacker) || !face(t)) return null;
+    const hit = atk(attacker);
+    if (!(t.position & POS_FACEUP_ATTACK)) {
+      if (hit > def(t)) return resilient(t, attacker) ? 0 : targetValue(t);
+      return hit < def(t) ? battleDamage(def(t) - hit) : 0;
+    }
+    const mine = atk(t);
+    if (hit > mine) {
+      const taken = battleDamage(hit - mine, 1 - p);
+      if (taken >= e.lp[p]) return -1;
+      return (resilient(t, attacker) ? 0 : targetValue(t)) - taken;
+    }
+    return (
+      (resilient(attacker, t) ? 0 : targetValue(attacker)) +
+      (hit < mine ? battleDamage(mine - hit) : targetValue(t))
+    );
   }
   // Evaluate the attacks this spell actually enables; a lower enemy ATK can
   // still mean a much stronger defender after swapping its original stats.
@@ -18224,7 +18351,11 @@ export function smartContext(e, p, L, prompt = null) {
     if (monarchName === "Zaborg the Thunder Monarch") return left.length > 0;
     if (monarchName === "Mobius the Frost Monarch")
       return theirBack.some((x) => !effectShielded(x));
-    if (monarchName === "Caius the Shadow Monarch")
+    // cpu-decks forum review Dec 24 (g1, Nitemare): Raiza the Storm Monarch puts any card on the field on top of the Deck.
+    if (
+      monarchName === "Caius the Shadow Monarch" ||
+      monarchName === "Raiza the Storm Monarch"
+    )
       return [...left, ...theirBack].length > 0;
     if (monarchName === "Granmarg the Rock Monarch")
       return [...enemy, ...theirBack].some((x) => !face(x));
@@ -18367,6 +18498,7 @@ export function smartContext(e, p, L, prompt = null) {
       summonScore(c) >= 150
     )
       return true;
+    if (mothClimbReady(c)) return true;
     if (
       c.location === L.HAND &&
       own.length < 5 &&
@@ -21137,6 +21269,26 @@ export function smartContext(e, p, L, prompt = null) {
       )
     );
   }
+  // cpu-decks forum review Dec 24 (g1, High Mage Anubisius): Moth LV1 climbs to Moth LV2 (which cannot be destroyed by battle)
+  // in our next Standby Phase only face-up; it was Set 35 times in 50 duels. Summoned face-up while Moth LV2 is still in the
+  // hand or Deck and it is likely to live to that Standby Phase: behind our face-up lock (Swords of Revealing Light), or when
+  // their monsters are all face-down or in Defense Position. Not on their empty field: the 300 ATK body met the first monster
+  // they summoned (sim, 22 more face-up Summons, 2 more climbs).
+  function mothClimbReady(c) {
+    const locked = back.some(
+      (x) => face(x) && !x.is_disabled && LOCK.includes(name(x)),
+    );
+    return (
+      name(c) === "Moth LV1" &&
+      c.location === L.HAND &&
+      own.length < 5 &&
+      effectsEnabled(p) &&
+      [...hand, ...q(p, L.DECK)].some((x) => name(x) === "Moth LV2") &&
+      (locked ||
+        (enemy.length > 0 &&
+          !enemy.some((x) => face(x) && x.position & POS_FACEUP_ATTACK)))
+    );
+  }
   function faceUpSafe(c) {
     if (e.player !== p) return false;
     const up = {
@@ -22222,6 +22374,40 @@ export function smartContext(e, p, L, prompt = null) {
         (dark ? 1000 : 0)
       );
     }
+    // cpu-decks forum review Dec 24 (g1, Nitemare): Raiza the Storm Monarch had no target rule and put itself back on top of
+    // our Deck twice in 50 duels (its trigger is mandatory and may take any card on the field). It takes their best card;
+    // ours only when nothing of theirs is left.
+    if (
+      effectName === "Raiza the Storm Monarch" &&
+      [L.MZONE, L.SZONE].includes(cand.location)
+    )
+      return cand.controller === p
+        ? -1000000 - (cand.location === L.MZONE ? atk(cand) : 0)
+        : cand.location === L.MZONE
+          ? targetValue(cand)
+          : backValue(cand);
+    // cpu-decks forum review Dec 24 (g1, Darknite): behind our face-up lock (Gravity Bind, Messenger of Peace...) The
+    // Forceful Sentry took their strongest monster from the hand (Celtic Guardian over Fissure, Card Destruction); the card
+    // that destroys the lock is the one to send back. With no lock, or none in their hand, the usual pick stands.
+    if (
+      effectName === "The Forceful Sentry" &&
+      cand.location === L.HAND &&
+      cand.controller !== p &&
+      backRemoval.has(name(cand)) &&
+      back.some((x) => face(x) && !x.is_disabled && LOCK.includes(name(x)))
+    )
+      return 100000;
+    // A Wingbeat of Giant Dragon returns our cheapest Level 5+ Dragon (wingbeatCost).
+    if (
+      effectName === "A Wingbeat of Giant Dragon" &&
+      cand.location === L.MZONE
+    )
+      return cand.controller === p ? -wingbeatCost(cand) : NEVER_TARGET;
+    // Magical Arm Shield takes the monster whose redirected battle is worth the most (armShieldValue).
+    if (effectName === "Magical Arm Shield" && cand.location === L.MZONE)
+      return cand.controller === p
+        ? NEVER_TARGET
+        : (armShieldValue(cand) ?? NEVER_TARGET);
     if (
       effectName === "Emergency Provisions" &&
       cand.controller === p &&

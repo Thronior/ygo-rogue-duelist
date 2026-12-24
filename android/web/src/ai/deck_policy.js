@@ -1476,14 +1476,31 @@ export function deckPolicy(x) {
       );
       return ninjas.some(threatened) || wipe ? 100 : -1;
     }
-    if (cardName === "Level Up!")
-      return lvSources.some((source) =>
-        [...hand, ...q(p, L.DECK)].some(
+    // cpu-decks forum review Dec 24 (g1, High Mage Anubisius): a Moth waits for Cocoon of Evolution - S in our hand when the
+    // Insect it would bring from the hand is stronger: Level Up! turned a face-up Moth LV1 into Moth LV2 (500) with Moth LV8
+    // (3500) and Cocoon in hand (after3 game 40, turn 7).
+    if (cardName === "Level Up!") {
+      const cocoonBest = hand.some((x) => name(x) === "Cocoon of Evolution - S")
+        ? Math.max(
+            0,
+            ...hand.filter((x) => monster(x) && race(x) === "Insect").map(atk),
+          )
+        : 0;
+      return lvSources.some((source) => {
+        const ups = [...hand, ...q(p, L.DECK)].filter(
           (x) => monster(x) && levelUpFrom(source, x),
-        ),
-      )
+        );
+        return (
+          ups.length > 0 &&
+          !(
+            /\bMoth\b/i.test(name(source)) &&
+            cocoonBest > Math.max(...ups.map(atk))
+          )
+        );
+      })
         ? 100
         : -1;
+    }
     // Cocoon of Evolution - S (Moth LV line, 2026-11-23): Tribute a "Moth" monster for an Insect from the hand, ignoring its
     // Summoning conditions. Only when the hand's best Insect is a real step up from the weakest Moth it would replace.
     if (cardName === "Cocoon of Evolution - S") {
