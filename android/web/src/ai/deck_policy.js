@@ -13,6 +13,14 @@ const TYPE_FUSION = 0x40;
 const TYPE_RITUAL_SPELL = 0x82; // TYPE_SPELL | TYPE_RITUAL
 const TYPE_TOKEN = 0x4000;
 const TYPE_FLIP = 0x200000;
+const TYPE_SPSUMMON = 0x2000000; // cannot be Normal Summoned
+// EDOPro phases (e.phase): Battle Phase start, Battle Step, End Phase.
+const PHASE_BATTLE_START_STEP = 0x8;
+const PHASE_BATTLE_STEP = 0x10;
+const PHASE_END_STEP = 0x200;
+// Tiki Peace: its ATK and DEF as a monster, and the LP its revival effect costs.
+const TIKI_PEACE_STAT = 1800;
+const TIKI_PEACE_COST = 800;
 // targetScore: never pick this card.
 const NEVER_TARGET = -100000;
 // The three Gadgets Stronghold the Moving Fortress counts (cpu-decks forum review Dec 24, g10).
@@ -3304,6 +3312,48 @@ export function deckPolicy(x) {
         !reservedForRemoval(t),
     );
   }
+  // True when a monster in hand needs more Tributes than we have monsters (the free Normal Summon still unused).
+  function tributesShort() {
+    if (e.normalSummonTurn?.[p] === e.turn) return false;
+    return hand.some(
+      (x) =>
+        monster(x) &&
+        !(data(x).type & TYPE_SPSUMMON) &&
+        lvl(x) >= 5 &&
+        (lvl(x) >= 7 ? 2 : 1) > own.length,
+    );
+  }
+  // cpu-decks forum review Dec 24 (g11, Granmarg; Xaddgx's notes): Tiki Peace (a 1800/1800 Trap Monster; once a monster, pay
+  // 800 LP to bring back a Continuous Trap from our GY or banishment as a 1000/1000) is Tribute fodder for the Monarchs.
+  // - On their attack against our empty field: only when its 1800 holds the attacker or the hit would be lethal (it was
+  //   thrown in front of 2400 attackers).
+  // - At the end of their turn: when a monster in hand is short of Tributes, or they control no monsters (it cannot be
+  //   attacked before our turn).
+  // - In our Main Phase it stays an extra body, as before: limited to "short of Tributes" (the note), three wins of the
+  //   baseline turned to losses where the 1800 body had attacked or been a spare Tribute.
+  // The revival keeps off a field with Dandylion (its Fluff Tokens fill the zones) and needs LP to spare.
+  function tikiPeaceValue(card, chain) {
+    const theirEnd = e.player !== p && e.phase === PHASE_END_STEP,
+      ourMain = e.player === p && (e.phase === 4 || e.phase === 256);
+    if (free <= 0) return -1;
+    if (card.location === L.SZONE) {
+      if (chain && incoming && !own.length) {
+        const attacker = enemy.find((x) => same(x, e.attackCard));
+        return attacker &&
+          (atk(attacker) <= TIKI_PEACE_STAT || atk(attacker) >= e.lp[p])
+          ? 85
+          : -1;
+      }
+      if (theirEnd && (tributesShort() || !enemy.length)) return 70;
+      return ourMain ? 60 : -1;
+    }
+    if (
+      e.lp[p] <= 2 * TIKI_PEACE_COST ||
+      own.some((x) => face(x) && name(x) === "Dandylion")
+    )
+      return -1;
+    return ourMain || (theirEnd && tributesShort()) ? 60 : -1;
+  }
   // Cards from the existing game decks that the CPU also never used in those simulations.
   function existingDeckCardValue(card, chain, cardName, text, mainPhase) {
     const defense = (x) => x.defense ?? data(x).defense ?? 0,
@@ -3312,6 +3362,7 @@ export function deckPolicy(x) {
     const trapMonster = ["Tiki Curse", "Tiki Soul", "Tiki Peace"].includes(
       cardName,
     );
+    if (cardName === "Tiki Peace") return tikiPeaceValue(card, chain);
     // Trap monsters: a blocker when an attack comes in on an empty field, otherwise an extra body in our Main Phase.
     if (trapMonster)
       return chain && incoming && !own.length
@@ -3417,8 +3468,16 @@ export function deckPolicy(x) {
             : defense(incomingTarget))
         ? 88
         : -1;
+    // cpu-decks forum review Dec 24 (g11, Armed Dragon note): Dragon's Rage only gives our Dragons piercing damage, so it
+    // waits for our Battle Phase with a face-up Attack Position Dragon. Flipped in their Draw Phase it only sat there for
+    // their Heavy Storm (base game 19, turns 5-7).
     if (cardName === "Dragon's Rage")
-      return live(own).some((x) => race(x) === "Dragon") ? 70 : -1;
+      return e.player === p &&
+        [PHASE_BATTLE_START_STEP, PHASE_BATTLE_STEP].includes(e.phase) &&
+        !e.inDamageStep &&
+        live(own).some((x) => race(x) === "Dragon" && x.position & 1)
+        ? 70
+        : -1;
     // Dedication: in our Main Phase, so Dark Magician of Chaos can attack; on their turn only to save a Dark Magician from
     // removal. Used at the start of their turn, it left the Chaos open to Snatch Steal and Dark Hole (deck trace, 2026-11-06).
     if (cardName === "Dedication through Light and Darkness") {
@@ -4795,8 +4854,12 @@ export function deckPolicy(x) {
           ? 50000 + Math.max(...ups.map((x) => atk(x))) - atk(card)
           : NEVER_TARGET;
       }
+      // cpu-decks forum review Dec 24 (g11, Armed Dragon note): between copies of one name, the Deck copy (the hand keeps its cards).
       return [L.HAND, L.DECK].includes(card.location)
-        ? 50000 + (levelUpTarget(card) ? 10000 : 0) + projectedAttack(card)
+        ? 50000 +
+            (levelUpTarget(card) ? 10000 : 0) +
+            projectedAttack(card) +
+            (card.location === L.DECK ? 1 : 0)
         : NEVER_TARGET;
     }
     // Cocoon of Evolution - S: Tribute the weakest Moth, then Summon the strongest Insect in the hand.
@@ -5236,6 +5299,15 @@ export function deckPolicy(x) {
         "Threatening Roar",
       ].includes(cardName) &&
       row.some((x) => name(x) === cardName)
+    )
+      return false;
+    // cpu-decks forum review Dec 24 (g11, A Peculiar Trio notes): a second Spirit Barrier or Astral Barrier does nothing beside
+    // the first (base game 00, turn 7: a second Spirit Barrier Set beside a face-up one). Still Set before our Set Morphing
+    // Jar flips, which would discard it.
+    if (
+      ["Spirit Barrier", "Astral Barrier"].includes(cardName) &&
+      row.some((x) => name(x) === cardName) &&
+      !own.some((x) => !face(x) && name(x) === "Morphing Jar")
     )
       return false;
     // cpu-decks forum review 2026-12-14 (plants group, Ultimate Baseball Kid): "AI should never set more than one DNA

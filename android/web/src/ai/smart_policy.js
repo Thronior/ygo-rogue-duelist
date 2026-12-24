@@ -134,6 +134,21 @@ const SET_GADGET = 0x51;
 const SET_HARPIE = 0x64;
 // Card id of Don Zaloog (a Dark Scorpion by text, not by set code).
 const DON_ZALOOG = 76922029;
+// cpu-decks forum review Dec 24 (g11): card names its rules share.
+const DARK_SLEEP = "Invitation to a Dark Sleep";
+// Each copy of "7" is one of the three that draw 3 when face-up together.
+const SEVEN_SET_SIZE = 3;
+// Life points Monster Eye pays to add Polymerization back.
+const MONSTER_EYE_COST = 1000;
+// ATK Emes the Infinity gains each time it destroys a monster by battle: it swings first to grow before the others.
+const EMES_GROWTH = 700;
+// Spirit Barrier and Astral Barrier: each is flipped while the other is on our field (barrierWall).
+const BARRIER_PARTNERS = {
+  "Spirit Barrier": "Astral Barrier",
+  "Astral Barrier": "Spirit Barrier",
+};
+// Cards the CPU uses to keep a face-up Armed Dragon LV3 alive until its Standby Phase level-up.
+const LV3_GUARDS = ["Level Up!", "Waboku", "Mirror Force", "Shrink"];
 // Final Countdown: its 2000 LP cost, and the draws we still make before it wins (it wins at the end of the 20th turn,
 // counting its own: 9 more Draw Phases of ours).
 const FINAL_COUNTDOWN_COST = 2000;
@@ -2678,6 +2693,14 @@ export function smartContext(e, p, L, prompt = null) {
         ["Spell Canceller", "Silent Swordsman LV7"].includes(name(c)),
     ) ||
     imperialUp;
+  // cpu-decks forum review Dec 24 (g11, A Peculiar Trio): our working face-up Spirit Barrier (no battle damage to us while we
+  // control a monster) and Astral Barrier (their attack on our monster becomes a direct attack): their attacks then cost us
+  // neither LP nor monsters, so our monsters stand in Attack Position.
+  const barrierWall =
+    !trapNegated &&
+    ["Spirit Barrier", "Astral Barrier"].every((barrier) =>
+      back.some((x) => enabled(x) && name(x) === barrier),
+    );
   // Face-up Spell/Trap cards on either side whose continuous effect is actually working.
   const activeLocks = [...back, ...theirBack].filter(
     (c) =>
@@ -3196,6 +3219,23 @@ export function smartContext(e, p, L, prompt = null) {
       name(girl) === "The Unhappy Girl"
     );
   }
+  // cpu-decks forum review Dec 24 (g11, Nightmare Horse): Invitation to a Dark Sleep's target cannot attack while the
+  // Invitation stays face-up (duel.js cardTargets remembers the link). With no rule the CPU still counted that monster as an
+  // attacker. True when monster `c` of `side` is held that way.
+  function sleepLocked(c, side) {
+    if (!e.cardTargets?.size) return false;
+    for (const [key, target] of e.cardTargets) {
+      if (target.controller !== side || target.sequence !== c.sequence)
+        continue;
+      if (target.location !== L.MZONE) continue;
+      const [holderSide, holderSeq] = key.split(":").map(Number);
+      const holder = q(holderSide, L.MZONE).find(
+        (x) => x.sequence === holderSeq,
+      );
+      if (holder && enabled(holder) && name(holder) === DARK_SLEEP) return true;
+    }
+    return false;
+  }
   // True when monster `c` of `side` cannot attack now: shadow relic, Flash Assailant, an attack lock, an Equip that forbids it,
   // or Thousand-Eyes Restrict. `ignore` leaves one lock out (used to ask "what if that lock were gone").
   function attackBlocked(c, side = p, future = false, ignore = null) {
@@ -3223,6 +3263,7 @@ export function smartContext(e, p, L, prompt = null) {
       activeLocks.some((x) => same(x, targetLock) && !same(x, ignore))
     )
       return true;
+    if (c.location === L.MZONE && sleepLocked(c, side)) return true;
     // Equips such as Mask of the Accursed, Ekibyo Drakmord and Paralyzing Potion stop the equipped monster attacking.
     // So does Flint ("cannot change its battle position or declare an attack", Vagabond deck review, 2026-11-29).
     if (
@@ -8910,6 +8951,55 @@ export function smartContext(e, p, L, prompt = null) {
       return 99;
     return null;
   }
+  // cpu-decks forum review Dec 24 (g11, Xaddgx's decks): activation rules for cards that had none. null = no rule here.
+  function cpuDecksDec24Value(c, cardName, chain) {
+    const placed = back.find((x) => same(x, c)) || c;
+    // A Peculiar Trio: Astral Barrier only answers an attack declared while it is face-up, so each Barrier flips in their
+    // Battle Phase (outside the Damage Step) or End Phase while the other is on our field. Astral Barrier had no rule and
+    // never flipped (7133 chain windows in the 50 baseline duels). Spirit Barrier alone keeps its own rule below.
+    const partner = BARRIER_PARTNERS[cardName];
+    if (partner && c.location === L.SZONE && !face(placed)) {
+      const theirWindow =
+        e.player !== p &&
+        !e.inDamageStep &&
+        [PHASE_BATTLE_START, PHASE_BATTLE_STEP, PHASE_END].includes(e.phase);
+      if (
+        chain &&
+        theirWindow &&
+        !trapNegated &&
+        back.some((x) => !same(x, c) && name(x) === partner) &&
+        !back.some((x) => face(x) && name(x) === cardName)
+      )
+        return 80;
+      return cardName === "Astral Barrier" ? -1 : null;
+    }
+    // Astral Barrier's trigger turns their attack on our monster into a direct attack: only behind a working Spirit Barrier
+    // (no damage, and our monster is not destroyed). Alone it would only hand them the damage.
+    if (cardName === "Astral Barrier" && c.location === L.SZONE)
+      return barrierWall && own.length ? 90 : -1;
+    // Slot Machine's Jackpot: "7" had no rule, and the generic guess refused it for its "destroy" text (487 offers, never
+    // played). Each face-up copy gives 700 LP when it is sent from the field to the GY, and three together draw 3: play it
+    // while a Spell/Trap Zone stays free for our Set cards, and always when it is the third.
+    if (cardName === "7" && c.location === L.HAND) {
+      if (chain || e.player !== p) return -1;
+      const up = back.filter((x) => face(x) && name(x) === cardName).length;
+      if (up + 1 >= SEVEN_SET_SIZE && optionalDrawSafe(SEVEN_SET_SIZE))
+        return 75;
+      return back.filter((x) => x.sequence < 5).length < 4 ? 55 : -1;
+    }
+    // Manawyddan fab Llyr T2: Monster Eye (pay 1000 LP: add Polymerization from our GY) had no rule. Creator's note: always,
+    // while we have more than 1000 LP and fewer than two Polymerization in hand or on the field.
+    if (cardName === "Monster Eye" && c.location === L.MZONE)
+      return !chain &&
+        e.player === p &&
+        e.lp[p] > MONSTER_EYE_COST &&
+        grave.some((x) => name(x) === "Polymerization") &&
+        [...hand, ...back].filter((x) => name(x) === "Polymerization").length <
+          2
+        ? 65
+        : -1;
+    return null;
+  }
   // cpu-decks forum review Dec 24 (g5: Ms. Chono, Aileen Rao, Daimon, Ridley Sheldon). These cards had no rule: the
   // Continuous Traps and hand/field negators passed every chain window (null passes there) and the Spells were never
   // played (Royal Command 0 of 1602 offers, Royal Oppression 0 of 1334, Battle-Scarred 0 of 2557, Checkmate 0 of 105,
@@ -10249,6 +10339,12 @@ export function smartContext(e, p, L, prompt = null) {
       ) &&
       !(cardName === "Kaiser Colosseum" && own.length) &&
       !["Ritual Weapon", "Fusion Weapon"].includes(cardName) &&
+      // cpu-decks forum review Dec 24 (g11): the third face-up "7" draws 3 and then frees all three zones.
+      !(
+        cardName === "7" &&
+        back.filter((x) => face(x) && name(x) === cardName).length + 1 >=
+          SEVEN_SET_SIZE
+      ) &&
       back.filter((x) => x.sequence < 5).length >=
         (e.aiModifiers?.spellTrapZones ?? 5) - 1 &&
       !slotWins() /* flag Dec 20b */
@@ -11456,6 +11552,7 @@ export function smartContext(e, p, L, prompt = null) {
           "Gravekeeper's Servant",
           "Solemn Wishes",
           "Poison Fangs",
+          "7" /* cpu-decks forum review Dec 24 (g11): three face-up copies draw 3 */,
         ].includes(cardName)
       )
         return -1;
@@ -12445,6 +12542,10 @@ export function smartContext(e, p, L, prompt = null) {
         if (beast && enemy.some((x) => projectedAttack(beast) > def(x)))
           return ritualGate(c, "The Masked Beast", 95);
       }
+    }
+    {
+      const g11 = cpuDecksDec24Value(c, cardName, chain);
+      if (g11 !== null) return g11;
     }
     // deck.activation: the deck-specific rules (deck_policy.js) get their say here; null means they have no rule for this card.
     const recent = deck.activation(c, chain);
@@ -15575,6 +15676,10 @@ export function smartContext(e, p, L, prompt = null) {
         after < atk(defender)
       )
         return 105;
+      // cpu-decks forum review Dec 24 (g11, Armed Dragon note "never in the same battle as Waboku"): our resolved Waboku
+      // already keeps the defender and our LP safe, so only the kill above is worth a Shrink (base game 04, turn 2: Shrink
+      // went on Sky Scout after Waboku had resolved, saving nothing).
+      if (e.battleProtected?.[p]) return -1;
       return (lost(before) && !lost(after)) ||
         (taken(before) >= e.lp[p] && taken(after) < e.lp[p])
         ? 88
@@ -17839,6 +17944,12 @@ export function smartContext(e, p, L, prompt = null) {
           return 1000 * fire.length;
         case "Element Valkyrie":
           return fire.length ? 500 : 0;
+        // cpu-decks forum review Dec 24 (g11, Nightmare Horse note): +1500 while our hand and Spell & Trap Zones are empty
+        // (its script counts zones 0-4 only, not the Field Zone).
+        case "Theban Nightmare":
+          return handAfter === 0 && !back.some((x) => x.sequence < 5)
+            ? 1500
+            : 0;
         // cpu-decks forum review Dec 24 (g10): Perfect Machine King gains 500 for each other Machine on the field (both sides).
         case "Perfect Machine King":
           return (
@@ -18971,11 +19082,48 @@ export function smartContext(e, p, L, prompt = null) {
         ))
     );
   }
+  // cpu-decks forum review Dec 24 (g11, Xaddgx's decks): monsters that only work face-up are Normal Summoned, not Set.
+  // - Behind our barrierWall nothing is lost in Attack Position (A Peculiar Trio note), so no monster but a Flip is Set.
+  // - Armed Dragon LV3 levels up in our Standby Phase only face-up (Set 14 times in the Armed Dragon baseline): face-up
+  //   while LV5 is in the hand or Deck and we hold a guard for it (creator's note) or nothing of theirs beats it.
+  // - Monster Eye's ignition effect needs it face-up: face-up while Polymerization is in our GY and we have the LP.
+  // - Invitation to a Dark Sleep locks an attacker on its Normal Summon (creator's note: never Set it).
+  // - Nightmare Horse attacks directly: see below.
+  function cpuDecksDec24FaceUp(c, cardName) {
+    if (c.location !== L.HAND || !effectsEnabled(p)) return false;
+    if (barrierWall && !(data(c).type & TYPE_FLIP)) return true;
+    if (cardName === "Armed Dragon LV3")
+      return (
+        [...hand, ...q(p, L.DECK)].some(
+          (x) => name(x) === "Armed Dragon LV5",
+        ) &&
+        ([...hand, ...back].some((x) => LV3_GUARDS.includes(name(x))) ||
+          !enemy.some(
+            (x) => face(x) && !attackBlocked(x, 1 - p, true) && atk(x) > atk(c),
+          ))
+      );
+    if (cardName === "Monster Eye")
+      return (
+        e.lp[p] > MONSTER_EYE_COST &&
+        grave.some((x) => name(x) === "Polymerization")
+      );
+    // Nightmare Horse (attacks directly, 500 ATK) was Set 16 times and never attacked: face-up when nothing of theirs can
+    // attack it, or with our Nightmare's Steelcage to hold their attacks (creator's note).
+    if (cardName === "Nightmare Horse")
+      return (
+        [...hand, ...back].some((x) => name(x) === "Nightmare's Steelcage") ||
+        enemy.every(
+          (x) => !face(x) || !(x.position & 1) || attackBlocked(x, 1 - p, true),
+        )
+      );
+    return cardName === DARK_SLEEP && enemy.length > 0;
+  }
   // True when monster `c` should be Set face-down instead of Summoned face-up. The chain of checks goes from special cases (the
   // listed cards, flip monsters, summon-for-attack, safer position) to general rules (defence beats attack, Flip effects).
   function preferSet(c) {
     const cardName = name(c);
     if (wanghuDestroys(c)) return true;
+    if (cpuDecksDec24FaceUp(c, cardName)) return false;
     // cpu-decks forum review Dec 24 (g10, Xaddgx's notes). Invader of the Throne and Spear Cretin: "always set, never Normal
     // Summon" (their FLIP effects). The Gadgets: "always Normal Summon face-up, never set" (each searches the next one, and
     // Stronghold the Moving Fortress needs all three face-up).
@@ -19972,6 +20120,8 @@ export function smartContext(e, p, L, prompt = null) {
     if (replayRule("efficient_sacrifice") && name(c) === "Dark Dust Spirit")
       return summonScore(c) > 0;
     if (exodiaPieces.has(c.code)) return false;
+    // cpu-decks forum review Dec 24 (g11): preferSet alone kept these Set (summonUtility had no reason to Summon them).
+    if (own.length < 5 && cpuDecksDec24FaceUp(c, name(c))) return true;
     // cpu-decks forum review Dec 24 (g6, Bob McGuire after game 23 turn 1): Black Dragon's Chick only sends itself face-up,
     // so beside a Red-Eyes Black Dragon in hand it is Summoned for it (it was Set and the Dragon stayed in hand).
     if (
@@ -22433,6 +22583,8 @@ export function smartContext(e, p, L, prompt = null) {
     // A monster that cannot be attacked loses nothing in Attack Position (Discord 2026-11-25: A Legendary Ocean put The Legendary
     // Fisherman in Defense against a stronger monster although Umi kept it safe).
     if (attackLocked({ ...c, position: POS_FACEUP_ATTACK }, true)) return true;
+    // cpu-decks forum review Dec 24 (g11, A Peculiar Trio note): nor behind our Spirit Barrier + Astral Barrier (barrierWall).
+    if (barrierWall && !(data(c).type & TYPE_FLIP)) return true;
     const bash =
         relic(1 - p, "cursed_shield_bash") || relic(1 - p, "labyrinth_bastion"),
       swing = (x) =>
@@ -23480,6 +23632,18 @@ export function smartContext(e, p, L, prompt = null) {
     if (attackerName === "White Magical Hat" && dmg > 0)
       score += q(1 - p, L.HAND).length > 0 ? 600 : 0;
     if (attackerName === "Kycoo the Ghost Destroyer" && dmg > 0) score += 400;
+    // cpu-decks forum review Dec 24 (g11, Slot Machine's Jackpot note): Emes the Infinity gains 700 ATK each time it destroys a
+    // monster by battle, so it attacks first when it wins its battle (it then also beats more of what is left).
+    if (
+      attackerName === "Emes the Infinity" &&
+      enabled(attacker) &&
+      target &&
+      face(target) &&
+      !resilient(target, attacker) &&
+      combatPower(attacker, target) >
+        (target.position & POS_FACEUP_ATTACK ? atk(target) : def(target))
+    )
+      score += EMES_GROWTH;
     // hidden info Dec 1: only a monster the CPU can see or remembers counts as an Effect Monster here.
     if (
       attackerName === "Dark Balter the Terrible" &&
@@ -23987,6 +24151,23 @@ export function smartContext(e, p, L, prompt = null) {
     if (effectName === "Mind Control" && cand.location === L.MZONE)
       return cand.controller !== p
         ? 20000 + (face(cand) ? targetValue(cand) + atk(cand) / 1000 : 900)
+        : -1000000000;
+    // cpu-decks forum review Dec 24 (g11, Armed Dragon note): Armed Dragon LV3 summons LV5 from the hand or Deck: the Deck copy
+    // first, so the hand keeps its cards (LV5's own cost and Graceful Charity discards want them).
+    if (effectName === "Armed Dragon LV3")
+      return name(cand) === "Armed Dragon LV5"
+        ? 50000 + (cand.location === L.DECK ? 1000 : 0)
+        : -1000000000;
+    // cpu-decks forum review Dec 24 (g11, Nightmare Horse note): Invitation to a Dark Sleep stops one monster of theirs
+    // attacking. It had no rule. Their strongest attacker that is not already held (another Invitation, Nightmare Wheel,
+    // Spellbinding Circle...: attackBlocked); a Set monster cannot attack yet.
+    if (effectName === DARK_SLEEP && cand.location === L.MZONE)
+      return cand.controller !== p
+        ? 10000 +
+            (face(cand)
+              ? (attackBlocked(cand, cand.controller) ? 0 : 5000) +
+                Math.min(4999, atk(cand))
+              : 1000)
         : -1000000000;
     // review Dec 21 (08839f24): Sword of the Soul-Eater Tributes every other Normal Monster, so the strongest one carries it
     // (it went on Phantom Dewan 700 and Tributed Sonic Duck 1700).
