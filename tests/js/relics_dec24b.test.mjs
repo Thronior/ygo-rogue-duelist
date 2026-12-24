@@ -35,6 +35,8 @@ const KEYS = [
   "super_metamorphosis",
   "regenerating_limbs",
   "gun",
+  "territory",
+  "banner_of_the_vanguard",
 ];
 const START_LP = 8000;
 const MOKEY = id("Mokey Mokey");
@@ -42,6 +44,7 @@ const BEWD = id("Blue-Eyes White Dragon");
 const KURIBOH = id("Kuriboh");
 const MASAKI = id("Masaki the Legendary Swordsman");
 const FLAME_SWORDSMAN = id("Flame Swordsman");
+const BATTLE_OX = id("Battle Ox"); // a Beast-Warrior
 const LEFT_ARM = id("Left Arm of the Forbidden One");
 
 // Each relic's duel script, as passives.script writes it for a run that owns only that relic.
@@ -227,6 +230,39 @@ describe("Second set of Dec 24 relics in the core", () => {
       return seen;
     };
     expect(hand("regenerating_limbs") - hand("")).toBe(1);
+  });
+
+  // The user, 2026-12-24 (Sonnybc's Discord ideas): both relics of Dec 9 count Beast-Warriors too.
+  it("Territory: 2 Beast-Warriors weaken the opponent's Summoned monster", () => {
+    const summoned = (oxen) => {
+      play("territory", {
+        deck: fill(KURIBOH),
+        setup: [
+          ...Array(oxen).fill(onField(BATTLE_OX)),
+          `Duel.SpecialSummon(Duel.CreateToken(1,${BEWD}),0,1,1,false,false,POS_FACEUP_ATTACK)`,
+        ].join(" "),
+        turns: 1,
+      });
+      return mine(BEWD, 1).map((c) => c.attack);
+    };
+    expect(summoned(1)).toEqual([3000]);
+    expect(summoned(2)).toEqual([2500]);
+  });
+
+  it("Banner of the Vanguard: a Normal Summoned Beast-Warrior brings another from the hand", () => {
+    const oxen = (key) => {
+      play(key, {
+        deck: fill(BATTLE_OX),
+        turns: 1,
+        plan: (m) =>
+          m.type === M.SELECT_IDLECMD && m.player === 0 && m.summons.length
+            ? { type: R.SELECT_IDLECMD, action: I.SELECT_SUMMON, index: 0 }
+            : null,
+      });
+      return mine(BATTLE_OX).map((c) => c.attack);
+    };
+    expect(oxen("")).toEqual([1700]);
+    expect(oxen("banner_of_the_vanguard")).toEqual([2200, 2200]);
   });
 
   it("Gun: the 1 in 10 win in your first Standby Phase names its own reason and animation", () => {

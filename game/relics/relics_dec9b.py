@@ -36,7 +36,7 @@ ROWS = [
         "territory",
         "Territory",
         90,
-        "While you control 2 or more face-up Beast monsters, each monster your opponent Normal or Special Summons loses 500 ATK/DEF.",
+        "While you control 2 or more face-up Beast and/or Beast-Warrior monsters, each monster your opponent Normal or Special Summons loses 500 ATK/DEF.",
         "Sogen",
         "Beast",
         "defense",
@@ -326,11 +326,12 @@ def feral_instinct():
     )
 
 
-def territory(beasts, loss) -> str:
-    """Territory (2 Beasts, -500) and Apex Predator (1 Beast, -800): each monster the opponent Normal or Special Summons while
-    the condition holds loses ATK/DEF for as long as it stays face-up. `weak` marks them for Apex Predator's LP gain.
+def territory(beasts, loss, races="RACE_BEAST") -> str:
+    """Territory (2 Beasts and/or Beast-Warriors, -500) and Apex Predator (1 Beast, -800): each monster the opponent
+    Normal or Special Summons while the condition holds loses ATK/DEF for as long as it stays face-up. `weak` marks them for
+    Apex Predator's LP gain.
     """
-    beast = "function(c) return c:IsFaceup() and c:IsRace(RACE_BEAST) end"
+    beast = f"function(c) return c:IsFaceup() and c:IsRace({races}) end"
     return f"""do local weak={{}}
 local function theirs(c) return c:IsControler(1) and c:IsFaceup() end
 for _,code in ipairs({{EVENT_SUMMON_SUCCESS,EVENT_SPSUMMON_SUCCESS}}) do
@@ -640,7 +641,7 @@ def effect(kind: str):
     if key == "feral_instinct":
         return feral_instinct()
     if key == "territory":
-        return territory(2, 500)
+        return territory(2, 500, "RACE_BEAST|RACE_BEASTWARRIOR")
     if key == "court_audience":
         return court_audience()
     if key == "crump_card":

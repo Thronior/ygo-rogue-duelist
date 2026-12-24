@@ -93,7 +93,7 @@ FUSED = [
     (
         "banner_of_the_vanguard",
         "Banner of the Vanguard",
-        "Warrior and Beast-Warrior monsters you control gain 500 ATK. Once per turn, when you Normal Summon a Warrior monster: You can Special Summon 1 Warrior monster from your hand.",
+        "Warrior and Beast-Warrior monsters you control gain 500 ATK. Once per turn, when you Normal Summon a Warrior or Beast-Warrior monster: You can Special Summon 1 Warrior or Beast-Warrior monster from your hand.",
         "Command Knight",
         ("blade", "vanguard_call"),
     ),
@@ -247,14 +247,15 @@ def fiend_summon():
     )
 
 
-def warrior_call(level4, position):
-    """Vanguard Call (a Level 4 or lower Warrior, Defense Position) and Banner of the Vanguard (any Warrior, either
-    position, the player's choice): once per turn, when you Normal Summon a Warrior (Tribute Summons too).
+def warrior_call(level4, position, races="RACE_WARRIOR"):
+    """Vanguard Call (a Level 4 or lower Warrior, Defense Position) and Banner of the Vanguard (any Warrior or
+    Beast-Warrior, either position, the player's choice): once per turn, when you Normal Summon one of `races` (Tribute
+    Summons too).
     """
     from approved_relic_effects import event
 
-    can = f"function(c,e) return c:IsMonster() and c:IsRace(RACE_WARRIOR){' and c:IsLevelBelow(4)' if level4 else ''} and c:IsCanBeSpecialSummoned(e,0,0,false,false,{position}) end"
-    warrior = "eg:IsExists(function(c) return c:IsControler(0) and c:IsFaceup() and c:IsRace(RACE_WARRIOR) end,1,nil)"
+    can = f"function(c,e) return c:IsMonster() and c:IsRace({races}){' and c:IsLevelBelow(4)' if level4 else ''} and c:IsCanBeSpecialSummoned(e,0,0,false,false,{position}) end"
+    warrior = f"eg:IsExists(function(c) return c:IsControler(0) and c:IsFaceup() and c:IsRace({races}) end,1,nil)"
     return (
         "do local used=-1 "
         + event(
@@ -407,7 +408,7 @@ def fused(key: str):
                     500,
                     "c:IsRace(RACE_WARRIOR|RACE_BEASTWARRIOR)",
                 ),
-                warrior_call(False, "POS_FACEUP"),
+                warrior_call(False, "POS_FACEUP", "RACE_WARRIOR|RACE_BEASTWARRIOR"),
             )
         )
     if key == "legacy_of_the_sword":

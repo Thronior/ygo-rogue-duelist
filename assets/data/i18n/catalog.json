@@ -32449,7 +32449,7 @@
  },
  {
   "group": "relic",
-  "en": "Warrior and Beast-Warrior monsters you control gain 500 ATK. Once per turn, when you Normal Summon a Warrior monster: You can Special Summon 1 Warrior monster from your hand.",
+  "en": "Warrior and Beast-Warrior monsters you control gain 500 ATK. Once per turn, when you Normal Summon a Warrior or Beast-Warrior monster: You can Special Summon 1 Warrior or Beast-Warrior monster from your hand.",
   "kind": "exact",
   "ctx": "relic effect (banner_of_the_vanguard)"
  },
@@ -32797,7 +32797,7 @@
  },
  {
   "group": "relic",
-  "en": "While you control 2 or more face-up Beast monsters, each monster your opponent Normal or Special Summons loses 500 ATK/DEF.",
+  "en": "While you control 2 or more face-up Beast and/or Beast-Warrior monsters, each monster your opponent Normal or Special Summons loses 500 ATK/DEF.",
   "kind": "exact",
   "ctx": "relic effect (territory)"
  },

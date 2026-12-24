@@ -207,7 +207,7 @@ RULES = {
     # The second batch (relics_dec9b.py); the Ninja, Knight and Agent relics weigh by their cards (archetype_relics.CARD_THEMES).
     "substitution_jutsu": (("flip",), NARROW),
     "feral_instinct": (_races("Beast", "Beast-Warrior", "Winged Beast"), BROAD),
-    "territory": (_races("Beast"), BROAD),
+    "territory": (_races("Beast", "Beast-Warrior"), BROAD),
     "court_audience": (_races("Warrior"), COMMON),
     "tainted_goddess_blessing": (("fusion",), NARROW),
     "fusion_rescue": (("fusion",), NARROW),
