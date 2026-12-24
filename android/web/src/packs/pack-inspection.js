@@ -38,3 +38,47 @@ export function sortPackCards(entries, sort, card, registered) {
     return primary || x.name.localeCompare(y.name) || a.id - b.id;
   });
 }
+
+// Dec 24: the pack window's search box (Discord Deksametazon, "search for a specific card in a pack to see if its in
+// there before buying"). It filters the whole pack, not only the cards drawn so far: the list is cut to `shown` after
+// this. `match` is the summary-link filter (or null); `query` is tested with `matchesQuery(card, query)`.
+export function filterPackEntries(
+  entries,
+  card,
+  { match = null, query = "", matchesQuery } = {},
+) {
+  const q = String(query || "").trim();
+  if (!match && !q) return entries;
+  return entries.filter((x) => {
+    const c = card(x.id);
+    return (!match || match(c)) && (!q || !!(c && matchesQuery(c, q)));
+  });
+}
+
+// Dec 24: the rarest cards of a pack, for the hover card on the opponent screen (OGMagikarps: "you have to click and
+// close every pack to see whats in it"). Read from the pack's printed rarities, rarest first, then the Rare slot.
+const RARITY_RANK = [
+  "Ultimate Rare",
+  "Secret Rare",
+  "Ultra Rare",
+  "Super Rare",
+  "Rare",
+];
+export function rarestPackCards(pack, limit = 8) {
+  if (!pack) return [];
+  const rank = (id) => {
+    const names = pack.rarities?.[id] || [];
+    let best = RARITY_RANK.length;
+    for (const name of names) {
+      const i = RARITY_RANK.indexOf(name);
+      if (i >= 0 && i < best) best = i;
+    }
+    return best;
+  };
+  const ids = [...new Set([...(pack.rare || []), ...(pack.common || [])])];
+  return ids
+    .map((id, order) => [id, rank(id), order])
+    .sort((a, b) => a[1] - b[1] || a[2] - b[2])
+    .slice(0, limit)
+    .map(([id]) => id);
+}

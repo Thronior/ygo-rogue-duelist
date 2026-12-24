@@ -36158,6 +36158,66 @@ button.fusion-hint:focus-visible b {
   width: 110px;
 }
 
+/* Dec 24: the pack window's search box (the deck editor's .deck-bar-search look) beside Sort by. */
+[data-pack-inspection] .pack-search {
+  display: inline-block;
+  width: min(240px, 100%);
+  margin: 0 0 6px 8px;
+  vertical-align: middle;
+}
+
+/* Dec 24: a GUARANTEED PACK's hover card on the opponent screen (route-relic-hover.js): picture, count, description,
+   then a row of its rarest cards. */
+.route-relic-hover.route-pack-hover {
+  width: min(360px, 100vw - 16px);
+}
+
+.route-pack-detail {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.route-pack-detail .route-pack-art {
+  flex: none;
+  width: 78px;
+  border-radius: 4px;
+}
+
+.route-pack-detail small {
+  color: #bcdff6;
+}
+
+.route-pack-detail .pack-details {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+
+.route-pack-detail .card-link {
+  color: #bcdff6;
+  text-decoration: none;
+}
+
+.route-pack-detail .pack-term-icon img {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}
+
+.route-pack-cards {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 3px;
+  margin-top: 8px;
+}
+
+.route-pack-cards img {
+  width: 100%;
+  aspect-ratio: 59/86;
+  border-radius: 2px;
+  object-fit: cover;
+}
+
 /* Discord Dec 11 (Prunk44, unfolded phone): on wide screens a full hand reached under these corner buttons, so the last
    card was partly covered. In landscape the hand row stops before the button column (phones in landscape keep their card
    size: there the cards are sized by the row's height). */

@@ -560,6 +560,8 @@ import {
   allCardsPackDescription,
   formatPackChance,
   sortPackCards,
+  filterPackEntries,
+  rarestPackCards,
 } from "./src/packs/pack-inspection.js";
 
 import {
@@ -6564,7 +6566,17 @@ var routeRelicHover = installRouteRelicHover({
     content?.artifacts?.[id]
       ? `<h3>${esc(content.artifacts[id][0])}</h3>${routeRelicDetail(id)}`
       : "",
+  pack: routePackDetail,
 });
+// Dec 24: a GUARANTEED PACK's hover card on the opponent screen: picture, card count, description and counts, then its
+// rarest cards (lazy pictures). Built from content only; the odds window still opens on a click.
+function routePackDetail(pid) {
+  const pack = packInfo(pid);
+  if (!pack) return "";
+  const size = new Set([...(pack.common || []), ...(pack.rare || [])]).size,
+    top = rarestPackCards(pack, 8);
+  return `<h3>${esc(pack.name)}</h3><div class="route-pack-detail"><img class="route-pack-art" src="assets/packs/${esc(pid)}.jpg" alt=""><div><small data-no-i18n>${esc(translateWith("{0} cards", size))}</small><p class="pack-details" data-no-i18n>${packDetailsHtml(packTermCounts(content, pid), packDescription(pack))}</p></div></div>${top.length ? `<div class="route-pack-cards">${top.map((id) => `<img src="${image(id)}" alt="" loading="lazy" decoding="async">`).join("")}</div>` : ""}`;
+}
 
 let shopSelection = new Set(),
   shopInventoryKey = null;
@@ -20541,21 +20553,27 @@ async function inspectPack(pid, filter = "") {
       starred = (id) => cardMark(markRun, id) === 1,
       stars = entries.filter((x) => starred(x.id)).length;
 
-    panel.innerHTML = `<label>Sort by <select data-pack-sort><option value="rarity">Rarity (rarest pulls first)</option><option value="frame">Card frame</option><option value="unregistered">Unregistered first</option></select></label><small class="muted pack-registration-count">${unregistered} / ${entries.length} cards unregistered · Odds per ${packCardCount(pid)}-card pack, rounded</small>${stars ? `<small class="pack-star-count" title="Your ★ cards in this pack"><b>★</b> <span>${stars}</span></small>` : ""}<div class="pack-term-filter" role="status" hidden></div><div class="cardgrid"></div><button data-pack-more>Show more</button>`;
+    panel.innerHTML = `<label>Sort by <select data-pack-sort><option value="rarity">Rarity (rarest pulls first)</option><option value="frame">Card frame</option><option value="unregistered">Unregistered first</option></select></label><input type="search" class="deck-bar-search pack-search" data-pack-search placeholder="Search cards" aria-label="Search names and effect text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><small class="muted pack-registration-count">${unregistered} / ${entries.length} cards unregistered · Odds per ${packCardCount(pid)}-card pack, rounded</small>${stars ? `<small class="pack-star-count" title="Your ★ cards in this pack"><b>★</b> <span>${stars}</span></small>` : ""}<div class="pack-term-filter" role="status" hidden></div><div class="cardgrid"></div><button data-pack-more>Show more</button>`;
 
     const select = panel.querySelector("select"),
       grid = panel.querySelector(".cardgrid"),
       more = panel.querySelector("[data-pack-more]"),
       chip = panel.querySelector(".pack-term-filter"),
+      search = panel.querySelector("[data-pack-search]"),
       auto = autoMore(more, { closeOn: modal });
     let shown = 80,
-      sorted = [];
+      sorted = [],
+      query = "",
+      searchTimer = 0;
 
     // The card grid: filtered by the summary link, sorted, the first `shown` cards; More adds 80.
     const draw = () => {
-      const list = termFilter
-        ? entries.filter((x) => termFilter.match(card(x.id)))
-        : entries;
+      // Dec 24: the search box filters the whole pack too (with the summary link), before the list is cut to `shown`.
+      const list = filterPackEntries(entries, card, {
+        match: termFilter?.match,
+        query,
+        matchesQuery: cardMatchesQuery,
+      });
       chip.hidden = !termFilter;
       if (termFilter)
         chip.innerHTML = `<span data-no-i18n>${translateWith("Showing only {0}", `<b>${esc(termFilter.label)}</b>`)}</span> <small>${list.length} / ${entries.length}</small><button type="button" class="pack-term-clear" data-pack-term-clear aria-label="Clear filter" title="Clear filter">✕</button>`;
@@ -20580,6 +20598,17 @@ async function inspectPack(pid, filter = "") {
     more.addEventListener("click", () => {
       shown += 80;
       draw();
+    });
+    // Dec 24: redraws 300 ms after the last letter, like the deck editor's box; only the grid is redrawn, so the box
+    // keeps its focus and caret.
+    search.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        if (!panel.isConnected || query === search.value) return;
+        query = search.value;
+        shown = 80;
+        draw();
+      }, 300);
     });
     chip.addEventListener("click", (e) => {
       if (!e.target.closest("[data-pack-term-clear]")) return;

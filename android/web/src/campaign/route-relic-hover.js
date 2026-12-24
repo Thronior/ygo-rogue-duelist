@@ -2,9 +2,11 @@
 // screen"). Pointing a mouse at a relic chip (the shop relic beside each Shop boost) shows the same details as tapping
 // it: picture, price, effect and fusion hint, in a small card beside the chip. Touch screens keep the tap window.
 // Cheap: one element, filled only when the pointer moves onto another chip; no listeners on the chips themselves.
-const CHIP = ".route-relic-chip[data-relic]";
+// Dec 24 (OGMagikarps, Discord; "will do the hover thing"): a GUARANTEED PACK button gets the same card with the pack's
+// picture, description and rarest cards (`pack(pid)`), so nobody has to open and close every pack to compare them.
+const CHIP = ".route-relic-chip[data-relic], .encounter-pack[data-pack]";
 
-export function installRouteRelicHover({ active, detail }) {
+export function installRouteRelicHover({ active, detail, pack = () => "" }) {
   let tip = null,
     shown = null;
   const hide = () => {
@@ -22,7 +24,10 @@ export function installRouteRelicHover({ active, detail }) {
       y = r.top + r.height / 2 - b.height / 2;
     if (x + b.width > W - 8) x = r.left - gap - b.width;
     if (x < 8) {
-      x = Math.min(Math.max(8, r.left + r.width / 2 - b.width / 2), W - b.width - 8);
+      x = Math.min(
+        Math.max(8, r.left + r.width / 2 - b.width / 2),
+        W - b.width - 8,
+      );
       y = r.bottom + gap;
       if (y + b.height > H - 8) y = r.top - gap - b.height;
     }
@@ -35,7 +40,8 @@ export function installRouteRelicHover({ active, detail }) {
     const chip = e.target.closest?.(CHIP);
     if (!chip || !active()) return hide();
     if (shown === chip) return;
-    const html = detail(chip.dataset.relic);
+    const isPack = !chip.dataset.relic,
+      html = isPack ? pack(chip.dataset.pack) : detail(chip.dataset.relic);
     if (!html) return hide();
     if (!tip) {
       tip = document.createElement("div");
@@ -44,6 +50,7 @@ export function installRouteRelicHover({ active, detail }) {
       document.body.append(tip);
     }
     shown = chip;
+    tip.classList.toggle("route-pack-hover", isPack);
     tip.innerHTML = html;
     tip.hidden = false;
     place(chip);
