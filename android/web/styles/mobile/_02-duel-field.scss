@@ -157,6 +157,7 @@
 }
 .zone .power {
   position: absolute;
+  z-index: 2; /* above .shiny-foil, whose glow covered the numbers (nayeemhi, Discord Dec 24b) */
   bottom: -1px;
   left: 0;
   right: 0;

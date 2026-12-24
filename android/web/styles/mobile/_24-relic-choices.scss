@@ -175,11 +175,13 @@
   margin-top: 10px;
 }
 /* Discord Dec 19 #31 (Lunabell, phone): the Card Picker's list filled the window and its Confirm button sat below it, out
-   of sight; swiping scrolled the list, not the window. Confirm stays pinned to the bottom of the window. */
+   of sight; swiping scrolled the list, not the window. Confirm stays pinned to the bottom of the window.
+   Dec 24b (Memitim): the same for Set It Up and Lucky Loot, whose button sat below the whole Deck. */
 .name-pick {
   background: inherit;
 }
-.name-pick > .pick-confirm {
+.name-pick > .pick-confirm,
+.relic-card-choices ~ .pick-confirm {
   position: sticky;
   bottom: -20px;
   z-index: 3;

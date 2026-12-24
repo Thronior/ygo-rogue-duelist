@@ -1173,6 +1173,16 @@ dialog:has(.inspect) .inspect {
     padding-bottom: 0;
   }
 }
+/* On a phone held sideways the names covered the small portraits and broke mid-word ("VALENTIN / E"; user, Discord Dec 24b):
+   hidden like in portrait. The details panel shows the picked duelist's name. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .character-select-page .roster .portrait > span {
+    display: none;
+  }
+  .character-select-page .roster .portrait img {
+    padding-bottom: 0;
+  }
+}
 /* Portrait relics strip and portrait route layout. */
 .portrait-relics {
   display: none;
