@@ -679,7 +679,7 @@ Duel.RegisterEffect(e,0) end""")
         lines.append(junk(run, scale))
     if "tribute_payment" in run.get("curses", []):
         lines.append(tribute_payment(scale, run["curses"].count("tribute_payment")))
-    # Ashen Droll (never stacks) and Ojamagic (stacks: 1 Token per copy each Standby Phase; amplified 2 per copy once, at
+    # Ashen Droll (never stacks) and Ojamagic (stacks: 2 Tokens per copy in your first Standby Phase, Dec 25; amplified 2 per copy once, at
     # the start of the Duel), 2026-12-09 / Dec 10.
     from approved_relic_effects import ashen_droll, ojamagic
 

@@ -1606,17 +1606,18 @@ OJAMA_TOKEN = (
 # 300 damage "when it is destroyed", while the curse's deal 500 (1000 amplified) each time one leaves the field. Same
 # stats, picture and "Ojama" archetype; their own text says what they do.
 OJAMAGIC_TOKEN, OJAMAGIC_TOKEN_AMPLIFIED = 190000060, 190000061
+OJAMAGIC_TOKENS = 2  # per copy, amplified or not; the plain curse summons them once, in your first Standby Phase
 
 
 def ojamagic(scale, copies=1) -> str:
-    """Ojamagic: at the start of each of your Standby Phases, Ojama Trio's Tokens are Special Summoned to your field in
-    Defense Position, 1 per copy, as many as your free Main Monster Zones hold. Like Ojama Trio's they cannot be Tributed
+    """Ojamagic: at the start of your first Standby Phase only (user, 2026-12-25; it was every Standby Phase), Ojama Trio's
+    Tokens are Special Summoned to your field in Defense Position, 2 per copy (it was 1), as many as your free Main Monster Zones hold. Like Ojama Trio's they cannot be Tributed
     for a Tribute Summon; the user's change: each time one leaves the field (not only when destroyed) its controller takes
     500 damage. Amplified (user, Dec 10): 2 Tokens per copy once (3 until the user's nerf, Dec 12), at the start of the Duel (EVENT_STARTUP, as the other "at
     the start of the Duel" relics), and none in the Standby Phases after that; 1000 damage each. Nothing happens while you
     cannot Special Summon it (No Specials Allowed; amplified Shield Breaker's Defense Position ban), so those never roll with
     it (feedback_update.CLASHES)."""
-    count = (2 if scale >= 2 else 1) * max(1, int(copies))
+    count = OJAMAGIC_TOKENS * max(1, int(copies))
     damage = 1000 if scale >= 2 else 500
     when = (
         "e:SetCode(EVENT_STARTUP)"
@@ -1625,7 +1626,7 @@ def ojamagic(scale, copies=1) -> str:
     )
     return f"""do local T={OJAMAGIC_TOKEN_AMPLIFIED if scale>=2 else OJAMAGIC_TOKEN}
 local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) {when}
-e:SetOperation(function(e){" e:Reset()" if scale >= 2 else ""}
+e:SetOperation(function(e) e:Reset()
  local n=math.min({count},Duel.GetLocationCount(0,LOCATION_MZONE))
  if n<=0 or not Duel.IsPlayerCanSpecialSummonMonster(0,T,0,TYPES_TOKEN,0,1000,2,RACE_BEAST,ATTRIBUTE_LIGHT,POS_FACEUP_DEFENSE) then return end
  for i=1,n do local c=Duel.CreateToken(0,T)

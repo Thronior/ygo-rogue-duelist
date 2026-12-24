@@ -6222,7 +6222,7 @@
  "Ojamagic": "擾亂魔法",
  "You cannot add cards from your Deck to your hand, except by drawing them.": "我方無法以抽牌以外的方法從牌組將卡加入手牌。",
  "You cannot add cards to your hand, except by drawing them, and you cannot draw cards, except for your normal draw (1 card) in your Draw Phase.": "自己不能用抽卡以外的方法把卡加入手牌，自己的抽卡階段的通常抽卡（1張）以外不能抽卡。",
- "During each of your Standby Phases: Special Summon 1 \"Ojama Token\" (Beast/LIGHT/Level 2/ATK 0/DEF 1000) to your field in Defense Position. It cannot be Tributed for a Tribute Summon. Each time one of these Tokens leaves the field, its controller takes 500 damage.": "在我方的每次準備階段時，以守備表示特殊召喚１隻「擾亂怪衍生物」（獸族・光・星２・攻０／守１０００）至我方場上。此衍生物無法為了升級召喚而解放。每當此衍生物從場上離開時，此衍生物的控制者受到５００傷害。",
+ "During your first Standby Phase: Special Summon 2 \"Ojama Tokens\" (Beast/LIGHT/Level 2/ATK 0/DEF 1000) to your field in Defense Position. They cannot be Tributed for a Tribute Summon. Each time one of these Tokens leaves the field, its controller takes 500 damage.": "在我方的第１次準備階段時，以守備表示特殊召喚２隻「擾亂怪衍生物」（獸族・光・星２・攻０／守１０００）至我方場上。這些衍生物無法為了升級召喚而解放。每當這些衍生物從場上離開時，其控制者受到５００傷害。",
  "During each of your Standby Phases: Special Summon 3 \"Ojama Tokens\" (Beast/LIGHT/Level 2/ATK 0/DEF 1000) to your field in Defense Position. They cannot be Tributed for a Tribute Summon. Each time one of these Tokens leaves the field, its controller takes 1000 damage.": "自己的每次準備階段，把3隻「擾亂怪衍生物」（獸族·光·2星·攻0/守1000）在自己場上守備表示特殊召喚。這些衍生物不能用於升級召喚的解放。每次這些衍生物從場上離開，那個衍生物的控制者受到1000傷害。",
  "Design": "設計",
  "How to unlock": "解鎖方式",

@@ -6220,7 +6220,7 @@
  "Ojamagic": "おジャマジック",
  "You cannot add cards from your Deck to your hand, except by drawing them.": "自分はドロー以外の方法でデッキからカードを手札に加える事ができない。",
  "You cannot add cards to your hand, except by drawing them, and you cannot draw cards, except for your normal draw (1 card) in your Draw Phase.": "自分はドロー以外の方法でカードを手札に加える事ができず、自分のドローフェイズの通常のドロー（１枚）以外でカードをドローできない。",
- "During each of your Standby Phases: Special Summon 1 \"Ojama Token\" (Beast/LIGHT/Level 2/ATK 0/DEF 1000) to your field in Defense Position. It cannot be Tributed for a Tribute Summon. Each time one of these Tokens leaves the field, its controller takes 500 damage.": "自分スタンバイフェイズ毎に、「おジャマトークン」（獣族・光・星２・攻０／守１０００）１体を自分フィールドに守備表示で特殊召喚する。このトークンはアドバンス召喚のためにはリリースできない。このトークンがフィールドから離れる度に、このトークンのコントローラーは５００ダメージを受ける。",
+ "During your first Standby Phase: Special Summon 2 \"Ojama Tokens\" (Beast/LIGHT/Level 2/ATK 0/DEF 1000) to your field in Defense Position. They cannot be Tributed for a Tribute Summon. Each time one of these Tokens leaves the field, its controller takes 500 damage.": "自分の最初のスタンバイフェイズに、「おジャマトークン」（獣族・光・星２・攻０／守１０００）２体を自分フィールドに守備表示で特殊召喚する。このトークンはアドバンス召喚のためにはリリースできない。このトークンがフィールドから離れる度に、このトークンのコントローラーは５００ダメージを受ける。",
  "During each of your Standby Phases: Special Summon 3 \"Ojama Tokens\" (Beast/LIGHT/Level 2/ATK 0/DEF 1000) to your field in Defense Position. They cannot be Tributed for a Tribute Summon. Each time one of these Tokens leaves the field, its controller takes 1000 damage.": "自分のスタンバイフェイズ毎に、「おジャマトークン」（獣族・光・星２・攻０/守１０００）３体を自分フィールドに守備表示で特殊召喚する。このトークンはアドバンス召喚のためにはリリースできない。このトークンがフィールドから離れる度に、このトークンのコントローラーは１０００ダメージを受ける。",
  "Design": "デザイン",
  "How to unlock": "入手方法",

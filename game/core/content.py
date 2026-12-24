@@ -840,7 +840,7 @@ CURSES = {
     ),
     "ojamagic": (
         "Ojamagic",
-        'During each of your Standby Phases: Special Summon 1 "Ojama Token" (Beast/LIGHT/Level 2/ATK 0/DEF 1000) to your field in Defense Position. It cannot be Tributed for a Tribute Summon. Each time one of these Tokens leaves the field, its controller takes 500 damage.',
+        'During your first Standby Phase: Special Summon 2 "Ojama Tokens" (Beast/LIGHT/Level 2/ATK 0/DEF 1000) to your field in Defense Position. They cannot be Tributed for a Tribute Summon. Each time one of these Tokens leaves the field, its controller takes 500 damage.',
     ),
     # The user's idea (Discord 2026-12-19), built 2026-12-21: shown only, the duel is untouched (android/web/masked-monsters.js).
     "blindfold": (
