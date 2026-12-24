@@ -208,8 +208,10 @@ LEFT = "local function left(c,destroyed) return c:IsPreviousControler(0) and c:I
 
 
 def _base_attack(value) -> str:
-    """Lua: tc's original ATK becomes `value` while it stays face-up."""
-    return f"local b=Effect.CreateEffect(tc) b:SetType(EFFECT_TYPE_SINGLE) b:SetCode(EFFECT_SET_BASE_ATTACK) b:SetValue({value}) b:SetReset(RESET_EVENT|RESETS_STANDARD) tc:RegisterEffect(b)"
+    """Lua: tc's original ATK becomes `value` while it stays face-up. Dec 24: the effect is the relic's, so negating tc
+    does not switch it off (EFFECT_FLAG_CANNOT_DISABLE; effects tc owns stop while tc is negated, effect.cpp is_available).
+    """
+    return f"local b=Effect.CreateEffect(tc) b:SetType(EFFECT_TYPE_SINGLE) b:SetCode(EFFECT_SET_BASE_ATTACK) b:SetProperty(EFFECT_FLAG_CANNOT_DISABLE) b:SetValue({value}) b:SetReset(RESET_EVENT|RESETS_STANDARD) tc:RegisterEffect(b)"
 
 
 def _on_leave(events, condition, operation) -> str:
@@ -224,7 +226,9 @@ e:SetCondition(function(e,tp,eg) return {condition} end) e:SetOperation(function
 
 def revenge() -> str:
     """Once per Duel: your destroyed weak monster comes back from the GY (or face-up from banishment) in Attack Position with
-    3000 original ATK and its effects negated. Mandatory, as the text reads."""
+    3000 original ATK and its effects negated. Mandatory, as the text reads. Dec 24: the negation and the 3000 are
+    CANNOT_DISABLE, or the negation switched itself and the 3000 off and on at every check (flags 663e9650, cc97e850).
+    """
     ok = "c:IsLocation(LOCATION_GRAVE) or (c:IsLocation(LOCATION_REMOVED) and c:IsFaceup())"
     back = f"function(c) return left(c,true) and ({ok}) and c:IsCanBeSpecialSummoned(e,0,0,false,false,POS_FACEUP_ATTACK) end"
     return (
@@ -234,7 +238,7 @@ def revenge() -> str:
             f"not done and Duel.GetLocationCount(0,LOCATION_MZONE)>0 and eg:IsExists({back},1,nil)",
             f"""local tc=eg:Filter({back},nil):GetFirst() if done or not tc then return end done=true
  --[[relic-hint]] if Duel.SpecialSummonStep(tc,0,0,0,false,false,POS_FACEUP_ATTACK) then {_base_attack(REVENGE_ATK)}
- local d=Effect.CreateEffect(tc) d:SetType(EFFECT_TYPE_SINGLE) d:SetCode(EFFECT_DISABLE) d:SetReset(RESET_EVENT|RESETS_STANDARD) tc:RegisterEffect(d)
+ local d=Effect.CreateEffect(tc) d:SetType(EFFECT_TYPE_SINGLE) d:SetCode(EFFECT_DISABLE) d:SetProperty(EFFECT_FLAG_CANNOT_DISABLE) d:SetReset(RESET_EVENT|RESETS_STANDARD) tc:RegisterEffect(d)
  local x=d:Clone() x:SetCode(EFFECT_DISABLE_EFFECT) tc:RegisterEffect(x) end Duel.SpecialSummonComplete()""",
         )
         + " end"
