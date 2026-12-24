@@ -41976,3 +41976,12 @@ small) {
 .survey-150k .poll-card-grid {
   max-height: min(42dvh, 360px);
 }
+
+.poll-results-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 8px;
+  border: 1px solid rgba(188, 223, 246, 0.45);
+  border-radius: 8px;
+}

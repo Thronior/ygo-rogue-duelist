@@ -347,6 +347,10 @@ function questions() {
   asked = { content, lang, list };
   return list;
 }
+// The thanks screen shows how the previous poll ended (user, 2026-12-24: shown after a player finishes the new poll).
+const PREVIOUS_RESULTS_IMAGE = "assets/survey/survey-50k-results.webp";
+const PREVIOUS_RESULTS_TEXT =
+  "Meanwhile, here's how the previous poll (the 50K player survey) ended:";
 // Steps: 0 intro, 1 country, 2.. the grids, then the wish relic and the thanks.
 const FIRST_GRID = 2;
 const gridCount = () => questions().length;
@@ -459,7 +463,7 @@ function render() {
   } else if (step === wishStep()) {
     body = wishMarkup();
   } else {
-    body = `<div class="survey survey-150k survey-thanks"><h3>Thank you for taking the poll! Merry Christmas!</h3><p>I'll share what everyone picked once the poll closes, and the shadow relics I pick will come to the game in a future update.</p><div class="survey-actions"><span class="survey-spacer"></span><button class="primary" data-do="close">Close</button></div></div>`;
+    body = `<div class="survey survey-150k survey-thanks"><h3>Thank you for taking the poll! Merry Christmas!</h3><p>I'll share what everyone picked once the poll closes, and the shadow relics I pick will come to the game in a future update.</p><p>${PREVIOUS_RESULTS_TEXT}</p><img class="poll-results-image" src="${PREVIOUS_RESULTS_IMAGE}" alt="Previous poll results: 50K Player Survey" decoding="async"><div class="survey-actions"><span class="survey-spacer"></span><button class="primary" data-do="close">Close</button></div></div>`;
   }
   dialogFn(title, body, step !== thanksStep());
   modal?.classList.add("survey-modal");

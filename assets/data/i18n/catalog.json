@@ -38950,5 +38950,11 @@
   "en": "I'll share what everyone picked once the poll closes, and the shadow relics I pick will come to the game in a future update.",
   "kind": "exact",
   "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "Meanwhile, here's how the previous poll (the 50K player survey) ended:",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
  }
 ]

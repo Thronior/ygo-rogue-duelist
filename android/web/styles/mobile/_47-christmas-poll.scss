@@ -51,3 +51,13 @@ $poll-blue: #bcdff6;
 .survey-150k .poll-card-grid {
   max-height: min(42dvh, 360px);
 }
+
+// The previous poll's results picture on the thanks screen: full width, scrolls with the window.
+.poll-results-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 8px;
+  border: 1px solid rgba($poll-blue, 0.45);
+  border-radius: 8px;
+}
