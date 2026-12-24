@@ -517,6 +517,9 @@ button.navigation-icon-button > .navigation-icon {
 .shop-product .product-art {
   transition: scale 160ms ease-out;
 }
+.draft-scroll .cardbtn {
+  will-change: scale;
+}
 .mouse-card-hover {
   scale: 1.045;
   position: relative;
