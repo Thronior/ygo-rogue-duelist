@@ -15,6 +15,8 @@ const TYPE_TOKEN = 0x4000;
 const TYPE_FLIP = 0x200000;
 // targetScore: never pick this card.
 const NEVER_TARGET = -100000;
+// The three Gadgets Stronghold the Moving Fortress counts (cpu-decks forum review Dec 24, g10).
+export const GADGETS = ["Green Gadget", "Red Gadget", "Yellow Gadget"];
 export function deckPolicy(x) {
   const {
     e,
@@ -436,6 +438,16 @@ export function deckPolicy(x) {
       return -1;
     return 0;
   }
+  // cpu-decks forum review Dec 24 (g10, Rare Fish): the card in their own GY that their newest chain link targets (Monster
+  // Reborn, Call of the Haunted), for Disappear to banish first.
+  const disappearPick = () => {
+    const link = (e.activeChain || []).filter((x) => !x.inactive).at(-1);
+    return link?.player === 1 - p
+      ? (link.targets || []).find(
+          (t) => t.location === L.GRAVE && t.controller === 1 - p,
+        )
+      : null;
+  };
   // incoming: the opponent has declared an attack; incomingTarget: our monster it targets (if any).
   const incoming = e.attackCard?.controller === 1 - p;
   const incomingTarget = own.find((c) => same(c, e.attackTarget));
@@ -740,6 +752,23 @@ export function deckPolicy(x) {
     hand.some((h) => name(h) === "Fusion Weapon")
       ? 1500
       : 0;
+  // cpu-decks forum review Dec 24 (g10, Roboyarou & Robolady: "calculate this card's attack as 2,200 instead of 1,200"): Super
+  // Roboyarou gains 1000 ATK battling a monster, Super Robolady attacking directly. Polymerization was refused 113 times with
+  // Roboyarou and Robolady in hand, the 1200 Fusion never beating their strongest monster.
+  // Super Roboyarou's boost also works when it is attacked, so Super Robolady only on an empty field of theirs with our
+  // Battle Phase still to come (on the opening turn their next monster ran over a Super Robolady, roboyarou after game 44).
+  const ROBO_BATTLE_BOOST = 1000;
+  const roboDirect = () =>
+    !enemy.length &&
+    e.player === p &&
+    e.phase === 4 &&
+    e.turn > 1 &&
+    prompt?.to_bp !== false;
+  const roboBoost = (f) =>
+    effectsEnabled(p) &&
+    name(f) === (roboDirect() ? "Super Robolady" : "Super Roboyarou")
+      ? ROBO_BATTLE_BOOST
+      : 0;
   // cpu-decks forum review 2026-12-14 (user: Black Luster Soldier's Mystical Sheep #1 is there for the Fusions): King Dragun
   // is made even under a stronger monster, since it Special Summons a Dragon from the hand and shields our Dragons from
   // their targeting (Polymerization with Mystical Sheep #1 and Divine Dragon Ragnarok waited under a 3000 ATK monster).
@@ -753,7 +782,7 @@ export function deckPolicy(x) {
         (a) =>
           a.plan &&
           a.plan.score >= 0 &&
-          (atk(a.c) + weaponBoost(a.c) > threat ||
+          (atk(a.c) + weaponBoost(a.c) + roboBoost(a.c) > threat ||
             (name(a.c) === "Gatling Dragon" && enemy.length >= 2) ||
             (name(a.c) === "Reaper on the Nightmare" &&
               enemy.length > 0 &&
@@ -2075,10 +2104,17 @@ export function deckPolicy(x) {
         !own.some((t) => !same(t, card) && (t.summon_type & 0x40000000) !== 0)
         ? 100
         : -1;
+    // cpu-decks forum review Dec 24 (g10, Roboyarou & Robolady, Xaddgx's notes): the swap (Super Roboyarou +1000 ATK battling
+    // a monster, Super Robolady +1000 attacking directly) only in our Main Phase 1 with a Battle Phase to come.
     if (cardName === "Super Roboyarou")
-      return !enemy.length && has(q(p, L.EXTRA), "Super Robolady") ? 80 : -1;
+      return roboDirect() && has(q(p, L.EXTRA), "Super Robolady") ? 80 : -1;
     if (cardName === "Super Robolady")
-      return enemy.length > 0 && has(q(p, L.EXTRA), "Super Roboyarou")
+      return e.player === p &&
+        e.phase === 4 &&
+        e.turn > 1 &&
+        prompt?.to_bp !== false &&
+        enemy.length > 0 &&
+        has(q(p, L.EXTRA), "Super Roboyarou")
         ? 80
         : -1;
     if (cardName === "Spirit Ryu") {
@@ -2549,6 +2585,22 @@ export function deckPolicy(x) {
         )
         ? 100
         : -1;
+    // cpu-decks forum review Dec 24 (g10, Rare Fish, Xaddgx's notes): Disappear (banish 1 card from their GY) answers their
+    // card that targets a card in their GY, banishing that card, or is used when their removal targets it. Never under
+    // Necrovalley or The End of Anubis. It had no rule and passed all 6702 offers.
+    if (cardName === "Disappear") {
+      if (
+        !chain ||
+        [...own, ...enemy, ...back, ...theirBack].some(
+          (t) =>
+            face(t) &&
+            ["Necrovalley", "The End of Anubis"].includes(name(t)) &&
+            !t.is_disabled,
+        )
+      )
+        return -1;
+      return disappearPick() || threatened(card) ? 90 : -1;
+    }
     if (cardName === "Forgotten Temple of the Deep")
       return card.location !== L.SZONE
         ? has(own, "The Legendary Fisherman") || has(back, "Tornado Wall")
@@ -3177,10 +3229,26 @@ export function deckPolicy(x) {
         .sort((a, b) => atk(b) - atk(a))
         .slice(0, free);
       const damage = banished.reduce((sum, x) => sum + atk(x), 0);
+      // cpu-decks forum review Dec 24 (g10, Dinosaur Extinction Event, Xaddgx's notes): two or more banished Giant Rex come
+      // back to fight (at the End Phase they are banished again and one returns by its own effect).
+      const rexes = banished.filter((x) => name(x) === "Giant Rex").length;
       if (e.player === p)
         return e.phase === 4 && !enemy.length && damage >= e.lp[1 - p]
           ? 120
-          : -1;
+          : rexes >= 2 && (e.phase === 4 || (e.phase === 8 && !e.inDamageStep))
+            ? 90
+            : -1;
+      // Same notes: activated in their End Phase, the monsters stay (the script's banish runs at the start of the End Phase,
+      // before this window). Only from 3000 LP or less, where paying half costs little, with a Giant Rex or 2000 ATK to keep.
+      if (e.phase === 0x200 && e.lp[p] <= 3000 && (rexes || damage >= 2000))
+        return 100;
+      if (
+        rexes >= 2 &&
+        chain &&
+        e.attackCard?.controller === 1 - p &&
+        !e.inDamageStep
+      )
+        return 95;
       // flag Dec 20 (5deb2e29): on their attack against an empty field, when the attacks left are lethal and our banished
       // monsters give every attacker a wall (we choose their position), pay half and bring them back. Two banished Petens
       // would have stopped 3900 + 2300 at 3200 LP; it had no rule and passed.
@@ -3950,10 +4018,25 @@ export function deckPolicy(x) {
         : -1;
     if (cardName === "Meteor of Destruction")
       return e.lp[1 - p] > 3000 ? 85 : -1;
-    if (
-      cardName === "Stronghold the Moving Fortress" ||
-      cardName === "Swamp Mirrorer"
-    )
+    // cpu-decks forum review Dec 24 (g10, Gadgets T1/T3, Xaddgx's notes): Stronghold the Moving Fortress is kept Set for two
+    // plays. On their direct attack it blocks an attacker of 2000 ATK or less (its DEF) or one that would be lethal. In our
+    // Main or Battle Phase it comes out only with Green, Red and Yellow Gadget face-up (3000 ATK more) and nothing of theirs
+    // above 3000 ATK. It always lands in Defense Position (its script); it was flipped into a 0 ATK wall in 60 Main Phases.
+    if (cardName === "Stronghold the Moving Fortress") {
+      if (free <= 0) return -1;
+      if (chain && incoming && !incomingTarget && attacker && face(attacker))
+        return atk(attacker) <= 2000 || incomingDamage() >= e.lp[p] ? 85 : -1;
+      const gadgets = GADGETS.every((n) =>
+        [...own, ...back].some((x) => face(x) && name(x) === n),
+      );
+      return e.player === p &&
+        (e.phase === 4 || (e.phase === 8 && !e.inDamageStep)) &&
+        gadgets &&
+        !enemy.some((x) => face(x) && atk(x) > 3000)
+        ? 80
+        : -1;
+    }
+    if (cardName === "Swamp Mirrorer")
       return chain &&
         incoming &&
         free > 0 &&
@@ -4794,7 +4877,8 @@ export function deckPolicy(x) {
           effectName === "Cybernetic Fusion Support" ||
             e.fusionSupport?.[p] === e.turn,
         );
-        return plan ? 20000 + plan.score : NEVER_TARGET;
+        // cpu-decks forum review Dec 24 (g10): of the two same-stat Robo Fusions, the one whose battle boost works now.
+        return plan ? 20000 + plan.score + roboBoost(card) : NEVER_TARGET;
       }
       // Soul deck review, 2026-12-08: while our Crush Card Virus is unused, its Tribute (a DARK monster with 1000 or less
       // ATK, no Flip monster) goes last (game 45: Invader and Hex were fused, Lord of the Lamp kept, three 1500+ monsters left).
@@ -4968,6 +5052,11 @@ export function deckPolicy(x) {
         : face(card) && name(card) === "Ameba"
           ? 0
           : 20000 + (face(card) ? atk(card) : 900);
+    // Disappear banishes the card their chain link targets in their GY, else their strongest GY monster.
+    if (effectName === "Disappear" && !ownCard && card.location === L.GRAVE) {
+      const pick = disappearPick();
+      return pick && same(pick, card) ? 100000 : monster(card) ? atk(card) : 0;
+    }
     if (
       effectName === "Fish Depth Charge" &&
       ownCard &&

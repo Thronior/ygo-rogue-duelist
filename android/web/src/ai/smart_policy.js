@@ -26,7 +26,7 @@ import { ritualMatches, ritualLevelsReady } from "./cpu-card-plans.js";
 import { comboPlanner } from "./cpu-combos.js";
 import { coinSpellValue } from "./custom-card-policy.js";
 import { acceptedReplayRules } from "./replay-rules.js";
-import { deckPolicy } from "./deck_policy.js";
+import { deckPolicy, GADGETS } from "./deck_policy.js";
 import { cpuHints, hasCpuHints } from "./cpu-hints.js";
 import { STAT_CAP } from "../engine/stat-cap.js";
 import { humanRule, ruleFired, humanTimingHold } from "./human-rules.js";
@@ -1321,6 +1321,19 @@ export function smartContext(e, p, L, prompt = null) {
       return 6000;
     if (sparePiece(c)) return 0; // Dec 24 (4d1c9246)
     if (exodiaPieces.has(c.code)) return 100000;
+    // cpu-decks forum review Dec 24 (g10, Dinosaur Extinction Event: "prioritize discarding Giant Rex if Gigantes is in its
+    // hand, or Banisher of the Light is face-up"): Giant Rex Special Summons itself when banished, from the GY by Gigantes'
+    // cost, or at once when Banisher of the Light banishes it instead.
+    if (
+      name(c) === "Giant Rex" &&
+      effectsEnabled(p) &&
+      (rexBanishFeed() ||
+        [...own, ...enemy].some(
+          (x) =>
+            face(x) && name(x) === "Banisher of the Light" && !x.is_disabled,
+        ))
+    )
+      return -400;
     // cpu-decks forum review Dec 24 (g4, Mayumi): Burning Algae in the GY gives them 1000 LP, which is 1000 damage under
     // our face-up Simochi. Graceful Charity discarded it with no Simochi up (after2 game 26: they gained 1000). Mooyan
     // Curry (200 LP) and Rain of Mercy (dead without Simochi) go before a monster: two Mooyans held for Simochi made
@@ -9601,6 +9614,26 @@ export function smartContext(e, p, L, prompt = null) {
       c.location === L.SZONE
     )
       return e.player !== p && hand.length ? 82 : -1;
+    // cpu-decks forum review Dec 24 (g10, Knights of Jackal, Xaddgx's notes): Mystic Probe (only offered as a Continuous Spell
+    // is activated) is chained to theirs; never to our own Mausoleum of the Emperor. It had no rule and passed all 3 offers.
+    if (cardName === "Mystic Probe") {
+      const link = lastLink();
+      return chain &&
+        link &&
+        !link.inactive &&
+        link.player === 1 - p &&
+        (e.data[link.code]?.type & (TYPE_SPELL | TYPE_CONTINUOUS)) ===
+          (TYPE_SPELL | TYPE_CONTINUOUS)
+        ? 90
+        : -1;
+    }
+    // Same notes: Ghost Knight of Jackal Special Summons the monster it destroyed in battle to our field ("always"); Mystical
+    // Knight of Jackal returns it to the top of their Deck ("always, unless it just battled a Flip Effect monster", which
+    // they would draw and flip again). Optional battle triggers, so with no rule they passed beside another trigger.
+    if (cardName === "Ghost Knight of Jackal" && chain)
+      return own.length < 5 ? 85 : -1;
+    if (cardName === "Mystical Knight of Jackal" && chain)
+      return e.attackTarget && data(e.attackTarget).type & TYPE_FLIP ? -1 : 85;
     if (replayRule("persistent_defense") && cardName === "Ordeal of a Traveler")
       return chain &&
         e.player !== p &&
@@ -13056,6 +13089,15 @@ export function smartContext(e, p, L, prompt = null) {
           ["Monster Reborn", "Call of the Haunted"].includes(name(x)),
         );
       if (revive && deck.some((x) => name(x) === "Gigaplant")) return 60;
+      // cpu-decks forum review Dec 24 (g10, Dinosaur Extinction Event): with Gigantes or The Rock Spirit in hand and no EARTH
+      // monster in the GY to banish for it, Giant Rex goes there (banished, it Special Summons itself). It was never played in
+      // 599 offers. targetScore sends the Giant Rex.
+      if (
+        own.length < 4 &&
+        rexBanishFeed() &&
+        deck.some((x) => name(x) === "Giant Rex")
+      )
+        return 64;
       // cpu-decks forum review Dec 24 (g4, Kurijada): beside a Chaos Necromancer (field or hand) every monster sent is 300
       // ATK for it. Never played (0 of 1299 offers in the baseline).
       if (necromancerFed() && optionalMillSafe() && millRaceSafe(1)) return 64;
@@ -14242,6 +14284,23 @@ export function smartContext(e, p, L, prompt = null) {
         ? 80
         : -1;
     if (cardName === "Viser Des") return enemy.length ? 80 : -1;
+    // cpu-decks forum review Dec 24 (g10, Dinosaur Extinction Event, Xaddgx's notes): Destroyersaurus discards itself for
+    // Jurassic World (no rule: used once in 547 offers). Fetched when no Jurassic World is in hand or face-up; else only to
+    // put an EARTH monster in an empty GY for the Gigantes or The Rock Spirit in hand (their Special Summon banishes one).
+    if (cardName === "Destroyersaurus" && c.location === L.HAND) {
+      if (chain || e.player !== p) return -1;
+      const worldReady =
+        has(hand, "Jurassic World") ||
+        [...back, ...theirBack].some(
+          (x) => face(x) && name(x) === "Jurassic World",
+        );
+      if (!worldReady) return 70;
+      return rexBanishFeed() ? 65 : -1;
+    }
+    // Inferno Tempest (Quick-Play, only offered after we take 3000+ battle damage from one attack): banishes every monster
+    // in both Decks and GYs. Same review: "AI should always activate this card"; it had no rule and passed all 3 offers.
+    // Our banished Giant Rex comes back by itself, and their Deck is left without monsters.
+    if (cardName === "Inferno Tempest") return chain ? 90 : -1;
     // Little-Winguard and monsters with an optional position switch: switch only to the position that fares better (betterPosition).
     // Little-Winguard's End Phase switch (and any optional switch of this card): only into the position
     // that fares better, so it never undoes a manual switch to Defense.
@@ -17116,6 +17175,9 @@ export function smartContext(e, p, L, prompt = null) {
         Forest: ["Insect", "Beast", "Plant", "Beast-Warrior"],
         Wasteland: ["Dinosaur", "Zombie", "Rock"],
         Sogen: ["Warrior", "Beast-Warrior"],
+        // cpu-decks forum review Dec 24 (g10, Dinosaur Extinction Event): Jurassic World (Dinosaurs +300 ATK/DEF) was missing
+        // here, so it scored -1 and was never activated (899 offers in 50 duels).
+        "Jurassic World": ["Dinosaur"],
       };
       const attrs = {
         "A Legendary Ocean": "WATER",
@@ -17777,6 +17839,14 @@ export function smartContext(e, p, L, prompt = null) {
           return 1000 * fire.length;
         case "Element Valkyrie":
           return fire.length ? 500 : 0;
+        // cpu-decks forum review Dec 24 (g10): Perfect Machine King gains 500 for each other Machine on the field (both sides).
+        case "Perfect Machine King":
+          return (
+            500 *
+            [...own, ...enemy].filter(
+              (x) => face(x) && !same(x, c) && race(x) === "Machine",
+            ).length
+          );
         case "Goblin King":
           return goblinKingStat(c);
       }
@@ -18906,6 +18976,12 @@ export function smartContext(e, p, L, prompt = null) {
   function preferSet(c) {
     const cardName = name(c);
     if (wanghuDestroys(c)) return true;
+    // cpu-decks forum review Dec 24 (g10, Xaddgx's notes). Invader of the Throne and Spear Cretin: "always set, never Normal
+    // Summon" (their FLIP effects). The Gadgets: "always Normal Summon face-up, never set" (each searches the next one, and
+    // Stronghold the Moving Fortress needs all three face-up).
+    if (["Invader of the Throne", "Spear Cretin"].includes(cardName))
+      return true;
+    if (GADGETS.includes(cardName) && effectsEnabled(p)) return false;
     // cpu-decks forum review Dec 24 (g8): a combo piece is Summoned face-up (comboFaceUp). Mucus Yolk (0 ATK) only when its
     // direct attack deals damage, so it can grow: under Umi or A Legendary Ocean (Aqua +200), or with an Equip Spell in hand.
     if (c.location === L.HAND && comboFaceUp(c)) return false;
@@ -20631,6 +20707,16 @@ export function smartContext(e, p, L, prompt = null) {
   }
   // flag Dec 1 (fbdc514f6a): a GY monster whose own effect already brings it back at its controller's next Standby Phase
   // (Revival Jam, 1000 LP paid) is not revived first: Call of the Haunted went on the Jam in the Draw Phase before it.
+  // cpu-decks forum review Dec 24 (g10): a Gigantes or The Rock Spirit in hand (Special Summoned by banishing an EARTH monster
+  // from our GY) with no EARTH monster in the GY yet: a Giant Rex sent there comes back when it is banished for them.
+  function rexBanishFeed() {
+    return (
+      hand.some((x) => ["Gigantes", "The Rock Spirit"].includes(name(x))) &&
+      !grave.some(
+        (x) => data(x).type & TYPE_MONSTER && hasAttribute(x, "EARTH"),
+      )
+    );
+  }
   function selfReturning(x) {
     const until =
       x?.location === L.GRAVE &&
@@ -21315,6 +21401,17 @@ export function smartContext(e, p, L, prompt = null) {
   // D.D. Warrior Lady deck review, 2026-12-08: 26 switches in 90 duels). A lethal attack is still found before this (duel.js).
   function flipUseful(cardName, field) {
     if (flipWeakened(field)) return false;
+    // cpu-decks forum review Dec 24 (g10, Knights of Jackal, Xaddgx's notes): Spear Cretin is never Flip Summoned (its effect
+    // works when it is destroyed after a flip, for both players). Invader of the Throne trades itself for their monster: only
+    // when they have a face-up monster stronger than its 1350 ATK, or a Set one.
+    if (cardName === "Spear Cretin") return false;
+    if (cardName === "Invader of the Throne")
+      return (
+        effectsEnabled(p) &&
+        enemy.some(
+          (x) => !face(x) || atk(x) > (data(field || {}).attack ?? 1350),
+        )
+      );
     // cpu-decks forum review Dec 24 (g8): a Set combo piece is flipped (comboFaceUp: Meisei, the People, Banisher).
     if (
       field &&
@@ -25355,6 +25452,7 @@ export function smartContext(e, p, L, prompt = null) {
         (candidateName === "Dandylion" && effectsEnabled(p) && own.length <= 3
           ? 50000
           : 0) +
+        (candidateName === "Giant Rex" && rexBanishFeed() ? 40000 : 0) + // cpu-decks forum review Dec 24 (g10)
         projectedAttack(cand) -
         (candidateName === "Chaos Necromancer" && necromancerFed()
           ? 10000
@@ -26215,6 +26313,13 @@ export function smartContext(e, p, L, prompt = null) {
         defense = projectedDefense(c);
       return attack >= defense && attackers.every((value) => value <= attack);
     }
+    // cpu-decks forum review Dec 24 (g10, Gadgets T3: "If the AI has Limiter Removal in its hand or on its side of the field,
+    // always choose attack position"). Its ATK forecast (500 per other Machine) is in selfStat.
+    if (
+      cardName === "Perfect Machine King" &&
+      [...hand, ...back].some((x) => name(x) === "Limiter Removal")
+    )
+      return true;
     if (cardName === "Shining Angel") return true;
     if (cardName === "Queen's Double") return true;
     if (cardName === "Reflect Bounder") return true;
