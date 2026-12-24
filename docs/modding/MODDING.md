@@ -2252,6 +2252,11 @@ see the normal summon. In the Mod Maker: Looks & sound › Summon animations.
 - `code/main.js`: `export default function (api) {...}` runs once the title screen is up. `api` has `toast`,
   `dialog`, `go`, `command`, `render`, `state`, `content`, `screen`, `showText(text, seconds)`,
   `playSound(path)`, `asset(path)`, `on(event, fn)` and `mod` (this mod's id, name, version).
+- **Options and other mods:** `api.options` is this mod's option values, `{"<option id>": value}` (the player's
+  choice, else the `default`). `api.mods` is the list of mods that are on, in load order:
+  `[{id, name, version, order}]` (`order` 0 loads first). Both are read-only and hold this start's values (options
+  apply after a restart). Read the game only through `api`: the game's own JavaScript files are bundled with names
+  that change in every release and build, so importing them breaks.
 - **Pages of your own:** `api.page({id, title, music, render(root, page)})` registers a full-screen page drawn in
   the game's frame (title bar, settings and close buttons; Esc and the controller's B go back to the main menu).
   `render` fills `root`; `page.data` is yours to keep between draws and `page.redraw()` draws again.

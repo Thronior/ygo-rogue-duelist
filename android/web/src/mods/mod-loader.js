@@ -36,7 +36,7 @@ import {
 import { patchRandomTable } from "./mod-randomizer.js";
 import { keepEnglish, addLanguage, isModLanguage } from "../core/i18n.js";
 import { levelText } from "../campaign/challenge-level.js";
-import { optionValues } from "./mod-options.js";
+import { optionValues, codeModFacts } from "./mod-options.js"; // codeModFacts: Dec 24
 import {
   testRequested,
   currentTest,
@@ -1276,6 +1276,8 @@ export async function startCodeMods({ scoped, ...api }) {
         },
         on: modEvents.on,
         asset: (path) => modAssetURL(path) || path,
+        // Dec 24: this mod's option values and the mods that are on (id, name, version, order), read-only.
+        ...codeModFacts(state.mods, mod),
       });
     } catch (error) {
       console.error(error);
