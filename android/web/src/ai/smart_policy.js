@@ -43,6 +43,17 @@ const HARPIE_LADY = 76812113;
 // Optional draws and self-mills are safe while the Deck holds more cards than these.
 const SAFE_DECK_FOR_DRAW = 8;
 const SAFE_DECK_FOR_MILL = 10;
+// Sixth Sense draws or mills up to 6 cards: played only while the Deck keeps a safe margin after the worst case.
+const SIXTH_SENSE_DECK = SAFE_DECK_FOR_DRAW + 6;
+// ... and while the hand holds no more than this, so a hit of 6 is not discarded again.
+const SIXTH_SENSE_HAND = 3;
+// Optional self-mills (Sixth Sense, Archfiend's Oath, Foolish Burial for Chaos Necromancer) are free while the Deck keeps
+// at least this many cards after them; later only while our Deck stays larger than theirs (stall decks lost deck-outs).
+const MILL_RACE_EARLY = 20;
+// Archfiend's Oath pays 500 LP a turn: only above this many LP.
+const OATH_LP_FLOOR = 3000;
+// The three monsters Gate Guardian is Special Summoned by Tributing.
+const GATE_GUARDIAN_PIECES = ["Sanga of the Thunder", "Kazejin", "Suijin"];
 // Card types a "declare a card type" prompt offers (the options of Vampire Lord and Vampire Lady).
 const DECLTYPE_MONSTER = 70;
 const DECLTYPE_SPELL = 71;
@@ -615,6 +626,13 @@ export function smartContext(e, p, L, prompt = null) {
       e.deckCount ? e.deckCount(side) : q(side, L.DECK).length,
     myDeck = deckSize(p),
     oppDeck = deckSize(1 - p);
+  // cpu-decks forum review Dec 24 (g4): our face-up Bad Reaction to Simochi turns their healing into damage, so heals
+  // aimed at them become burn. simochiPlanned: one is still to come (hand, Set, Deck), so a plain heal waits for it.
+  const simochiUp = () => healTurnedToDamage(1 - p) && !healTurnedToDamage(p);
+  const simochiPlanned = () =>
+    [...hand, ...q(p, L.DECK), ...back.filter((x) => !face(x))].some(
+      (x) => name(x) === "Bad Reaction to Simochi",
+    );
   // True when the CPU should Set/hold Rescue Cat for its Special Summon line: see the dated notes inside.
   const rescueCatReady = () => {
     /* Rescue Cat and Last Will kept together for the OTK while it is not lethal yet (cpu-combos rescueCatHold; Rescue Cat OTK deck review, 2026-11-30). */ /* Or Rescue Cat > Last Will > Hand of Nephthys > Sacred Phoenix of Nephthys (cpu-combos phoenixCatReady; Cats deck review, 2026-12-08). */ if (
@@ -1242,6 +1260,14 @@ export function smartContext(e, p, L, prompt = null) {
       return 6000;
     if (sparePiece(c)) return 0; // Dec 24 (4d1c9246)
     if (exodiaPieces.has(c.code)) return 100000;
+    // cpu-decks forum review Dec 24 (g4, Mayumi): Burning Algae in the GY gives them 1000 LP, which is 1000 damage under
+    // our face-up Simochi. Graceful Charity discarded it with no Simochi up (after2 game 26: they gained 1000). Mooyan
+    // Curry (200 LP) and Rain of Mercy (dead without Simochi) go before a monster: two Mooyans held for Simochi made
+    // Graceful Charity throw away Cure Mermaid (after3 game 06, lost on turn 8).
+    if (name(c) === "Burning Algae" && effectsEnabled(p))
+      return simochiUp() ? -300 : 1000;
+    if (name(c) === "Mooyan Curry") return simochiUp() ? 500 : 300;
+    if (name(c) === "Rain of Mercy" && !simochiUp()) return 300;
     // Dandylion discarded is two Fluff Tokens (Dandylion deck review, 2026-12-08).
     if (name(c) === "Dandylion" && effectsEnabled(p) && own.length <= 3)
       return -500;
@@ -1606,6 +1632,22 @@ export function smartContext(e, p, L, prompt = null) {
   function resourceOption(options) {
     const effectName = e.name(e.effect?.code),
       find = (value) => options.findIndex((x) => BigInt(x) === BigInt(value));
+    // cpu-decks forum review Dec 24 (g4, Mayumi): Mooyan Curry, option 0 = we gain 200, option 1 = they do. Under our
+    // Bad Reaction to Simochi their gain is damage, but it always healed us (68 of 68 uses).
+    if (effectName === "Mooyan Curry") {
+      const index = options.findIndex(
+        (x) => (BigInt(x) & 0xfffffn) === (simochiUp() ? 1n : 0n),
+      );
+      if (index >= 0) return index;
+    }
+    // cpu-decks forum review Dec 24 (g4, Imori): Fuh-Rin-Ka-Zan offers only its legal modes, as option numbers 0-3.
+    if (effectName === "Fuh-Rin-Ka-Zan") {
+      const mode = fuhRinKaZanMode(),
+        index = options.findIndex(
+          (x) => (BigInt(x) & 0xfffffn) === BigInt(Math.max(0, mode)),
+        );
+      if (index >= 0) return index;
+    }
     // cpu-decks forum review Dec 24 (g1, High Mage Kepura): Gilford the Lightning's summon asks for 2 Tributes or its 3-Tribute
     // procedure, which destroys every monster they control; the first option (2) was always taken. Three when what it
     // destroys is worth more than the third Tribute.
@@ -8647,6 +8689,183 @@ export function smartContext(e, p, L, prompt = null) {
       );
     return match ? Number(match[1]) : 0;
   }
+  // Our face-up Cure Mermaid handed over by Creature Swap heals them 800 every Standby Phase: damage under our face-up
+  // Simochi. Not before one is up: after game 06 handed it over with Simochi still in the Deck and healed them.
+  const mermaidGift = (x) =>
+    face(x) && name(x) === "Cure Mermaid" && simochiUp();
+  // A Chaos Necromancer of ours (face-up or in hand) that gains 300 ATK for each monster sent to our GY.
+  const necromancerFed = () =>
+    [...own.filter(face), ...hand].some((x) => name(x) === "Chaos Necromancer");
+  // Whether milling `cards` of our Deck keeps us out of a deck-out race (MILL_RACE_EARLY). runs/kurijada-after2: deck-out
+  // losses rose from 9 to 13 when Sixth Sense, Archfiend's Oath and Foolish Burial milled with no regard for their Deck.
+  const millRaceSafe = (cards) =>
+    myDeck - cards >= MILL_RACE_EARLY || myDeck - cards > oppDeck;
+  // A card in hand or a random discard, as the Fuh-Rin-Ka-Zan modes weigh them.
+  const FRKZ_CARD_VALUE = 700;
+  // Fuh-Rin-Ka-Zan mode (its option number): destroy their monsters (0), their Spells/Traps (1), discard 2 random cards
+  // from their hand (2) or draw 2 (3), whichever takes the most. -1 with nothing to gain.
+  function fuhRinKaZanMode() {
+    const gains = [
+      enemy.reduce((sum, x) => sum + targetValue(x), 0),
+      theirBack.reduce((sum, x) => sum + backValue(x), 0),
+      q(1 - p, L.HAND).length >= 2 ? 2 * FRKZ_CARD_VALUE - 100 : 0,
+      optionalDrawSafe(2) ? 2 * FRKZ_CARD_VALUE : 0,
+    ];
+    const best = Math.max(...gains);
+    return best > 0 ? gains.indexOf(best) : -1;
+  }
+  // The attack under way on one of our monsters: { attacker, target } (live cards), or null.
+  function attackOnOurMonster() {
+    if (e.player === p || !e.attackCard || !e.attackTarget) return null;
+    const attacker = enemy.find((x) => same(x, e.attackCard)),
+      target = own.find((x) => same(x, e.attackTarget));
+    return attacker && target ? { attacker, target } : null;
+  }
+  // cpu-decks forum review Dec 24 (g4: Ushio, Kurijada, Mayumi, Imori, Kaoruko Himekoji). Cards with no rule, never or
+  // badly played in the baselines. null: no rule for this card.
+  function forumDec24Activation(c, cardName, chain) {
+    const mainPhase =
+      e.player === p && (e.phase === PHASE_MAIN1 || e.phase === PHASE_MAIN2);
+    // Cross Counter is only offered before damage calculation of an attack on our face-up Defense Position monster with
+    // more DEF than the attacker's ATK: it doubles the damage they take and destroys the attacker. 0 of 2 offers taken.
+    if (cardName === "Cross Counter") return chain && e.player !== p ? 95 : -1;
+    // Continuous Destruction Punch destroys their attacker that hits a Defense Position monster of ours with more DEF.
+    // Never activated (0 of 211). At an attack it will catch, or in our Main Phase behind a Defense monster of 1500+ DEF.
+    if (cardName === "Continuous Destruction Punch") {
+      if ([...back].some((x) => face(x) && name(x) === cardName && !same(x, c)))
+        return -1;
+      const attack = attackOnOurMonster();
+      if (chain)
+        return attack &&
+          attack.target.position & POS_DEFENSE &&
+          def(attack.target) > atk(attack.attacker)
+          ? 90
+          : -1;
+      return mainPhase &&
+        own.some((x) => x.position & POS_DEFENSE && def(x) >= 1500)
+        ? 60
+        : -1;
+    }
+    // Prepare to Strike Back: at their attack on our face-up Defense Position monster, a right call turns it to Attack
+    // Position, a wrong one costs the ATK over its DEF. Only when the call is free (their ATK no higher than our DEF) and
+    // a right one wins the battle (our ATK above theirs). Never activated (0 of 1932); afterwards its trigger is forced.
+    if (cardName === "Prepare to Strike Back") {
+      const attack = attackOnOurMonster();
+      return chain &&
+        attack &&
+        (attack.target.position & POS_FACEUP_DEFENSE) === POS_FACEUP_DEFENSE &&
+        atk(attack.attacker) <= def(attack.target) &&
+        atk(attack.target) > atk(attack.attacker)
+        ? 80
+        : -1;
+    }
+    // Meteorain gives all our monsters piercing damage this turn. Never activated (0 of 1100): before our attacks, when
+    // an attacker of ours without piercing beats a Defense Position monster's DEF by 500 or more.
+    if (cardName === "Meteorain") {
+      if (
+        e.player !== p ||
+        e.inDamageStep ||
+        e.phase > PHASE_BATTLE_STEP ||
+        e.piercingTurn?.[p] === e.turn
+      )
+        return -1;
+      const walls = enemy.filter((x) => !(x.position & POS_FACEUP_ATTACK));
+      const gain = Math.max(
+        0,
+        ...remainingAttackers()
+          .filter((x) => !pierce(x))
+          .flatMap((x) => walls.map((wall) => atk(x) - power(wall))),
+      );
+      return gain >= 500 ? 82 : -1;
+    }
+    // Ancient Dragon's optional trigger after a direct hit (Level +1, 500 ATK) is always worth it.
+    // Both have no other effect to activate.
+    if (cardName === "Ancient Dragon") return 90;
+    // Hydrogeddon's optional trigger after it destroys their monster: another Hydrogeddon from the Deck.
+    if (cardName === "Hydrogeddon") return own.length < 5 ? 90 : -1;
+    // Sixth Sense: declare 5 and 6 (duel.js); a hit draws that many, a miss mills the result. Kept for their End Phase
+    // with a Deck that survives 6 either way. Never activated (0 of 8704 chain offers). Not with a full hand: a hit then
+    // ends in discards (after game 03 drew 6 into 8 cards and threw away Chaos Necromancers).
+    if (cardName === "Sixth Sense")
+      return chain &&
+        e.player !== p &&
+        e.phase === PHASE_END &&
+        myDeck >= SIXTH_SENSE_DECK &&
+        millRaceSafe(6) &&
+        hand.length <= SIXTH_SENSE_HAND
+        ? 75
+        : -1;
+    // Archfiend's Oath: pay 500 LP once a turn and name a card (duel.js names the likeliest one); a miss mills it, which
+    // feeds Chaos Necromancer. Never activated (0 of 752). Only well above the LP floor and with a healthy Deck.
+    if (cardName === "Archfiend's Oath") {
+      if (chain || !mainPhase || e.lp[p] <= OATH_LP_FLOOR || !millRaceSafe(1))
+        return -1;
+      if (face(c) && c.location === L.SZONE)
+        return myDeck > SAFE_DECK_FOR_MILL ? 60 : -1;
+      return myDeck > SAFE_DECK_FOR_MILL &&
+        !back.some((x) => face(x) && name(x) === cardName)
+        ? 55
+        : -1;
+    }
+    // Mayumi's note: "She only plays Mooyan Curry while Bad Reaction to Simochi is in play." With our Simochi up its 200
+    // goes to them as damage (resourceOption picks them); with a Simochi still to come, it waits.
+    if (cardName === "Mooyan Curry") {
+      if (simochiUp())
+        return burnDamage(200) > 0
+          ? burnDamage(200) >= e.lp[1 - p]
+            ? 130
+            : 90
+          : -1;
+      if (simochiPlanned()) return -1;
+      return null;
+    }
+    // Rain of Mercy gives both players 1000 LP: with our Simochi up that is 1000 damage to them. Never activated (0 of 835).
+    if (cardName === "Rain of Mercy")
+      return simochiUp() && burnDamage(1000) > 0
+        ? burnDamage(1000) >= e.lp[1 - p]
+          ? 130
+          : 92
+        : -1;
+    // Fuh-Rin-Ka-Zan is offered only while WIND, WATER, FIRE and EARTH monsters are face-up: take it (resourceOption picks
+    // the mode). It answered null and passed all 147 offers.
+    if (cardName === "Fuh-Rin-Ka-Zan") return fuhRinKaZanMode() >= 0 ? 95 : -1;
+    // Elemental Burst Tributes one monster of each of the four Attributes to destroy every card they control. Never
+    // activated: when their field is worth more than our 4 cheapest monsters.
+    if (cardName === "Elemental Burst") {
+      const theirs =
+          enemy.reduce((sum, x) => sum + targetValue(x), 0) +
+          theirBack.reduce((sum, x) => sum + backValue(x), 0),
+        cost = own
+          .map(targetValue)
+          .sort((a, b) => a - b)
+          .slice(0, 4)
+          .reduce((sum, v) => sum + v, 0);
+      return theirs > cost + 500 ? 92 : -1;
+    }
+    // Relieve Monster, at their attack: return the attacked monster when it would lose, and Special Summon a Level 4 from
+    // the hand (it may be the returned one) whose DEF holds the attacker. Never activated (0 of 8). Not for a monster that
+    // pays when destroyed (after game: Lord Poison returned instead of reviving a Plant).
+    if (cardName === "Relieve Monster") {
+      const attack = attackOnOurMonster();
+      if (
+        !chain ||
+        !attack ||
+        combatPower(attack.attacker, attack.target) <= power(attack.target) ||
+        floatTrigger(attack.target) ||
+        /destroyed by battle/i.test(e.cards.get(attack.target.code)?.desc || "")
+      )
+        return -1;
+      return [...hand, attack.target].some(
+        (x) =>
+          data(x).type & TYPE_MONSTER &&
+          lvl(x) === 4 &&
+          printed(x, "defense") > atk(attack.attacker),
+      )
+        ? 78
+        : -1;
+    }
+    return null;
+  }
   // Per-card activation rules: should the CPU activate card or effect `c` now (`chain` = answering a chain link)? Returns a
   // score (-1 = no; roughly 60 to 150 = yes, higher is more urgent) or null for no opinion (the generic scoring takes over).
   // A long list of `if (cardName === 'Card name')` blocks, most specific and most dated first; the shared checks (negation, protected
@@ -8772,9 +8991,12 @@ export function smartContext(e, p, L, prompt = null) {
         )
           return enemy.length ? 90 : -1;
         // Mushroom Man deck review, 2026-11-30: our face-up Mushroom Man #2 burns whoever holds it, so handing it over costs
-        // nothing either (the targeting rule gives it first).
+        // nothing either (the targeting rule gives it first). cpu-decks forum review Dec 24 (g4, Mayumi's note "Her Creature
+        // Swap will always target Cure Mermaid if able"): so does a Cure Mermaid beside our Simochi (mermaidGift).
         if (
-          own.some((x) => face(x) && name(x) === "Mushroom Man #2") &&
+          own.some(
+            (x) => (face(x) && name(x) === "Mushroom Man #2") || mermaidGift(x),
+          ) &&
           e.player === p &&
           e.phase < PHASE_END
         )
@@ -9915,15 +10137,30 @@ export function smartContext(e, p, L, prompt = null) {
     // cpu-decks forum review 2026-12-14 (elements group, Para TF Gate 4): Ante had no rule and was never played (1128 offers).
     // Both players reveal a card from the hand; the lower Level (non-monsters are 0) goes to the GY and its owner takes 1000.
     // Played only with a Level 7+ monster of ours to reveal (targetScore shows the highest Level).
+    // cpu-decks forum review Dec 24 (g4, Ushio's note "He will only use Ante if Gate Guardian is in his hand"): while a
+    // Gate Guardian is in our hand or Deck, its Level 7 pieces are never revealed: one that loses goes to the GY and the
+    // Guardian can no longer be assembled. The Guardian itself (Level 11) beats any hand.
     if (cardName === "Ante") {
       if (chain || e.player !== p || !q(1 - p, L.HAND).length) return -1;
+      const guardianLeft = [...hand, ...q(p, L.DECK)].some(
+        (x) => name(x) === "Gate Guardian",
+      );
       const top = Math.max(
         0,
         ...hand
-          .filter((x) => !same(x, c) && data(x).type & 1)
+          .filter(
+            (x) =>
+              !same(x, c) &&
+              data(x).type & 1 &&
+              !(guardianLeft && GATE_GUARDIAN_PIECES.includes(name(x))),
+          )
           .map((x) => e.cards.get(x.code)?.level || 0),
       );
       return top >= 7 && burnDamage(1000) > 0 ? 70 : -1;
+    }
+    {
+      const g4Rule = forumDec24Activation(c, cardName, chain);
+      if (g4Rule !== null) return g4Rule;
     }
     // cpu-decks forum review 2026-12-14 (Black Luster Soldier deck, Xaddgx): Super Rejuvenation draws in the End Phase one
     // card per Dragon we Tributed from the hand or field, or discarded, this turn (duel.js dragonsSpent); each copy
@@ -12126,6 +12363,9 @@ export function smartContext(e, p, L, prompt = null) {
           ["Monster Reborn", "Call of the Haunted"].includes(name(x)),
         );
       if (revive && deck.some((x) => name(x) === "Gigaplant")) return 60;
+      // cpu-decks forum review Dec 24 (g4, Kurijada): beside a Chaos Necromancer (field or hand) every monster sent is 300
+      // ATK for it. Never played (0 of 1299 offers in the baseline).
+      if (necromancerFed() && optionalMillSafe() && millRaceSafe(1)) return 64;
       // cpu-decks forum review 2026-12-14 (elements group: Para and Dox TF Gate 4): Foolish Burial was never played (916 offers
       // in 50 Dox duels). With a revive ready (Monster Reborn or Premature Burial in hand, a Set Call of the Haunted) it sends
       // the strongest monster a revive can bring back (never one that must first be Special Summoned its own way, like Gate
@@ -24200,6 +24440,9 @@ export function smartContext(e, p, L, prompt = null) {
           ? 50000
           : 0) +
         projectedAttack(cand) -
+        (candidateName === "Chaos Necromancer" && necromancerFed()
+          ? 10000
+          : 0) /* cpu-decks forum review Dec 24 (g4): feed it, keep it */ -
         (data(cand).type & 0x20000c0 ? 20000 : 0)
       );
     if (
@@ -24371,6 +24614,25 @@ export function smartContext(e, p, L, prompt = null) {
           ? 50000
           : 0)
       );
+    // cpu-decks forum review Dec 24 (g4, Kurijada's note: "He will always search out Chaos Necromancer whenever possible,
+    // and that will be the only monster he summons using Mystic Tomato"): our searches and Mystic Tomato take it first.
+    // By ATK it was never picked from the Deck (0 printed ATK). When none is left they pick as before.
+    if (
+      ["Sangan", "Witch of the Black Forest", "Mystic Tomato"].includes(
+        effectName,
+      ) &&
+      cand.controller === p &&
+      cand.location === L.DECK &&
+      candidateName === "Chaos Necromancer"
+    )
+      return 100000;
+    // cpu-decks forum review Dec 24 (g4): Relieve Monster returns the attacked monster (its rule only fires when it loses).
+    if (
+      effectName === "Relieve Monster" &&
+      cand.controller === p &&
+      cand.location === L.MZONE
+    )
+      return same(cand, e.attackTarget) ? 100000 : -expendable(cand);
     if (
       ["Sangan", "Witch of the Black Forest"].includes(effectName) &&
       cand.controller === p &&
@@ -24827,7 +25089,8 @@ export function smartContext(e, p, L, prompt = null) {
       if (cand.controller === p)
         return candidateName === "The Bistro Butcher" ||
           (candidateName === "Mushroom Man #2" && face(cand)) ||
-          amebaBurns(own.find((x) => same(x, cand)) || cand, 1 - p) // cpu-decks forum review Dec 24 (g3)
+          amebaBurns(own.find((x) => same(x, cand)) || cand, 1 - p) || // cpu-decks forum review Dec 24 (g3)
+          mermaidGift(own.find((x) => same(x, cand)) || cand) // (g4)
           ? 100000
           : candidateName === "Stealth Bird" ||
               candidateName === "Thousand-Eyes Restrict"

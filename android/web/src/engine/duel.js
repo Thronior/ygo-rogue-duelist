@@ -696,6 +696,26 @@ export class MobileDuel extends DuelEngine {
       seen: memo?.codes.length || 0,
     };
   }
+  // A name from our own Deck (we know its list, not its order): `preferred` while a copy is left (Kurijada's note: Chaos
+  // Necromancer first), else the name with the most copies. null: none of them can be declared.
+  ownDeckNamePick(m, player, preferred) {
+    const allowed = new Map(
+      this.choices(m)
+        .filter((c) => c.code)
+        .map((c) => [Number(c.code), c.response]),
+    );
+    const counts = new Map();
+    for (const c of this.query(player, L.DECK))
+      if (c?.code && allowed.has(Number(c.code)))
+        counts.set(c.code, (counts.get(c.code) || 0) + 1);
+    if (!counts.size) return null;
+    const wanted = [...counts.keys()].find(
+      (code) => this.name(code) === preferred,
+    );
+    const code =
+      wanted ?? [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
+    return allowed.get(Number(code));
+  }
   // Great Phantom Thief and Mind Crush name a card: one known to be in their hand (most copies, then the most dangerous),
   // then one seen there earlier, then a guess from the cards they have shown (field, Graveyard, banished) that they may hold
   // another copy of. Never a hidden card. null: no name to suggest.
@@ -5772,6 +5792,27 @@ export class MobileDuel extends DuelEngine {
           : (other[Math.floor(hash / 10) % other.length]?.i ??
             Math.max(0, four));
       return { type: R.ANNOUNCE_NUMBER, value: index };
+    }
+    // cpu-decks forum review Dec 24 (g4, Kurijada): Sixth Sense declares the two highest numbers (6, then 5): a hit draws
+    // that many. It declared 1 before (the first option).
+    if (
+      m.type === M.ANNOUNCE_NUMBER &&
+      this.name(this.effect?.code) === "Sixth Sense" &&
+      m.options?.length
+    ) {
+      const values = m.options.map(Number);
+      return {
+        type: R.ANNOUNCE_NUMBER,
+        value: values.indexOf(Math.max(...values)),
+      };
+    }
+    // cpu-decks forum review Dec 24 (g4, Kurijada): Archfiend's Oath names the card it most likely excavates.
+    if (
+      m.type === M.ANNOUNCE_CARD &&
+      this.name(this.effect?.code) === "Archfiend's Oath"
+    ) {
+      const pick = this.ownDeckNamePick(m, p, "Chaos Necromancer");
+      if (pick) return pick;
     }
     // Before this the name was the first card of the whole catalogue every time (Paul McGregor deck review, 2026-11-28).
     if (
