@@ -655,6 +655,14 @@ export function smartContext(e, p, L, prompt = null) {
   if (heldPieces.size && !necross) e.exodiaPlan[p] = true;
   const exodiaPlan = e.exodiaPlan[p] && !necross,
     missingPiece = (c) => exodiaPieces.has(c.code) && !heldPieces.has(c.code);
+  // Dec 24 (4d1c9246): a second copy of a piece we hold is a spare (the first one in hand is the kept copy). With two copies
+  // of three limbs in hand, Graceful Charity was never played.
+  const sparePiece = (c) => {
+    if (necross || !c || c.location !== L.HAND || !exodiaPieces.has(c.code))
+      return false;
+    const copies = hand.filter((x) => x.code === c.code);
+    return copies.length > 1 && copies[0].sequence !== c.sequence;
+  };
   // Cards that put another card into the hand (searchers).
   const handSearch = new Set([
     "Sangan",
@@ -1181,6 +1189,7 @@ export function smartContext(e, p, L, prompt = null) {
       q(p, L.DECK).some((x) => exodiaPieces.has(x.code))
     )
       return 6000;
+    if (sparePiece(c)) return 0; // Dec 24 (4d1c9246)
     if (exodiaPieces.has(c.code)) return 100000;
     // Dandylion discarded is two Fluff Tokens (Dandylion deck review, 2026-12-08).
     if (name(c) === "Dandylion" && effectsEnabled(p) && own.length <= 3)
@@ -8905,8 +8914,8 @@ export function smartContext(e, p, L, prompt = null) {
     // Never discard Exodia pieces: skip discard effects when the hand would lose a piece or too few other cards are left to discard.
     if (hand.some((x) => keptPieces.has(x.code))) {
       const available = hand.filter(
-        (x) => !same(x, c) && !keptPieces.has(x.code),
-      ).length;
+        (x) => !same(x, c) && (!keptPieces.has(x.code) || sparePiece(x)),
+      ).length; // Dec 24 (4d1c9246): spare copies of a piece can go
       if (["Card Destruction", "Morphing Jar", "Fiber Jar"].includes(cardName))
         return -1;
       const fixed = {
@@ -12522,6 +12531,15 @@ export function smartContext(e, p, L, prompt = null) {
         target.position & POS_FACEUP_ATTACK
           ? combatPower(target, attacker)
           : def(target);
+      // Dec 24 (a759a09e): the die gives 100-600, not 600. Saving our monster needs a roll of 4 or less (an even chance);
+      // a Set 1100 DEF monster against 1700 ATK was only saved by a 6. A battle we already survive needs no die.
+      const hit = combatPower(attacker, e.attackTarget),
+        roll = Math.ceil(
+          (target.position & POS_FACEUP_ATTACK
+            ? hit - limit + 1
+            : hit - limit) / 100,
+        );
+      if (roll < 1 || roll > 4) return -1;
       return (
         target.position & POS_FACEUP_ATTACK ? reduced < limit : reduced <= limit
       )
@@ -19881,10 +19899,16 @@ export function smartContext(e, p, L, prompt = null) {
       return true;
     // Golem Sentry, Medusa Worm and Swarm of Scarabs need a monster of theirs their trigger can target (Pacman deck review,
     // 2026-11-30: with five Dragons under King Dragun, Golem Sentry was flipped in Main Phase 2 with nothing to return).
+    // Dec 24 (8a14a38a): Man-Eater Bug too; with their only monster behind Boss Monster it destroyed our own Crawling Dragon.
     if (
       field &&
       !face(field) &&
-      ["Golem Sentry", "Medusa Worm", "Swarm of Scarabs"].includes(cardName) &&
+      [
+        "Golem Sentry",
+        "Medusa Worm",
+        "Swarm of Scarabs",
+        "Man-Eater Bug",
+      ].includes(cardName) &&
       enemy.length &&
       !enemy.some((x) =>
         removalAffects(field, x, cardName, {
@@ -21309,10 +21333,13 @@ export function smartContext(e, p, L, prompt = null) {
       return HARD_VETO;
     // Jirai Gumo's attack is a coin toss that costs half our LP when lost. A stolen one attacked twice and halved our LP
     // twice for 2200 damage (deck trace, 2026-11-06): attack only for game or when the gain beats the expected loss.
+    // Dec 24 (68e8f0d9): not when we deck out first within 6 turns; a 2200 Jirai Gumo over a 1700 monster sat idle with
+    // 5 cards left in our Deck, and the LP it guarded were lost to the deck-out anyway.
     if (
       attackerName === "Jirai Gumo" &&
       enabled(attacker) &&
-      dmg < e.lp[1 - p]
+      dmg < e.lp[1 - p] &&
+      !(deckOutMode === "race" && myDeckOutTurns <= 6)
     ) {
       // A ready Second Coin Toss redoes a lost toss, so the loss chance is 1/4, not 1/2 (Sid T3 review, 2026-11-12: two
       // Jirai Gumo left an empty field unattacked).
@@ -24174,6 +24201,7 @@ export function smartContext(e, p, L, prompt = null) {
     wanghuDestroys,
     wallPayment,
     necrossPlan: necross,
+    sparePiece /* Dec 24 (4d1c9246) */,
     necrossSetFirst,
     necrossPieceSet,
     swings,

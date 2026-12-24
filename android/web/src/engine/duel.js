@@ -5203,7 +5203,9 @@ export class MobileDuel extends DuelEngine {
           card.controller === p &&
           card.location === L.HAND &&
           exodiaPieces.has(card.code) &&
-          !smart.necrossPlan
+          !smart.necrossPlan &&
+          // Dec 24 (4d1c9246): a second copy of a piece can go.
+          !smart.sparePiece?.(card)
         ) {
           candidate.score = -Infinity;
           continue;
