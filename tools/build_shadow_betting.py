@@ -49,6 +49,8 @@ def build(out,cache=None,version=None,itch=False,base=None):
   import build_pwa
   build_pwa.build(MAIN,out,MAIN/'tools/pwa',bundle_artwork=itch)
  # ---- Shadow Betting mode ----
+ # This branch's update notes, not the game's copy (main's stops at the version it last merged): the app pops the newest one up.
+ (out/'idle-bets-notes.json').write_bytes((ROOT/'android/web/idle-bets-notes.json').read_bytes())
  (out/'sb-mode.js').write_text('// Shadow Betting standalone (tools/build_shadow_betting.py): the game boots straight into Shadow Betting.\nwindow.SHADOW_BETTING_APP=true;\n',encoding='utf8')
  page=out/'index.html';text=page.read_text(encoding='utf8')
  first=re.search(r'<script type="module"',text);assert first,'no module script in index.html'
@@ -66,7 +68,7 @@ def build(out,cache=None,version=None,itch=False,base=None):
   data=json.loads(manifest.read_text(encoding='utf8'));data.update(name=TITLE,short_name=TITLE);manifest.write_text(json.dumps(data,indent=2),encoding='utf8')
  for size in (180,192,512):
   if (out/f'icon-{size}.png').is_file():icon(size,out/f'icon-{size}.png')
- changed=['sb-mode.js','sb-mode.css','index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png']
+ changed=['idle-bets-notes.json','sb-mode.js','sb-mode.css','index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png']
  # The phone app's update check reads its version here (update number 3000.1.1, name v1.1: tools/shadow_betting_version.py).
  if not itch and version:
   import shadow_betting_version as sbv
