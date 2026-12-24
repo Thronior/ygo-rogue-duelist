@@ -2,6 +2,8 @@
 // screen"). Pointing a mouse at a relic chip (the shop relic beside each Shop boost) shows the same details as tapping
 // it: picture, price, effect and fusion hint, in a small card beside the chip. Touch screens keep the tap window.
 // Cheap: one element, filled only when the pointer moves onto another chip; no listeners on the chips themselves.
+import { pageHeight, pageRect, pageWidth } from "../ui/ui-zoom.js";
+
 const CHIP = ".route-relic-chip[data-relic]";
 
 export function installRouteRelicHover({ active, detail }) {
@@ -12,17 +14,20 @@ export function installRouteRelicHover({ active, detail }) {
     if (tip) tip.hidden = true;
   };
   const place = (chip) => {
-    const r = chip.getBoundingClientRect(),
-      b = tip.getBoundingClientRect(),
-      W = innerWidth,
-      H = innerHeight,
+    const r = pageRect(chip),
+      b = pageRect(tip),
+      W = pageWidth(),
+      H = pageHeight(),
       gap = 10;
     // Beside the chip where there is room (right, then left), else below or above it; always inside the window.
     let x = r.right + gap,
       y = r.top + r.height / 2 - b.height / 2;
     if (x + b.width > W - 8) x = r.left - gap - b.width;
     if (x < 8) {
-      x = Math.min(Math.max(8, r.left + r.width / 2 - b.width / 2), W - b.width - 8);
+      x = Math.min(
+        Math.max(8, r.left + r.width / 2 - b.width / 2),
+        W - b.width - 8,
+      );
       y = r.bottom + gap;
       if (y + b.height > H - 8) y = r.top - gap - b.height;
     }
