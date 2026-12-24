@@ -7470,5 +7470,9 @@
  "Once per turn, if a monster you control with 1 to 500 original ATK leaves the field: You can Special Summon 1 monster with 1 to 500 original ATK from your Deck or GY; its original ATK becomes 3000. While you control only monsters with 1 to 500 original ATK, you take no battle or effect damage.": "每回合１次，在我方場上的原本攻擊力為１～５００的怪獸從場上離開的狀況下可以發動。從我方的牌組・墓地特殊召喚１隻原本攻擊力為１～５００的怪獸。該怪獸的原本攻擊力變成３０００。只要我方場上的怪獸僅有原本攻擊力為１～５００的怪獸，我方受到的戰鬥傷害・效果傷害變成０。",
  "Super Metamorphosis": "超級變形",
  "Level 6 or lower Fusion Monsters you control gain 500 ATK/DEF. You can Fusion Summon them by Tributing 1 monster you control that is one of their Fusion Materials, without \"Polymerization\" or their other Fusion Materials. When you Fusion Summon one: You can equip monsters from your GY to it, up to the number of Fusion Materials used for its Summon; it gains ATK equal to their original ATK. If it would be destroyed, return 1 of those equipped monsters to your hand instead.": "我方場上的等級６以下的融合怪獸的攻擊力・守備力提升５００。可解放我方場上１隻作為那些怪獸之融合素材的怪獸，不使用「融合」及其他融合素材，融合召喚那些怪獸。融合召喚那些怪獸時可以發動。從我方墓地選擇最多與該次融合召喚使用的融合素材數量相同的怪獸，當作裝備卡裝備給該怪獸。該怪獸的攻擊力提升被裝備怪獸的原本攻擊力的數值。該怪獸要被破壞的狀況下，改為將１隻那些被裝備的怪獸返回手牌。",
- "Buy shadow relics one at a time.": "請一次購買１個暗影遺物。"
+ "Buy shadow relics one at a time.": "請一次購買１個暗影遺物。",
+ "The game is open somewhere else": "遊戲已在別處開啟",
+ "The game was started again in another window or tab, so this one stopped saving. That keeps the two from overwriting each other's progress.": "遊戲已在另一個視窗或分頁中再次啟動，因此這裡已停止存檔。這樣兩邊就不會互相覆蓋進度。",
+ "Close this one, or keep playing here: your latest progress is loaded first.": "關閉這裡，或在這裡繼續遊戲：會先載入你的最新進度。",
+ "Play here": "在這裡玩"
 }

@@ -38764,5 +38764,29 @@
   "en": "Buy shadow relics one at a time.",
   "kind": "exact",
   "ctx": "shop"
+ },
+ {
+  "group": "ui",
+  "en": "The game is open somewhere else",
+  "kind": "exact",
+  "ctx": "Dec 24: the notice a second copy of the game shows after a newer copy took over the save (single-instance.js)"
+ },
+ {
+  "group": "ui",
+  "en": "The game was started again in another window or tab, so this one stopped saving. That keeps the two from overwriting each other's progress.",
+  "kind": "exact",
+  "ctx": "Dec 24: the notice a second copy of the game shows after a newer copy took over the save (single-instance.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Close this one, or keep playing here: your latest progress is loaded first.",
+  "kind": "exact",
+  "ctx": "Dec 24: the notice a second copy of the game shows after a newer copy took over the save (single-instance.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Play here",
+  "kind": "exact",
+  "ctx": "Dec 24: the notice a second copy of the game shows after a newer copy took over the save (single-instance.js)"
  }
 ]

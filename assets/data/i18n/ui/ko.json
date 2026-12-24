@@ -7356,5 +7356,9 @@
  "Once per turn, if a monster you control with 1 to 500 original ATK leaves the field: You can Special Summon 1 monster with 1 to 500 original ATK from your Deck or GY; its original ATK becomes 3000. While you control only monsters with 1 to 500 original ATK, you take no battle or effect damage.": "1턴에 1번, 원래 공격력이 1~500인 자신 필드의 몬스터가 필드에서 벗어났을 경우에 발동할 수 있다. 원래 공격력이 1~500인 몬스터 1장을 자신의 덱 / 묘지에서 특수 소환한다. 그 몬스터의 원래 공격력은 3000이 된다. 자신 필드의 몬스터가 원래 공격력이 1~500인 몬스터뿐일 경우, 자신이 받는 전투 데미지 / 효과 데미지는 0이 된다.",
  "Super Metamorphosis": "슈퍼 메타모르포제",
  "Level 6 or lower Fusion Monsters you control gain 500 ATK/DEF. You can Fusion Summon them by Tributing 1 monster you control that is one of their Fusion Materials, without \"Polymerization\" or their other Fusion Materials. When you Fusion Summon one: You can equip monsters from your GY to it, up to the number of Fusion Materials used for its Summon; it gains ATK equal to their original ATK. If it would be destroyed, return 1 of those equipped monsters to your hand instead.": "자신 필드의 레벨 6 이하의 융합 몬스터의 공격력 / 수비력은 500 올린다. 자신 필드의, 그 융합 소재가 되는 몬스터 1장을 릴리스하고, \"융합\" 및 그 외의 융합 소재를 사용하지 않고 그 몬스터를 융합 소환할 수 있다. 그 몬스터를 융합 소환했을 때에 발동할 수 있다. 그 융합 소환에 사용한 융합 소재의 수까지, 자신 묘지의 몬스터를 장착 카드 취급으로 그 몬스터에 장착한다. 그 몬스터의 공격력은 장착한 몬스터의 원래 공격력만큼 올린다. 그 몬스터가 파괴될 경우, 대신에 그 장착한 몬스터 1장을 패로 되돌린다.",
- "Buy shadow relics one at a time.": "그림자 유물은 1개씩 구매하세요."
+ "Buy shadow relics one at a time.": "그림자 유물은 1개씩 구매하세요.",
+ "The game is open somewhere else": "게임이 다른 곳에서 열려 있습니다",
+ "The game was started again in another window or tab, so this one stopped saving. That keeps the two from overwriting each other's progress.": "다른 창이나 탭에서 게임이 다시 시작되어 이 창은 저장을 멈췄습니다. 이렇게 하면 서로의 진행 상황을 덮어쓰지 않습니다.",
+ "Close this one, or keep playing here: your latest progress is loaded first.": "이 창을 닫거나 여기서 계속 플레이하세요. 최신 진행 상황을 먼저 불러옵니다.",
+ "Play here": "여기서 플레이"
 }

@@ -293,6 +293,10 @@ import {
 import { createStorageWatch } from "./src/core/storage-watch.js";
 import { readSaveFiles } from "./src/core/save-files.js";
 import {
+  createSingleInstance,
+  showSupersededNotice,
+} from "./src/core/single-instance.js"; // Dec 24
+import {
   keepDamagedCopy,
   damagedCopies,
   damagedCopyKept,
@@ -1565,6 +1569,19 @@ function showToast() {
 }
 
 let lastPersistedData = null;
+// Dec 24 (Discord promise: two copies of the game after an update): the start claims the save just before reading it;
+// a copy that sees a newer claim stops saving and shows a notice that stays on top (supersededNotice).
+let supersededDialog = null;
+// Shows the "open somewhere else" notice, or puts it back on top (a game window may have been opened over it).
+function supersededNotice() {
+  if (!supersededDialog?.isConnected) {
+    supersededDialog = showSupersededNotice();
+    return;
+  }
+  supersededDialog.close();
+  supersededDialog.showModal();
+}
+const saveOwner = createSingleInstance({ onSuperseded: supersededNotice });
 // The browser can wipe this site's storage while the game runs (iPad, Discord Dec 10): storage-watch.js puts the settings,
 // cloud save switch and code and the save back from memory. A mod's own save and the Android app's native save are not
 // in localStorage, so only the normal web save is written back. bootSave covers a wipe before the first save.
@@ -1584,7 +1601,7 @@ const SAVE_FRESH =
   "You started with a new save. A copy of the damaged save is kept on this device: Settings › Saved Data › Other recovery options.";
 const storageWatch = createStorageWatch({
   save: () =>
-    modSave.active() || window.ShadowNative
+    modSave.active() || window.ShadowNative || !saveOwner.active() // Dec 24
       ? null
       : (lastPersistedData ?? bootSave),
   onRestored: ({ restored }) => {
@@ -1628,6 +1645,8 @@ function duelSaveFailed(error) {
 // ShadowNative, or the localStorage save key (shadow-run-mobile) (the web build swaps that for IndexedDB, see tools/build_pwa.py: keep
 // that line's shape). Skips unchanged data. cloudCheckpoint also queues a cloud backup.
 async function persist(cloudCheckpoint = false) {
+  // Dec 24: another copy of the game claimed the save (single-instance.js); this one no longer writes it.
+  if (!saveOwner.active()) return supersededNotice();
   storageWatch.check();
   const data = await py.saves();
   if (data === lastPersistedData) {
@@ -3192,6 +3211,7 @@ function dialog(title, body, showClose = true) {
   sizeModalViewport();
   if (modal.open) modalBlocking();
   if (!modal.open) modal.showModal();
+  if (supersededDialog?.isConnected) supersededNotice(); // Dec 24: the notice stays above every window
   syncModalChain();
   syncInspectionPause();
 }
@@ -19071,6 +19091,7 @@ async function boot() {
     await py.files(files);
 
     await cloudSyncBeforeLoad(cloudSyncCheck);
+    saveOwner.claim(); // Dec 24: an older copy of the game stops saving before this one reads the save
     // A mod with its own save (mod.json "separateSave") never reads or writes the normal save (mod-loader.js modSave).
     const stored = modSave.active()
       ? await modSave.load()
@@ -23312,6 +23333,7 @@ document.addEventListener("change", (e) => {
 deviceBackup.setSlot(cloudSlot);
 deviceBackup.setUploadGuard(
   () =>
+    saveOwner.active() && // Dec 24: a copy that gave up the save uploads nothing
     (screen !== "duel" || duelEnding || !!engine?.finished) &&
     tagUI?.view?.phase !== "duel",
 );

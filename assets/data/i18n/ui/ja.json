@@ -7354,5 +7354,9 @@
  "Once per turn, if a monster you control with 1 to 500 original ATK leaves the field: You can Special Summon 1 monster with 1 to 500 original ATK from your Deck or GY; its original ATK becomes 3000. While you control only monsters with 1 to 500 original ATK, you take no battle or effect damage.": "１ターンに１度、元々の攻撃力が１～５００の自分フィールドのモンスターがフィールドから離れた場合に発動できる。元々の攻撃力が１～５００のモンスター１体を自分のデッキ・墓地から特殊召喚する。そのモンスターの元々の攻撃力は３０００になる。自分フィールドのモンスターが元々の攻撃力が１～５００のモンスターのみの場合、自分が受ける戦闘ダメージ・効果ダメージは０になる。",
  "Super Metamorphosis": "スーパー・メタモルフォーゼ",
  "Level 6 or lower Fusion Monsters you control gain 500 ATK/DEF. You can Fusion Summon them by Tributing 1 monster you control that is one of their Fusion Materials, without \"Polymerization\" or their other Fusion Materials. When you Fusion Summon one: You can equip monsters from your GY to it, up to the number of Fusion Materials used for its Summon; it gains ATK equal to their original ATK. If it would be destroyed, return 1 of those equipped monsters to your hand instead.": "自分フィールドのレベル６以下の融合モンスターの攻撃力・守備力は５００アップする。自分フィールドの、それらの融合素材となるモンスター１体をリリースし、「融合」及びその他の融合素材を使わずに、それらを融合召喚できる。それらを融合召喚した時に発動できる。その融合召喚に使用した融合素材の数まで、自分の墓地のモンスターを装備カード扱いとしてそのモンスターに装備する。そのモンスターの攻撃力は、装備したモンスターの元々の攻撃力分アップする。そのモンスターが破壊される場合、代わりにその装備したモンスター１体を手札に戻す。",
- "Buy shadow relics one at a time.": "影のレリックは１つずつ購入してください。"
+ "Buy shadow relics one at a time.": "影のレリックは１つずつ購入してください。",
+ "The game is open somewhere else": "ゲームは別の場所で開かれています",
+ "The game was started again in another window or tab, so this one stopped saving. That keeps the two from overwriting each other's progress.": "別のウィンドウまたはタブでゲームがもう一度起動されたため、こちらはセーブを停止しました。これで、お互いの進行状況を上書きしません。",
+ "Close this one, or keep playing here: your latest progress is loaded first.": "こちらを閉じるか、ここでプレイを続けてください。最新の進行状況が先に読み込まれます。",
+ "Play here": "ここでプレイ"
 }
