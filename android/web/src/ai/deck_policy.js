@@ -264,7 +264,7 @@ export function deckPolicy(x) {
   const raBurnCards = new Set([
     "Bowganian",
     "Coffin Seller",
-    "Dark Room of Nightmares",
+    "Dark Room of Nightmare",
     "Fire Princess",
     "Poison Mummy",
     "Skull Invitation",
