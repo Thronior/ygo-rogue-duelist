@@ -7388,5 +7388,12 @@
  "Showing {0} of {1} cards. Type a card name to find more.": "카드 {1}장 중 {0}장 표시 중. 카드 이름을 입력하면 더 찾을 수 있습니다.",
  "Thank you for taking the poll! Merry Christmas!": "투표에 참여해 주셔서 감사합니다! 메리 크리스마스!",
  "I'll share what everyone picked once the poll closes, and the shadow relics I pick will come to the game in a future update.": "투표가 끝나면 모두의 선택을 공개하고, 제가 고른 그림자 유물은 앞으로의 업데이트로 게임에 추가됩니다.",
- "Meanwhile, here's how the previous poll (the 50K player survey) ended:": "그동안 지난 설문(5만 플레이어 설문)의 결과를 확인해 보세요:"
+ "Meanwhile, here's how the previous poll (the 50K player survey) ended:": "그동안 지난 설문(5만 플레이어 설문)의 결과를 확인해 보세요:",
+ "{0} activates.": "{0} 발동.",
+ "You take {0} LP.": "당신은 {0} LP를 잃었습니다.",
+ "Opponent takes {0} LP.": "상대가 {0} LP를 잃었습니다.",
+ "You pay {0} LP.": "당신은 {0} LP를 지불했습니다.",
+ "Opponent pays {0} LP.": "상대가 {0} LP를 지불했습니다.",
+ "You recover {0} LP.": "당신은 {0} LP를 회복했습니다.",
+ "Opponent recovers {0} LP.": "상대가 {0} LP를 회복했습니다."
 }

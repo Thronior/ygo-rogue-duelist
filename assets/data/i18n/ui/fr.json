@@ -7334,5 +7334,12 @@
  "Showing {0} of {1} cards. Type a card name to find more.": "{0} cartes sur {1} affichées. Tapez le nom d'une carte pour en trouver d'autres.",
  "Thank you for taking the poll! Merry Christmas!": "Merci d'avoir répondu au sondage ! Joyeux Noël !",
  "I'll share what everyone picked once the poll closes, and the shadow relics I pick will come to the game in a future update.": "Je partagerai les choix de tout le monde à la fin du sondage, et les reliques de l'ombre que je choisirai arriveront dans une future mise à jour.",
- "Meanwhile, here's how the previous poll (the 50K player survey) ended:": "En attendant, voici les résultats du sondage précédent (le sondage des 50K joueurs) :"
+ "Meanwhile, here's how the previous poll (the 50K player survey) ended:": "En attendant, voici les résultats du sondage précédent (le sondage des 50K joueurs) :",
+ "{0} activates.": "{0} s'active.",
+ "You take {0} LP.": "Vous perdez {0} LP.",
+ "Opponent takes {0} LP.": "L'adversaire perd {0} LP.",
+ "You pay {0} LP.": "Vous payez {0} LP.",
+ "Opponent pays {0} LP.": "L'adversaire paie {0} LP.",
+ "You recover {0} LP.": "Vous gagnez {0} LP.",
+ "Opponent recovers {0} LP.": "L'adversaire gagne {0} LP."
 }

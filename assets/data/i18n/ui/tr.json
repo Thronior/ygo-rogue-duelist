@@ -7309,5 +7309,12 @@
  "Showing {0} of {1} cards. Type a card name to find more.": "{1} karttan {0} tanesi gösteriliyor. Daha fazlasını bulmak için bir kart adı yaz.",
  "Thank you for taking the poll! Merry Christmas!": "Ankete katıldığın için teşekkürler! Mutlu Noeller!",
  "I'll share what everyone picked once the poll closes, and the shadow relics I pick will come to the game in a future update.": "Anket kapanınca herkesin seçimlerini paylaşacağım; seçtiğim gölge yadigârları gelecekteki bir güncellemeyle oyuna gelecek.",
- "Meanwhile, here's how the previous poll (the 50K player survey) ended:": "Bu arada, önceki anketin (50 bin oyuncu anketi) sonuçları şöyle:"
+ "Meanwhile, here's how the previous poll (the 50K player survey) ended:": "Bu arada, önceki anketin (50 bin oyuncu anketi) sonuçları şöyle:",
+ "{0} activates.": "{0} etkinleşti.",
+ "You take {0} LP.": "{0} LP kaybettin.",
+ "Opponent takes {0} LP.": "Rakip {0} LP kaybetti.",
+ "You pay {0} LP.": "{0} LP ödedin.",
+ "Opponent pays {0} LP.": "Rakip {0} LP ödedi.",
+ "You recover {0} LP.": "{0} LP kazandın.",
+ "Opponent recovers {0} LP.": "Rakip {0} LP kazandı."
 }

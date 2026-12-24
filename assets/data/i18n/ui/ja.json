@@ -7386,5 +7386,12 @@
  "Showing {0} of {1} cards. Type a card name to find more.": "{1}枚中{0}枚を表示中。カード名を入力するともっと見つかります。",
  "Thank you for taking the poll! Merry Christmas!": "投票へのご協力ありがとうございます！メリークリスマス！",
  "I'll share what everyone picked once the poll closes, and the shadow relics I pick will come to the game in a future update.": "投票が終わったらみんなの選んだ結果を公開します。選ばれた影のレリックは今後のアップデートでゲームに登場します。",
- "Meanwhile, here's how the previous poll (the 50K player survey) ended:": "それまでの間、前回のアンケート（5万人プレイヤーアンケート）の結果はこちら："
+ "Meanwhile, here's how the previous poll (the 50K player survey) ended:": "それまでの間、前回のアンケート（5万人プレイヤーアンケート）の結果はこちら：",
+ "{0} activates.": "{0}が発動した。",
+ "You take {0} LP.": "あなたは{0}LPを失った。",
+ "Opponent takes {0} LP.": "相手は{0}LPを失った。",
+ "You pay {0} LP.": "あなたは{0}LPを払った。",
+ "Opponent pays {0} LP.": "相手は{0}LPを払った。",
+ "You recover {0} LP.": "あなたは{0}LP回復した。",
+ "Opponent recovers {0} LP.": "相手は{0}LP回復した。"
 }

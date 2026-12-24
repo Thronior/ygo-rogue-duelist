@@ -7388,5 +7388,12 @@
  "Showing {0} of {1} cards. Type a card name to find more.": "显示 {1} 张中的 {0} 张卡片。输入卡名可以找到更多。",
  "Thank you for taking the poll! Merry Christmas!": "感谢你参与投票！圣诞快乐！",
  "I'll share what everyone picked once the poll closes, and the shadow relics I pick will come to the game in a future update.": "投票结束后我会公布大家的选择，我选中的暗影遗物会在以后的更新中加入游戏。",
- "Meanwhile, here's how the previous poll (the 50K player survey) ended:": "在此之前，先看看上一次调查（5万玩家调查）的结果："
+ "Meanwhile, here's how the previous poll (the 50K player survey) ended:": "在此之前，先看看上一次调查（5万玩家调查）的结果：",
+ "{0} activates.": "{0}发动。",
+ "You take {0} LP.": "你失去{0}LP。",
+ "Opponent takes {0} LP.": "对手失去{0}LP。",
+ "You pay {0} LP.": "你支付{0}LP。",
+ "Opponent pays {0} LP.": "对手支付{0}LP。",
+ "You recover {0} LP.": "你回复{0}LP。",
+ "Opponent recovers {0} LP.": "对手回复{0}LP。"
 }

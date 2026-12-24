@@ -38956,5 +38956,47 @@
   "en": "Meanwhile, here's how the previous poll (the 50K player survey) ended:",
   "kind": "exact",
   "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "{0} activates.",
+  "kind": "pattern",
+  "ctx": "Dec 24b: duel log lines (engine/engine.js); {0} = card name or LP amount"
+ },
+ {
+  "group": "ui",
+  "en": "You take {0} LP.",
+  "kind": "pattern",
+  "ctx": "Dec 24b: duel log lines (engine/engine.js); {0} = card name or LP amount"
+ },
+ {
+  "group": "ui",
+  "en": "Opponent takes {0} LP.",
+  "kind": "pattern",
+  "ctx": "Dec 24b: duel log lines (engine/engine.js); {0} = card name or LP amount"
+ },
+ {
+  "group": "ui",
+  "en": "You pay {0} LP.",
+  "kind": "pattern",
+  "ctx": "Dec 24b: duel log lines (engine/engine.js); {0} = card name or LP amount"
+ },
+ {
+  "group": "ui",
+  "en": "Opponent pays {0} LP.",
+  "kind": "pattern",
+  "ctx": "Dec 24b: duel log lines (engine/engine.js); {0} = card name or LP amount"
+ },
+ {
+  "group": "ui",
+  "en": "You recover {0} LP.",
+  "kind": "pattern",
+  "ctx": "Dec 24b: duel log lines (engine/engine.js); {0} = card name or LP amount"
+ },
+ {
+  "group": "ui",
+  "en": "Opponent recovers {0} LP.",
+  "kind": "pattern",
+  "ctx": "Dec 24b: duel log lines (engine/engine.js); {0} = card name or LP amount"
  }
 ]

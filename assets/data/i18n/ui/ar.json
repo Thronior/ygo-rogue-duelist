@@ -6831,5 +6831,12 @@
  "Showing {0} of {1} cards. Type a card name to find more.": "يُعرض {0} من {1} بطاقة. اكتب اسم بطاقة للعثور على المزيد.",
  "Thank you for taking the poll! Merry Christmas!": "شكرًا لمشاركتك في الاستطلاع! عيد ميلاد مجيد!",
  "I'll share what everyone picked once the poll closes, and the shadow relics I pick will come to the game in a future update.": "سأشارك ما اختاره الجميع عند إغلاق الاستطلاع، وستصل آثار الظل التي أختارها إلى اللعبة في تحديث قادم.",
- "Meanwhile, here's how the previous poll (the 50K player survey) ended:": "في الأثناء، هذه نتائج الاستطلاع السابق (استطلاع الـ50 ألف لاعب):"
+ "Meanwhile, here's how the previous poll (the 50K player survey) ended:": "في الأثناء، هذه نتائج الاستطلاع السابق (استطلاع الـ50 ألف لاعب):",
+ "{0} activates.": "تم تفعيل {0}.",
+ "You take {0} LP.": "تخسر {0} LP.",
+ "Opponent takes {0} LP.": "يخسر الخصم {0} LP.",
+ "You pay {0} LP.": "تدفع {0} LP.",
+ "Opponent pays {0} LP.": "يدفع الخصم {0} LP.",
+ "You recover {0} LP.": "تستعيد {0} LP.",
+ "Opponent recovers {0} LP.": "يستعيد الخصم {0} LP."
 }

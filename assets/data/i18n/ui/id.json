@@ -7311,5 +7311,12 @@
  "Showing {0} of {1} cards. Type a card name to find more.": "Menampilkan {0} dari {1} kartu. Ketik nama kartu untuk menemukan lebih banyak.",
  "Thank you for taking the poll! Merry Christmas!": "Terima kasih sudah ikut polling! Selamat Natal!",
  "I'll share what everyone picked once the poll closes, and the shadow relics I pick will come to the game in a future update.": "Aku akan membagikan pilihan semua orang setelah polling ditutup, dan Relik Bayangan yang kupilih akan masuk ke game di update mendatang.",
- "Meanwhile, here's how the previous poll (the 50K player survey) ended:": "Sementara itu, beginilah hasil polling sebelumnya (survei 50K pemain):"
+ "Meanwhile, here's how the previous poll (the 50K player survey) ended:": "Sementara itu, beginilah hasil polling sebelumnya (survei 50K pemain):",
+ "{0} activates.": "{0} aktif.",
+ "You take {0} LP.": "Kamu kehilangan {0} LP.",
+ "Opponent takes {0} LP.": "Lawan kehilangan {0} LP.",
+ "You pay {0} LP.": "Kamu membayar {0} LP.",
+ "Opponent pays {0} LP.": "Lawan membayar {0} LP.",
+ "You recover {0} LP.": "Kamu mendapat {0} LP.",
+ "Opponent recovers {0} LP.": "Lawan mendapat {0} LP."
 }
