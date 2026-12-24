@@ -134,6 +134,17 @@ function ownChainMoments(prompt, activeChain, context) {
       )
     : false;
 }
+// Dec 24: true if a SetHintTiming in the script names TIMING_END_PHASE for the opponent's turn (its second argument, or
+// its only one, which covers both turns).
+export function endPhaseHint(script) {
+  for (const hint of String(script || "").matchAll(
+    /SetHintTiming\(([^)]*)\)/g,
+  )) {
+    const args = hint[1].split(",");
+    if (/\bTIMING_END_PHASE\b/.test(args[args.length - 1])) return true;
+  }
+  return false;
+}
 // Should this chain window be shown to the player? mode is the Chain setting: 'always', 'never' or 'sometimes'.
 // Forced windows always show. `context` supplies card(code), script(code), phase, turnPlayer and attackers.
 export function chainWindowAllowed(
@@ -462,7 +473,10 @@ export function chainWindowAllowed(
       // Normal, Continuous, Equip or Field Spell was only offered after a summon, an attack or a chain, so Monster Reborn or
       // Swords of Revealing Light never came up in a quiet turn. Every one now asks once more, at their End Phase.
       const sanctuarySpell = setSpell && !(type & 0x10000);
-      return continuousTrap || removal || draw || sanctuarySpell;
+      // Dec 24 (flag 1b7bbb56): a Set Scapegoat never asked in the opponent's End Phase, its classic moment. A card whose
+      // script hints the End Phase for the opponent's turn (SetHintTiming(0,TIMING_END_PHASE)) asks there.
+      const endHint = endPhaseHint(context.script?.(choice.code));
+      return continuousTrap || removal || draw || sanctuarySpell || endHint;
     })
   )
     return true;
