@@ -65,6 +65,19 @@ const GUARDIAN_TRYCE_KEEP = 5000;
 const EQUIP_ATTACK_GAIN = /(?:gains|increases? its ATK by) (\d+)/i;
 // targetScore: a card that must never be picked, below every hard veto.
 const NEVER_TARGET = -1000000000;
+// Burn trap thresholds (cpu-decks forum review Dec 24, g3, Neku): Cemetary Bomb fires once it deals this much, and Skull
+// Invitation goes up with this LP lead, or with any lead once their LP is at most SKULL_INVITATION_FINISH.
+const CEMETARY_BOMB_MIN_BURN = 1200;
+const SKULL_INVITATION_LEAD = 1000;
+const SKULL_INVITATION_FINISH = 1500;
+// Equip and boost amounts (cpu-decks forum review Dec 24, g3, Villager 1): Buster Rancher goes on a monster with at most
+// 1000 ATK and adds 2500 against a monster with 2500+ ATK (Attack Position) or DEF (Defense); Triangle Power adds 2000.
+const BUSTER_RANCHER_LIMIT = 1000;
+const BUSTER_RANCHER_BOOST = 2500;
+const BUSTER_RANCHER_TRIGGER = 2500; // the ATK (or DEF) their monster needs for the boost
+const TRIANGLE_POWER_BOOST = 2000;
+// Damage Ameba deals the player who takes control of it (cpu-decks forum review Dec 24, g3, Villager 3).
+const AMEBA_BURN = 2000;
 // EDOPro card type bits (data(c).type).
 const TYPE_MONSTER = 0x1;
 const TYPE_SPELL = 0x2;
@@ -284,6 +297,14 @@ const GUARDIAN_EQUIPS = {
   9633505: 95515060,
   46037213: 21900719,
 };
+// FLIP monsters that take control of a monster of theirs, with the Type they need ("": any), and the least a monster
+// must be worth (targetValue) for the flip (cpu-decks forum review Dec 24, g3, Villager 3).
+const FLIP_STEALERS = {
+  "Brain Jacker": "",
+  "Dragon Manipulator": "Dragon",
+  "Shadow Tamer": "Fiend",
+};
+const FLIP_STEAL_MIN_VALUE = 1000;
 // Monsters that flip themselves face-down once per turn and Flip Summon again (Pacman deck review note above).
 export const FLIP_LOOPERS = [
   "Des Lacooda",
@@ -6298,6 +6319,8 @@ export function smartContext(e, p, L, prompt = null) {
     // Spirit Reaper destroys itself after a resolving effect targets it, so
     // temporary-control effects cannot actually steal it for battle or Tribute.
     if (name(c) === "Spirit Reaper" && enabled(c)) return false;
+    // cpu-decks forum review Dec 24 (g3, Villager 3): their face-up Ameba burns whoever takes it 2000.
+    if (amebaBurns(c, p)) return false;
     // Discord 2026-12-08 (TimeLord): "unaffected by any Spell Cards" (The Agent of Force - Mars, Torpedo Fish) and "unaffected by
     // (other) card effects" were not read, so a steal could be aimed at them; Tyrant's Throne makes a lone monster of theirs
     // unaffected by our Spells. Every caller here is a Spell.
@@ -8382,6 +8405,10 @@ export function smartContext(e, p, L, prompt = null) {
         );
       return aimed || losing ? 85 : -1;
     }
+    // cpu-decks forum review Dec 24 (g3, Villager 3): Union Rider had no rule. The core offers it only with a face-up Union
+    // monster of theirs to take as its equip, which is then gone from their field for good: always worth it in our Main Phase.
+    if (cardName === "Union Rider" && c.location === L.MZONE)
+      return !chain && mainOwn ? 85 : -1;
     // Possessed Dark Soul Tributes itself to take every face-up Level 3 or lower monster of theirs (the core checks the zones).
     if (cardName === "Possessed Dark Soul" && c.location === L.MZONE) {
       if (chain || !mainOwn) return -1;
@@ -8393,6 +8420,8 @@ export function smartContext(e, p, L, prompt = null) {
           lvl(x) <= 3 &&
           !(data(x).type & TYPE_TOKEN),
       );
+      // cpu-decks forum review Dec 24 (g3, Villager 3): never while their face-up Ameba is among them (it burns us 2000).
+      if (prey.some((x) => amebaBurns(x, p))) return -1;
       return prey.length >= 2 ||
         prey.reduce((sum, x) => sum + targetValue(x), 0) >= 1600
         ? 84
@@ -8563,6 +8592,14 @@ export function smartContext(e, p, L, prompt = null) {
         );
         if (spiritGift && e.player === p && e.phase < PHASE_END)
           return enemy.length && obtained > 500 ? 88 : -1;
+        // cpu-decks forum review Dec 24 (g3, Villager 3): our face-up Ameba burns them 2000 once handed over (the targeting
+        // rule gives it first), whatever we get back.
+        if (
+          own.some((x) => amebaBurns(x, 1 - p)) &&
+          e.player === p &&
+          e.phase < PHASE_END
+        )
+          return enemy.length ? 90 : -1;
         // Mushroom Man deck review, 2026-11-30: our face-up Mushroom Man #2 burns whoever holds it, so handing it over costs
         // nothing either (the targeting rule gives it first).
         if (
@@ -14805,6 +14842,7 @@ export function smartContext(e, p, L, prompt = null) {
         "Just Desserts",
         "Secret Barrel",
         "Poison of the Old Man",
+        "Cemetary Bomb",
       ].includes(cardName) &&
       burnDamage(1000) <= 0
     )
@@ -14846,6 +14884,42 @@ export function smartContext(e, p, L, prompt = null) {
         enemy.length +
         theirBack.filter(Boolean).length;
       return cards * 200 >= e.lp[1 - p] ? 120 : cards >= 6 ? 75 : -1;
+    }
+    // cpu-decks forum review Dec 24 (g3, Neku): Cemetary Bomb had no rule and passed all 3270 of its chances. It burns 100 for
+    // each card in their Graveyard: fired for lethal, before their removal takes it, or once it deals 1200 like Secret Barrel.
+    if (cardName === "Cemetary Bomb") {
+      const burn = burnDamage(100 * q(1 - p, L.GRAVE).length);
+      if (burn >= e.lp[1 - p]) return 120;
+      if (chain && !face(c) && setCardThreatened(c) && burn > 0) return 95;
+      return burn >= CEMETARY_BOMB_MIN_BURN ? 75 : -1;
+    }
+    // cpu-decks forum review Dec 24 (g3, Neku): Minor Goblin Official had no rule. The core offers it only at 3000 LP or less of
+    // theirs; from then on it burns 500 in each of their Standby Phases, so it goes up at once.
+    if (cardName === "Minor Goblin Official")
+      return burnDamage(500) > 0 ? 85 : -1;
+    // cpu-decks forum review Dec 24 (g3, Neku): Barrel Behind the Door had no rule. The core offers it only when an activated
+    // effect would burn us; it sends that damage to them instead, so it answers any such link. That includes our own Ring of
+    // Destruction: they then take its damage twice (it passed under a Ring on a 3000 ATK Blue-Eyes Toon Dragon, neku-after game 09).
+    if (cardName === "Barrel Behind the Door") {
+      const link = lastLink();
+      return chain && link && !link.inactive ? 95 : -1;
+    }
+    // cpu-decks forum review Dec 24 (g3, Neku): Skull Invitation passed all 5020 of its chances. It burns each card's owner 300
+    // whenever cards go to the Graveyard, so it hurts us as much as them: up only while we lead by 1000 LP, or they are low
+    // enough (1500) that a few cards finish them and we are ahead. Never a second one.
+    if (cardName === "Skull Invitation") {
+      if (
+        burnDamage(300) <= 0 ||
+        [...back, ...theirBack].some(
+          (x) => !same(x, c) && face(x) && name(x) === cardName,
+        )
+      )
+        return -1;
+      const lead = e.lp[p] - e.lp[1 - p];
+      return lead >= SKULL_INVITATION_LEAD ||
+        (lead > 0 && e.lp[1 - p] <= SKULL_INVITATION_FINISH)
+        ? 70
+        : -1;
     }
     // Gift of The Mystical Elf, Red Medicine and similar LP gain: low-priority, used when threatened with removal or the board is crowded.
     if (cardName === "Gift of The Mystical Elf") {
@@ -15534,6 +15608,58 @@ export function smartContext(e, p, L, prompt = null) {
     if (cardName === "Black Pendant")
       return e.lp[1 - p] <= 500 ? 96 : equipScore(c, 500);
     if (cardName === "Horn of the Unicorn") return equipScore(c, 700);
+    // cpu-decks forum review Dec 24 (g3, Villager 1): Buster Rancher had no rule and went on a monster of 1000 ATK or less
+    // with nothing for it to fight. Its 2500 only applies against a 2500+ ATK attacker or 2500+ DEF defender, so it waits
+    // for a monster of theirs that our boosted monster then beats.
+    if (cardName === "Buster Rancher") {
+      const holders = own.filter(
+        (x) => face(x) && atk(x) <= BUSTER_RANCHER_LIMIT && equipUseful(c, x),
+      );
+      const fought = (x) =>
+        x.position & POS_FACEUP_ATTACK ? atk(x) : face(x) ? def(x) : 0;
+      return enemy.some(
+        (x) =>
+          fought(x) >= BUSTER_RANCHER_TRIGGER &&
+          holders.some((h) => atk(h) + BUSTER_RANCHER_BOOST > fought(x)),
+      )
+        ? 80
+        : -1;
+    }
+    // cpu-decks forum review Dec 24 (g3, Villager 1): Opti-Camouflage Armor lets a Level 1 monster attack directly. Worth it on
+    // one that can still attack this turn, does not already attack directly, and their monsters would block.
+    if (cardName === "Opti-Camouflage Armor") {
+      const ready = remainingAttackers().filter(
+        (x) =>
+          lvl(x) === 1 && !directCapable(x) && atk(x) > 0 && equipUseful(c, x),
+      );
+      if (!ready.length || !enemy.length) return -1;
+      const best = Math.max(...ready.map(atk));
+      return battleDamage(best) + planDamage() >= e.lp[1 - p] ? 100 : 65;
+    }
+    // cpu-decks forum review Dec 24 (g3, Villager 1): Triangle Power had no rule (726 offers, never played). It gives our
+    // face-up Level 1 Normal Monsters 2000 ATK and destroys them at the End Phase, so it is only played when that wins now.
+    if (cardName === "Triangle Power") {
+      const boosted = own.filter(
+        (x) =>
+          face(x) &&
+          normalMonster(x) &&
+          lvl(x) === 1 &&
+          !(data(x).type & TYPE_TOKEN),
+      );
+      const ready = remainingAttackers().filter((x) =>
+        boosted.some((y) => same(x, y)),
+      );
+      if (!ready.length) return -1;
+      const over = ready.filter((x) => enemy.length && directCapable(x)),
+        overDamage = over.reduce(
+          (sum, x) => sum + battleDamage(atk(x) + TRIANGLE_POWER_BOOST),
+          0,
+        ),
+        rest = ready
+          .filter((x) => !over.includes(x))
+          .map((x) => atk(x) + TRIANGLE_POWER_BOOST);
+      return overDamage + planDamage(rest, [], ready) >= e.lp[1 - p] ? 110 : -1;
+    }
     if (cardName === "Machine Conversion Factory")
       return machineFace.length ? 62 : -1;
     if (cardName === "Malevolent Nuzzler") return equipScore(c, 700);
@@ -15822,6 +15948,13 @@ export function smartContext(e, p, L, prompt = null) {
     }
     if (cardName === "Creature Swap") {
       if (swapFlipFirst() || controlLocked(1 - p)) return -1; // flag Dec 8; Royal Guard (CPU sees the new relics, Dec 12)
+      // cpu-decks forum review Dec 24 (g3, Villager 3): handing over our face-up Ameba burns them 2000.
+      if (
+        own.some((x) => amebaBurns(x, 1 - p)) &&
+        enemy.length &&
+        e.player === p
+      )
+        return 100;
       // flag Dec 20 (535df62b): a Set Flip monster handed over is flipped by them for its effect (Penguin Soldier bounced our
       // Orca): it is never the gift, and with no other body the Swap waits.
       const setFlip = (x) =>
@@ -19930,6 +20063,31 @@ export function smartContext(e, p, L, prompt = null) {
       !relinquishedEquipped(x)
     );
   }
+  // A monster of theirs that a FLIP stealer (source, FLIP_STEALERS, needing Type `needed`) can take and is worth taking: never their
+  // face-up Ameba.
+  function flipStealPrey(source, x, needed) {
+    return (
+      (!needed || (face(x) && isRace(x, needed))) &&
+      !amebaBurns(x, p) &&
+      targetValue(x) >= FLIP_STEAL_MIN_VALUE &&
+      removalAffects(source, x, name(source), {
+        destroy: false,
+        targeting: true,
+      })
+    );
+  }
+  // cpu-decks forum review Dec 24 (g3, Villager 3): Ameba burns the player who takes control of it 2000 (a forced trigger).
+  // True when face-up Ameba `c` would burn `taker` if control of it shifted to them (taker p: us, 1 - p: them).
+  function amebaBurns(c, taker) {
+    return (
+      !!c &&
+      name(c) === "Ameba" &&
+      face(c) &&
+      enabled(c) &&
+      (c.controller ?? p) !== taker &&
+      (taker === p ? burnTaken(AMEBA_BURN) : burnDamage(AMEBA_BURN)) > 0
+    );
+  }
   function swapTokenFirst() {
     if (
       swapTokenProbe ||
@@ -20452,6 +20610,15 @@ export function smartContext(e, p, L, prompt = null) {
     }
     if (cardName === "Rafflesia Seduction")
       return e.player === p && enemy.some(face);
+    // cpu-decks forum review Dec 24 (g3, Villager 3): Brain Jacker (keeps any monster of theirs), Dragon Manipulator (a face-up
+    // Dragon until the End Phase) and Shadow Tamer (a face-up Fiend) had no rule and waited Set to be attacked (47 Sets, 2
+    // Flip Summons in 50 duels). In our turn they are flipped when there is a monster of theirs worth taking.
+    if (cardName in FLIP_STEALERS && field && !face(field))
+      return e.player === p &&
+        e.phase === PHASE_MAIN1 &&
+        enemy.some((x) => flipStealPrey(field, x, FLIP_STEALERS[cardName]))
+        ? true
+        : null;
     if (cardName === "Blast Sphere" || cardName === "Kiseitai") return false;
     if (cardName === "Slate Warrior") return enemy.some((x) => power(x) < 1900);
     // flag Dec 13 (6a11e486): only a Set Shining Angel is flipped for its own sake. Face-up, it floats from Defense Position
@@ -21414,6 +21581,17 @@ export function smartContext(e, p, L, prompt = null) {
     if (!c || !effectsEnabled(p)) return false;
     const cardName = name(c);
     if (ALWAYS_DIRECT.has(cardName)) return true;
+    // cpu-decks forum review Dec 24 (g3, Villager 1): our face-up Opti-Camouflage Armor lets its Level 1 holder attack directly.
+    if (
+      back.some(
+        (x) =>
+          face(x) &&
+          !x.is_disabled &&
+          name(x) === "Opti-Camouflage Armor" &&
+          same(x.equipCard || x.equip_card, c),
+      )
+    )
+      return true;
     if (data(c).type & TYPE_TOON)
       return (
         [...back].some((x) => face(x) && name(x) === "Toon World") &&
@@ -24388,6 +24566,27 @@ export function smartContext(e, p, L, prompt = null) {
     // Dark Spirit of the Silent: the redirected attacker should be their weakest monster (behaviour flag d3e32da5).
     if (effectName === "Dark Spirit of the Silent" && cand.location === L.MZONE)
       return cand.controller === p ? NEVER_TARGET : 50000 - atk(cand);
+    // cpu-decks forum review Dec 24 (g3, Villager 1): Opti-Camouflage Armor and Buster Rancher go on our strongest monster that
+    // gains from them (Opti once went on a 0 ATK Sheep Token beside a Thousand-Eyes Restrict holding a monster), never on theirs.
+    if (
+      (effectName === "Opti-Camouflage Armor" ||
+        effectName === "Buster Rancher") &&
+      cand.location === L.MZONE
+    )
+      return cand.controller !== p
+        ? NEVER_TARGET
+        : 10000 +
+            atk(cand) -
+            (effectName === "Opti-Camouflage Armor" && directCapable(cand)
+              ? 5000
+              : 0);
+    // cpu-decks forum review Dec 24 (g3, Villager 3): a FLIP stealer takes their most valuable monster, their face-up Ameba last.
+    if (effectName in FLIP_STEALERS && cand.location === L.MZONE)
+      return cand.controller === p
+        ? NEVER_TARGET
+        : amebaBurns(cand, p)
+          ? 0
+          : 20000 + targetValue(cand);
     // Dandylion deck review (2026-12-08): an Attack Position Token goes first (switched for this, see swapTokenFirst), our
     // Thousand-Eyes Restrict never (it would hold our own monsters back).
     // flag Dec 10 (c3754bb2, Tag): a Token holding our equip (a 2600 ATK Lamb Token under United We Stand) is no 0 ATK
@@ -24395,7 +24594,8 @@ export function smartContext(e, p, L, prompt = null) {
     if (/Creature Swap/.test(effectName || "")) {
       if (cand.controller === p)
         return candidateName === "The Bistro Butcher" ||
-          (candidateName === "Mushroom Man #2" && face(cand))
+          (candidateName === "Mushroom Man #2" && face(cand)) ||
+          amebaBurns(own.find((x) => same(x, cand)) || cand, 1 - p) // cpu-decks forum review Dec 24 (g3)
           ? 100000
           : candidateName === "Stealth Bird" ||
               candidateName === "Thousand-Eyes Restrict"

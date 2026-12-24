@@ -4942,7 +4942,12 @@ export function deckPolicy(x) {
       ].includes(effectName) &&
       card.location === L.MZONE
     )
-      return ownCard ? NEVER_TARGET : 20000 + (face(card) ? atk(card) : 900);
+      // cpu-decks forum review Dec 24 (g3, Villager 3): their face-up Ameba burns whoever takes it 2000: the last pick.
+      return ownCard
+        ? NEVER_TARGET
+        : face(card) && name(card) === "Ameba"
+          ? 0
+          : 20000 + (face(card) ? atk(card) : 900);
     if (
       effectName === "Fish Depth Charge" &&
       ownCard &&

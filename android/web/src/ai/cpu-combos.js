@@ -48,6 +48,8 @@ const LOCKS = new Set([
 const LIGHT = 0x10,
   WATER = 0x2,
   DARK = 0x20;
+// Damage Ameba deals the player who takes control of it (amebaSwapLine).
+const AMEBA_BURN = 2000;
 // Builds the planner for one decision. `x` is the policy's view: e (engine state), p (our seat), L (LOCATION_* constants),
 // q(seat, location) card query, name/data/atk/lvl/race/face helpers, own/enemy/hand/back/theirBack (our field, theirs, our hand,
 // our Spell/Trap zone, theirs), prompt (the lists of options the engine offers now: summons, activates, special_summons,
@@ -2222,6 +2224,33 @@ export function comboPlanner(x) {
       ? [{ id: "spirit-swap", start, payoff: [prize], normal: true, lost: [] }]
       : [];
   }
+  // cpu-decks forum review Dec 24 (g3, Villager 3): Ameba face-up, then Creature Swap hands it over. Its forced trigger burns
+  // its new controller 2000 (smart_policy's Creature Swap rule and target pick give it first). Set, it burned nobody.
+  function amebaSwapLine() {
+    if (
+      !spellsOk ||
+      !has(hand, "Creature Swap") ||
+      !enemy.length ||
+      guarded() ||
+      up("Ameba")
+    )
+      return [];
+    const burn = x.burnDamage ? x.burnDamage(AMEBA_BURN) : AMEBA_BURN;
+    const start = burn > 0 ? reveal("Ameba") : null;
+    return start
+      ? [
+          {
+            id: "ameba-swap",
+            start,
+            payoff: [],
+            normal: start.kind === "summon",
+            lost: [],
+            burn,
+            justified: true,
+          },
+        ]
+      : [];
+  }
   // Magical Scientist into Creature Swap: the Fusion handed over goes back to our Extra Deck at the End Phase, so their
   // monster stays ours for 1000 LP and the Swap. They choose what they give, so their weakest monster is the prize
   // (World Championship deck, 2026-11-22). smart_policy's scientistFusionScore then calls the weakest Fusion.
@@ -2736,7 +2765,7 @@ export function comboPlanner(x) {
     for (const build of [
       ...spells,
       ...monsters,
-      ...(main ? [spiritSwapLine] : []),
+      ...(main ? [spiritSwapLine, amebaSwapLine] : []),
     ])
       cached.push(...build());
     for (const line of cached) {
