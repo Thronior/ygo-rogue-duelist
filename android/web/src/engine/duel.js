@@ -50,6 +50,8 @@ const RELIC_HINT_BAND = 10000000;
 const ATTACK_VETO = -99999;
 // Added to an attack or target score that wins the duel, so it outranks every other score.
 const LETHAL_BONUS = 100000000;
+// Kuriboh is summoned as a Crush Card Virus Tribute only above this LP (cpu-decks forum review Dec 24, g2).
+const KURIBOH_VIRUS_MIN_LP = 2000;
 // Multipliers of the CPU's seeded guesses (reproducible from public state, never random).
 const HASH_GOLDEN = 2654435761; // 2^32 divided by the golden ratio (Knuth's multiplicative hash)
 const HASH_PRIME_2 = 2246822519; // xxHash32 PRIME32_2
@@ -3100,10 +3102,24 @@ export class MobileDuel extends DuelEngine {
       )
     )
       return true;
-    return (
-      cardName === "Kuriboh" &&
-      ![...this.query(player, L.HAND), ...this.query(player, L.SZONE)].some(
-        (x) => x && this.name(x.code) === "Multiply",
+    if (cardName !== "Kuriboh") return false;
+    const handAndBack = [
+      ...this.query(player, L.HAND),
+      ...this.query(player, L.SZONE),
+    ];
+    if (handAndBack.some((x) => x && this.name(x.code) === "Multiply"))
+      return false;
+    // cpu-decks forum review Dec 24 (g2, Labyrinth Mage note: "he will Normal Summon Kuriboh so he can tribute it for his
+    // Crush Card Virus"): with a Virus in hand or Set and no DARK Tribute for it on the field, it comes out above
+    // KURIBOH_VIRUS_MIN_LP (lower, its hand discard is kept for lethal battle damage).
+    return !(
+      this.lp[player] > KURIBOH_VIRUS_MIN_LP &&
+      handAndBack.some((x) => x && this.name(x.code) === "Crush Card Virus") &&
+      !this.query(player, L.MZONE).some(
+        (x) =>
+          x &&
+          this.cards.get(x.code)?.attribute === "DARK" &&
+          (x.attack ?? 0) <= 1000,
       )
     );
   }
@@ -4195,6 +4211,22 @@ export class MobileDuel extends DuelEngine {
         (x) => usefulAttacker(x.c) || smart.summonUtility(x.c),
       );
       if (special) return idle(I.SELECT_SPECIAL_SUMMON, special.i);
+      // cpu-decks forum review Dec 24 (g2, Desert Mage after game 43): facing lethal, a Special Summon from the hand that
+      // keeps their attacks below our LP comes out even when it is no attacker (Garuda the Wind Spirit and The Tricky sat
+      // in hand on our empty field at 2680 LP against 4120 ATK, and the Duel was lost).
+      if (
+        this.cpuReviewRules?.survivalGuard !== false &&
+        enemy
+          .filter((c) => visible(c) && c.position & 1)
+          .reduce((n, c) => n + atk(c), 0) >= this.lp[p]
+      ) {
+        const blocker = specialCandidates.find(
+          (x) =>
+            x.c.location === L.HAND &&
+            smart.incomingDamage(x.c, false) < this.lp[p],
+        );
+        if (blocker) return idle(I.SELECT_SPECIAL_SUMMON, blocker.i);
+      }
       const flip = m.pos_changes.findIndex((c) => {
         if (exodiaPieces.has(c.code)) return false;
         const field = this.query(p, L.MZONE)[c.sequence];

@@ -52,6 +52,17 @@ const COIN_TOSS_SPELL = 190000050;
 const HARD_VETO = -100000;
 // Scores at or below this line are vetoes: a score above it is a choice the CPU may take.
 const VETO_LINE = -99999;
+// Ray of Hope: a Deck this small or smaller takes its 2 LIGHT monsters back (cpu-decks forum review Dec 24, g2).
+const RAY_OF_HOPE_LOW_DECK = 5;
+// Jowls of Dark Demise is Flip Summoned to take a monster with at least this much ATK (same review).
+const JOWLS_MIN_ATTACK = 1000;
+// A DARK Crush Card Virus Tribute with this much ATK or less is summoned for it at once (same review, Kuriboh).
+const VIRUS_SPARE_FODDER_ATTACK = 300;
+// Twin Swords of Flashing Light - Tryce's discard keeps Guardian Tryce (it needs the Swords) by this much (same review).
+const GUARDIAN_TRYCE_KEEP = 5000;
+// An Equip Spell's printed ATK gain ("It gains 700 ATK", "increases its ATK by 400 points"), read for Iron Blacksmith
+// Kotetsu's search (same review).
+const EQUIP_ATTACK_GAIN = /(?:gains|increases? its ATK by) (\d+)/i;
 // targetScore: a card that must never be picked, below every hard veto.
 const NEVER_TARGET = -1000000000;
 // EDOPro card type bits (data(c).type).
@@ -15032,6 +15043,118 @@ export function smartContext(e, p, L, prompt = null) {
         ? 89
         : -1;
     }
+    // cpu-decks forum review Dec 24 (g2, Desert Mage: Desert Sunlight had no rule and was never activated in 1249 offers):
+    // at their attack on our face-up Attack Position monster that loses the battle, every monster of ours goes to face-up
+    // Defense. Worth it when the attacked monster's DEF holds, or the Attack Position loss is 1000+ or lethal.
+    if (cardName === "Desert Sunlight") {
+      if (
+        !chain ||
+        e.player === p ||
+        e.attackCard?.controller !== 1 - p ||
+        (e.activeChain || []).some(
+          (x) =>
+            !x.inactive && x.player === p && attackStops.has(e.name(x.code)),
+        )
+      )
+        return -1;
+      const attacker = enemy.find((x) => same(x, e.attackCard)),
+        target = e.attackTarget
+          ? own.find((x) => same(x, e.attackTarget))
+          : null;
+      if (
+        !attacker ||
+        !face(attacker) ||
+        !target ||
+        !face(target) ||
+        !(target.position & POS_FACEUP_ATTACK) ||
+        atk(attacker) <= atk(target)
+      )
+        return -1;
+      const loss = atk(attacker) - atk(target),
+        holds = def(target) >= atk(attacker);
+      return (holds && !battleProof(target, attacker)) ||
+        (!pierce(attacker, 1 - p) && (loss >= 1000 || loss >= e.lp[p]))
+        ? 86
+        : -1;
+    }
+    // Same review: Judgment of the Desert (no rule, never activated) keeps monsters flipped face-up after it in their
+    // position. Flipped at their End Phase while they have a Set monster (ours attacking it leaves it stuck in Defense) and
+    // we have none of our own to lock.
+    if (cardName === "Judgment of the Desert")
+      return chain &&
+        e.player !== p &&
+        e.phase === PHASE_END &&
+        enemy.some((x) => !face(x)) &&
+        !own.some((x) => !face(x))
+        ? 60
+        : -1;
+    // Same review (Meadow Mage: Ray of Hope, no rule, 1069 offers): 2 LIGHT monsters from our GY back into the Deck. At
+    // their End Phase while 4 or more are there (Soul of Purity and Light still has 2 to banish), or to stay ahead of a
+    // Deck of 5 or fewer cards.
+    if (cardName === "Ray of Hope") {
+      const lights = grave.filter(
+        (x) => data(x).type & TYPE_MONSTER && hasAttribute(x, "LIGHT"),
+      ).length;
+      if (!chain || e.player === p || lights < 2) return -1;
+      return q(p, L.DECK).length <= RAY_OF_HOPE_LOW_DECK ||
+        (e.phase === PHASE_END && lights >= 4)
+        ? 60
+        : -1;
+    }
+    // Same review (Labyrinth Mage: Hidden Soldiers, no rule): at their Normal or Flip Summon, a Level 4 or lower DARK
+    // monster comes out of our hand for free.
+    if (cardName === "Hidden Soldiers")
+      return chain &&
+        e.player !== p &&
+        own.length < 5 &&
+        hand.some(
+          (x) =>
+            data(x).type & TYPE_MONSTER &&
+            lvl(x) <= 4 &&
+            hasAttribute(x, "DARK") &&
+            !exodiaPieces.has(x.code),
+        )
+        ? 82
+        : -1;
+    // Same review (Meadow Mage): Twin Swords of Flashing Light - Tryce waits while Guardian Tryce, the monster it lets us
+    // summon, is the only card its discard could take (base: discarded twice that way).
+    if (
+      cardName === "Twin Swords of Flashing Light - Tryce" &&
+      !hand.some((x) => !same(x, c) && name(x) !== "Guardian Tryce")
+    )
+      return -1;
+    // Same review (Desert Mage): Garuda the Wind Spirit's optional End Phase switch only when it opens a kill (garudaGain).
+    if (cardName === "Garuda the Wind Spirit" && c.location === L.MZONE)
+      return e.player !== p && enemy.some((x) => garudaGain(x) > 0) ? 80 : -1;
+    // Same review (Ocean Mage: Lekunga, no rule, never used): 2 spare WATER monsters from our GY (beyond what Aqua Spirit and
+    // Fenrir in hand banish) make a Token, the Tribute that lets this turn's Normal Summon be a 2000+ ATK Level 5+ monster.
+    if (cardName === "Lekunga" && c.location === L.MZONE) {
+      const waters = grave.filter(
+          (x) => data(x).type & TYPE_MONSTER && hasAttribute(x, "WATER"),
+        ).length,
+        needed = hand.reduce(
+          (sum, x) =>
+            sum +
+            (name(x) === "Fenrir" ? 2 : name(x) === "Aqua Spirit" ? 1 : 0),
+          0,
+        ),
+        tributes = (x) => (effectiveLevel(x, true) >= 7 ? 2 : 1);
+      return !chain &&
+        e.player === p &&
+        e.phase === PHASE_MAIN1 &&
+        own.length < 5 &&
+        waters - needed >= 2 &&
+        e.normalSummonTurn?.[p] !== e.turn &&
+        hand.some(
+          (x) =>
+            data(x).type & TYPE_MONSTER &&
+            effectiveLevel(x, true) >= 5 &&
+            projectedAttack(x) >= 2000 &&
+            own.length + 1 >= tributes(x),
+        )
+        ? 75
+        : -1;
+    }
     // Dark Mirror Force (all-decks sweep, 2026-11-19): at their attack, banish all their Defense Position monsters.
     if (cardName === "Dark Mirror Force") {
       if (!chain || e.player === p || e.attackCard?.controller !== 1 - p)
@@ -18439,10 +18562,20 @@ export function smartContext(e, p, L, prompt = null) {
       hasAttribute(x, "DARK") &&
       (data(x).attack ?? 0) <= 1000 &&
       !(!face(x) && data(x).type & TYPE_FLIP);
+    // cpu-decks forum review Dec 24 (g2, Labyrinth Mage note: "he will Normal Summon Kuriboh so he can tribute it for his
+    // Crush Card Virus"): a 300 or less ATK one (Kuriboh) costs nothing on the field, so it comes out for a Virus still in
+    // hand (a Spell & Trap Zone free to Set it) too, and before their 1500+ ATK monster arrives.
+    const virusSet = back.some(
+        (x) => !face(x) && name(x) === "Crush Card Virus",
+      ),
+      spare = (data(c).attack ?? 0) <= VIRUS_SPARE_FODDER_ATTACK;
     return (
-      back.some((x) => !face(x) && name(x) === "Crush Card Virus") &&
+      (virusSet ||
+        (spare &&
+          back.filter((x) => x.sequence < 5).length < 5 &&
+          hand.some((x) => name(x) === "Crush Card Virus"))) &&
       !own.some(fodder) &&
-      enemy.some((x) => face(x) && atk(x) >= 1500) &&
+      (spare || enemy.some((x) => face(x) && atk(x) >= 1500)) &&
       ![...back, ...theirBack].some(
         (x) => face(x) && name(x) === "Mask of Restrict",
       )
@@ -18823,6 +18956,29 @@ export function smartContext(e, p, L, prompt = null) {
       )
         return -1;
     }
+    // cpu-decks forum review Dec 24 (g2, Meadow Mage): face-up beside a face-up non-LIGHT monster of ours, Thunder Nyan Nyan
+    // destroys itself.
+    if (
+      name(c) === "Thunder Nyan Nyan" &&
+      c.location === L.HAND &&
+      own.some((x) => face(x) && !hasAttribute(x, "LIGHT"))
+    )
+      return -1;
+    // Same review (Meadow Mage after2 game 08): Guardian Tryce Tributed the only monster holding Twin Swords of Flashing
+    // Light - Tryce, so the Swords went to the GY for a weaker body. It needs a Tribute the Swords are not on.
+    if (
+      name(c) === "Guardian Tryce" &&
+      c.location === L.HAND &&
+      !own.some(
+        (x) =>
+          !back.some(
+            (t) =>
+              name(t) === "Twin Swords of Flashing Light - Tryce" &&
+              same(t.equipCard || t.equip_card, x),
+          ),
+      )
+    )
+      return -1;
 
     if (replayRule("restricted_attackers")) {
       if (
@@ -19119,6 +19275,28 @@ export function smartContext(e, p, L, prompt = null) {
     return atk(target) < weakest && atk(target) < best && def(target) >= best
       ? 500 + def(target) - atk(target)
       : -1;
+  }
+  // cpu-decks forum review Dec 24 (g2, Desert Mage): Garuda the Wind Spirit switches a face-up monster of theirs at their End
+  // Phase. Worth it when our strongest face-up monster beats it only after the switch: Attack to Defense where its DEF is the
+  // lower stat, Defense to Attack where its ATK is (plus the damage). -1 when the switch opens nothing.
+  function garudaGain(target) {
+    if (
+      !target ||
+      target.controller === p ||
+      target.location !== L.MZONE ||
+      !face(target) ||
+      battleProof(target)
+    )
+      return -1;
+    const best = Math.max(0, ...own.filter(face).map(atk));
+    if (target.position & POS_FACEUP_ATTACK)
+      return best <= atk(target) && best > def(target)
+        ? 1000 + targetValue(target)
+        : -1;
+    if (best <= atk(target)) return -1;
+    return (
+      500 + best - atk(target) + (best > def(target) ? 0 : targetValue(target))
+    );
   }
   // Fenrir and Aqua Spirit banish WATER monsters from our GY to come out; the engine took the first card offered. Araw's
   // plan: banish Levia-Dragon - Daedalus, which Dimension Fusion brings back, unless it is the last Daedalus there and a
@@ -20214,6 +20392,26 @@ export function smartContext(e, p, L, prompt = null) {
       cardName === "Parasite Paracide"
     )
       return enemy.length > 0;
+    // cpu-decks forum review Dec 24 (g2, Duel Master K): Jowls of Dark Demise takes a monster until the End Phase and it
+    // attacks directly: Flip Summoned in our Main Phase 1 with a free zone and a 1000+ ATK monster of theirs to take.
+    // Rigorous Reaver makes each player discard 1: flipped while their hand holds a card and ours is empty or no bigger.
+    if (cardName === "Jowls of Dark Demise")
+      return (
+        e.player === p &&
+        e.phase === PHASE_MAIN1 &&
+        own.length < 5 &&
+        enemy.some(
+          (x) =>
+            face(x) && atk(x) >= JOWLS_MIN_ATTACK && controlTarget(x, cardName),
+        )
+      );
+    if (
+      cardName === "Rigorous Reaver" &&
+      e.player === p &&
+      q(1 - p, L.HAND).length > 0 &&
+      hand.length <= q(1 - p, L.HAND).length
+    )
+      return true;
     // Gravekeeper's flips: Guard needs a monster to bounce, Spy a free zone and a Gravekeeper's to summon (deck trace, 2026-11-08).
     if (cardName === "Gravekeeper's Guard") return enemy.length > 0;
     if (cardName === "Gravekeeper's Spy")
@@ -22452,6 +22650,46 @@ export function smartContext(e, p, L, prompt = null) {
       cand.location === L.GRAVE
     )
       return cand.controller === p ? waterBanishScore(cand) : NEVER_TARGET;
+    // cpu-decks forum review Dec 24 (g2): Lekunga's cost banishes 2 WATER monsters from our GY (its rule counted them),
+    // never one from the field; Garuda the Wind Spirit switches the monster garudaGain picks; Jowls of Dark Demise takes the
+    // strongest monster it can, which attacks directly this turn.
+    if (effectName === "Lekunga")
+      return cand.controller === p && cand.location === L.GRAVE
+        ? waterBanishScore(cand)
+        : NEVER_TARGET;
+    if (effectName === "Garuda the Wind Spirit" && cand.location === L.MZONE)
+      return garudaGain(enemy.find((x) => same(x, cand)) || cand);
+    // Same review (Meadow Mage): Twin Swords of Flashing Light - Tryce's cost discarded Guardian Tryce, the monster only it
+    // lets us summon, and Black Luster Soldier: the hand card we lose least, Guardian Tryce last.
+    if (
+      effectName === "Twin Swords of Flashing Light - Tryce" &&
+      cand.location === L.HAND &&
+      cand.controller === p
+    )
+      return (
+        -handLoss(cand) -
+        (candidateName === "Guardian Tryce" ? GUARDIAN_TRYCE_KEEP : 0)
+      );
+    // Same review (Mountain Mage): Iron Blacksmith Kotetsu's FLIP took Burning Spear (+400) over Salamandra (+700) 10 of
+    // 12 times. The Equip Spell with the biggest printed ATK gain that one of our monsters can hold.
+    if (
+      effectName === "Iron Blacksmith Kotetsu" &&
+      cand.location === L.DECK &&
+      cand.controller === p
+    ) {
+      const gain = Number(
+          EQUIP_ATTACK_GAIN.exec(e.cards.get(cand.code)?.desc || "")?.[1] || 0,
+        ),
+        holder = [...own, ...hand].some(
+          (x) => data(x).type & TYPE_MONSTER && equipCompatible(cand, x),
+        );
+      return 1000 + (holder ? gain : 0);
+    }
+    if (effectName === "Jowls of Dark Demise" && cand.location === L.MZONE)
+      return cand.controller !== p &&
+        controlTarget(cand, "Jowls of Dark Demise")
+        ? 1000 + (face(cand) ? controlledAttack(cand) : 0)
+        : NEVER_TARGET;
     // Gravekeeper's Assailant switches the monster it is attacking (its activation rule checks that target).
     if (effectName === "Gravekeeper's Assailant")
       return same(cand, e.attackTarget) ? 100000 : NEVER_TARGET;

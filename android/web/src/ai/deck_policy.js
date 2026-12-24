@@ -7,8 +7,10 @@
 // and then asks the returned functions (activation, targetScore, setAllowed, specialOk, setScore, fusion and Hex
 // helpers). tools/deck-sim/cpu-review/coverage.mjs reads this file to see which cards have a rule. Hot code (runs for
 // every CPU decision): comments only, no code changes.
+import { ritualMatches } from "./cpu-card-plans.js";
 // EDOPro card type bits (TYPE_* in constant.lua).
 const TYPE_FUSION = 0x40;
+const TYPE_RITUAL_SPELL = 0x82; // TYPE_SPELL | TYPE_RITUAL
 const TYPE_TOKEN = 0x4000;
 const TYPE_FLIP = 0x200000;
 // targetScore: never pick this card.
@@ -4565,7 +4567,32 @@ export function deckPolicy(x) {
         "Crush Card Virus": 6500,
         "Change of Heart": 6500,
         "Heavy Storm": 6000,
+        // cpu-decks forum review Dec 24 (g2, Forest Mage note: "only ... Earth Chant, Scapegoat, Mirror Force or
+        // Torrential Tribute"): the protective Traps outrank any monster's ATK.
+        "Mirror Force": 6000,
+        "Torrential Tribute": 5500,
+        Scapegoat: 5000,
       }[pickName];
+      // Same review: a Ritual Spell for a Ritual Monster already in hand (and no such Spell held) completes the pair and
+      // comes first; without one it still beats a monster, but not the Traps.
+      if (
+        power === undefined &&
+        (data(card).type & TYPE_RITUAL_SPELL) === TYPE_RITUAL_SPELL
+      ) {
+        const spell = e.cards.get(card.code),
+          pairs = (x, s) => ritualMatches(s, e.cards.get(x.code)),
+          readyMonster = hand.some(
+            (x) =>
+              pairs(x, spell) &&
+              !hand.some(
+                (y) =>
+                  !same(y, card) &&
+                  (data(y).type & TYPE_RITUAL_SPELL) === TYPE_RITUAL_SPELL &&
+                  pairs(x, e.cards.get(y.code)),
+              ),
+          );
+        return 10000 + (readyMonster ? 9600 : 4500);
+      }
       return (
         10000 +
         (power ??
