@@ -343,7 +343,9 @@ public final class UpdateActivity extends Activity {
             action.setEnabled(false);
             try{startActivity(confirmation);}catch(ActivityNotFoundException error){fail("Android could not open the update confirmation.","安卓无法打开更新确认窗口。");}
         }else if(result==PackageInstaller.STATUS_SUCCESS){
-            committed=false;discardApk();UpdateCleanupReceiver.clear(this);progress.setVisibility(View.GONE);english.setVisibility(View.GONE);status.setText(say("Update installed. Your saves are ready.","更新已安装，你的存档已就绪。"));action.setText(say("Play","开始游戏"));action.setEnabled(true);action.setOnClickListener(v->{startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));finish();});
+            // Dec 24 (Discord: two copies of the game after an update): MainActivity is singleTask in AndroidManifest.xml and
+            // Play starts it with NEW_TASK|CLEAR_TOP, so it reuses the game's one task instead of opening a second game.
+            committed=false;discardApk();UpdateCleanupReceiver.clear(this);progress.setVisibility(View.GONE);english.setVisibility(View.GONE);status.setText(say("Update installed. Your saves are ready.","更新已安装，你的存档已就绪。"));action.setText(say("Play","开始游戏"));action.setEnabled(true);action.setOnClickListener(v->{startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP));finish();});
         }else{
             committed=false;
             boolean denied=detail!=null&&detail.toLowerCase(Locale.ROOT).contains("permission denied");
