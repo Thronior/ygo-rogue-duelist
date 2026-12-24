@@ -69,7 +69,7 @@ end
   - A Quick Effect: `EFFECT_TYPE_QUICK_O`, `EVENT_FREE_CHAIN` (or an event) and `SetRange`.
   - Always-on (gains ATK, cannot be destroyed...): `EFFECT_TYPE_SINGLE` or `EFFECT_TYPE_FIELD`, a code like
     `EFFECT_UPDATE_ATTACK` and `SetValue`; a field one also `SetRange` and `SetTargetRange`.
-  `EFFECT_FLAG_DELAY` makes a trigger an "If" (it can activate after the chain) instead of a "When".
+    `EFFECT_FLAG_DELAY` makes a trigger an "If" (it can activate after the chain) instead of a "When".
 - **Target and operation:** the target function is called first with `chk==0`: it only answers whether the effect can
   be activated (`return true` or `false`) and must change nothing. Then it is called again to choose targets and
   announce what will happen (`Duel.SetOperationInfo`). The operation does it. `tp` is the player who activated the
@@ -89,6 +89,10 @@ end
   checks a mod's own archetype should use a code the mod gives it (see **An archetype's set code** under Cards).
 - **Duel rules that belong to no card** (`relics/<key>.lua`, `curses/<key>.lua`, `code/lua/*.lua`) use
   `Effect.GlobalEffect()` and `Duel.RegisterEffect(e, player)`; the player is 0 and the opponent 1.
+- **Alternate win conditions:** `Duel.Win(tp, reason)` wins the duel for `tp` (`PLAYER_NONE` is a draw); any
+  `WIN_REASON_...` of `constant.lua` works. Call `Duel.ConfirmCards(1-tp, g)` with the cards that won first, as
+  Exodia's script does: the win animation shows them. Or name the animation and the cards yourself:
+  `Duel.Win(tp, WIN_REASON_EXODIA, "my-win", g)` (see **Win animations** under Cards).
 - **Testing:** "Test in a duel…" on the card in the Mod Maker plays it at once. "Test in game" sends script errors
   back to the Maker's Check & export page. A script that fails to load leaves the card without effects.
 - Common mistakes: changing something during the `chk==0` check; forgetting `return` in it; using a target without
@@ -292,9 +296,9 @@ s.rand={slot="s_normal",frame="spell",effects={
 function s.initial_effect(c) Randomizer.BuildReal(c,s,id) end
 ```
 
-  `s.rand` is the card's blocks, as in `cards/cards.json`'s `effects` (each with `conds`, `costs`, `acts`, `limits`,
-  `others`). `slot` is the kind of card: `m_main` (a main deck monster), `m_fusion`, `m_ritual`, `s_normal`,
-  `s_quick`, `s_cont`, `s_equip`, `s_field`, `s_ritual`, `t_normal`, `t_cont` or `t_counter`; `frame` is `effect`,
-  `fusion`, `ritual`, `spell` or `trap`. The other blocks must be the game's: their keys are the `k` of the blocks in
-  your `cards/cards.json` `effects` (make a card of them in the Mod Maker and look there). `Randomizer.Act.mill_both or`
-  keeps the game's own block once it is in the game.
+`s.rand` is the card's blocks, as in `cards/cards.json`'s `effects` (each with `conds`, `costs`, `acts`, `limits`,
+`others`). `slot` is the kind of card: `m_main` (a main deck monster), `m_fusion`, `m_ritual`, `s_normal`,
+`s_quick`, `s_cont`, `s_equip`, `s_field`, `s_ritual`, `t_normal`, `t_cont` or `t_counter`; `frame` is `effect`,
+`fusion`, `ritual`, `spell` or `trap`. The other blocks must be the game's: their keys are the `k` of the blocks in
+your `cards/cards.json` `effects` (make a card of them in the Mod Maker and look there). `Randomizer.Act.mill_both or`
+keeps the game's own block once it is in the game.

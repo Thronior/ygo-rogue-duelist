@@ -41,6 +41,7 @@ not `Cards/Cards.json`. Use plain letters, digits, `-`, `_` and `.` in your own 
 Create `mod.json` in the folder:
 
 <!-- file: mod.json -->
+
 ```json
 {
   "format": 1,
@@ -73,6 +74,7 @@ id) and `remove` for things to take out. You only write the fields you need; the
 **New and changed cards** go in `cards/cards.json`:
 
 <!-- file: cards/cards.json -->
+
 ```json
 {
   "add": [
@@ -94,14 +96,12 @@ id) and `remove` for things to take out. You only write the fields you need; the
       "type": "Spell Card",
       "race": "Normal",
       "desc": "",
-      "effects": [
-        {"kind": "activated", "acts": [{"k": "draw", "n": 1}]}
-      ],
-      "packs": [{"pack": "MOD-FIRST", "rarity": "Rare"}]
+      "effects": [{ "kind": "activated", "acts": [{ "k": "draw", "n": 1 }] }],
+      "packs": [{ "pack": "MOD-FIRST", "rarity": "Rare" }]
     }
   ],
   "change": {
-    "40640057": {"atk": 500, "data": {"attack": 500}}
+    "40640057": { "atk": 500, "data": { "attack": 500 } }
   }
 }
 ```
@@ -118,13 +118,17 @@ id) and `remove` for things to take out. You only write the fields you need; the
 **New packs** go in `packs.json`:
 
 <!-- file: packs.json -->
+
 ```json
 {
   "add": [
     {
       "id": "MOD-FIRST",
       "name": "Lantern Road",
-      "common": [201990001, 40640057, 23771716, 40387124, 77568553, 47372349, 38035986, 70924884, 64428736],
+      "common": [
+        201990001, 40640057, 23771716, 40387124, 77568553, 47372349, 38035986,
+        70924884, 64428736
+      ],
       "rare": [201990002],
       "shop_chance": 0.5
     }
@@ -140,10 +144,23 @@ art goes in `assets/packs/<pack id>.jpg`.
 **Starting packs** belong to the duelist, in `characters.json`:
 
 <!-- file: characters.json -->
+
 ```json
 {
   "change": {
-    "0": {"loadouts": {"0": {"starting_packs": ["character", "character", "EN-MFC", "WC4-16", "MOD-FIRST"]}}}
+    "0": {
+      "loadouts": {
+        "0": {
+          "starting_packs": [
+            "character",
+            "character",
+            "EN-MFC",
+            "WC4-16",
+            "MOD-FIRST"
+          ]
+        }
+      }
+    }
   }
 }
 ```
@@ -154,24 +171,24 @@ order: `"character"` means his own character pack, then the game's two supportin
 **Everything else** works the same way, each in its own file. The game reads these names (anything else in the ZIP
 is kept but not used):
 
-| File | What it changes |
-| --- | --- |
-| `cards/cards.json`, `cards/art/<id>.jpg`, `cards/scripts/c<id>.lua` | cards, their pictures, card scripts (code) |
-| `packs.json` | packs |
-| `characters.json`, `decks/<name>.ydk` | playable duelists, loadouts, opponents and their decks |
-| `relics.json`, `curses.json`, `weights.json` | relics, curses and how often relics are offered |
-| `run.json`, `bosses.json`, `challenges.json`, `modes.json` | run rules, bosses, Challenge Levels, Easy/Endless and new modes |
-| `deck-rules.json` | deck size, copies and banlists (also changing during the run) |
-| `achievements.json`, `feats.json` | achievements (and unlocks), duel feats |
-| `events.json`, `menus.json` | events, emotes, speech bubbles, menu buttons |
-| `cpu.json` | how the CPU plays your cards |
-| `randomizer.json` | the card randomizer |
-| `sleeves.json`, `music.json`, `lines.json`, `looks.json` | card sleeves, music, opponent lines, Duel Looks |
-| `ui/layout.json`, `ui/*.css` | screen edits and styles |
-| `i18n/<language>.json` | texts in other languages (`fr`, `de`, `es`, `it`, `pt`, `ja`, `ko`, `zh`, `ar`) |
-| `data/<name>.json` | the game's own data files, patched |
-| `assets/…`, `sound/…`, `textures/…` | pictures and sounds the files above point to |
-| `*.js`, `*.py`, `*.lua` | code (players are asked to trust the mod first) |
+| File                                                                | What it changes                                                                 |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `cards/cards.json`, `cards/art/<id>.jpg`, `cards/scripts/c<id>.lua` | cards, their pictures, card scripts (code)                                      |
+| `packs.json`                                                        | packs                                                                           |
+| `characters.json`, `decks/<name>.ydk`                               | playable duelists, loadouts, opponents and their decks                          |
+| `relics.json`, `curses.json`, `weights.json`                        | relics, curses and how often relics are offered                                 |
+| `run.json`, `bosses.json`, `challenges.json`, `modes.json`          | run rules, bosses, Challenge Levels, Easy/Endless and new modes                 |
+| `deck-rules.json`                                                   | deck size, copies and banlists (also changing during the run)                   |
+| `achievements.json`, `feats.json`                                   | achievements (and unlocks), duel feats                                          |
+| `events.json`, `menus.json`                                         | events, emotes, speech bubbles, menu buttons                                    |
+| `cpu.json`                                                          | how the CPU plays your cards                                                    |
+| `randomizer.json`                                                   | the card randomizer                                                             |
+| `sleeves.json`, `music.json`, `lines.json`, `looks.json`            | card sleeves, music, opponent lines, Duel Looks                                 |
+| `ui/layout.json`, `ui/*.css`                                        | screen edits and styles                                                         |
+| `i18n/<language>.json`                                              | texts in other languages (`fr`, `de`, `es`, `it`, `pt`, `ja`, `ko`, `zh`, `ar`) |
+| `data/<name>.json`                                                  | the game's own data files, patched                                              |
+| `assets/…`, `sound/…`, `textures/…`                                 | pictures and sounds the files above point to                                    |
+| `*.js`, `*.py`, `*.lua`                                             | code (players are asked to trust the mod first)                                 |
 
 MODDING.md has a section for each file, with every field.
 
@@ -257,18 +274,18 @@ your mod on a test save.
 
 These are the messages the Install button shows, and what to do:
 
-| Message | Fix |
-| --- | --- |
-| This file is not a ZIP archive. | Zip it again with one of the tools above. |
-| This file is a RAR archive / a 7z archive, not a ZIP. | Unpack it and zip the files as a `.zip`. |
-| This ZIP has no mod.json. | `mod.json` is missing or in the wrong place: put it next to the other files of the mod. |
-| mod.json is not valid JSON: … (line 5 column 22) | Fix the JSON at that line (usually a missing or extra comma). |
-| cards/cards.json is not valid JSON: … | The same, in that file. |
-| mod.json needs an "id" of 2-40 lowercase letters, digits, "-" or "_". | `"id": "my-first-mod"`, no spaces or capitals. |
-| mod.json needs a "name". | Add `"name"`. |
-| Unsupported compression in … | Zip it with Deflate (7-Zip: Compression method "Deflate"). |
-| Encrypted ZIP archives are not supported. | Zip it without a password. |
-| This mod needs a newer version of the game. | `"format"` must be `1`. |
+| Message                                                               | Fix                                                                                     |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| This file is not a ZIP archive.                                       | Zip it again with one of the tools above.                                               |
+| This file is a RAR archive / a 7z archive, not a ZIP.                 | Unpack it and zip the files as a `.zip`.                                                |
+| This ZIP has no mod.json.                                             | `mod.json` is missing or in the wrong place: put it next to the other files of the mod. |
+| mod.json is not valid JSON: … (line 5 column 22)                      | Fix the JSON at that line (usually a missing or extra comma).                           |
+| cards/cards.json is not valid JSON: …                                 | The same, in that file.                                                                 |
+| mod.json needs an "id" of 2-40 lowercase letters, digits, "-" or "_". | `"id": "my-first-mod"`, no spaces or capitals.                                          |
+| mod.json needs a "name".                                              | Add `"name"`.                                                                           |
+| Unsupported compression in …                                          | Zip it with Deflate (7-Zip: Compression method "Deflate").                              |
+| Encrypted ZIP archives are not supported.                             | Zip it without a password.                                                              |
+| This mod needs a newer version of the game.                           | `"format"` must be `1`.                                                                 |
 
 And after installing:
 

@@ -51,6 +51,6 @@ then open http://127.0.0.1:4260.
   `data/curse-icons/`: the game's curse icons for the curse icon picker, written by the same export. Made by the game's tools, never by hand:
 
       python/python.exe tools/export_mod_maker_data.py mod-maker/data/game-data.json
-      python/python.exe tools/tests/test_mod_maker_data.py mod-maker/data/game-data.json
+      python/python.exe _legacy/tests/tools/test_mod_maker_data.py mod-maker/data/game-data.json
 
   Run the check after every export.

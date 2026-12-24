@@ -1,33 +1,57 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https: http://localhost:* http://127.0.0.1:*; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://pics.projectignis.org:2096 https://raw.githubusercontent.com">
-<title>YGO Rogue Duelist · Mod Maker</title>
-<link rel="stylesheet" href="style.css">
-</head>
-<body>
-<header class="top">
- <h1>Mod Maker</h1>
- <button id="mod-chip" type="button" class="mod-chip" title="Mod info"></button>
- <span id="save-state" class="save-state" aria-live="polite"></span>
- <span class="grow"></span>
- <span id="test-status" class="test-status" hidden></span>
- <button id="new" type="button" title="Start a new mod">New</button>
- <button id="import" type="button" title="Open a mod ZIP">Open…</button>
- <button id="test" type="button" title="Try the mod in the game">Test in game</button>
- <button id="export" type="button" class="primary" title="Download the mod ZIP">Export ZIP</button>
- <input id="import-file" type="file" accept=".zip,.ygomod,application/zip" hidden>
-</header>
-<div class="layout">
- <nav id="nav" aria-label="Pages"></nav>
- <main id="main" tabindex="-1"><p class="muted">Loading the game data…</p></main>
-</div>
-<div id="lists" hidden></div>
-<div id="toasts" aria-live="polite"></div>
-<script src="vendor/blockly/blockly_compressed.js"></script>
-<script src="vendor/blockly/msg/en.js"></script>
-<script type="module" src="app.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data: blob: https: http://localhost:* http://127.0.0.1:*; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://pics.projectignis.org:2096 https://raw.githubusercontent.com"
+    />
+    <title>YGO Rogue Duelist · Mod Maker</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <h1>Mod Maker</h1>
+      <button
+        id="mod-chip"
+        type="button"
+        class="mod-chip"
+        title="Mod info"
+      ></button>
+      <span id="save-state" class="save-state" aria-live="polite"></span>
+      <span class="grow"></span>
+      <span id="test-status" class="test-status" hidden></span>
+      <button id="new" type="button" title="Start a new mod">New</button>
+      <button id="import" type="button" title="Open a mod ZIP">Open…</button>
+      <button id="test" type="button" title="Try the mod in the game">
+        Test in game
+      </button>
+      <button
+        id="export"
+        type="button"
+        class="primary"
+        title="Download the mod ZIP"
+      >
+        Export ZIP
+      </button>
+      <input
+        id="import-file"
+        type="file"
+        accept=".zip,.ygomod,application/zip"
+        hidden
+      />
+    </header>
+    <div class="layout">
+      <nav id="nav" aria-label="Pages"></nav>
+      <main id="main" tabindex="-1">
+        <p class="muted">Loading the game data…</p>
+      </main>
+    </div>
+    <div id="lists" hidden></div>
+    <div id="toasts" aria-live="polite"></div>
+    <script src="vendor/blockly/blockly_compressed.js"></script>
+    <script src="vendor/blockly/msg/en.js"></script>
+    <script type="module" src="app.js"></script>
+  </body>
 </html>
