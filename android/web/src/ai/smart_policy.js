@@ -4948,6 +4948,29 @@ export function smartContext(e, p, L, prompt = null) {
       return false;
     return planLethal(freeSummon());
   }
+  // cpu-decks forum review Dec 24 (g9, opening decks): De-Spell may also target a Set card (it is revealed and destroyed
+  // only if it is a Spell). A guess at any Set card hit a Spell 10 times in 69 against the starter decks and lost the
+  // face-up Toon World it was being kept for, so it is played on a Set card only when that is a sure Spell (their Set
+  // Field Spell) or when the hand is over the limit (De-Spell would be discarded anyway). Never on one seen to be a Trap.
+  // DE_SPELL_SET_GUESS < 80 (the planned-play bar): after the turn's other plays.
+  const DE_SPELL_SET_GUESS = 45,
+    FIELD_ZONE = 5,
+    HAND_LIMIT = 6;
+  const setFieldSpell = (x) =>
+    x.controller !== p && !face(x) && x.sequence === FIELD_ZONE;
+  function deSpellSetGuess(targets) {
+    if (e.player !== p) return -1;
+    const guesses = targets.filter(
+      (x) =>
+        x.controller !== p &&
+        !face(x) &&
+        (!known(x) || data(x).type & TYPE_SPELL),
+    );
+    return guesses.some(setFieldSpell) ||
+      (guesses.length && hand.length > HAND_LIMIT)
+      ? DE_SPELL_SET_GUESS
+      : -1;
+  }
   // Score for Spell/Trap removal that hits the back row (Heavy Storm, Harpie's Feather Duster, MST, Dust Tornado, Breaker, De-Spell, Remove Trap).
   // -1 = do not use; 98 to 125 = use, higher first.
   function backScore(c) {
@@ -4957,8 +4980,13 @@ export function smartContext(e, p, L, prompt = null) {
       ...theirBack,
       ...back.filter((x) => friendlyRemovalValue(x) >= 4000),
     ].filter((x) => !reservedForRemoval(x) && !effectShielded(x));
-    if (cardName === "De-Spell")
-      targets = targets.filter((x) => face(x) && data(x).type & TYPE_SPELL);
+    if (cardName === "De-Spell") {
+      const faceUpSpells = targets.filter(
+        (x) => face(x) && data(x).type & TYPE_SPELL,
+      );
+      if (!faceUpSpells.length) return deSpellSetGuess(targets);
+      targets = faceUpSpells;
+    }
     if (cardName === "Remove Trap")
       targets = targets.filter((x) => face(x) && data(x).type & TYPE_TRAP);
     if (!targets.length) return -1;
@@ -5040,7 +5068,7 @@ export function smartContext(e, p, L, prompt = null) {
             "Dust Tornado",
             "De-Spell",
             "Remove Trap",
-          ].includes(name(x)) && backScore(x) > 0,
+          ].includes(name(x)) && backScore(x) > DE_SPELL_SET_GUESS, // a sure hit, not De-Spell's guess
       )
     )
       return -1;
@@ -23660,6 +23688,14 @@ export function smartContext(e, p, L, prompt = null) {
       friendlyRemovalValue(cand) >= 4000
     )
       return 20000 + friendlyRemovalValue(cand);
+    // cpu-decks forum review Dec 24 (g9, deSpellSetGuess): their Set Field Spell is De-Spell's sure hit among Set cards
+    // (above a plain face-up Spell's 20000 + 1500; a lock that stops our attackers still goes first).
+    if (
+      effectName === "De-Spell" &&
+      cand.location === L.SZONE &&
+      setFieldSpell(cand)
+    )
+      return reservedForRemoval(cand) ? NEVER_TARGET : 24000;
     if (
       (backRemoval.has(effectName) || effectName === "Raigeki Break") &&
       cand.controller !== p &&
