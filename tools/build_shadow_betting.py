@@ -18,7 +18,7 @@ from PIL import Image
 ROOT=Path(__file__).resolve().parents[1]
 # The game's web app is built from the main checkout (a worktree of the shadow-betting branch has an older copy of it).
 MAIN=next(p for p in [ROOT,*ROOT.parents] if (p/'dependencies/android/sdk').is_dir())# the checkout with the SDK: the main one
-ICON_ART=MAIN/'android/web/assets/menu/83241722.jpg'# Dice Re-Roll, the Shadow Betting menu card
+ICON_ART=next(p for p in (MAIN/'android/web/public/assets/menu/83241722.jpg',MAIN/'android/web/assets/menu/83241722.jpg') if p.is_file())# Dice Re-Roll, the Shadow Betting menu card (public/ since the game's Dec 23 folder layout)
 TITLE='Shadow Betting'
 
 def icon(size,dest):

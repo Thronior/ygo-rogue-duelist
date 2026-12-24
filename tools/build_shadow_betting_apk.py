@@ -26,7 +26,7 @@ def run(args):subprocess.run([str(x) for x in args],check=True,cwd=BUILD)
 
 def icon(dest):
  """The Dice Re-Roll art (the Shadow Betting menu card), square."""
- with Image.open(ROOT/'android/web/assets/menu/83241722.jpg') as im:
+ with Image.open(build_shadow_betting.ICON_ART) as im:
   im=im.convert('RGB');w,h=im.size;side=min(w,h)
   im=im.crop(((w-side)//2,(h-side)//2,(w-side)//2+side,(h-side)//2+side)).resize((432,432),Image.LANCZOS)
  dest.parent.mkdir(parents=True,exist_ok=True);im.save(dest)
