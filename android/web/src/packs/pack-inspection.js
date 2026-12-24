@@ -82,3 +82,23 @@ export function rarestPackCards(pack, limit = 8) {
     .slice(0, limit)
     .map(([id]) => id);
 }
+
+// Dec 24: the card list windows' search box (pack window, shop boost list): `apply(text)` runs 300 ms after the last
+// letter, only when the text changed, and not after the window is gone. The caller redraws only its grid, so the box
+// keeps its focus and caret. Returns a function that cancels a pending search.
+export const PACK_SEARCH_MS = 300;
+export const packSearchInput = () =>
+  `<input type="search" class="deck-bar-search pack-search" data-pack-search placeholder="Search cards" aria-label="Search names and effect text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">`;
+export function watchPackSearch(input, apply, alive = () => true) {
+  let timer = 0,
+    last = "";
+  input?.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!alive() || input.value === last) return;
+      last = input.value;
+      apply(last);
+    }, PACK_SEARCH_MS);
+  });
+  return () => clearTimeout(timer);
+}

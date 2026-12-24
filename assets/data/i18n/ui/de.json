@@ -7272,5 +7272,6 @@
  "The game is open somewhere else": "Das Spiel ist woanders geöffnet",
  "The game was started again in another window or tab, so this one stopped saving. That keeps the two from overwriting each other's progress.": "Das Spiel wurde in einem anderen Fenster oder Tab noch einmal gestartet, deshalb speichert dieses nicht mehr. So überschreiben sich die beiden nicht gegenseitig den Fortschritt.",
  "Close this one, or keep playing here: your latest progress is loaded first.": "Schließe dieses, oder spiele hier weiter: Dein neuester Fortschritt wird zuerst geladen.",
- "Play here": "Hier spielen"
+ "Play here": "Hier spielen",
+ "Search packs or cards": "Booster oder Karten suchen"
 }

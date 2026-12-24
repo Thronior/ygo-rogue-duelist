@@ -1484,8 +1484,9 @@ button.fusion-hint:focus-visible b {
 .route-relic-hover .route-relic-detail .relic-artwork {
   width: 110px;
 }
-/* Dec 24: the pack window's search box (the deck editor's .deck-bar-search look) beside Sort by. */
-[data-pack-inspection] .pack-search {
+/* Dec 24: the pack window's and shop boost list's search box (the deck editor's .deck-bar-search look) beside Sort by. */
+[data-pack-inspection] .pack-search,
+[data-category-cards] .pack-search {
   display: inline-block;
   width: min(240px, 100%);
   margin: 0 0 6px 8px;

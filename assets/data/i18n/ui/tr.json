@@ -7281,5 +7281,6 @@
  "The game is open somewhere else": "Oyun başka bir yerde açık",
  "The game was started again in another window or tab, so this one stopped saving. That keeps the two from overwriting each other's progress.": "Oyun başka bir pencerede veya sekmede yeniden başlatıldı, bu yüzden bu pencere kaydetmeyi bıraktı. Böylece ikisi birbirinin ilerlemesinin üzerine yazmaz.",
  "Close this one, or keep playing here: your latest progress is loaded first.": "Bunu kapat ya da burada oynamaya devam et: önce en son ilerlemen yüklenir.",
- "Play here": "Burada oyna"
+ "Play here": "Burada oyna",
+ "Search packs or cards": "Paket veya kart ara"
 }

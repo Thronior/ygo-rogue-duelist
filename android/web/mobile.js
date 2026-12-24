@@ -567,6 +567,9 @@ import {
   sortPackCards,
   filterPackEntries,
   rarestPackCards,
+  packSearchInput,
+  watchPackSearch,
+  PACK_SEARCH_MS,
 } from "./src/packs/pack-inspection.js";
 
 import {
@@ -7429,7 +7432,7 @@ function renderCollection() {
   collectionPage = Math.min(collectionPage, pages - 1);
   shell(
     "Collection",
-    `<div class="collection-nav">${COLLECTION_TABS.map(([kind, label]) => btn(label, "collection-kind", `data-kind="${kind}"`, kind === collectionKind ? "primary" : "")).join("")}<input id="collection-search" placeholder="Search collection" value="${esc(collectionQuery)}">${btn("Search", "collection-search")}${collectionKind === "packs" ? btn('<span aria-hidden="true">★</span> <span>Favourites</span>', "collection-favourite-packs", `aria-pressed="${collectionFavouritePacks}"`, collectionFavouritePacks ? "primary" : "") + packCardsFilter() : ""}${collectionKind === "cards" ? searchButton("collection") + collectionFilters() + `<label>Sort<select data-collection-sort>${["Default", "Name", "ATK", "DEF", "Level"].map((sort) => `<option value="${sort}" ${sort === collectionSort ? "selected" : ""}>${sort}</option>`).join("")}</select></label><label>Registration<select data-collection-filter="registration">${["All cards", "Registered", "Missing"].map((x) => `<option value="${x}" ${x === collectionRegistration ? "selected" : ""}>${x}</option>`).join("")}</select></label><small class="registration-progress">${collectionCards().filter((cardInfo) => registeredCard(cardInfo.id)).length} / ${collectionCards().length} registered</small>` : ""}${collectionKind === "relics" ? relicTabButtons() : ""}</div><div class="scroll cardgrid">${collectionKind === "packs" && collectionFavouritePacks && !rows.length ? '<p class="collection-empty">No favourite packs yet. Tap ☆ on a pack here or in the shop.</p>' : ""}${rows
+    `<div class="collection-nav">${COLLECTION_TABS.map(([kind, label]) => btn(label, "collection-kind", `data-kind="${kind}"`, kind === collectionKind ? "primary" : "")).join("")}<input id="collection-search" placeholder="${collectionKind === "packs" ? "Search packs or cards" : "Search collection"}" value="${esc(collectionQuery)}">${btn("Search", "collection-search")}${collectionKind === "packs" ? btn('<span aria-hidden="true">★</span> <span>Favourites</span>', "collection-favourite-packs", `aria-pressed="${collectionFavouritePacks}"`, collectionFavouritePacks ? "primary" : "") + packCardsFilter() : ""}${collectionKind === "cards" ? searchButton("collection") + collectionFilters() + `<label>Sort<select data-collection-sort>${["Default", "Name", "ATK", "DEF", "Level"].map((sort) => `<option value="${sort}" ${sort === collectionSort ? "selected" : ""}>${sort}</option>`).join("")}</select></label><label>Registration<select data-collection-filter="registration">${["All cards", "Registered", "Missing"].map((x) => `<option value="${x}" ${x === collectionRegistration ? "selected" : ""}>${x}</option>`).join("")}</select></label><small class="registration-progress">${collectionCards().filter((cardInfo) => registeredCard(cardInfo.id)).length} / ${collectionCards().length} registered</small>` : ""}${collectionKind === "relics" ? relicTabButtons() : ""}</div><div class="scroll cardgrid">${collectionKind === "packs" && collectionFavouritePacks && !rows.length ? '<p class="collection-empty">No favourite packs yet. Tap ☆ on a pack here or in the shop.</p>' : ""}${rows
       .slice(collectionPage * COLLECTION_PAGE_SIZE, (collectionPage + 1) * 36)
       .map(
         (row, index) =>
@@ -18919,6 +18922,37 @@ document.addEventListener("contextmenu", (e) => {
   cancel?.click();
 });
 
+// Dec 24 (user: "add a search on the booster packs inspection list"): on Collection › Packs the box filters as you
+// type, 300 ms after the last letter (pack names and the names of the cards inside, packHoldsCard), and keeps its focus
+// and caret through the redraw. One listener on the document; the other tabs still wait for Search or Enter, since the
+// Cards tab redraws thousands of cards.
+let collectionPackSearchTimer = 0;
+document.addEventListener("input", (e) => {
+  if (e.target?.id !== "collection-search" || collectionKind !== "packs")
+    return;
+  clearTimeout(collectionPackSearchTimer);
+  collectionPackSearchTimer = setTimeout(() => {
+    const box = document.querySelector("#collection-search");
+    if (
+      screen !== "collection" ||
+      collectionKind !== "packs" ||
+      !box ||
+      box.value === collectionQuery
+    )
+      return;
+    const focused = document.activeElement === box,
+      at = [box.selectionStart, box.selectionEnd];
+    collectionQuery = box.value;
+    collectionPage = 0;
+    renderCollection();
+    const next = document.querySelector("#collection-search");
+    if (!focused || !next) return;
+    next.focus({ preventScroll: true });
+    try {
+      next.setSelectionRange(at[0], at[1]);
+    } catch {}
+  }, PACK_SEARCH_MS);
+});
 // Enter in a search box presses its Search button (user, 2026-11-18): Collection and the Ultimate Collector screen.
 // Discord Dec 9 (Qetali, browser): Enter after typing a code presses its button too (cloud save, Link devices, Testing
 // Code, Ultimate Collector room code; Tag's room code already did).
@@ -20446,15 +20480,21 @@ async function inspectShopCategory(key, label) {
       .filter((id) => card(id))
       .map((id) => ({ id }));
     const unregistered = entries.filter((x) => !registeredCard(x.id)).length;
-    panel.innerHTML = `<label>Sort by <select data-category-sort><option value="frame">Card frame</option><option value="name">Name</option><option value="unregistered">Unregistered first</option></select></label><small class="muted pack-registration-count">${unregistered} / ${entries.length} cards unregistered</small><div class="cardgrid"></div><button data-category-more>Show more</button>`;
+    panel.innerHTML = `<label>Sort by <select data-category-sort><option value="frame">Card frame</option><option value="name">Name</option><option value="unregistered">Unregistered first</option></select></label>${packSearchInput()}<small class="muted pack-registration-count">${unregistered} / ${entries.length} cards unregistered</small><div class="cardgrid"></div><button data-category-more>Show more</button>`;
     const select = panel.querySelector("select"),
       grid = panel.querySelector(".cardgrid"),
       more = panel.querySelector("[data-category-more]"),
       auto = autoMore(more, { closeOn: modal });
-    let shown = 80;
-    // Shows the first `shown` cards in the chosen order; More adds 80.
+    let shown = 80,
+      query = "";
+    // Shows the first `shown` cards in the chosen order; More adds 80. Dec 24: the search box filters the whole list
+    // before it is cut to `shown`, as in the pack window.
     const draw = () => {
-      const sorted = sortPackCards(entries, select.value, card, registeredCard);
+      const list = filterPackEntries(entries, card, {
+          query,
+          matchesQuery: cardMatchesQuery,
+        }),
+        sorted = sortPackCards(list, select.value, card, registeredCard);
       grid.innerHTML = sorted.length
         ? sorted
             .slice(0, shown)
@@ -20475,6 +20515,15 @@ async function inspectShopCategory(key, label) {
       shown += 80;
       draw();
     });
+    watchPackSearch(
+      panel.querySelector("[data-pack-search]"),
+      (text) => {
+        query = text;
+        shown = 80;
+        draw();
+      },
+      () => panel.isConnected,
+    );
     draw();
   } catch (error) {
     if (panel.isConnected)
@@ -20576,7 +20625,7 @@ async function inspectPack(pid, filter = "") {
       starred = (id) => cardMark(markRun, id) === 1,
       stars = entries.filter((x) => starred(x.id)).length;
 
-    panel.innerHTML = `<label>Sort by <select data-pack-sort><option value="rarity">Rarity (rarest pulls first)</option><option value="frame">Card frame</option><option value="unregistered">Unregistered first</option></select></label><input type="search" class="deck-bar-search pack-search" data-pack-search placeholder="Search cards" aria-label="Search names and effect text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><small class="muted pack-registration-count">${unregistered} / ${entries.length} cards unregistered · Odds per ${packCardCount(pid)}-card pack, rounded</small>${stars ? `<small class="pack-star-count" title="Your ★ cards in this pack"><b>★</b> <span>${stars}</span></small>` : ""}<div class="pack-term-filter" role="status" hidden></div><div class="cardgrid"></div><button data-pack-more>Show more</button>`;
+    panel.innerHTML = `<label>Sort by <select data-pack-sort><option value="rarity">Rarity (rarest pulls first)</option><option value="frame">Card frame</option><option value="unregistered">Unregistered first</option></select></label>${packSearchInput()}<small class="muted pack-registration-count">${unregistered} / ${entries.length} cards unregistered · Odds per ${packCardCount(pid)}-card pack, rounded</small>${stars ? `<small class="pack-star-count" title="Your ★ cards in this pack"><b>★</b> <span>${stars}</span></small>` : ""}<div class="pack-term-filter" role="status" hidden></div><div class="cardgrid"></div><button data-pack-more>Show more</button>`;
 
     const select = panel.querySelector("select"),
       grid = panel.querySelector(".cardgrid"),
@@ -20624,15 +20673,15 @@ async function inspectPack(pid, filter = "") {
     });
     // Dec 24: redraws 300 ms after the last letter, like the deck editor's box; only the grid is redrawn, so the box
     // keeps its focus and caret.
-    search.addEventListener("input", () => {
-      clearTimeout(searchTimer);
-      searchTimer = setTimeout(() => {
-        if (!panel.isConnected || query === search.value) return;
-        query = search.value;
+    watchPackSearch(
+      search,
+      (text) => {
+        query = text;
         shown = 80;
         draw();
-      }, 300);
-    });
+      },
+      () => panel.isConnected,
+    );
     chip.addEventListener("click", (e) => {
       if (!e.target.closest("[data-pack-term-clear]")) return;
       const back = summary.querySelector("[data-pack-term].active");

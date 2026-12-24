@@ -7360,5 +7360,6 @@
  "The game is open somewhere else": "游戏已在别处打开",
  "The game was started again in another window or tab, so this one stopped saving. That keeps the two from overwriting each other's progress.": "游戏已在另一个窗口或标签页中再次启动，因此这里已停止存档。这样两边就不会互相覆盖进度。",
  "Close this one, or keep playing here: your latest progress is loaded first.": "关闭这里，或在这里继续游戏：会先载入你的最新进度。",
- "Play here": "在这里玩"
+ "Play here": "在这里玩",
+ "Search packs or cards": "搜索卡包或卡片"
 }

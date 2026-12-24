@@ -7358,5 +7358,6 @@
  "The game is open somewhere else": "ゲームは別の場所で開かれています",
  "The game was started again in another window or tab, so this one stopped saving. That keeps the two from overwriting each other's progress.": "別のウィンドウまたはタブでゲームがもう一度起動されたため、こちらはセーブを停止しました。これで、お互いの進行状況を上書きしません。",
  "Close this one, or keep playing here: your latest progress is loaded first.": "こちらを閉じるか、ここでプレイを続けてください。最新の進行状況が先に読み込まれます。",
- "Play here": "ここでプレイ"
+ "Play here": "ここでプレイ",
+ "Search packs or cards": "パックまたはカードを検索"
 }

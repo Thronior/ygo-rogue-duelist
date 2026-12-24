@@ -38788,5 +38788,11 @@
   "en": "Play here",
   "kind": "exact",
   "ctx": "Dec 24: the notice a second copy of the game shows after a newer copy took over the save (single-instance.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Search packs or cards",
+  "kind": "exact",
+  "ctx": "Dec 24: Collection › Packs search box placeholder (mobile.js renderCollection)"
  }
 ]

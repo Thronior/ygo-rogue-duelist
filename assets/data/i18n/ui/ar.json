@@ -6803,5 +6803,6 @@
  "The game is open somewhere else": "اللعبة مفتوحة في مكان آخر",
  "The game was started again in another window or tab, so this one stopped saving. That keeps the two from overwriting each other's progress.": "شُغّلت اللعبة مرة أخرى في نافذة أو علامة تبويب أخرى، لذا توقفت هذه عن الحفظ. هكذا لا تكتب إحداهما فوق تقدم الأخرى.",
  "Close this one, or keep playing here: your latest progress is loaded first.": "أغلق هذه، أو تابع اللعب هنا: يُحمَّل أحدث تقدم لك أولًا.",
- "Play here": "العب هنا"
+ "Play here": "العب هنا",
+ "Search packs or cards": "ابحث عن الحزم أو البطاقات"
 }
