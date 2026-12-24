@@ -153,6 +153,20 @@ const STATUS_DISABLED = 0x1;
 const STATUS_SET_TURN = 0x10;
 const STATUS_BATTLE_DESTROYED = 0x4000;
 const STATUS_SUMMONED_THIS_TURN = 0x40000800; // STATUS_SPSUMMON_TURN | STATUS_SUMMON_TURN
+// cpu-decks forum review Dec 24 (g7): the numbers on the cards forumDec24BombActivation judges.
+const SELF_DESTRUCT_GAP = 7000; // Self-Destruct Button: our LP at least this far below theirs
+const SELF_DESTRUCT_LOW_LP = 2000; // our LP at which any burn of theirs may end the Duel
+const DECK_OUT_SOON = 3; // cards left in their Deck at which their deck-out decides the Duel
+const IMMORTAL_LP_LOSS = 5000; // The Immortal of Thunder sent from the field to the GY after its flip
+const IMMORTAL_LP_GAIN = 3000; // The Immortal of Thunder's FLIP
+const ABARE_COIN_DAMAGE = 1000; // Abare Ushioni's coin, to them or to us
+const BURNING_LAND_DAMAGE = 500; // Burning Land, the turn player in each Standby Phase
+const BURNING_LAND_LEAD = 2000; // LP lead at which the shared burn favours us
+const CURSE_OF_DARKNESS_DAMAGE = 1000; // Curse of Darkness, per Spell activated
+const ZERATO_SWEEP_MARGIN = 500; // Archlord Zerato's sweep must beat its discard by this much
+const SECRET_PASS_MIN_HIT = 500; // smallest direct hit worth a Secret Pass to the Treasures
+const SECRET_PASS_MAX_ATK = 1000; // Secret Pass to the Treasures' ATK limit
+const EIGHT_CLAWS_ATTACK = 2400; // 8-Claws Scorpion attacking a face-down Defense Position monster
 // EDOPro chain timing bit (prompt.hint_timing): the Battle Phase has ended.
 const TIMING_BATTLE_END = 0x10;
 // EDOPro phases (e.phase).
@@ -342,12 +356,16 @@ const FLIP_STEALERS = {
 };
 const FLIP_STEAL_MIN_VALUE = 1000;
 // Monsters that flip themselves face-down once per turn and Flip Summon again (Pacman deck review note above).
+// cpu-decks forum review Dec 24 (g7, Curator Kanekura): 8-Claws Scorpion and Cobraman Sakuzy turn themselves face-down once
+// per turn too.
 export const FLIP_LOOPERS = [
   "Des Lacooda",
   "Golem Sentry",
   "Medusa Worm",
   "Swarm of Scarabs",
   "Swarm of Locusts",
+  "8-Claws Scorpion",
+  "Cobraman Sakuzy",
 ];
 // The relic kinds relicAttack/relicDefense below count: their case labels. The hand's "On the field" forecast adds the
 // core's Lua forecast only for the other relics (mobile.js summonedStats; every relic's effects are tagged since Dec 22,
@@ -921,7 +939,15 @@ export function smartContext(e, p, L, prompt = null) {
   // Tribute fodder, and the first to go once our LP are low.
   // Dandylion deck review (Xaddgx, 2026-12-08): our Dandylion sent from the field leaves two Fluff Tokens (it needs 2 free
   // zones), so it is the cheapest Tribute or cost there is, cheaper than a Token.
+  // cpu-decks forum review Dec 24 (g7, Continuous Bomber): our armed Immortal of Thunder costs 5000 LP when it goes to the GY,
+  // a Tribute or cost included: never while that ends the Duel, otherwise a dear one.
   const expendable = (c) =>
+    armedImmortal(c)
+      ? e.lp[p] <= IMMORTAL_LP_LOSS
+        ? 1000000
+        : IMMORTAL_LP_LOSS
+      : expendableBase(c);
+  const expendableBase = (c) =>
     c.location === L.MZONE &&
     (c.controller ?? p) === p &&
     effectsEnabled(p) &&
@@ -7336,6 +7362,105 @@ export function smartContext(e, p, L, prompt = null) {
   function lethalCost(c) {
     return !remedyRelic && lpCost(c) >= e.lp[p];
   }
+  // cpu-decks forum review Dec 24 (g7, Continuous Bomber: "He will aim to end the duel using Self Destruct Button ... he will
+  // Tribute to the Doomed his own Immortal of Thunder to get his LP low enough"). A Self-Destruct Button of ours in hand or Set.
+  function selfDestructHeld() {
+    return [...hand, ...back].some(
+      (x) => name(x) === "Self-Destruct Button" && !face(x),
+    );
+  }
+  // A Set Self-Destruct Button that can be activated now (not Set this turn, Traps not negated).
+  function selfDestructReady() {
+    return (
+      !trapNegated &&
+      back.some(
+        (x) =>
+          !face(x) &&
+          name(x) === "Self-Destruct Button" &&
+          !(x.status & STATUS_SET_TURN),
+      )
+    );
+  }
+  // Our face-up The Immortal of Thunder that costs us 5000 LP when it goes to the GY: its Lua arms that loss only once it was
+  // flipped face-up, so a face-up one that was not Special Summoned face-up counts as flipped.
+  function armedImmortal(x) {
+    return (
+      !!x &&
+      x.location === L.MZONE &&
+      (x.controller ?? p) === p &&
+      face(x) &&
+      name(x) === "The Immortal of Thunder" &&
+      !e.specialSummoned?.(x)
+    );
+  }
+  // Their Deck is nearly empty and runs out before ours: whoever draws next empties first when both are as thin.
+  function theyDeckOutFirst() {
+    return (
+      oppDeck <= DECK_OUT_SOON &&
+      (e.player === p ? oppDeck <= myDeck : oppDeck < myDeck)
+    );
+  }
+  // Sending our armed Immortal to the GY now leaves us alive and 7000 or more behind, with a ready Self-Destruct Button that
+  // selfDestructNow then presses (their board at least as strong as ours without the Immortal; they do not deck out first).
+  function immortalBombReady() {
+    const immortal = own.find(armedImmortal);
+    return (
+      !!immortal &&
+      e.lp[p] > IMMORTAL_LP_LOSS &&
+      e.lp[1 - p] - (e.lp[p] - IMMORTAL_LP_LOSS) >= SELF_DESTRUCT_GAP &&
+      ownPower - atk(immortal) <= enemyPower &&
+      !theyDeckOutFirst() &&
+      selfDestructReady()
+    );
+  }
+  // When our legal Self-Destruct Button is pressed: before it is destroyed or we deck out first; in our turn while the board
+  // does not favour us (also right after the Immortal plan) and they do not deck out first; in theirs when their attacks
+  // would finish us, or when they activate a damage effect while our LP are low enough for it to end the Duel. In the second
+  // trace a Frontline Base activated at 1600 LP and a 5200 vs 24000 LP board (they decked out first) turned wins into draws.
+  function selfDestructNow(c) {
+    if (setCardThreatened(c) || (myDeck <= 1 && !theyDeckOutFirst()))
+      return true;
+    if (e.player === p)
+      return (
+        !theyDeckOutFirst() &&
+        !planLethal(freeSummon()) &&
+        ownPower <= enemyPower
+      );
+    if (
+      e.lp[p] <= SELF_DESTRUCT_LOW_LP &&
+      (e.activeChain || []).some(
+        (x) =>
+          !x.inactive &&
+          x.player !== p &&
+          /damage|Life Points/i.test(e.cards.get(x.code)?.desc || ""),
+      )
+    )
+      return true;
+    const battle = e.phase >= PHASE_BATTLE_START && e.phase < PHASE_MAIN2;
+    return (battle ? incomingBattleDamage() : nextTurnDamage()) >= e.lp[p];
+  }
+  // Makiu, the Magical Mist's target: our strongest face-up Thunder monster (or Summoned Skull).
+  function makiuCaster() {
+    return own
+      .filter(
+        (x) =>
+          face(x) && (race(x) === "Thunder" || name(x) === "Summoned Skull"),
+      )
+      .sort((a, b) => atk(b) - atk(a))[0];
+  }
+  // Worth of a card of our GY that Pharaoh's Treasure takes back: the Spells that win games, then other Spells/Traps, then ATK.
+  function pharaohTreasureValue(x) {
+    if (data(x).type & TYPE_TOKEN || name(x) === "Pharaoh's Treasure") return 0;
+    if (MONK_KEEP.has(name(x))) return 3000;
+    if (data(x).type & (TYPE_SPELL | TYPE_TRAP)) return 1200;
+    return Math.max(0, data(x).attack ?? 0);
+  }
+  // The attacker Secret Pass to the Treasures sends at their LP: our strongest ready monster with 1000 or less ATK.
+  function secretPassRunner() {
+    return remainingAttackers()
+      .filter((x) => atk(x) <= SECRET_PASS_MAX_ATK && atk(x) > 0)
+      .sort((a, b) => atk(b) - atk(a))[0];
+  }
   // Standby Phase upkeep ("pay 700 LP or destroy this card", Archfiends' "pays 500"): declining only costs the card.
   // Second Coin Toss (Sid T3 review, 2026-11-12): the toss's result reaches us before the redo prompt (duel.js lastCoin).
   // Redo only a toss that went against us: the card's own success rule, or our own call for a called toss.
@@ -7698,6 +7823,17 @@ export function smartContext(e, p, L, prompt = null) {
     // flag Dec 7 (6098d30483): a card whose only effect is burn heals them while Reversed Remedy turns effect damage into
     // healing (burnDamage goes negative; also 0 under Des Wombat). Stealth Bird kept flipping and gave the player 1000 a turn.
     if (BURN_ONLY.has(name(c)) && burnDamage(1000) <= 0) return -1;
+    // cpu-decks forum review Dec 24 (g7, Continuous Bomber): under a face-up Curse of Darkness (either side) each Spell we
+    // activate burns us 1000 once it resolves. Not the one that would end the Duel.
+    if (
+      data(c).type & TYPE_SPELL &&
+      !(c.location === L.SZONE && face(c)) &&
+      burnTaken(CURSE_OF_DARKNESS_DAMAGE) >= e.lp[p] &&
+      [...back, ...theirBack].some(
+        (x) => enabled(x) && name(x) === "Curse of Darkness",
+      )
+    )
+      return -1;
     // flag Dec 7 (1d337f01f9): their Metalsilver Armor lets our targeting effects choose only the monster it equips, so two
     // Black Pendants went on their X-Head Cannon (Tag Duel). A friendly Equip Spell then has no monster of ours to go on.
     if (
@@ -8342,6 +8478,119 @@ export function smartContext(e, p, L, prompt = null) {
         ? 80
         : -1;
     return undefined;
+  }
+  // cpu-decks forum review Dec 24 (g7: UberTrainer3000's Continuous Bomber, Curator Kanekura, Hirutani, Street Fighter,
+  // Miyuki Sakurai, Puzzle Buyer and Old Man Dentures decks). None of these cards had a rule: with null the "destroy" guess
+  // refused them in the Main Phase and every chain window passed (Self-Destruct Button 564 times, Makiu 683 offers, Secret
+  // Pass to the Treasures 344). Returns a score, -1 = do not, null = no rule here.
+  function forumDec24BombActivation(c, cardName, chain) {
+    const ourMain = !chain && e.player === p;
+    // Offered only while we are 7000 or more behind: the draw it forces beats the loss once the Duel slips away
+    // (selfDestructNow). Pressed as soon as it was legal, it also turned two comebacks of the first trace into draws.
+    if (cardName === "Self-Destruct Button")
+      return c.location === L.SZONE && selfDestructNow(c) ? 150 : -1;
+    // The creator's plan: with a ready Self-Destruct Button, Tribute to the Doomed destroys our own flipped Immortal of Thunder
+    // (we lose 5000 LP and survive), which puts us far enough behind to press the Button.
+    if (cardName === "Tribute to the Doomed" && ourMain && immortalBombReady())
+      return hand.length >= 2 ? 145 : -1;
+    // A called coin: 1000 to them or to us. Never when a wrong call ends the Duel; worth it when a right call wins, a Second
+    // Coin Toss can redo it, or we are behind (the gamble only helps the trailing side; a wrong call also brings our
+    // Self-Destruct Button closer).
+    if (cardName === "Abare Ushioni") {
+      if (!ourMain || c.location !== L.MZONE) return -1;
+      if (burnTaken(ABARE_COIN_DAMAGE) >= e.lp[p]) return -1;
+      if (burnDamage(ABARE_COIN_DAMAGE) >= e.lp[1 - p]) return 85;
+      return coinRedoReady() || e.lp[p] < e.lp[1 - p] ? 65 : -1;
+    }
+    // Burning Land destroys every Field Spell, then burns the turn player 500 in each Standby Phase: played on their Field
+    // Spell (never on ours), when their next Standby Phase finishes them, or when we are well ahead (the shared burn runs out
+    // their LP first). It never widens the gap Self-Destruct Button needs.
+    if (cardName === "Burning Land") {
+      if (!ourMain || c.location === L.SZONE) return -1;
+      const fieldSpell = (side) =>
+        side.some((x) => face(x) && data(x).type & TYPE_FIELD);
+      if (fieldSpell(back)) return -1;
+      if (fieldSpell(theirBack)) return 75;
+      if (burnDamage(BURNING_LAND_DAMAGE) >= e.lp[1 - p]) return 90;
+      return e.lp[p] - e.lp[1 - p] >= BURNING_LAND_LEAD ? 60 : -1;
+    }
+    // Curse of Darkness burns 1000 to whoever activates a Spell. Flipped in their turn while we hold at most one Spell
+    // ourselves, or for our Self-Destruct Button. activation() keeps our Spells from killing us under it.
+    if (cardName === "Curse of Darkness") {
+      if (c.location !== L.SZONE || face(c) || e.player === p) return -1;
+      const ourSpells = [...hand, ...back].filter(
+        (x) => data(x).type & TYPE_SPELL && !face(x),
+      ).length;
+      return ourSpells <= 1 || selfDestructHeld() ? 70 : -1;
+    }
+    // Makiu, the Magical Mist (Main Phase 1 only, costs our Battle Phase): our strongest face-up Thunder destroys every face-up
+    // monster of theirs with DEF up to its ATK. Worth it for two or more, or one that none of our attackers beats.
+    if (cardName === "Makiu, the Magical Mist") {
+      if (!ourMain || e.phase !== PHASE_MAIN1) return -1;
+      const caster = makiuCaster();
+      if (!caster) return -1;
+      const hit = enemy.filter(
+        (x) =>
+          face(x) && def(x) <= atk(caster) && removalAffects(c, x, cardName),
+      );
+      if (!hit.length || planLethal(freeSummon())) return -1;
+      const unbeaten = hit.some(
+        (x) =>
+          !remainingAttackers().some(
+            (attacker) => combatPower(attacker, x) > power(x),
+          ),
+      );
+      return hit.length >= 2 || unbeaten ? 92 : -1;
+    }
+    // Archlord Zerato (with The Sanctuary in the Sky): discard a LIGHT monster to destroy every monster they control, when what
+    // it destroys is worth clearly more than the cheapest LIGHT monster in hand.
+    if (cardName === "Archlord Zerato" && c.location === L.MZONE) {
+      if (!ourMain) return -1;
+      const lights = hand.filter(
+        (x) => data(x).type & TYPE_MONSTER && hasAttribute(x, "LIGHT"),
+      );
+      if (!lights.length) return -1;
+      const swept = candidates(cardName, c).reduce(
+          (sum, x) => sum + targetValue(x),
+          0,
+        ),
+        cost = Math.min(...lights.map(handLoss));
+      return swept > cost + ZERATO_SWEEP_MARGIN ? 110 : -1;
+    }
+    // Pharaoh's Treasure shuffles itself into the Deck face-up and, when drawn, adds a card from our GY to the hand. Flipped at
+    // their End Phase (or before it is destroyed) once our GY holds something worth taking back.
+    if (cardName === "Pharaoh's Treasure") {
+      if (!chain || c.location !== L.SZONE || face(c)) return -1;
+      const worth = grave.some((x) => pharaohTreasureValue(x) >= 1000);
+      return worth &&
+        ((e.player !== p && e.phase === PHASE_END) || setCardThreatened(c))
+        ? 60
+        : -1;
+    }
+    // Secret Pass to the Treasures: a face-up monster with 1000 or less ATK attacks directly this turn. In Main Phase 1 while they
+    // have monsters (otherwise it attacks directly anyway) and the hit is at least 500.
+    if (cardName === "Secret Pass to the Treasures") {
+      if (!ourMain || e.phase !== PHASE_MAIN1 || !enemy.length) return -1;
+      const runner = secretPassRunner();
+      return runner && battleDamage(atk(runner)) >= SECRET_PASS_MIN_HIT
+        ? 72
+        : -1;
+    }
+    // Timidity: no Set Spell/Trap can be destroyed until their next End Phase. Played when it shields at least two Set cards of
+    // ours and more of ours than of theirs.
+    if (cardName === "Timidity") {
+      if (!ourMain) return -1;
+      const setCards = (side) =>
+        side.filter((x) => !face(x) && !same(x, c) && x.sequence < 5).length;
+      return setCards(back) >= 2 && setCards(back) > setCards(theirBack)
+        ? 60
+        : -1;
+    }
+    // Eatgaboon and Destruction Punch are only offered when their condition holds (a summoned monster with 500 or less ATK;
+    // an attacker weaker than our Defense Position monster's DEF): destroy it.
+    if (cardName === "Eatgaboon" || cardName === "Destruction Punch")
+      return chain && e.player !== p ? 90 : -1;
+    return null;
   }
   // Soul deck review, 2026-12-08 (Xaddgx's T1/T2/T3 "Soul" decks, Discord). None of these had a rule: in 180 traced
   // duels Soul Taker (0 of 2000 offers), Soul Absorption, Frozen Soul, Soul Reversal, Soul Demolition and Beast Soul Swap were
@@ -9220,6 +9469,8 @@ export function smartContext(e, p, L, prompt = null) {
     if (cardName === "Soul Exchange") return -1; // Only as a planned line: it costs the Battle Phase.
     const soulRule = soulCardValue(c, cardName, chain);
     if (soulRule !== null) return soulRule;
+    const bombRule = forumDec24BombActivation(c, cardName, chain);
+    if (bombRule !== null) return bombRule;
     const forumRule = forumDec24Value(c, cardName, chain);
     if (forumRule !== null) return forumRule;
     // Skilled White Magician: only when Buster Blader can be summoned from somewhere.
@@ -18404,6 +18655,15 @@ export function smartContext(e, p, L, prompt = null) {
   function preferSet(c) {
     const cardName = name(c);
     if (wanghuDestroys(c)) return true;
+    // cpu-decks forum review Dec 24 (g7, Street Fighter): Legendary Jujitsu Master puts a monster that battled it on top of
+    // their Deck only while it is in Defense Position (Set too: the battle flips it). Set while they have a monster.
+    if (
+      cardName === "Legendary Jujitsu Master" &&
+      c.location === L.HAND &&
+      effectsEnabled(p) &&
+      enemy.length
+    )
+      return true;
     /* Cats deck review, 2026-12-08 (Xaddgx): Hand of Nephthys is played face-up to use its effect at once (duel.js keptInHand keeps it
    in hand otherwise), and Cat's Ear Tribe only works face-up (a Set one has 100 DEF). */ if (
       ["Hand of Nephthys", "Cat's Ear Tribe"].includes(cardName) &&
@@ -20792,6 +21052,31 @@ export function smartContext(e, p, L, prompt = null) {
   // D.D. Warrior Lady deck review, 2026-12-08: 26 switches in 90 duels). A lethal attack is still found before this (duel.js).
   function flipUseful(cardName, field) {
     if (flipWeakened(field)) return false;
+    // cpu-decks forum review Dec 24 (g7, Continuous Bomber): a flipped Immortal of Thunder gains 3000 LP but costs 5000 when it
+    // leaves for the GY. Not Flip Summoned while that loss, after the gain, would end the Duel.
+    if (
+      cardName === "The Immortal of Thunder" &&
+      field &&
+      !face(field) &&
+      e.lp[p] + IMMORTAL_LP_GAIN <= IMMORTAL_LP_LOSS
+    )
+      return false;
+    // cpu-decks forum review Dec 24 (g7, Curator Kanekura): a Set 8-Claws Scorpion is Flip Summoned to attack their face-down
+    // Defense Position monster with 2400 ATK.
+    if (
+      cardName === "8-Claws Scorpion" &&
+      field &&
+      !face(field) &&
+      field.location === L.MZONE &&
+      effectsEnabled(p) &&
+      e.player === p &&
+      e.phase === PHASE_MAIN1 &&
+      !openingTurn &&
+      !battleLocked &&
+      prompt?.to_bp !== false &&
+      enemy.some((x) => !face(x) && x.position & POS_DEFENSE)
+    )
+      return true;
     // review Dec 23 (19404d00): Armed Ninja's FLIP must destroy a Spell on the field (Trap Master: a Trap). With no card of theirs
     // it can hit (a Set card of theirs may be one), it takes ours: Armed Ninja was Flip Summoned for 300 damage onto our own Toon
     // World. A Set card of ours of the other kind is a harmless target (it is only revealed), so that still allows the flip.
@@ -21947,6 +22232,16 @@ export function smartContext(e, p, L, prompt = null) {
   }
   // ATK `attacker` fights with, including the declared-Type bonus of The Hunter with 7 Weapons and Spirit Ryu's +1000 (when a Dragon in hand pays for it).
   function combatPower(attacker, target = null) {
+    // cpu-decks forum review Dec 24 (g7, Curator Kanekura): 8-Claws Scorpion attacks a face-down Defense Position monster
+    // with 2400 ATK (damage calculation only).
+    if (
+      name(attacker) === "8-Claws Scorpion" &&
+      target &&
+      !face(target) &&
+      target.position & POS_DEFENSE &&
+      enabled(attacker)
+    )
+      return EIGHT_CLAWS_ATTACK;
     const base = atk(attacker) + (cipherBoost(attacker, target) ? 2000 : 0);
     if (
       name(attacker) === "The Hunter with 7 Weapons" &&
@@ -23113,6 +23408,75 @@ export function smartContext(e, p, L, prompt = null) {
             ? 500
             : 0;
   }
+  // cpu-decks forum review Dec 24 (g7): the picks of the cards forumDec24BombActivation plays. null = no rule here.
+  function forumDec24BombTarget(effectName, cand) {
+    const ownCard = (cand.controller ?? p) === p,
+      candidateName = name(cand);
+    // Continuous Bomber ("He will also use Gold Sarcophagus and a Cat of Ill Omen to search for the card if able"): the first
+    // Self-Destruct Button goes to the hand (Gold Sarcophagus) or the top of the Deck (A Cat of Ill Omen).
+    if (
+      (effectName === "Gold Sarcophagus" ||
+        effectName === "A Cat of Ill Omen") &&
+      ownCard &&
+      cand.location === L.DECK &&
+      candidateName === "Self-Destruct Button"
+    )
+      return selfDestructHeld() ? null : 250000;
+    // Tribute to the Doomed on our own armed Immortal of Thunder (its activation rule); otherwise never on it while its 5000 LP
+    // loss would end the Duel.
+    if (effectName === "Tribute to the Doomed" && armedImmortal(cand))
+      return immortalBombReady()
+        ? 1000000
+        : e.lp[p] <= IMMORTAL_LP_LOSS
+          ? NEVER_TARGET
+          : null;
+    if (effectName === "Makiu, the Magical Mist")
+      return ownCard && cand.location === L.MZONE ? atk(cand) : NEVER_TARGET;
+    if (effectName === "Secret Pass to the Treasures") {
+      const runner = secretPassRunner();
+      return runner && same(runner, cand) ? 10000 : atk(cand);
+    }
+    if (
+      effectName === "Pharaoh's Treasure" &&
+      ownCard &&
+      cand.location === L.GRAVE
+    )
+      return pharaohTreasureValue(cand);
+    // Hirutani: Batteryman Charger (hand or Deck) and Batteryman Micro-Cell (Deck) Special Summon a Batteryman face-up.
+    if (
+      (effectName === "Batteryman Charger" ||
+        effectName === "Batteryman Micro-Cell") &&
+      ownCard &&
+      [L.HAND, L.DECK].includes(cand.location)
+    )
+      return batterymanPick(cand);
+    return null;
+  }
+  // Worth of the Batteryman a Batteryman Charger or Micro-Cell Special Summons face-up. Batteryman D first when we have another
+  // face-up Thunder (they cannot attack it then), Batteryman AA (1000 ATK per face-up AA in Attack Position), Batteryman C
+  // (+500 ATK per C to our face-up Machines), then a 1900 DEF Batteryman D. Never Micro-Cell: face-up its FLIP is lost.
+  function batterymanPick(cand) {
+    const faceUp = (n) => own.filter((x) => face(x) && name(x) === n).length;
+    const thunders = own.filter(
+      (x) => face(x) && race(x) === "Thunder" && name(x) !== "Batteryman D",
+    ).length;
+    switch (name(cand)) {
+      case "Batteryman D":
+        return !faceUp("Batteryman D") && thunders ? 3000 : 1900;
+      case "Batteryman AA":
+        return 1000 * (1 + faceUp("Batteryman AA"));
+      case "Batteryman C":
+        return (
+          500 *
+          (1 + faceUp("Batteryman C")) *
+          own.filter((x) => face(x) && race(x) === "Machine").length
+        );
+      case "Batteryman Micro-Cell":
+        return 0;
+      default:
+        return Math.max(0, atk(cand));
+    }
+  }
   // Score for picking `cand` when the effect of the card named `effectName` asks for a target or a card to select: higher = pick it first, very negative = never. `info` is optional prompt context (the candidate list, Graveyard flags). Huge function: card-specific rules for each effect first, then generic removal, Tribute and cost rules.
   function targetScore(effectName, cand, info) {
     const v = targetScoreBase(effectName, cand, info);
@@ -23136,6 +23500,8 @@ export function smartContext(e, p, L, prompt = null) {
         e.effect ||
         [...hand, ...back, ...own].find((x) => name(x) === effectName) ||
         null;
+    const forumPick = forumDec24BombTarget(effectName, cand);
+    if (forumPick !== null) return forumPick;
     // review Dec 23b (506f4812): a cheap targeting card used against their Reaper goes on the Reaper.
     if (
       REAPER_AIMS.has(effectName) &&
