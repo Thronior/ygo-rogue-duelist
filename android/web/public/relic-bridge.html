@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- Hidden page the relic site (relics.ygo-rogue.pages.dev) loads in a frame once the player agrees there. It asks the
+     game tabs open on this device for their run (src/relics/relic-site-bridge.js) and hands it to the site. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; connect-src 'none'; img-src 'none'; style-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>Rogue Duelist · Relic site bridge</title>
+    <script src="relic-bridge.js"></script>
+  </head>
+  <body></body>
+</html>

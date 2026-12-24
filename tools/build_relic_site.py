@@ -188,7 +188,7 @@ def main(source: str, recipes: bool) -> None:
         changed = [x for x in changed if x["what"] not in ("recipe", "needed")]
     with tempfile.TemporaryDirectory() as tmp:
         weights, cards = game_data(Path(tmp))
-    for name in ("shop_odds.py", "worker.js"):
+    for name in ("shop_odds.py", "worker.js", "game-run.js"):
         shutil.copy2(SITE / name, OUT / name)
     # The feature names the Cards page's calculator explains weights with (tag_label), loaded by worker.js.
     shutil.copy2(ROOT / "tools/relic_weights_doc.py", OUT / "relic_weights_doc.py")
@@ -281,10 +281,9 @@ def main(source: str, recipes: bool) -> None:
     )
     # The Cards page (user, Dec 23): every card-weight source, from tools/relic-site/cards_data.py on the live build.
     cards["characters"] = weights.get("characters", [])
-    cards["relics"] = {r["key"]: r["name"] for r in rows if r["type"] != "fused"}
-    cards["relic_img"] = {
-        r["key"]: r["img"] for r in rows if r["type"] != "fused" and r.get("img")
-    }
+    # Every relic, fused ones too: the fused bonus-stock relics (Harpie Lady Sisters' Nest...) change card weights.
+    cards["relics"] = {r["key"]: r["name"] for r in rows}
+    cards["relic_img"] = {r["key"]: r["img"] for r in rows if r.get("img")}
     (OUT / "cards.js").write_text(
         "window.CARDW="
         + json.dumps(cards, ensure_ascii=False, separators=(",", ":"))

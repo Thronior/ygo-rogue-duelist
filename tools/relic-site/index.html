@@ -455,6 +455,34 @@
         font-size: 15px;
         vertical-align: middle;
       }
+      dialog.consent {
+        max-width: 520px;
+        background: var(--panel);
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 18px 20px;
+      }
+      dialog.consent::backdrop {
+        background: rgb(0 0 0 / 55%);
+      }
+      dialog.consent h3 {
+        margin-top: 0;
+      }
+      dialog.consent .actions {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+      }
+      dialog.consent .actions button:not(.go) {
+        background: var(--panel2);
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 9px 16px;
+        font: inherit;
+        cursor: pointer;
+      }
       .upload:hover {
         border-color: #3c6a84;
       }
@@ -680,6 +708,12 @@
               id="c-ydk"
               type="file"
               accept=".ydk,.txt" /></label
+          ><button
+            class="upload"
+            id="c-run"
+            title="Reads your current run from the game open in another tab (asks first)"
+          >
+            Use my game run</button
           ><span id="status" aria-live="polite"></span>
         </div>
       </div>
@@ -721,6 +755,7 @@
       before relics and curses change them. All card artwork is property of
       Konami or edited versions of Konami property.
     </footer>
+    <script src="game-run.js"></script>
     <script src="relics.js"></script>
     <script>
       const R = window.RELICS,
@@ -1145,6 +1180,23 @@
         $("status").textContent = `Loaded ${file.name}`;
         e.target.value = "";
       };
+      // Use my game run (user, Dec 24; game-run.js asks the player first).
+      window.useGameRun($("c-run"), $("status"), (run) => {
+        duelist.value = String(run.character);
+        if (duelist.value !== String(run.character))
+          return "This run's duelist is not in the calculator.";
+        pickDuelist();
+        loadout.value = String(run.variant);
+        loadout.onchange();
+        $("c-cat").value = run.category in W.pickable ? run.category : "";
+        owned.length = 0;
+        owned.push(...run.owned.filter((k) => BY_KEY[k]));
+        drawOwned();
+        $("c-deck").value = run.deck.join("\n");
+        $("c-round").value = Math.max(1, run.round);
+        $("c-coins").value = run.coins;
+        return `Loaded your run: ${duelist.selectedOptions[0].text}, ${run.deck.length} cards, ${owned.length} relics`;
+      });
       $("c-go").onclick = async () => {
         const go = $("c-go");
         go.disabled = true;

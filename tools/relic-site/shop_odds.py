@@ -203,6 +203,12 @@ def _chance(p, k):
     return 1 - (1 - min(1.0, p)) ** k if k > 0 else 0.0
 
 
+def stock_reason(deck_weight, general_weight):
+    """The fused bonus-stock relics' boost (archetype_relics.fused_stock_boost) for the Why column, or nothing."""
+    boost = general_weight / deck_weight if deck_weight else 1.0
+    return f"; fused relic bonus stock x{boost:.3g}" if boost > 1.0001 else ""
+
+
 def card_odds(spec_json: str) -> str:
     import card_rarity as CR
     import relic_affinity as R
@@ -278,7 +284,8 @@ def card_odds(spec_json: str) -> str:
                 round(w_general[cid], 3),
                 round(w_shelf_deck[cid], 3) if cid in w_shelf_deck else None,
                 round(1 - miss, 5),
-                card_reason(c, gains, related, deck.get(cid, 1.0), tag_label),
+                card_reason(c, gains, related, deck.get(cid, 1.0), tag_label)
+                + stock_reason(deck.get(cid, 1.0), general.get(cid, 1.0)),
             ]
         )
     return json.dumps(

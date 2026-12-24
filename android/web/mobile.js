@@ -159,6 +159,7 @@ import {
 } from "./src/cards/active-effects.js";
 import { loadingTip } from "./src/core/loading-tips.js";
 import { relicEyeIcon } from "./src/relics/relic-eye-icon.js";
+import { installRelicSiteBridge } from "./src/relics/relic-site-bridge.js";
 import { CREDITS_HTML } from "./src/core/credits.js";
 import { replayVersion } from "./src/generated/replay-version.js";
 import {
@@ -18941,6 +18942,7 @@ window.addEventListener("keydown", (e) => {
 
 // Game startup: language, Python/Pyodide, game data, save loading, cloud sync, mods and notices, ending on the title screen. Progress is shown by the loading screen; failures end on the "Could not start" screen (boot-diagnostics.js).
 async function boot() {
+  installRelicSiteBridge(() => state); // the relic site's calculators can read this run (user Dec 24)
   let rescueSave = null; // Dec 23b: the save text as read, for the way out of a failed start (saveRescue)
   try {
     // Interface language: the player's saved choice, else the browser's language (2026-11-08).
