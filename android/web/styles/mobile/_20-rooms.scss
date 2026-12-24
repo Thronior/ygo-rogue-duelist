@@ -696,7 +696,9 @@ button.navigation-icon-button > .navigation-icon {
 
 .performance-mode .duel-particles,
 .performance-mode .level-unlock .unlock-lights,
-.performance-mode .level-unlock .unlock-motes {
+.performance-mode .level-unlock .unlock-motes,
+.performance-mode .shadow-victory-panel .unlock-lights,
+.performance-mode .shadow-victory-panel .unlock-motes {
   display: none !important;
 }
 .performance-mode .pack-open img {

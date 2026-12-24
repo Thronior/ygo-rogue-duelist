@@ -597,7 +597,8 @@ body.fusion-animating .prompt,
   margin: 6px 0 0;
   color: #fff4ce;
 }
-.level-unlock .unlock-lights {
+.level-unlock .unlock-lights,
+.shadow-victory-panel .unlock-lights {
   position: absolute;
   inset: -40%;
   pointer-events: none;
@@ -608,13 +609,15 @@ body.fusion-animating .prompt,
   );
   animation: unlock-sweep 3.2s linear infinite;
 }
-.level-unlock .unlock-motes {
+.level-unlock .unlock-motes,
+.shadow-victory-panel .unlock-motes {
   position: absolute;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
 }
-.level-unlock .unlock-motes i {
+.level-unlock .unlock-motes i,
+.shadow-victory-panel .unlock-motes i {
   position: absolute;
   left: var(--x);
   top: var(--y);
@@ -650,7 +653,9 @@ body.fusion-animating .prompt,
 }
 @media (prefers-reduced-motion: reduce) {
   .level-unlock .unlock-lights,
-  .level-unlock .unlock-motes {
+  .level-unlock .unlock-motes,
+  .shadow-victory-panel .unlock-lights,
+  .shadow-victory-panel .unlock-motes {
     display: none;
   }
 }

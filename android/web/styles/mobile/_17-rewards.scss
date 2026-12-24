@@ -837,79 +837,219 @@ dialog:has(.reward-screen)::backdrop {
   gap: 12px;
 }
 
-/* Shadow Realm conquered banner (shadow-victory.js) after the last level: it reuses the ultra beams, confetti and
-   glow at a slower 6.5 s. */
-.shadow-conquered .ultra-beam {
+/* Shadow Realm conquered (shadow-victory.js) after Challenge Level 6: the ultra beams and confetti, slower (6.5 s),
+   around a rainbow banner and a gold "Challenge Level 6 Completed!" line over a short dim, which fade away after about
+   3.5 s; the smaller .shadow-conquered-card copy stays on the ending screen. Transforms and opacity only, so cheap phones keep up.
+   Layers: scrim, beams and glow, confetti, banner. */
+$banner-ink: #3a2406;
+.shadow-conquered .ultra-beam,
+.shadow-conquered .ultra-screen-glow {
+  z-index: 1;
   animation-duration: 6.5s;
 }
 .shadow-conquered .ultra-confetti-sheet {
-  animation-duration: 6.5s;
+  z-index: 2;
+  animation: conquered-confetti 6.5s linear both;
 }
-.shadow-conquered .ultra-screen-glow {
-  animation-duration: 6.5s;
-}
-.shadow-victory-banner {
-  position: absolute;
-  left: 3%;
-  right: 3%;
-  top: max(8%, var(--safe-top));
-  padding: clamp(14px, 3vh, 28px) 12px;
-  text-align: center;
-  border-block: 3px solid #fff3b1;
-  background: linear-gradient(
-    100deg,
-    #946a19,
-    #ffe5a0,
-    #bd8d2d,
-    #ffeac0,
-    #946a19
-  );
-  color: #332006;
-  font:
-    bold clamp(20px, 4.5vw, 48px)/1.2 Georgia,
-    serif;
-  text-shadow: 0 1px #fff0c4;
-  box-shadow: 0 0 28px #ffd979;
-  animation: shadow-banner 7s both;
-}
-.shadow-victory-seal {
-  position: absolute;
-  inset: 42% 5% auto;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 15px;
-  color: #ffe6a1;
-  text-shadow: 0 0 22px #ffc239;
-  font-size: clamp(28px, 5vw, 60px);
-  animation: shadow-banner 7s both;
-}
-.shadow-victory-seal span {
-  font:
-    bold clamp(16px, 4vw, 32px) Georgia,
-    serif;
-}
-@keyframes shadow-banner {
+@keyframes conquered-confetti {
   0% {
     opacity: 0;
-    transform: scale(0.8);
+    transform: translateY(-20%);
   }
-  12%,
-  85% {
-    opacity: 1;
-    transform: scale(1);
+  10%,
+  70% {
+    opacity: 0.85;
   }
   100% {
     opacity: 0;
-    transform: scale(1.03);
+    transform: translateY(42%);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .shadow-victory-banner,
-  .shadow-victory-seal {
-    animation: none;
+/* The dark wash behind the banner, so the page under it never competes with the title. */
+.shadow-victory-scrim {
+  inset: 0;
+  z-index: 0;
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    rgba(10, 16, 30, 0.45),
+    rgba(4, 6, 14, 0.7)
+  );
+  animation: conquered-fade 4.4s ease-out both;
+}
+@keyframes conquered-fade {
+  0%,
+  100% {
+    opacity: 0;
   }
-  .shadow-conquered .ultra-screen-glow {
+  12%,
+  76% {
+    opacity: 1;
+  }
+}
+/* A full-screen wrapper that centres the banner and the line under it; it pops in, holds and fades as one. */
+.shadow-victory-crest {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--safe-top, 0) 6vw 0;
+  animation: conquered-banner 4.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+/* The rainbow banner: a pastel rainbow (like the "Card sleeve unlocked" letters) under a glossy light top half and a
+   faint shade below the middle, and Roboto Black (the game's Arial on Android) in dark ink pressed into it. */
+.shadow-victory-panel {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  text-align: center;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.55) 0%,
+      rgba(255, 255, 255, 0.15) 46%,
+      rgba(40, 20, 60, 0.18) 52%,
+      rgba(255, 255, 255, 0.25) 100%
+    ),
+    linear-gradient(
+      100deg,
+      #ff8fc4,
+      #ffc56e 22%,
+      #fff08a 38%,
+      #9ef0a2 54%,
+      #86d6ff 72%,
+      #c4a2ff 88%,
+      #ff8fc4
+    );
+  border: 1px solid #ffffff;
+  box-shadow:
+    inset 0 -3px 0 rgba(70, 40, 90, 0.3),
+    inset 0 2px 0 rgba(255, 255, 255, 0.55),
+    0 0 0 1px rgba(60, 38, 6, 0.6),
+    0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.shadow-conquered .shadow-victory-panel {
+  width: min(680px, 100%);
+  box-sizing: border-box;
+  padding: clamp(14px, 3.4vh, 24px) clamp(16px, 4vw, 34px);
+}
+@keyframes conquered-banner {
+  0% {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  12%,
+  84% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+  }
+}
+/* "★ Challenge Level 6 Completed! ★" under the banner: bright gold Roboto Black with a dark outline-like drop and a
+   soft glow, so it reads on the dark screen; it rises in just after the banner. */
+.shadow-victory-seal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  margin-top: clamp(8px, 2vh, 14px);
+  font:
+    900 clamp(17px, 2.8vw, 28px) / 1.15 Roboto,
+    Arial,
+    sans-serif;
+  letter-spacing: 0.02em;
+  color: #ffd35c;
+  text-shadow:
+    0 2px 0 #3a2406,
+    0 0 1px #3a2406,
+    0 0 16px rgba(255, 196, 64, 0.55);
+  animation: conquered-line-in 0.5s 0.25s ease-out backwards;
+}
+.shadow-victory-seal span {
+  color: #ffe9a8;
+}
+@keyframes conquered-line-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.shadow-victory-banner,
+.shadow-conquered-card h2 {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font:
+    900 clamp(22px, 4.2vw, 42px) / 1.08 Roboto,
+    Arial,
+    sans-serif;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: $banner-ink;
+  text-shadow: 0 1px 0 rgba(255, 246, 210, 0.7);
+}
+/* The ending screen's smaller banner and line, which stay after the celebration. */
+.shadow-conquered-card {
+  animation: conquered-card-in 0.5s ease-out backwards;
+}
+.shadow-conquered-card .shadow-victory-panel {
+  padding: 10px 12px 12px;
+}
+.shadow-conquered-card .shadow-victory-seal {
+  margin-top: 8px;
+  font-size: 15px;
+  animation: none;
+}
+.shadow-conquered-card h2 {
+  margin-top: 0;
+  font-size: clamp(17px, 2.1vw, 22px);
+}
+.conquered-note {
+  position: relative;
+  z-index: 1;
+  margin: 5px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #5a3a0c;
+}
+@keyframes conquered-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+/* The "Challenge level unlocked" card's sweeping stripes and rising sparkles (_04-character-select.scss), brighter
+   so they show on the light rainbow. */
+.shadow-victory-panel .unlock-lights {
+  background: repeating-linear-gradient(
+    115deg,
+    transparent 0 40px,
+    rgba(255, 255, 255, 0.2) 40px 80px
+  );
+}
+.shadow-victory-panel .unlock-motes i {
+  background: #fffbe8;
+  box-shadow: 0 0 8px #fff3c4;
+}
+@media (orientation: portrait) {
+  .run-end .shadow-conquered-card {
+    order: 2;
+  }
+}
+/* Reduce Motion: the banner only fades, in 2.8 s (_04-character-select.scss stops its stripes and sparkles). */
+.shadow-conquered.reduced .shadow-victory-crest {
+  animation: conquered-fade 2.8s both;
+}
+.shadow-conquered.reduced .shadow-victory-scrim {
+  animation-duration: 2.8s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shadow-conquered-card {
     animation: none;
   }
 }

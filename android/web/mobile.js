@@ -374,6 +374,9 @@ import { xrayButton, xrayContents } from "./src/shop/xray-glasses.js";
 import {
   showShadowVictory,
   clearShadowVictory,
+  shadowVictoryMarkup,
+  SHADOW_VICTORY_LEVEL,
+  unlockSparkles,
 } from "./src/duel/shadow-victory.js";
 import {
   mountRunCard,
@@ -8843,11 +8846,13 @@ const runCardFigure = () =>
 function renderEnding() {
   const run = state.run,
     won = run.stage === "complete";
-  const victoryKey = String(run.started_at) + ":" + run.character;
+  const victoryKey = String(run.started_at) + ":" + run.character,
+    conquered =
+      won &&
+      run.challenge_level >= SHADOW_VICTORY_LEVEL &&
+      !run.secret_challenge;
   if (
-    won &&
-    run.challenge_level >= 6 &&
-    !run.secret_challenge &&
+    conquered &&
     shadowVictoryKey !== victoryKey &&
     !run.reward_slots?.pending
   ) {
@@ -8864,7 +8869,7 @@ function renderEnding() {
       : null;
   shell(
     won ? "Run complete" : "Game over",
-    `<div class="scroll run-end" data-run-outcome="${won ? "victory" : "defeat"}"><div class="run-end-layout"><div class="run-end-left">${variantUnlockMarkup(run)}${won && run.sleeve_unlocked ? sleeveUnlockMarkup(run) : ""}${won && run.level_unlocked != null ? `<section class="level-unlock" aria-label="Challenge level unlocked"><div class="unlock-lights"></div><div class="unlock-motes">${Array.from({ length: 40 }, (_, i) => `<i style="--x:${(i * 37 + 11) % 100}%;--y:${(i * 53 + 5) % 100}%;--delay:-${(i * 0.35).toFixed(2)}s;--duration:${(2.2 + (i % 7) * 0.3).toFixed(2)}s"></i>`).join("")}</div><h2>CHALLENGE LVL ${run.level_unlocked} UNLOCKED</h2><p>Clear a full run to unlock the next level for ${esc(character().name)}.</p></section>` : ""}<section class="run-end-unlocks"><h3>Unlocked during this run</h3><div class="run-end-unlock-list">${
+    `<div class="scroll run-end" data-run-outcome="${won ? "victory" : "defeat"}"><div class="run-end-layout"><div class="run-end-left">${variantUnlockMarkup(run)}${won && run.sleeve_unlocked ? sleeveUnlockMarkup(run) : ""}${conquered ? shadowVictoryMarkup(esc(character().name)) : ""}${won && run.level_unlocked != null ? `<section class="level-unlock" aria-label="Challenge level unlocked">${unlockSparkles()}<h2>CHALLENGE LVL ${run.level_unlocked} UNLOCKED</h2><p>Clear a full run to unlock the next level for ${esc(character().name)}.</p></section>` : ""}<section class="run-end-unlocks"><h3>Unlocked during this run</h3><div class="run-end-unlock-list">${
       state.achievements
         .filter(
           (a) =>
