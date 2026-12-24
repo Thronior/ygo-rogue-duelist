@@ -2305,9 +2305,16 @@ export function deckPolicy(x) {
         )
       )
         return -1;
-      return [...own, ...hand].some(
-        (x) => name(x) === "Malice Doll of Demise",
-      ) ||
+      // cpu-decks forum review Dec 24 (g8, Shadow Coliseum Manager: "using Ectoplasmer to loop with his Sinister Serpent"): our
+      // Serpent is the Tribute at our End Phase and is back in hand at our Standby Phase, while they lose a face-up monster at
+      // each of theirs. Not under our face-up Banisher of the Light, which banishes the Serpent instead (0 of 881 chances were
+      // taken with only the Malice Doll rule).
+      const serpentLoop =
+        [...own, ...hand, ...grave].some(
+          (x) => name(x) === "Sinister Serpent",
+        ) && !live(own).some((x) => name(x) === "Banisher of the Light");
+      return serpentLoop ||
+        [...own, ...hand].some((x) => name(x) === "Malice Doll of Demise") ||
         live(own).some(
           (t) => Math.max(0, data(t).attack || 0) / 2 >= e.lp[1 - p],
         )
@@ -4025,6 +4032,10 @@ export function deckPolicy(x) {
         nm = name(card);
       if (nm === "Malice Doll of Demise" && held("Ectoplasmer") && !held(nm))
         return 200000;
+      // cpu-decks forum review Dec 24 (g8, Xaddgx's Mucus Yolk deck: "always target Mucus Yolk"): its one monster, when none is
+      // in our hand or on our field.
+      if (effectName === "Gold Sarcophagus" && nm === "Mucus Yolk" && !held(nm))
+        return 200000;
       if (nm === "Ectoplasmer" && held("Malice Doll of Demise") && !held(nm))
         return 199000;
       if (
@@ -4963,12 +4974,23 @@ export function deckPolicy(x) {
       card.location === L.MZONE
     )
       return (threatened(card) ? 50000 : 0) - atk(card);
-    if (effectName === "Ectoplasmer" && ownCard && card.location === L.MZONE)
-      return name(card) === "Malice Doll of Demise"
-        ? 100000
-        : (data(card).attack || 0) / 2 >= e.lp[1 - p]
-          ? 90000
-          : -atk(card);
+    // cpu-decks forum review Dec 24 (g8, Shadow Coliseum Manager): Sinister Serpent comes back to the hand, Sangan and Witch of
+    // the Black Forest search: they go before a real monster (a 100 ATK Banisher of the Light went first by ATK), and Banisher
+    // goes last while our face-up Gravekeeper's Servant needs it for the attack lock.
+    if (effectName === "Ectoplasmer" && ownCard && card.location === L.MZONE) {
+      const cardName = name(card);
+      if (cardName === "Malice Doll of Demise") return 100000;
+      if ((data(card).attack || 0) / 2 >= e.lp[1 - p]) return 90000;
+      if (cardName === "Sinister Serpent") return 80000;
+      if (cardName === "Sangan" || cardName === "Witch of the Black Forest")
+        return 70000 - atk(card);
+      if (
+        cardName === "Banisher of the Light" &&
+        live(back).some((x) => name(x) === "Gravekeeper's Servant")
+      )
+        return -50000;
+      return -atk(card);
+    }
     if (
       [
         "Pinch Hopper",

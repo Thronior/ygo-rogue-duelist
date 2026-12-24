@@ -347,6 +347,26 @@ const GUARDIAN_EQUIPS = {
   9633505: 95515060,
   46037213: 21900719,
 };
+// cpu-decks forum review Dec 24 (g8): numbers and names the rules for that group's cards use.
+const MASS_DRIVER_DAMAGE = 400; // Mass Driver burns this much per Tribute
+const MASS_DRIVER_KEEP_ATK = 2000; // a Warrior with this much ATK or more is never Mass Driver's Tribute (creator's note)
+const MASS_DRIVER_MIN_BOARD = 3; // Mass Driver Tributes an EARTH Warrior only while two other monsters stay
+const MASS_DRIVER_FLOATERS = new Set(["Sangan", "Witch of the Black Forest"]); // their effect works from the GY
+const WOODLAND_SPRITE_DAMAGE = 500; // Woodland Sprite's burn for each Equip Card it sends
+const UNDERDOG_STACK_DECK = 25; // a second Heart of the Underdog only while our Deck holds this many cards
+const SPIRIT_CALLER_MAX_LEVEL = 3; // Spirit Caller's FLIP brings back a Normal Monster of this Level or lower
+const TOLL_COST = 500; // LP each player pays per attack under Toll
+const PROHIBITION_MIN_SHOWN = 3; // public cards of theirs (GY, banished) before Prohibition has a name worth declaring
+const TALISMANS = new Set([
+  "Talisman of Trap Sealing",
+  "Talisman of Spell Sealing",
+]);
+const TALISMAN_PRIORITY = 110; // above the deck's other activations: the creator's "activate the Talismans as priority"
+const HUGE_REVOLUTION_PEOPLE = [
+  "People Running About",
+  "Oppressed People",
+  "United Resistance",
+];
 // FLIP monsters that take control of a monster of theirs, with the Type they need ("": any), and the least a monster
 // must be worth (targetValue) for the flip (cpu-decks forum review Dec 24, g3, Villager 3).
 const FLIP_STEALERS = {
@@ -7999,6 +8019,72 @@ export function smartContext(e, p, L, prompt = null) {
   const ownTurn = e.player === p,
     theirTurn = e.player !== p,
     lastLink = () => (e.activeChain || []).at(-1);
+  // cpu-decks forum review Dec 24 (g8, Celtic Guardian: "always use this card's tribute effect on Sangan, Witch of the Black
+  // Forest, and tokens"; EARTH Warriors under 2000 ATK too, never Warrior Lady of the Wasteland). Mass Driver's Tribute: a
+  // higher number is a better pick, null = keep it. Anything goes when the 400 wins. A floater (its effect works from the GY)
+  // or a Token always goes. An EARTH Warrior Normal Monster under 2000 ATK with no Equip Card goes once the battle is over
+  // when Two-Man Cell Battle brings a Level 4 Normal Monster from the hand in its place this End Phase. Tributing one with
+  // only another monster left (after run game 22: a 2000 ATK Warrior of Zera, then one Normal Monster each turn) never let
+  // the board grow and cost 4 of 20 wins; two in a row emptied the field (final run game 18), as Two-Man Cell Battle
+  // replaces one per End Phase.
+  function massDriverRank(x, afterBattle) {
+    if (burnDamage(MASS_DRIVER_DAMAGE) >= e.lp[1 - p])
+      return 100000 - Math.max(0, expendable(x));
+    if (data(x).type & TYPE_TOKEN || MASS_DRIVER_FLOATERS.has(name(x)))
+      return 90000 - Math.max(0, expendable(x));
+    if (!afterBattle || !face(x) || !normalMonster(x)) return null;
+    const replaced =
+      back.some((y) => face(y) && name(y) === "Two-Man Cell Battle") &&
+      hand.some((y) => normalMonster(y) && lvl(y) === 4);
+    const equipped = [...back, ...theirBack].some(
+      (y) => face(y) && same(y.equipCard || y.equip_card || {}, x),
+    );
+    return replaced &&
+      own.length >= MASS_DRIVER_MIN_BOARD &&
+      !equipped &&
+      isRace(x, "Warrior") &&
+      hasAttribute(x, "EARTH") &&
+      atk(x) < MASS_DRIVER_KEEP_ATK
+      ? 50000 - atk(x)
+      : null;
+  }
+  // cpu-decks forum review Dec 24 (g8): monsters that must be face-up for a combo the CPU holds. Sealmaster Meisei with a
+  // Talisman (they need a face-up Meisei; the creator's "defend Sealmaster Meisei and activate the Talismans"); the three
+  // People with Huge Revolution once the other two are ours too (it needs all three face-up); Banisher of the Light with
+  // Gravekeeper's Servant (their attack cost of sending a card to the GY cannot be paid while Banisher banishes it instead:
+  // Shadow Coliseum Manager's lock). Set, Meisei was flipped too late for the Talismans and Banisher locked nothing.
+  function comboFaceUp(c) {
+    if (!effectsEnabled(p)) return false;
+    const cardName = name(c),
+      ours = [...hand, ...back];
+    // Meisei (1100 ATK) only where it lives: Heart of Clear Water in hand to guard it, or no face-up attacker of theirs that
+    // beats it (Summoned face-up into a 2300 Bistro Butcher, it died with its Talisman, after game 25).
+    if (cardName === "Sealmaster Meisei")
+      return (
+        ours.some((x) => TALISMANS.has(name(x))) &&
+        !own.some((x) => !same(x, c) && face(x) && name(x) === cardName) &&
+        (hand.some((x) => name(x) === "Heart of Clear Water") ||
+          !enemy.some((x) => face(x) && atk(x) > atk(c)))
+      );
+    if (HUGE_REVOLUTION_PEOPLE.includes(cardName))
+      return (
+        ours.some((x) => name(x) === "Huge Revolution") &&
+        HUGE_REVOLUTION_PEOPLE.every(
+          (person) =>
+            person === cardName ||
+            [...own, ...hand].some((x) => !same(x, c) && name(x) === person),
+        )
+      );
+    if (cardName === "Banisher of the Light")
+      return (
+        ours.some(
+          (x) =>
+            name(x) === "Gravekeeper's Servant" &&
+            (x.location === L.HAND || face(x)),
+        ) && !own.some((x) => !same(x, c) && face(x) && name(x) === cardName)
+      );
+    return false;
+  }
   // Combined worth of the face-up monsters in a list.
   const faceValue = (list) =>
     list.filter(face).reduce((sum, x) => sum + targetValue(x), 0);
@@ -9153,6 +9239,159 @@ export function smartContext(e, p, L, prompt = null) {
   // score (-1 = no; roughly 60 to 150 = yes, higher is more urgent) or null for no opinion (the generic scoring takes over).
   // A long list of `if (cardName === 'Card name')` blocks, most specific and most dated first; the shared checks (negation, protected
   // boards, equips, Exodia pieces) sit between them. Ends by handing the rest to the generic text-based guesses.
+  // cpu-decks forum review Dec 24 (g8): rules for the cards of that group's eight player decks that had none (each was never,
+  // or almost never, activated in the 50-duel baselines), with the creators' notes. A score, or undefined for other cards.
+  // canBattle: we may still attack this turn.
+  function forumDec24ComboActivation(c, cardName, chain, canBattle) {
+    // The prompt's card may carry no position: the board's copy says whether it is already face-up.
+    const self =
+        c.location === L.SZONE ? back.find((x) => same(x, c)) || c : null,
+      onField = !!self && face(self),
+      faceUpCopy = () =>
+        back.some((x) => face(x) && name(x) === cardName && !same(x, c)),
+      link = chain ? lastLink() : null;
+    // Sealmaster Meisei's Talismans (0 of 999 and 0 of 413 chances): the core offers them only beside a face-up Meisei, and
+    // each stops the other. Talisman of Spell Sealing also negates our own face-up Spells: never on our own Spell's chain,
+    // and not while Heart of Clear Water guards a monster of ours (Meisei would lose that guard and be destroyed).
+    if (TALISMANS.has(cardName)) {
+      if (faceUpCopy()) return -1;
+      if (cardName === "Talisman of Spell Sealing") {
+        if (link && link.player === p && e.data[link.code]?.type & TYPE_SPELL)
+          return -1;
+        // after2 game 14: it went up in our Main Phase over our own The Seal of Orichalcos and with Heart of Clear Water in
+        // hand, so Meisei lost 500 ATK and its guard. Our own face-up Spell (Heart of Clear Water included) waits for a face-up
+        // Spell of theirs to trade with, or a Spell of theirs on the chain to negate, and a Heart in hand goes on
+        // first.
+        const spellUp = (list) =>
+          list.some(
+            (x) =>
+              face(x) && data(x).type & TYPE_SPELL && !TALISMANS.has(name(x)),
+          );
+        const theirSpellLink =
+          !!link && link.player !== p && e.data[link.code]?.type & TYPE_SPELL;
+        if (spellUp(back) && !spellUp(theirBack) && !theirSpellLink) return -1;
+        if (back.some((x) => face(x) && name(x) === "Heart of Clear Water"))
+          return -1;
+        if (
+          e.player === p &&
+          hand.some((x) => name(x) === "Heart of Clear Water")
+        )
+          return -1;
+      }
+      return TALISMAN_PRIORITY;
+    }
+    // Celtic Guardian deck notes: "always activate this card from the hand, unless it already controls a face-up" Mass Driver
+    // or Two-Man Cell Battle, and "always activate [Two-Man Cell Battle's] effect during the End Phase". Mass Driver's Tribute
+    // follows massDriverRank.
+    if (cardName === "Mass Driver") {
+      if (!onField) return faceUpCopy() ? -1 : 60;
+      if (chain || e.player !== p) return -1;
+      return own.some((x) => massDriverRank(x, !canBattle) !== null) ? 75 : -1;
+    }
+    if (cardName === "Two-Man Cell Battle") {
+      if (onField) return chain ? 85 : -1;
+      return faceUpCopy() ? -1 : 60;
+    }
+    // Spirit Caller's optional FLIP (no rule: it passed whenever another trigger came with it): a Level 3 or lower Normal
+    // Monster from our GY, one of the People that Huge Revolution needs among them.
+    if (cardName === "Spirit Caller" && c.location === L.MZONE && chain)
+      return own.length < 5 &&
+        grave.some((x) => normalMonster(x) && lvl(x) <= SPIRIT_CALLER_MAX_LEVEL)
+        ? 85
+        : -1;
+    // Huge Revolution (0 of 12 chances): the core offers it only in our Main Phase with all three People face-up, and it
+    // takes their whole hand and field.
+    if (cardName === "Huge Revolution")
+      return !chain && e.player === p ? 130 : -1;
+    // Toll (0 of 500): every attack costs 500 LP on both sides. Up when their side attacks harder than ours, after our own
+    // attacks, keeping 1000 LP.
+    if (cardName === "Toll") {
+      if (chain || e.player !== p || faceUpCopy() || e.lp[p] <= TOLL_COST * 2)
+        return -1;
+      if (canBattle && own.some((x) => x.position & POS_FACEUP_ATTACK))
+        return -1;
+      return enemy.length > own.length || enemyPower > ownPower ? 60 : -1;
+    }
+    // Tailor of the Fickle (no rule): moves an ATK-raising Equip Card from their monster onto ours, in our Main Phase.
+    if (cardName === "Tailor of the Fickle")
+      return !chain && e.player === p && own.some(face) && tailorEquip()
+        ? 80
+        : -1;
+    // Fairy of the Spring (no rule): takes an Equip Spell back from our GY.
+    if (cardName === "Fairy of the Spring")
+      return !chain &&
+        e.player === p &&
+        grave.some((x) => data(x).type & TYPE_EQUIP)
+        ? 65
+        : -1;
+    // Fairy's Hand Mirror (no rule): their Spell aimed at our monster goes to one of theirs; their ATK-raising Spell on
+    // their own monster comes to ours.
+    if (cardName === "Fairy's Hand Mirror") {
+      const aim = link?.targets?.[0];
+      if (!link || link.player === p || !aim) return -1;
+      if (aim.controller === p) return enemy.length ? 90 : -1;
+      return equipAttackValues[e.name(link.code)] && own.some(face) ? 80 : -1;
+    }
+    // Woodland Sprite (no rule): send an Equip Card on it for 500 (Black Pendant burns its own 500 more): at once when that
+    // wins, else after our attacks, the equip having added its ATK to them.
+    if (cardName === "Woodland Sprite" && c.location === L.MZONE) {
+      if (chain || e.player !== p) return -1;
+      const worn = [...back, ...theirBack].filter(
+        (x) => face(x) && same(x.equipCard || x.equip_card || {}, c),
+      );
+      if (!worn.length) return -1;
+      const burn =
+        burnDamage(WOODLAND_SPRITE_DAMAGE) +
+        Math.max(
+          0,
+          ...worn.map((x) => (x.controller === p ? leaveBurn(x) : 0)),
+        );
+      if (burn >= e.lp[1 - p]) return 120;
+      return canBattle ? -1 : 80;
+    }
+    // Cyber Commander deck ("DNA Surgery: always select Warrior"): Cipher Soldier gains 2000 ATK and DEF against a Warrior, and
+    // dna-surgery-policy.js declares Warrior for a deck with Cipher Soldier. Up with a Cipher Soldier of ours on the field or in
+    // hand while they have a face-up monster that is no Warrior yet (all 4456 chances passed before).
+    if (
+      cardName === "DNA Surgery" &&
+      effectsEnabled(p) &&
+      !faceUpCopy() &&
+      [...own, ...hand].some((x) => name(x) === "Cipher Soldier") &&
+      enemy.some((x) => face(x) && !isRace(x, "Warrior")) &&
+      (e.player !== p || (!chain && e.phase === PHASE_MAIN1))
+    )
+      return 80;
+    // Prohibition (0 of 239, "no reliable declaration" before): duel.js names a card from their hand that we have seen, else one
+    // of their public cards with copies still unseen (handNamePick). Only once they have shown something to name.
+    if (cardName === "Prohibition") {
+      if (chain || e.player !== p || faceUpCopy()) return -1;
+      const seen =
+        e.knownHand?.(p, 1 - p)?.sure?.size ||
+        q(1 - p, L.GRAVE).length + q(1 - p, L.REMOVED).length >=
+          PROHIBITION_MIN_SHOWN;
+      return seen ? 55 : -1;
+    }
+    // Warrior Elimination (0 of 17): only when the Warriors of theirs it destroys are worth clearly more than ours.
+    if (cardName === "Warrior Elimination") {
+      const worth = (list) =>
+        list
+          .filter((x) => face(x) && isRace(x, "Warrior"))
+          .reduce((sum, x) => sum + targetValue(x), 0);
+      return worth(enemy) - worth(own) >= 1000 ? 90 : -1;
+    }
+    return undefined;
+  }
+  // Tailor of the Fickle: a face-up ATK-raising Equip Card on a monster of theirs (equipAttackValues), or null.
+  function tailorEquip() {
+    return (
+      [...back, ...theirBack].find(
+        (x) =>
+          face(x) &&
+          (equipAttackValues[name(x)] || 0) > 0 &&
+          enemy.some((m) => same(m, x.equipCard || x.equip_card || {})),
+      ) || null
+    );
+  }
   // cpu-decks forum review Dec 24 (g6: UberTrainer3000's Johnny Gale, Blue, Bob McGuire, Shougo Aoyama, Shotaro Akaboshi,
   // Warashibe and Kekeru Goyu decks). Cards that had no rule: a null score passes every chain window, and most were never
   // played in the 50-duel baselines. undefined = no rule here.
@@ -10650,7 +10889,13 @@ export function smartContext(e, p, L, prompt = null) {
     if (cardName === "Heart of the Underdog") {
       if (e.phase === PHASE_DRAW) return optionalDrawSafe(1) ? 80 : -1;
       // One copy: a second only burns the Deck faster and takes a Trap's zone (the generic duplicate check comes later).
-      if (back.some((x) => face(x) && name(x) === cardName && !same(x, c)))
+      // cpu-decks forum review Dec 24 (g8, Celtic Guardian: "always activate this card from the hand, even if it already
+      // controls Heart of the Underdog"): a second copy while our Deck still holds UNDERDOG_STACK_DECK cards. Two copies draw
+      // two cards for each Normal Monster drawn, so later it would deck us out.
+      if (
+        back.some((x) => face(x) && name(x) === cardName && !same(x, c)) &&
+        myDeck < UNDERDOG_STACK_DECK
+      )
         return -1;
       const library = q(p, L.DECK),
         normals = library.filter(
@@ -10693,11 +10938,17 @@ export function smartContext(e, p, L, prompt = null) {
       const guarded = own
         .filter((x) => face(x) && normalMonster(x))
         .reduce((sum, x) => sum + targetValue(x), 0);
-      return guarded >= 1500 &&
+      // cpu-decks forum review Dec 24 (g8, Celtic Guardian: "always activate this card from the hand, unless it already
+      // controls a face-up Dust Barrier"): any face-up Normal Monster of ours is worth guarding (1500 of worth before).
+      return guarded > 0 &&
         !enemy.some((x) => face(x) && normalMonster(x)) &&
         back.filter((x) => x.sequence < 5).length <= 3
         ? 55
         : -1;
+    }
+    {
+      const forum = forumDec24ComboActivation(c, cardName, chain, canBattle);
+      if (forum !== undefined) return forum;
     }
     // Deal of Phantom gives the monster in the battle 100 ATK per monster in our GY: judged like Reinforcements. With no
     // rule it was never activated in 2118 chain windows (all-decks sweep, 2026-11-19).
@@ -18655,6 +18906,14 @@ export function smartContext(e, p, L, prompt = null) {
   function preferSet(c) {
     const cardName = name(c);
     if (wanghuDestroys(c)) return true;
+    // cpu-decks forum review Dec 24 (g8): a combo piece is Summoned face-up (comboFaceUp). Mucus Yolk (0 ATK) only when its
+    // direct attack deals damage, so it can grow: under Umi or A Legendary Ocean (Aqua +200), or with an Equip Spell in hand.
+    if (c.location === L.HAND && comboFaceUp(c)) return false;
+    if (cardName === "Mucus Yolk" && c.location === L.HAND && effectsEnabled(p))
+      return !(
+        projectedAttack(c) > 0 ||
+        hand.some((x) => (data(x).type & TYPE_EQUIP) === TYPE_EQUIP)
+      );
     // cpu-decks forum review Dec 24 (g7, Street Fighter): Legendary Jujitsu Master puts a monster that battled it on top of
     // their Deck only while it is in Defense Position (Set too: the battle flips it). Set while they have a monster.
     if (
@@ -19664,6 +19923,8 @@ export function smartContext(e, p, L, prompt = null) {
     /* flag Dec 20b (0f244220, 4c64f462) */ if (spellCounterCollector(c))
       return true;
     if (virusFodderSummon(c)) return true;
+    // cpu-decks forum review Dec 24 (g8): a combo piece is Summoned face-up (comboFaceUp).
+    if (c.location === L.HAND && own.length < 5 && comboFaceUp(c)) return true;
     /* flag Dec 15c (86936644, cpu-watch): preferSet already keeps a Spellcaster face-up for Dark Renewal (spellcasterOpener), but the summon list also needs a reason, so Peten the Dark Clown was still Set on turn 1 beside Dark Renewal (a Set monster is no Spellcaster to send). Not into a face-up attacker of theirs that runs it over. */ if (
       c.location === L.HAND &&
       own.length < 5 &&
@@ -20023,6 +20284,8 @@ export function smartContext(e, p, L, prompt = null) {
     const cardName = name(c);
     if (egyptianGods.has(cardName)) return 1000000;
     if (virusFodderSummon(c)) return 130;
+    // cpu-decks forum review Dec 24 (g8): a combo piece (comboFaceUp) is the Normal Summon of the turn.
+    if (c.location === L.HAND && own.length < 5 && comboFaceUp(c)) return 130;
     if (!effectsEnabled(p)) return 0;
     // Dandylion deck review (Xaddgx, 2026-12-08): Gigaplant on the field Normal Summoned again gains its effect, a Plant or
     // Insect from hand or GY every turn; it was offered 70 times and never taken. Vampiric Orchis brings Des Dendle.
@@ -21052,6 +21315,14 @@ export function smartContext(e, p, L, prompt = null) {
   // D.D. Warrior Lady deck review, 2026-12-08: 26 switches in 90 duels). A lethal attack is still found before this (duel.js).
   function flipUseful(cardName, field) {
     if (flipWeakened(field)) return false;
+    // cpu-decks forum review Dec 24 (g8): a Set combo piece is flipped (comboFaceUp: Meisei, the People, Banisher).
+    if (
+      field &&
+      !face(field) &&
+      field.location === L.MZONE &&
+      comboFaceUp(field)
+    )
+      return true;
     // cpu-decks forum review Dec 24 (g7, Continuous Bomber): a flipped Immortal of Thunder gains 3000 LP but costs 5000 when it
     // leaves for the GY. Not Flip Summoned while that loss, after the gain, would end the Duel.
     if (
@@ -23408,6 +23679,46 @@ export function smartContext(e, p, L, prompt = null) {
             ? 500
             : 0;
   }
+  // cpu-decks forum review Dec 24 (g8): picks for the cards forumDec24ComboActivation plays (higher = first), undefined for others.
+  function forumDec24ComboTarget(effectName, cand, info) {
+    const mine = (cand.controller ?? p) === p;
+    // Mass Driver's Tribute: massDriverRank, the battle being over once we are past it.
+    if (effectName === "Mass Driver" && cand.location === L.MZONE && mine) {
+      const x = own.find((y) => same(y, cand)) || cand,
+        afterBattle = e.player !== p || e.phase >= PHASE_MAIN2;
+      return massDriverRank(x, afterBattle) ?? -100000 - expendable(x);
+    }
+    // Woodland Sprite's cost: our Black Pendant first (it burns too), then Horn of the Unicorn (back on top of our Deck).
+    if (effectName === "Woodland Sprite" && cand.location === L.SZONE)
+      return (
+        (cand.controller === p ? leaveBurn(cand) : 0) * 10 +
+        (name(cand) === "Horn of the Unicorn" ? 3000 : 0) -
+        (equipAttackValues[name(cand)] || 0)
+      );
+    // Tailor of the Fickle: the ATK-raising Equip Card on their monster, then our strongest face-up monster.
+    if (effectName === "Tailor of the Fickle") {
+      if (cand.location === L.SZONE) {
+        const pick = tailorEquip();
+        return pick && same(pick, cand) ? 10000 : 0;
+      }
+      if (cand.location === L.MZONE)
+        return mine ? 10000 + atk(cand) : -10000 - atk(cand);
+    }
+    // Fairy of the Spring: the Equip Spell that adds the most ATK.
+    if (effectName === "Fairy of the Spring" && cand.location === L.GRAVE)
+      return (equipAttackValues[name(cand)] || 0) + leaveBurn(cand);
+    // Fairy's Hand Mirror: their Spell aimed at ours goes to their most valuable monster; their boost goes to our strongest.
+    if (effectName === "Fairy's Hand Mirror" && cand.location === L.MZONE) {
+      const aim = (e.activeChain || [])
+        .filter((l) => l.player !== p && e.data[l.code]?.type & TYPE_SPELL)
+        .at(-1)?.targets?.[0];
+      const toTheirs = !aim || aim.controller === p;
+      return mine === !toTheirs
+        ? 10000 + (mine ? atk(cand) : targetValue(cand))
+        : -10000;
+    }
+    return undefined;
+  }
   // cpu-decks forum review Dec 24 (g7): the picks of the cards forumDec24BombActivation plays. null = no rule here.
   function forumDec24BombTarget(effectName, cand) {
     const ownCard = (cand.controller ?? p) === p,
@@ -23522,13 +23833,23 @@ export function smartContext(e, p, L, prompt = null) {
           name(x) === effectName &&
           same(x.equipCard || x.equip_card, h),
       );
+      // cpu-decks forum review Dec 24 (g8, Sealmaster Meisei: "defend Sealmaster Meisei"): Meisei holds up the Talismans.
       return (
-        (["Ojama Yellow", "Ojama Green", "Ojama Black"].includes(candidateName)
+        ([
+          "Ojama Yellow",
+          "Ojama Green",
+          "Ojama Black",
+          "Sealmaster Meisei",
+        ].includes(candidateName)
           ? 30000
           : 10000) -
         (worn ? 20000 : 0) +
         atk(h)
       );
+    }
+    {
+      const forum = forumDec24ComboTarget(effectName, cand, info);
+      if (forum !== undefined) return forum;
     }
     // Armed Ninja's FLIP (Dec 21 rule check): destroy their Spell, face-up first, never one of ours.
     if (effectName === "Armed Ninja" && cand.location === L.SZONE)

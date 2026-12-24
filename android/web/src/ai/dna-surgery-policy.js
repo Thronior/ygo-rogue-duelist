@@ -5,6 +5,7 @@ import { OcgRace } from "../../vendor/package/dist/index.js";
 // Continuous Spells and Traps on the board add or subtract points (the scores are hand-tuned guesses). Returns a bigint race or null.
 const TYPE_MONSTER = 0x1; // engine card type bit
 const FACE_UP = 5; // position bits 1 (face-up Attack) or 4 (face-up Defense)
+const CIPHER_SOLDIER = 79853073; // card id of Cipher Soldier
 export function dnaSurgeryRace(duel, player, locations, available) {
   const races = [
     ...new Set(
@@ -140,6 +141,13 @@ export function dnaSurgeryRace(duel, player, locations, available) {
         .some((c) => duel.name(c.code) === "Electric Virus")
     )
       value += 4000;
+    // cpu-decks forum review Dec 24 (g8, Ago's Cyber Commander deck: "DNA Surgery: always select Warrior"): Cipher Soldier gains
+    // 2000 ATK and DEF against a Warrior, so a deck with it declares Warrior.
+    if (
+      race === OcgRace.WARRIOR &&
+      deck.some((code) => Number(code) === CIPHER_SOLDIER)
+    )
+      value += 3000;
     return value;
   };
   return races.sort(

@@ -5815,9 +5815,10 @@ export class MobileDuel extends DuelEngine {
       if (pick) return pick;
     }
     // Before this the name was the first card of the whole catalogue every time (Paul McGregor deck review, 2026-11-28).
+    // cpu-decks forum review Dec 24 (g8, Sealmaster Meisei): Prohibition names the same way, a card they hold or have shown.
     if (
       m.type === M.ANNOUNCE_CARD &&
-      ["Great Phantom Thief", "Mind Crush"].includes(
+      ["Great Phantom Thief", "Mind Crush", "Prohibition"].includes(
         this.name(this.effect?.code),
       )
     ) {
