@@ -4940,6 +4940,24 @@ export function smartContext(e, p, L, prompt = null) {
       ].includes(e.name(link.code)) && !back.some((x) => !same(x, c))
     );
   }
+  // flag Dec 24b (b4e91ad8): their card only changes LP by a printed amount (Ookazi, Goblin's Secret Remedy), and that is no
+  // more than the half of our LP Solemn Judgment costs: 4000 LP were paid to stop 800 damage. Lethal damage is still negated.
+  function solemnCostsMore() {
+    const link = (e.activeChain || []).filter((x) => !x.inactive).at(-1);
+    if (link?.player !== 1 - p) return false;
+    const text = e.cards.get(link.code)?.desc || "",
+      burn =
+        /^Inflict (\d+) (?:points of )?damage to your opponent(?:'s Life Points)?(?: and [^.]*)?\.?$/i.exec(
+          text,
+        ),
+      heal =
+        /^(?:Gain (\d+) LP|Increase your Life Points by (\d+) points)\.?$/i.exec(
+          text,
+        );
+    if (!burn && !heal) return false;
+    const change = burn ? burnTaken(+burn[1]) : +(heal[1] || heal[2]);
+    return change <= e.lp[p] / 2;
+  }
   // A target's worth to Snipe Hunter: its own value plus the extra damage its removal opens.
   function snipeWorth(target, extra = [], base = planDamage(extra)) {
     if (target.location !== L.MZONE) return backValue(target);
@@ -14963,6 +14981,19 @@ export function smartContext(e, p, L, prompt = null) {
           ).length
         : 0;
       if (ownSummons && own.length + ownSummons >= 5) return -1;
+      // flag Dec 24b (cd170875): chained to our own revive with nothing else in our GY, this one takes that revive's target.
+      // Call of the Haunted brought back the Guardian of the Throne Room Premature Burial had just targeted, 800 LP for nothing.
+      const ownReviveTargets = chain
+        ? (e.activeChain || [])
+            .filter((l) => !l.inactive && l.player === p)
+            .flatMap((l) => l.targets || [])
+            .filter((x) => x.location === L.GRAVE)
+        : [];
+      if (
+        ownReviveTargets.length &&
+        !elig.some((x) => !ownReviveTargets.some((t) => same(x, t)))
+      )
+        return -1;
       // flag Dec 15 (9ce65e50, cpu-watch): chained to our own Torrential Tribute, Call of the Haunted brought Dark Magician Girl
       // back to be destroyed by it a moment later (the "lethal" it answered was the three monsters Torrential Tribute was about to
       // destroy). A revive in answer to a card that destroys every monster on the field resolves first and dies with the rest.
@@ -15957,6 +15988,7 @@ export function smartContext(e, p, L, prompt = null) {
       healingAllowed(p)
     )
       return -1;
+    if (cardName === "Solemn Judgment" && chain && solemnCostsMore()) return -1;
     if (cardName === "Solemn Judgment")
       return chain &&
         (e.chainDepth
@@ -19210,11 +19242,7 @@ export function smartContext(e, p, L, prompt = null) {
     )
       return false;
     // Face-up it cannot be attacked (The Legendary Fisherman under Umi): Summon it rather than Set it (Discord 2026-11-25).
-    if (
-      !(data(c).type & TYPE_FLIP) &&
-      attackLocked({ ...c, position: POS_FACEUP_ATTACK }, true)
-    )
-      return false;
+    if (!(data(c).type & TYPE_FLIP) && untouchableFaceUp(c)) return false;
     // cpu-decks forum review 2026-12-14 (elements group, Judge Man T1, creator's note): Ms. Judge (a coin toss negates their
     // effects while she is face-up, 1800/600) is always Summoned face-up, never Set.
     if (cardName === "Ms. Judge" && effectsEnabled(p)) return false;
@@ -20676,7 +20704,12 @@ export function smartContext(e, p, L, prompt = null) {
       q(1 - p, L.GRAVE).length >= 3
     )
       return 40;
-    if (cardName === "The Legendary Fisherman" && umiActive) return 40;
+    if (
+      cardName === "The Legendary Fisherman" &&
+      umiActive &&
+      untouchableFaceUp(c)
+    )
+      return 40;
     if (
       cardName === "Pumpking the King of Ghosts" &&
       has(back, "Castle of Dark Illusions")
@@ -22417,8 +22450,20 @@ export function smartContext(e, p, L, prompt = null) {
     return visit((1 << attackers.length) - 1, (1 << defenders.length) - 1);
   }
   // Safer position for a monster against piercing: true = Attack Position takes less damage, false = Defense, null = no difference or Flip monster. Cached per card.
+  // Face-up, `c` cannot be attacked (attackLocked), and the attackers it lets past do not end the duel.
+  function untouchableFaceUp(c) {
+    if (!attackLocked({ ...c, position: POS_FACEUP_ATTACK }, true))
+      return false;
+    const attackers = enemy.filter((x) => !attackBlocked(x, 1 - p, true));
+    return (
+      own.length > 0 || attackers.reduce((sum, x) => sum + atk(x), 0) < e.lp[p]
+    );
+  }
   function saferPosition(c) {
     if (data(c).type & TYPE_FLIP) return null; // Preserve Flip effects when choosing Set versus Normal Summon.
+    // Discord Dec 24b (Bullfluent): The Legendary Fisherman was Set as a wall under our A Legendary Ocean and lost to a
+    // stronger attacker; face-up it cannot be attacked. It is still a wall when their attackers would end the duel.
+    if (c.location === L.HAND && untouchableFaceUp(c)) return true;
     // Blast Magician check 2026-12-14 (Xaddgx's note: "AI should never set this card, and should always Normal Summon it"):
     // Toon Goblin Attack Force has 0 DEF, so Set it dies to any attack; face-up its 2300 ATK holds. It was Set 28 times in 60
     // duels vs T2. Kept off the Set path (duel.js Sets only what is not safer face-up); summoned when its summon is worth it.

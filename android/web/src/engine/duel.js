@@ -4625,6 +4625,15 @@ export class MobileDuel extends DuelEngine {
                 monster.position & 1 &&
                 smart.saferPosition(monster) !== true &&
                 !clearedFirst(monster) &&
+                /* Discord Dec 24b (Bullfluent): it cannot be attacked (The Legendary Fisherman under A Legendary Ocean), so Defense guards nothing. */ !smart.attackLocked(
+                  {
+                    controller: p,
+                    location: L.MZONE,
+                    ...monster,
+                    sequence: c.sequence,
+                  },
+                  true,
+                ) &&
                 !piercedAnyway(monster) &&
                 /* Guarded by our back row (Paul McGregor deck review, 2026-11-28). */ !smart.guardedRaider(
                   {

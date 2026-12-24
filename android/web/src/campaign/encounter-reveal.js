@@ -47,12 +47,13 @@ export const shopCategoryHint = (reward) =>
   reward?.key ? '<small class="reward-view-cards">View cards</small>' : "";
 // Guaranteed shop relic (user, 2026-11-26): the relic art alone at the end of the SHOP BOOST row, no border, no glow, no
 // label. Tapping it shows the relic's effect (mobile.js 'route-relic'); the shop after this opponent stocks it.
+// No title attribute: the browser's own tooltip covered the hover card (route-relic-hover.js; Beda, Discord Dec 24b).
 export function routeRelicChip(content, reward) {
   const key = reward?.relic,
     info = key && content.artifactInfo?.[key],
     name = content.artifacts?.[key]?.[0];
   if (!info || !name) return "";
-  return `<button type="button" class="route-relic-chip" data-do="route-relic" data-relic="${esc(key)}" title="${esc(name)}" aria-label="Shop relic: ${esc(name)}"><span class="route-relic-art" style="background-image:url('${relicImage(info.art)}')"></span></button>`;
+  return `<button type="button" class="route-relic-chip" data-do="route-relic" data-relic="${esc(key)}" aria-label="Shop relic: ${esc(name)}"><span class="route-relic-art" style="background-image:url('${relicImage(info.art)}')"></span></button>`;
 }
 const ucTag =
   '<span class="uc-opponent-tag" title="Ultimate Collector opponent" aria-label="Ultimate Collector opponent">UC</span>';
