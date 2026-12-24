@@ -163,6 +163,9 @@ DEVIL_CHANCE = (
     0.2  # a relic slot's chance to hold a shadow relic under Deal with the Devil
 )
 DEVIL_FIRST_PRICE = 10  # the first one; each later one costs twice the last
+DEVIL_MAX_PRICE = (
+    900_000  # the doubling stops here and the price stays at it (user, Dec 24)
+)
 STEADY_MIN = 100  # coins a run must lose to the Slow Duel penalty before Take it Steady can be offered
 STEADY_CAP = 5.0  # its weight grows with the coins lost (x1 at STEADY_MIN), up to this
 GUN_ODDS = 10  # 1 in GUN_ODDS
@@ -582,8 +585,13 @@ def slow_penalty(run: Run, tally: dict) -> None:
 
 
 def devil_price(run: Run) -> int:
-    """The price of the next shadow relic bought through Deal with the Devil: 10, then 20, 40, 80..."""
-    return DEVIL_FIRST_PRICE * 2 ** int(run.get("devil_bought", 0) or 0)
+    """The price of the next shadow relic bought through Deal with the Devil: 10, then 20, 40, 80... up to DEVIL_MAX_PRICE."""
+    bought = int(run.get("devil_bought", 0) or 0)
+    if (
+        bought >= DEVIL_MAX_PRICE.bit_length()
+    ):  # already past the cap: skip the huge power
+        return DEVIL_MAX_PRICE
+    return min(DEVIL_MAX_PRICE, DEVIL_FIRST_PRICE * 2**bought)
 
 
 def devil_stock(run: Run, items: list, kept, rng: Rng = random) -> None:

@@ -88,6 +88,16 @@ def test_deal_with_the_devil_stocks_shadow_relics_at_doubling_prices(run):
     assert run["shop"][second]["price"] == 2 * relics_dec24b.DEVIL_FIRST_PRICE
 
 
+def test_deal_with_the_devil_price_stops_at_the_cap(run):
+    prices = []
+    for bought in (0, 16, 17, 18, 60, 10_000):
+        run["devil_bought"] = bought
+        prices.append(relics_dec24b.devil_price(run))
+    assert prices[:2] == [10, 655_360]
+    assert prices[2:] == [relics_dec24b.DEVIL_MAX_PRICE] * 4
+    assert relics_dec24b.DEVIL_MAX_PRICE == 900_000
+
+
 def test_deal_with_the_devil_is_not_offered_in_tag(run):
     assert campaign_expansion.shop_relic_eligible(run, "deal_with_the_devil")
     run["history_mode"] = "tag"
