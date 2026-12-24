@@ -1620,12 +1620,15 @@ a:SetOperation(function(e) pending=false if used==Duel.GetTurnCount() or Duel.Ge
     if key == "ocean_dominion":
         # The Field Zone must be empty and the Deck must hold one of them; with both in the Deck, one at random.
         # Once per Duel, during either player's Standby Phase, when both hold (user, 2026-12-19).
+        # Dec 24 (Discord Nocturne): the game's Master Rule 1/2 allow 1 Field Spell on the whole field (DUEL_1_FIELD), so the
+        # opponent's is destroyed by the game rule first, as Duel.ActivateFieldSpell does; if it stays, nothing is placed.
         from approved_relic_effects import standby_once
 
+        one_field = "local of=Duel.IsDuelType(DUEL_1_FIELD) and Duel.GetFieldCard(1,LOCATION_FZONE,0) if of and Duel.Destroy(of,REASON_RULE)==0 then return end"
         return (
             standby_once(
                 f"not Duel.GetFieldCard(0,LOCATION_FZONE,0) and Duel.IsExistingMatchingCard(Card.IsCode,0,LOCATION_DECK,0,1,nil,{UMI},{LEGENDARY_OCEAN})",
-                f"local g=Duel.GetMatchingGroup(Card.IsCode,0,LOCATION_DECK,0,nil,{UMI},{LEGENDARY_OCEAN}) --[[relic-hint]] Duel.MoveToField(g:RandomSelect(0,1):GetFirst(),0,0,LOCATION_FZONE,POS_FACEUP,true)",
+                f"local g=Duel.GetMatchingGroup(Card.IsCode,0,LOCATION_DECK,0,nil,{UMI},{LEGENDARY_OCEAN}) --[[relic-hint]] {one_field} Duel.MoveToField(g:RandomSelect(0,1):GetFirst(),0,0,LOCATION_FZONE,POS_FACEUP,true)",
             )
             + f"""
 do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_INDESTRUCTABLE_EFFECT) e:SetTargetRange(LOCATION_SZONE,0)

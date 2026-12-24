@@ -304,9 +304,43 @@ function lookup(text) {
     }
   }
   if (translation === undefined) translation = fallback(text);
+  translation = originalNamesInside(text, translation);
   if (memo.size > MEMO_LIMIT) memo.clear();
   memo.set(text, translation);
   return translation;
+}
+// Dec 24 (Discord snezhinkas): with Japanese names on, a sentence naming a duelist ("Win a run with Bonz") kept the dub
+// name, as names only replaced whole text runs. A duelist named inside a non-card text now gets the original name: the
+// dub name, as this language writes it (its own dictionary entry), is swapped in the translation (or the English text).
+// "Seeker" is also a word of a card name (Dragon Seeker), and English has no card dictionary to tell them apart.
+const NOT_INSIDE = new Set(["Seeker"]);
+const escapeName = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const wholeName = (s, flags) =>
+  new RegExp(`(?<![\\p{L}])(?:${s})(?![\\p{L}])`, flags);
+let nameSearch = null;
+function originalNamesInside(text, translation) {
+  if (!names.size || names.has(text) || keptEnglish.has(text))
+    return translation;
+  if (cardMaps?.get(text) !== undefined) return translation;
+  if (nameSearch?.names !== names) {
+    const keys = [...names.keys()]
+      .filter((key) => !NOT_INSIDE.has(key))
+      .sort((a, b) => b.length - a.length);
+    nameSearch = {
+      names,
+      re: keys.length ? wholeName(keys.map(escapeName).join("|"), "gu") : null,
+    };
+  }
+  const found = nameSearch.re && text.match(nameSearch.re);
+  if (!found) return translation;
+  let out = translation ?? text;
+  for (const en of new Set(found)) {
+    const dub = (lang === "en" ? undefined : ui.get(en)) ?? en;
+    out = /[A-Za-z]/.test(dub)
+      ? out.replace(wholeName(escapeName(dub), "gu"), names.get(en))
+      : out.split(dub).join(names.get(en));
+  }
+  return out === (translation ?? text) ? translation : out;
 }
 // Only for text the dictionary has no entry for (Discord 2026-11-09):
 // - a line built from parts joined by " · ", like the card info's "Effect Monster · Fiend ·" or the deck editor count,

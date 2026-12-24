@@ -15926,6 +15926,16 @@ export function smartContext(e, p, L, prompt = null) {
   }
   // ATK a monster will have once summoned: live value on the field, otherwise printed or ? value, equips in hand, stat relics and curses,
   // self-boosting monsters, Field Spells, aura monsters and the stat cap. equips:false leaves hand Equips out.
+  // Dec 24: the ATK or DEF a face-up monster x of ours gives a monster that lands beside it (Attributes and Type as it will
+  // have them): Nightmare Penguin, 200 ATK to WATER; Fairy King Truesdale in Defense Position, 500 ATK and DEF to Plants.
+  function ownMonsterAura(x, attributes, type, stat) {
+    const auraName = name(x);
+    if (auraName === "Nightmare Penguin" && stat === "attack")
+      return attributes.has("WATER") ? 200 : 0;
+    if (auraName === "Fairy King Truesdale" && x.position & POS_DEFENSE)
+      return type === "Plant" ? 500 : 0;
+    return 0;
+  }
   function projectedAttack(c, { equips = true } = {}) {
     if (c.location === L.MZONE) return atk(c);
     const monsterName = name(c);
@@ -16009,7 +16019,13 @@ export function smartContext(e, p, L, prompt = null) {
         e.player === p
       )
         result += 200;
+      // Dec 24 (Discord Xaddgx): the hand's "On the field" figure left out Nightmare Penguin's 200 for WATER monsters and
+      // Fairy King Truesdale's 500 for Plants (while it is in Defense Position).
+      if (x.controller === p && x.location === L.MZONE)
+        result += ownMonsterAura(x, attributes, race(c), "attack");
     }
+    if (effectsEnabled(p) && monsterName === "Nightmare Penguin")
+      result += futureAttributes.has("WATER") ? 200 : 0;
     // A summoned aura monster (Star Boy, Hoshiningen, ...) also boosts itself.
     {
       const aura =
@@ -16108,6 +16124,9 @@ export function smartContext(e, p, L, prompt = null) {
       curseStat(p, "defense") +
       fieldSpellBonus(c, "defense") +
       (effectsEnabled(p) ? selfStat(c, "defense") : 0);
+    // Dec 24: Fairy King Truesdale's 500 DEF for Plants (ownMonsterAura).
+    for (const x of own.filter(enabled))
+      result += ownMonsterAura(x, fieldAttributes(c, p), race(c), "defense");
     const equipDefense = { "Horn of Light": 800, "Ritual Weapon": 1500 };
     if (equips && c.location === L.HAND && !spellNegated) {
       const slots = Math.max(
