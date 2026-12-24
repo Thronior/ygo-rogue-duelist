@@ -29,7 +29,7 @@ def icon(size,dest):
 def patch_sw(out,changed):
  """The offline worker lists every file with a content hash; the files changed after the game's build get their new hashes."""
  sw=out/'sw.js';text=sw.read_text(encoding='utf8')
- m=re.search(r'HASHES=(\{.*?\}),FILES=',text,re.S)
+ m=re.search(r'HASHES\s*=\s*(\{.*?\}),\s*FILES\s*=',text,re.S)# one line before the game's Dec 23 code formatting, spaced after it
  if not m:return
  hashes=json.loads(m[1])
  for name in changed:
@@ -56,7 +56,8 @@ def build(out,cache=None,version=None,itch=False,base=None):
  text=re.sub(r'<title>.*?</title>',f'<title>{TITLE}</title>',text,count=1,flags=re.S)
  text=text.replace('content="YGO Rogue"',f'content="{TITLE}"')
  # The loading screen shows Shadow Betting, not the game's logo (styles in sb-mode.css: the page's CSP allows only files).
- text=text.replace('<img class="game-logo" src="assets/rogue-duelist-logo.png" alt="Yu-Gi-Oh: Rogue Duelist">','<img class="game-logo sb-logo" src="assets/menu/83241722.jpg" alt=""><h1 class="sb-title">Shadow Betting</h1>')
+ text,logos=re.subn(r'<img\s+class="game-logo"\s+src="assets/rogue-duelist-logo.png"\s+alt="Yu-Gi-Oh: Rogue Duelist"\s*/?>','<img class="game-logo sb-logo" src="assets/menu/83241722.jpg" alt=""><h1 class="sb-title">Shadow Betting</h1>',text,count=1)
+ assert logos,'no game logo in index.html'
  text=text.replace('Preparing the offline campaign…','Starting Shadow Betting…').replace('</head>','<link rel="stylesheet" href="sb-mode.css"></head>',1)
  (out/'sb-mode.css').write_text('.sb-logo{width:min(220px,46vw);height:auto;aspect-ratio:1;object-fit:cover;border-radius:14px;box-shadow:0 8px 30px #000a}.sb-title{margin:.4em 0 .2em;font:400 clamp(30px,7vw,54px)/1 Georgia,serif;letter-spacing:.08em;color:#f2cf83;text-align:center;text-transform:uppercase}.startup-loading .loading-wizard{display:none}\n',encoding='utf8')
  page.write_text(text,encoding='utf8')
