@@ -88,6 +88,25 @@ def test_deal_with_the_devil_stocks_shadow_relics_at_doubling_prices(run):
     assert run["shop"][second]["price"] == 2 * relics_dec24b.DEVIL_FIRST_PRICE
 
 
+def test_deal_with_the_devil_relic_costs_the_shown_price(run):
+    """Pluver (Discord Dec 24b): the price doubled before it was paid, so 99k coins could not buy an 81,920 relic."""
+    price = 2 * relics_dec24b.DEVIL_FIRST_PRICE
+    key = "cursed_brittle_armor"
+    run["artifacts"].append("deal_with_the_devil")
+    run.update(devil_bought=1, gold=price)
+    run["shop"] = [dict(kind="artifact", id=key, price=price, sold=False, devil=True)]
+    g.buy(run, 0, random.Random(1))
+    assert run["gold"] == 0 and run["devil_bought"] == 2
+    assert key in run["cursed_artifacts"]
+
+
+def test_relic_picker_is_not_sold_with_no_relic_left_to_pick(run):
+    """ItsCastle (itch, Dec 24): it took the coins and offered nothing."""
+    assert campaign_expansion.shop_relic_eligible(run, "relic_picker")
+    run["artifacts"] = [key for key in content.ARTIFACTS if key != "relic_picker"]
+    assert not campaign_expansion.shop_relic_eligible(run, "relic_picker")
+
+
 def test_deal_with_the_devil_price_stops_at_the_cap(run):
     prices = []
     for bought in (0, 16, 17, 18, 60, 10_000):

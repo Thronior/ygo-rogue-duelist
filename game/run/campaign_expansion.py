@@ -237,6 +237,12 @@ def shop_relic_eligible(run: Run, key: str):
         return False
     if key in ar.CHOICE_RELICS and run.get("history_mode") == "tag":
         return False
+    # Relic Picker took the coins and offered nothing once every relic was owned (ItsCastle, itch Dec 24).
+    if key == "relic_picker":
+        import choice_relics
+
+        if not choice_relics.relic_pool(run):
+            return False
     # X-Ray Glasses works on the solo shop's packs only (relics_dec24), and not for decks that buy no packs.
     if key == "x_ray_glasses" and (
         run.get("history_mode") == "tag" or not buys_cards(run)
@@ -3852,7 +3858,6 @@ def install(g) -> None:
             storage.write(storage.ROOT / "profile.json", _prof)
         elif item["kind"] == "artifact":
             obtained += acquire_relic(run, item["id"], rng)
-            relics_dec24b.devil_bought(run, item)
         elif item["kind"] == "mod":
             import mod_shop_items
 
@@ -3887,6 +3892,8 @@ def install(g) -> None:
         run["purchased"] += len(obtained)
         payment.pay(run, item["price"], "this item")
         item["sold"] = True
+        # After paying: it doubles the price of every unsold shadow relic, this one too until it is sold (Pluver, Dec 24b).
+        relics_dec24b.devil_bought(run, item)
         if ar.has(run, "cursed_cursed_restock") and not item.get("greed"):
             run["restock_bought"] = True
         if item.get("greed"):
