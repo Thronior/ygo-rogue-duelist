@@ -155,6 +155,16 @@ const PHASE_DAMAGE_CAL = 0x40;
 const PHASE_BATTLE = 0x80; // the end of the Battle Phase
 const PHASE_MAIN2 = 0x100;
 const PHASE_END = 0x200;
+// cpu-decks forum review Dec 24 (g5, forumDec24Value): Royal Oppression costs 800 LP, so it waits above this LP and
+// only for a Summon at or above this ATK (or a Fusion, Ritual or strong effect); Thunder Crash burns 300 per monster;
+// Painful Choice keeps this much Deck; Checkmate Tributes an Archfiend of at most this ATK.
+const ROYAL_OPPRESSION_LP_FLOOR = 2000;
+const ROYAL_OPPRESSION_THREAT_ATK = 1500;
+const THUNDER_CRASH_DAMAGE = 300;
+const PAINFUL_CHOICE_MIN_DECK = 15;
+const CHECKMATE_SPARE_ATK = 1500;
+// Goblin King gains this ATK and DEF per other face-up Fiend on the field.
+const GOBLIN_KING_STAT_PER_FIEND = 1000;
 export const damageStepModifiers = new Set([
   "Aqua Chorus",
   "Bark of Dark Ruler",
@@ -8476,6 +8486,167 @@ export function smartContext(e, p, L, prompt = null) {
       return 99;
     return null;
   }
+  // cpu-decks forum review Dec 24 (g5: Ms. Chono, Aileen Rao, Daimon, Ridley Sheldon). These cards had no rule: the
+  // Continuous Traps and hand/field negators passed every chain window (null passes there) and the Spells were never
+  // played (Royal Command 0 of 1602 offers, Royal Oppression 0 of 1334, Battle-Scarred 0 of 2557, Checkmate 0 of 105,
+  // Painful Choice 0 of 804, Thunder Crash 0 of 630). null = no rule here.
+  function forumDec24Value(c, cardName, chain) {
+    const link = (e.activeChain || []).filter((x) => !x.inactive).at(-1),
+      theirLink = link?.player === 1 - p ? link : null;
+    // Royal Command negates every Flip effect: answer their Flip effect, or turn it face-up early (so a Flip they get by
+    // our attack is stopped too) while they hold a Set monster and none of our own monsters is a Flip monster.
+    if (cardName === "Royal Command") {
+      if (face(c)) return -1;
+      if (theirLink && data(theirLink).type & TYPE_FLIP) return 95;
+      const ownFlip = [...hand, ...own, ...q(p, L.DECK)].some(
+        (x) => data(x).type & TYPE_FLIP,
+      );
+      return !ownFlip && enemy.some((x) => !face(x)) ? 60 : -1;
+    }
+    // Royal Oppression: face-up, pay 800 LP to negate their Special Summon of a real threat, or their effect that Special
+    // Summons. The Set card cannot answer a Summon here (its script's direct activation is off under this duel's rules:
+    // no chain window came at any of their Special Summons), so it goes face-up early, but only when none of our own
+    // cards Special Summons (they may pay to negate ours too).
+    if (cardName === "Royal Oppression") {
+      if (!face(c)) {
+        if (e.lp[p] <= ROYAL_OPPRESSION_LP_FLOOR) return -1;
+        const summonsToo = [...hand, ...own, ...back, ...q(p, L.DECK)].some(
+          (x) =>
+            !same(x, c) &&
+            name(x) !== cardName &&
+            // "Special Summon 1 ...", not "Cannot be Special Summoned" (Doomcaliber Knight) or "the Special Summon of".
+            /Special Summon (?!of\b)/i.test(e.cards.get(x.code)?.desc || ""),
+        );
+        return summonsToo ? -1 : 60;
+      }
+      if (!chain || e.lp[p] <= ROYAL_OPPRESSION_LP_FLOOR) return -1;
+      if (!e.chainDepth && e.summoningPlayer === 1 - p) {
+        const summoned = enemy.filter((x) =>
+          (e.lastSummoned || []).some((y) => same(x, y)),
+        );
+        return summoned.some(
+          (x) =>
+            atk(x) >= ROYAL_OPPRESSION_THREAT_ATK ||
+            data(x).type & TYPE_FUSION_OR_RITUAL ||
+            effectThreat(x) >= ROYAL_OPPRESSION_THREAT_ATK,
+        )
+          ? 100
+          : -1;
+      }
+      return theirLink &&
+        /Special Summon/i.test(e.cards.get(theirLink.code)?.desc || "")
+        ? 95
+        : -1;
+    }
+    // The Emperor's Holiday negates every Equip Card: when their face-up Equips outnumber ours, or to answer their Equip.
+    if (cardName === "The Emperor's Holiday") {
+      if (face(c)) return -1;
+      const equips = (cards) =>
+        cards.filter((x) => face(x) && !same(x, c) && data(x).type & TYPE_EQUIP)
+          .length;
+      if (theirLink && data(theirLink).type & TYPE_EQUIP) return 90;
+      return equips(theirBack) > equips(back) ? 75 : -1;
+    }
+    // Armored Glass (only offered as a monster is equipped): stops their Equips for the rest of their turn.
+    if (cardName === "Armored Glass")
+      return chain &&
+        e.player === 1 - p &&
+        theirBack.some((x) => face(x) && data(x).type & TYPE_EQUIP)
+        ? 85
+        : -1;
+    // A-Team (Tribute itself) negates their Trap; Gemini Imps (from the hand) negates their discard effect and draws.
+    if (cardName === "A-Team: Trap Disposal Unit")
+      return chain && theirLink && data(theirLink).type & TYPE_TRAP ? 95 : -1;
+    if (cardName === "Gemini Imps" && c.location === L.HAND)
+      return chain && theirLink ? 95 : -1;
+    // Arcana Knight Joker discards a card of the same type to negate their effect that targets it.
+    if (cardName === "Arcana Knight Joker" && c.location === L.MZONE)
+      return chain && theirLink?.targets?.some((x) => same(x, c)) ? 95 : -1;
+    // Dark Blade the Dragon Knight banishes up to 3 monsters from their GY after battle damage.
+    if (cardName === "Dark Blade the Dragon Knight")
+      return q(1 - p, L.GRAVE).some((x) => data(x).type & TYPE_MONSTER)
+        ? 80
+        : -1;
+    // Pitch-Dark Dragon (Union) equips to our face-up Dark Blade for +400 and piercing; never unequips by itself. Not
+    // while Polymerization in hand could fuse the two into Dark Blade the Dragon Knight.
+    if (cardName === "Pitch-Dark Dragon") {
+      if (c.location !== L.MZONE) return -1;
+      return e.player === p &&
+        own.some((x) => face(x) && enabled(x) && name(x) === "Dark Blade") &&
+        !has(hand, "Polymerization")
+        ? 75
+        : -1;
+    }
+    // Thunder Crash destroys all our monsters for 300 damage each: only as the finishing blow.
+    if (cardName === "Thunder Crash")
+      return !chain &&
+        own.length &&
+        burnDamage(THUNDER_CRASH_DAMAGE * own.length) >= e.lp[1 - p]
+        ? 130
+        : -1;
+    // Painful Choice outside an Exodia Necross deck: 5 cards from the Deck, they hand us 1 and 4 go to the GY. A plus
+    // card that fills the GY (Chaos Necromancer); its picks are in targetScore. Main Phase only, with Deck to spare.
+    if (cardName === "Painful Choice" && !necross && !exodiaPlan)
+      return !chain && e.player === p && myDeck >= PAINFUL_CHOICE_MIN_DECK
+        ? 55
+        : -1;
+    // Checkmate Tributes another Archfiend so our face-up Terrorking Archfiend attacks directly: when that is lethal, or
+    // when their monsters wall it and the Tribute is a weak or Set monster.
+    if (cardName === "Checkmate") {
+      if (chain || e.player !== p || e.phase !== PHASE_MAIN1) return -1;
+      const king = remainingAttackers().find(
+        (x) => face(x) && enabled(x) && name(x) === "Terrorking Archfiend",
+      );
+      if (!king) return -1;
+      const fodder = own.filter(
+        (x) => !same(x, king) && setMatch(x, SET_ARCHFIEND),
+      );
+      if (!fodder.length) return -1;
+      const hit = battleDamage(atk(king));
+      if (hit >= e.lp[1 - p]) return 120;
+      const walled =
+        enemy.length && !enemy.some((x) => known(x) && atk(king) > power(x));
+      return walled &&
+        fodder.some((x) => !face(x) || atk(x) <= CHECKMATE_SPARE_ATK)
+        ? 80
+        : -1;
+    }
+    // Falling Down destroys itself (and the control ends) unless we control a face-up "Archfiend" card. Aileen Rao base
+    // game 01, turn 4: taken with only Turtle Tiger on our field. With one, the steal rules below decide.
+    if (
+      cardName === "Falling Down" &&
+      ![...own, ...back].some((x) => face(x) && setMatch(x, SET_ARCHFIEND))
+    )
+      return -1;
+    // Battle-Scarred makes them pay the Standby LP of our chosen Archfiend too: only while no Pandemonium waives it.
+    if (cardName === "Battle-Scarred") {
+      // Not while their attack is under way: the Archfiend it would go on may not survive it.
+      if (
+        face(c) ||
+        (e.phase >= PHASE_BATTLE_START &&
+          e.phase <= PHASE_BATTLE &&
+          e.attackCard?.controller === 1 - p)
+      )
+        return -1;
+      const waived = [...back, ...theirBack].some(
+        (x) => face(x) && enabled(x) && name(x) === "Pandemonium",
+      );
+      return !waived && own.some((x) => face(x) && archfiendUpkeep(x))
+        ? 70
+        : -1;
+    }
+    return null;
+  }
+  // The Standby Phase LP an Archfiend monster pays ("pays 800 Life Points during each of his/her Standby Phases").
+  function archfiendUpkeep(x) {
+    const match =
+      enabled(x) &&
+      setMatch(x, SET_ARCHFIEND) &&
+      /pays (\d+) Life Points during each of his\/her Standby Phases/i.exec(
+        e.cards.get(x.code)?.desc || "",
+      );
+    return match ? Number(match[1]) : 0;
+  }
   // Per-card activation rules: should the CPU activate card or effect `c` now (`chain` = answering a chain link)? Returns a
   // score (-1 = no; roughly 60 to 150 = yes, higher is more urgent) or null for no opinion (the generic scoring takes over).
   // A long list of `if (cardName === 'Card name')` blocks, most specific and most dated first; the shared checks (negation, protected
@@ -8636,6 +8807,8 @@ export function smartContext(e, p, L, prompt = null) {
     if (cardName === "Soul Exchange") return -1; // Only as a planned line: it costs the Battle Phase.
     const soulRule = soulCardValue(c, cardName, chain);
     if (soulRule !== null) return soulRule;
+    const forumRule = forumDec24Value(c, cardName, chain);
+    if (forumRule !== null) return forumRule;
     // Skilled White Magician: only when Buster Blader can be summoned from somewhere.
     if (cardName === "Skilled White Magician")
       return q(p, L.DECK)
@@ -16669,9 +16842,23 @@ export function smartContext(e, p, L, prompt = null) {
           return 1000 * fire.length;
         case "Element Valkyrie":
           return fire.length ? 500 : 0;
+        case "Goblin King":
+          return goblinKingStat(c);
       }
     if (stat === "defense" && cardName === "Muka Muka") return 300 * handAfter;
+    if (stat === "defense" && cardName === "Goblin King")
+      return goblinKingStat(c);
     return 0;
+  }
+  // cpu-decks forum review Dec 24 (g5, Mr. Karita): Goblin King's ATK and DEF are 1000 for each other face-up Fiend on
+  // the field (both sides). Read as its printed 0/0, it was Set 24 times in 50 duels and never Normal Summoned.
+  function goblinKingStat(c) {
+    return (
+      GOBLIN_KING_STAT_PER_FIEND *
+      [...own, ...enemy].filter(
+        (x) => face(x) && !same(x, c) && isRace(x, "Fiend"),
+      ).length
+    );
   }
   // Face-up Field Spells, as the card scripts apply them; only positive bonuses are amplified.
   // flag Dec 11 (556a5b17): activating Field Spell c replaces the face-up one(s). Wasteland replaced the CPU's own Gaia Power:
@@ -24079,6 +24266,51 @@ export function smartContext(e, p, L, prompt = null) {
       necrossDeck(1 - p)
     )
       return piece ? 1000000 : -targetValue(cand);
+    // cpu-decks forum review Dec 24 (g5, Daimon). Our Painful Choice outside a Necross deck: Thunder Crash is always one of
+    // the five while it is in the Deck (creator's note, Chazz's duel with Jagger); monsters next when Chaos Necromancer
+    // counts them in the GY, spare copies before last ones. Their Painful Choice: we hand them the weakest card.
+    if (
+      effectName === "Painful Choice" &&
+      !necross &&
+      cand.location === L.DECK
+    ) {
+      if (e.effect?.player === 1 - p && cand.controller === 1 - p)
+        return -(
+          targetValue(cand) +
+          (data(cand).type & TYPE_MONSTER ? projectedAttack(cand) : 0)
+        ); // Chaos Necromancer counts its GY ATK
+      if (cand.controller === p && e.effect?.player === p) {
+        const necromancer = [...hand, ...own, ...q(p, L.DECK)].some(
+            (x) => name(x) === "Chaos Necromancer",
+          ),
+          spare = q(p, L.DECK).filter((x) => x.code === cand.code).length > 1;
+        return (
+          (candidateName === "Thunder Crash" ? 500000 : 100000) +
+          (necromancer && data(cand).type & TYPE_MONSTER ? 20000 : 0) +
+          (spare ? 3000 : 0) +
+          Math.min(targetValue(cand), 999)
+        );
+      }
+    }
+    // Checkmate's Tribute (asked one card at a time, duel.js, with no candidate list; its target step lists only Terrorking
+    // Archfiends): our least valuable Archfiend, never a Terrorking. It took the first offered, Shadowknight Archfiend
+    // (2000), over a Set Infernalqueen (Aileen Rao after run, game 20).
+    if (
+      effectName === "Checkmate" &&
+      cand.controller === p &&
+      !(
+        info?.cands?.length &&
+        info.cands.every((x) => name(x) === "Terrorking Archfiend")
+      )
+    )
+      return candidateName === "Terrorking Archfiend"
+        ? NEVER_TARGET
+        : -expendable(own.find((x) => same(x, cand)) || cand);
+    // Battle-Scarred goes on the Archfiend whose Standby cost is highest (they pay it too).
+    if (effectName === "Battle-Scarred" && cand.location === L.MZONE)
+      return cand.controller === p
+        ? archfiendUpkeep(own.find((x) => same(x, cand)) || cand)
+        : NEVER_TARGET;
     if (cand.controller === p && piece && toHand && cand.location !== L.HAND)
       return missingPiece(cand) ? 1000000 : 900000;
     if (exodiaPlan && cand.controller === p) {

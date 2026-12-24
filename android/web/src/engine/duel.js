@@ -3592,12 +3592,15 @@ export class MobileDuel extends DuelEngine {
     // smart_policy waterBanishScore (Levia-Dragon - Daedalus first, for Dimension Fusion), not the first card offered.
     // cpu-decks forum review 2026-12-14 (plants group): Lonefire Blossom's and Tytannial's Tribute is asked one card at a time:
     // the cheapest Plant by smart_policy plantTributeCost (it took the first offered: Gigantic Cephalotus before the Lonefire
-    // itself, Tytannial itself before two Fluff Tokens; gigaplant-t3 after trace).
+    // itself, Tytannial itself before two Fluff Tokens; gigaplant-t3 after trace). cpu-decks forum review Dec 24 (g5, Aileen
+    // Rao): Checkmate's Archfiend Tribute the same way (it took Shadowknight Archfiend over a Set Infernalqueen).
     if (
       m.type === M.SELECT_UNSELECT_CARD &&
-      ["Lonefire Blossom", "Tytannial, Princess of Camellias"].includes(
-        this.name(this.effect?.code),
-      ) &&
+      [
+        "Lonefire Blossom",
+        "Tytannial, Princess of Camellias",
+        "Checkmate",
+      ].includes(this.name(this.effect?.code)) &&
       m.select_cards?.length &&
       m.select_cards.every((c) => c.controller === p && c.location === L.MZONE)
     ) {
