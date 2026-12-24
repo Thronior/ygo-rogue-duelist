@@ -2,6 +2,39 @@
  "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: the public Shadow Betting version this entry ships in (1.0, 1.1...; tools/shadow_betting_version.py); tools/publish_shadow_betting.py refuses to publish a version without its entry.",
  "entries": [
   {
+   "version": "1.17",
+   "date": "2026-12-24",
+   "notes": {
+    "en": [
+     "Updated to YGO Rogue Duelist 0.2.67: about 30 CPU fixes and card rule fixes (a duel ends at 0 LP right away, and relics on the CPU's side work as written)."
+    ],
+    "de": [
+     "Aktualisiert auf YGO Rogue Duelist 0.2.67: rund 30 CPU-Verbesserungen und Regelkorrekturen (ein Duell endet sofort bei 0 LP, und Relikte auf der Seite der CPU wirken wie beschrieben)."
+    ],
+    "es": [
+     "Actualizado a YGO Rogue Duelist 0.2.67: unas 30 mejoras de la CPU y correcciones de reglas (un duelo termina al instante con 0 LP y las reliquias del lado de la CPU funcionan como dicen)."
+    ],
+    "fr": [
+     "Mis à jour vers YGO Rogue Duelist 0.2.67 : une trentaine de corrections du CPU et des corrections de règles (un duel se termine aussitôt à 0 LP, et les reliques du côté du CPU fonctionnent comme écrit)."
+    ],
+    "it": [
+     "Aggiornato a YGO Rogue Duelist 0.2.67: circa 30 correzioni della CPU e correzioni delle regole (un duello finisce subito a 0 LP e le reliquie dal lato della CPU funzionano come scritto)."
+    ],
+    "ja": [
+     "YGO Rogue Duelist 0.2.67に更新：CPUの修正約30件とカードルールの修正（LPが0になるとすぐにデュエル終了、CPU側のレリックもテキスト通りに機能）。"
+    ],
+    "ko": [
+     "YGO Rogue Duelist 0.2.67로 업데이트: CPU 수정 약 30건과 카드 규칙 수정(LP가 0이 되면 바로 듀얼 종료, CPU 쪽 유물도 텍스트대로 작동)."
+    ],
+    "pt": [
+     "Atualizado para YGO Rogue Duelist 0.2.67: cerca de 30 correções da CPU e correções de regras (um duelo termina na hora com 0 PV e as relíquias do lado da CPU funcionam como escrito)."
+    ],
+    "zh": [
+     "更新到 YGO Rogue Duelist 0.2.67：约 30 项 CPU 修正和卡牌规则修正（LP 归零时决斗立即结束，CPU 一方的遗物按文字生效）。"
+    ]
+   }
+  },
+  {
    "version": "1.16",
    "date": "2026-12-22",
    "notes": {
