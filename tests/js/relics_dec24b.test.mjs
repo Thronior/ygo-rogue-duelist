@@ -37,6 +37,7 @@ const KEYS = [
   "gun",
   "territory",
   "banner_of_the_vanguard",
+  "apex_predator",
 ];
 const START_LP = 8000;
 const MOKEY = id("Mokey Mokey");
@@ -247,6 +248,19 @@ describe("Second set of Dec 24 relics in the core", () => {
     };
     expect(summoned(1)).toEqual([3000]);
     expect(summoned(2)).toEqual([2500]);
+  });
+
+  it("Apex Predator: 1 Beast-Warrior weakens the Summoned monster and gains its ATK by destroying it", () => {
+    let weakened;
+    play("apex_predator", {
+      deck: fill(KURIBOH),
+      setup: `${onField(BATTLE_OX)} Duel.SpecialSummon(Duel.CreateToken(1,${BEWD}),0,1,1,false,false,POS_FACEUP_ATTACK)`,
+      turns: 2, // Blue-Eyes (3000 - 800) attacks Battle Ox (1700 + 500): both are destroyed, without damage.
+      look: () => (weakened = mine(BEWD, 1).map((c) => c.attack)),
+    });
+    expect(weakened).toEqual([2200]);
+    expect(mine(BEWD, 1)).toEqual([]);
+    expect(duel.lp[0]).toBe(START_LP + 3000);
   });
 
   it("Banner of the Vanguard: a Normal Summoned Beast-Warrior brings another from the hand", () => {

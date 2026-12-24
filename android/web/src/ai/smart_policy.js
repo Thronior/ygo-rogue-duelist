@@ -17904,20 +17904,17 @@ export function smartContext(e, p, L, prompt = null) {
     return result;
   }
   // Territory and Apex Predator (Dec 9 relics) on the other side: a monster this side Normal or Special Summons face-up while
-  // they control 2 face-up Beasts and/or Beast-Warriors (Territory) or 1 Beast (Apex Predator) loses 500 / 800 ATK/DEF
-  // (relics_dec9b.territory). Only the
-  // ATK forecast takes it: a Set monster is not summoned face-up, so its DEF stays (CPU sees the new relics, Dec 12).
+  // they control 2 (Territory) or 1 (Apex Predator) face-up Beasts and/or Beast-Warriors loses 500 / 800 ATK/DEF
+  // (relics_dec9b.territory). Only the ATK forecast takes it: a Set monster is not summoned face-up, so its DEF stays
+  // (CPU sees the new relics, Dec 12).
   function summonedLoss(side) {
     const other = 1 - side,
-      count = (...races) =>
-        q(other, L.MZONE).filter(
-          (x) => face(x) && races.some((r) => isRace(x, r)),
-        ).length,
-      beasts = count("Beast");
+      beasts = q(other, L.MZONE).filter(
+        (x) => face(x) && (isRace(x, "Beast") || isRace(x, "Beast-Warrior")),
+      ).length;
     return (
-      (relic(other, "territory") && count("Beast", "Beast-Warrior") >= 2
-        ? 500
-        : 0) + (relic(other, "apex_predator") && beasts >= 1 ? 800 : 0)
+      (relic(other, "territory") && beasts >= 2 ? 500 : 0) +
+      (relic(other, "apex_predator") && beasts >= 1 ? 800 : 0)
     );
   }
   // Monsters a Tribute Summon from hand sends to the GY before it lands; Gigantes banishes one from the GY as its cost.

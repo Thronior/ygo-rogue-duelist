@@ -183,7 +183,7 @@ FUSED = [
     (
         "apex_predator",
         "Apex Predator",
-        "Beast and Beast-Warrior monsters you control gain 500 ATK. While you control a face-up Beast monster, each monster your opponent Normal or Special Summons loses 800 ATK/DEF. Once per turn, if a Beast monster you control destroys one of those monsters by battle: Gain LP equal to its original ATK.",
+        "Beast and Beast-Warrior monsters you control gain 500 ATK. While you control a face-up Beast or Beast-Warrior monster, each monster your opponent Normal or Special Summons loses 800 ATK/DEF. Once per turn, if a Beast or Beast-Warrior monster you control destroys one of those monsters by battle: Gain LP equal to its original ATK.",
         "Behemoth the King of All Animals",
         ("fang", "territory"),
     ),
@@ -326,12 +326,14 @@ def feral_instinct():
     )
 
 
-def territory(beasts, loss, races="RACE_BEAST") -> str:
-    """Territory (2 Beasts and/or Beast-Warriors, -500) and Apex Predator (1 Beast, -800): each monster the opponent
+def territory(beasts, loss) -> str:
+    """Territory (2 Beasts and/or Beast-Warriors, -500) and Apex Predator (1 of them, -800): each monster the opponent
     Normal or Special Summons while the condition holds loses ATK/DEF for as long as it stays face-up. `weak` marks them for
     Apex Predator's LP gain.
     """
-    beast = f"function(c) return c:IsFaceup() and c:IsRace({races}) end"
+    beast = (
+        "function(c) return c:IsFaceup() and c:IsRace(RACE_BEAST|RACE_BEASTWARRIOR) end"
+    )
     return f"""do local weak={{}}
 local function theirs(c) return c:IsControler(1) and c:IsFaceup() end
 for _,code in ipairs({{EVENT_SUMMON_SUCCESS,EVENT_SPSUMMON_SUCCESS}}) do
@@ -641,7 +643,7 @@ def effect(kind: str):
     if key == "feral_instinct":
         return feral_instinct()
     if key == "territory":
-        return territory(2, 500, "RACE_BEAST|RACE_BEASTWARRIOR")
+        return territory(2, 500)
     if key == "court_audience":
         return court_audience()
     if key == "crump_card":
@@ -668,9 +670,8 @@ def fused(key: str):
     from approved_relic_effects import event, phase, stat
 
     if key == "apex_predator":
-        beast = "function(c) return c:IsFaceup() and c:IsRace(RACE_BEAST) end"
         heal = f"""do local used=-1
-local function prey(c) local rc=c:GetReasonCard() return c:IsPreviousControler(1) and TERRITORY_WEAK and TERRITORY_WEAK[c] and rc and rc:IsControler(0) and rc:IsRace(RACE_BEAST) end
+local function prey(c) local rc=c:GetReasonCard() return c:IsPreviousControler(1) and TERRITORY_WEAK and TERRITORY_WEAK[c] and rc and rc:IsControler(0) and rc:IsRace(RACE_BEAST|RACE_BEASTWARRIOR) end
 local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_BATTLE_DESTROYED)
 e:SetCondition(function(e,tp,eg) return used~=Duel.GetTurnCount() and eg:IsExists(prey,1,nil) end)
 e:SetOperation(function(e,tp,eg) local c=eg:Filter(prey,nil):GetFirst() used=Duel.GetTurnCount() local v=math.max(c:GetBaseAttack(),0) if v>0 then --[[relic-hint]] Duel.Recover(0,v,REASON_EFFECT) end end)

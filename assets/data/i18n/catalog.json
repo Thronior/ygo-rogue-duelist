@@ -32977,7 +32977,7 @@
  },
  {
   "group": "relic",
-  "en": "Beast and Beast-Warrior monsters you control gain 500 ATK. While you control a face-up Beast monster, each monster your opponent Normal or Special Summons loses 800 ATK/DEF. Once per turn, if a Beast monster you control destroys one of those monsters by battle: Gain LP equal to its original ATK.",
+  "en": "Beast and Beast-Warrior monsters you control gain 500 ATK. While you control a face-up Beast or Beast-Warrior monster, each monster your opponent Normal or Special Summons loses 800 ATK/DEF. Once per turn, if a Beast or Beast-Warrior monster you control destroys one of those monsters by battle: Gain LP equal to its original ATK.",
   "kind": "exact",
   "ctx": "relic effect (apex_predator)"
  },
