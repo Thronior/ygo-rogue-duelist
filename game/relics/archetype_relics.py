@@ -21,6 +21,7 @@ TYPE_UNION = 0x400
 ARCHFIEND_SETCODE = 0x45
 DARK_SCORPION_SETCODE = 0x1A
 LV_SETCODE = 0x41
+NINJA_SETCODE = 0x2B  # also given by house rule to Nin-Ken Dog, the Assailants and Ansatsu (card-archetype-rules.json)
 SPHINX_SETCODE = 0x5C
 MAGNET_WARRIOR_SETCODE = 0x3066  # "Magnet Warrior" (Alpha, Beta, Gamma, Valkyrion)
 MAGNA_WARRIOR_SETCODE = 0x1066  # "Magna Warrior"
@@ -978,6 +979,7 @@ def matches(key: str, c):
     if key == "ninja_scroll":
         return (
             (bool(card_type & TYPE_MONSTER) and "Ninja" in name)
+            or _setcode(c, NINJA_SETCODE)
             or name.startswith("Ninjitsu Art")
             or name == "Fuhma Shuriken"
         )

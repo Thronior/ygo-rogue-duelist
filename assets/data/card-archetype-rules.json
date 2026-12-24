@@ -1,9 +1,11 @@
 {
-  "note": "House rules: cards always treated as an archetype's card, like Summoned Skull and \"Archfiend\" (user, 2026-11-19: Dark Sage is a \"Dark Magician\" card). campaign_expansion.install adds the setcodes and the English line after the card's text, tools/build_android.py adds the setcodes to engine-data.json, and tools/i18n/build_bundles.py adds the translated line. The card's script is unchanged.",
+  "note": "House rules: cards always treated as an archetype's card, like Summoned Skull and \"Archfiend\" (user, 2026-11-19: Dark Sage is a \"Dark Magician\" card). campaign_expansion.install adds the setcodes and the English line after the card's text, tools/build_android.py adds the setcodes to engine-data.json, and tools/i18n/build_bundles.py adds the translated line. The card's script is unchanged. User, 2026-12-25: Nin-Ken Dog, D.D. Assailant, Dark Assailant, Night Assailant and Ansatsu are \"Ninja\" cards.",
   "cards": {
     "92377303": {
       "name": "Dark Sage",
-      "setcodes": ["0x10a2"],
+      "setcodes": [
+        "0x10a2"
+      ],
       "en": "(This card is always treated as a \"Dark Magician\" card.)",
       "de": "(Diese Karte wird immer als „Dunkler Magier“-Karte behandelt.)",
       "es": "(Esta carta se trata siempre como una carta \"Mago Oscuro\".)",
@@ -16,6 +18,96 @@
       "zh-tw": "（這張卡也當作「黑魔導」卡使用。）",
       "tr": "(Bu kart her zaman \"Kara Büyücü\" kartı olarak sayılır.)",
       "id": "(Kartu ini selalu diperlakukan sebagai kartu \"Dark Magician\".)"
+    },
+    "11987744": {
+      "name": "Nin-Ken Dog",
+      "setcodes": [
+        "0x2b"
+      ],
+      "en": "(This card is always treated as a \"Ninja\" card.)",
+      "de": "(Diese Karte wird immer als „Ninja“-Karte behandelt.)",
+      "es": "(Esta carta se trata siempre como una carta \"Ninja\".)",
+      "fr": "(Cette carte est toujours traitée comme carte \"Ninja\".)",
+      "it": "(Questa carta è sempre considerata come una carta \"Ninja\".)",
+      "pt": "(Este card é sempre tratado como um card \"Ninja\".)",
+      "ja": "（このカードは「忍者」カードとしても扱う。）",
+      "ko": "(이 카드는 \"닌자\" 카드로도 취급한다.)",
+      "zh": "（这张卡也当作「忍者」卡使用。）",
+      "zh-tw": "（這張卡也當作「忍者」卡使用。）",
+      "tr": "(Bu kart her zaman \"Ninja\" kartı olarak sayılır.)",
+      "id": "(Kartu ini selalu diperlakukan sebagai kartu \"Ninja\".)"
+    },
+    "70074904": {
+      "name": "D.D. Assailant",
+      "setcodes": [
+        "0x2b"
+      ],
+      "en": "(This card is always treated as a \"Ninja\" card.)",
+      "de": "(Diese Karte wird immer als „Ninja“-Karte behandelt.)",
+      "es": "(Esta carta se trata siempre como una carta \"Ninja\".)",
+      "fr": "(Cette carte est toujours traitée comme carte \"Ninja\".)",
+      "it": "(Questa carta è sempre considerata come una carta \"Ninja\".)",
+      "pt": "(Este card é sempre tratado como um card \"Ninja\".)",
+      "ja": "（このカードは「忍者」カードとしても扱う。）",
+      "ko": "(이 카드는 \"닌자\" 카드로도 취급한다.)",
+      "zh": "（这张卡也当作「忍者」卡使用。）",
+      "zh-tw": "（這張卡也當作「忍者」卡使用。）",
+      "tr": "(Bu kart her zaman \"Ninja\" kartı olarak sayılır.)",
+      "id": "(Kartu ini selalu diperlakukan sebagai kartu \"Ninja\".)"
+    },
+    "41949033": {
+      "name": "Dark Assailant",
+      "setcodes": [
+        "0x2b"
+      ],
+      "en": "(This card is always treated as a \"Ninja\" card.)",
+      "de": "(Diese Karte wird immer als „Ninja“-Karte behandelt.)",
+      "es": "(Esta carta se trata siempre como una carta \"Ninja\".)",
+      "fr": "(Cette carte est toujours traitée comme carte \"Ninja\".)",
+      "it": "(Questa carta è sempre considerata come una carta \"Ninja\".)",
+      "pt": "(Este card é sempre tratado como um card \"Ninja\".)",
+      "ja": "（このカードは「忍者」カードとしても扱う。）",
+      "ko": "(이 카드는 \"닌자\" 카드로도 취급한다.)",
+      "zh": "（这张卡也当作「忍者」卡使用。）",
+      "zh-tw": "（這張卡也當作「忍者」卡使用。）",
+      "tr": "(Bu kart her zaman \"Ninja\" kartı olarak sayılır.)",
+      "id": "(Kartu ini selalu diperlakukan sebagai kartu \"Ninja\".)"
+    },
+    "16226786": {
+      "name": "Night Assailant",
+      "setcodes": [
+        "0x2b"
+      ],
+      "en": "(This card is always treated as a \"Ninja\" card.)",
+      "de": "(Diese Karte wird immer als „Ninja“-Karte behandelt.)",
+      "es": "(Esta carta se trata siempre como una carta \"Ninja\".)",
+      "fr": "(Cette carte est toujours traitée comme carte \"Ninja\".)",
+      "it": "(Questa carta è sempre considerata come una carta \"Ninja\".)",
+      "pt": "(Este card é sempre tratado como um card \"Ninja\".)",
+      "ja": "（このカードは「忍者」カードとしても扱う。）",
+      "ko": "(이 카드는 \"닌자\" 카드로도 취급한다.)",
+      "zh": "（这张卡也当作「忍者」卡使用。）",
+      "zh-tw": "（這張卡也當作「忍者」卡使用。）",
+      "tr": "(Bu kart her zaman \"Ninja\" kartı olarak sayılır.)",
+      "id": "(Kartu ini selalu diperlakukan sebagai kartu \"Ninja\".)"
+    },
+    "48365709": {
+      "name": "Ansatsu",
+      "setcodes": [
+        "0x2b"
+      ],
+      "en": "(This card is always treated as a \"Ninja\" card.)",
+      "de": "(Diese Karte wird immer als „Ninja“-Karte behandelt.)",
+      "es": "(Esta carta se trata siempre como una carta \"Ninja\".)",
+      "fr": "(Cette carte est toujours traitée comme carte \"Ninja\".)",
+      "it": "(Questa carta è sempre considerata come una carta \"Ninja\".)",
+      "pt": "(Este card é sempre tratado como um card \"Ninja\".)",
+      "ja": "（このカードは「忍者」カードとしても扱う。）",
+      "ko": "(이 카드는 \"닌자\" 카드로도 취급한다.)",
+      "zh": "（这张卡也当作「忍者」卡使用。）",
+      "zh-tw": "（這張卡也當作「忍者」卡使用。）",
+      "tr": "(Bu kart her zaman \"Ninja\" kartı olarak sayılır.)",
+      "id": "(Kartu ini selalu diperlakukan sebagai kartu \"Ninja\".)"
     }
   }
 }
