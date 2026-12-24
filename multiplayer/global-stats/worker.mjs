@@ -6,7 +6,7 @@
 //                         Retries of the same batchId are acknowledged without counting again. Old clients that post to /v1/stats get 426: they sent
 //                         cumulative device totals, which must never be mixed with these increments.
 //   GET  /v2/cpu-stats    [wins, losses] per opponent and tier; ?opponent=N or ?character=N narrows it.
-//   POST /v1/survey, /v1/survey-50k, GET ...csv   survey answers (survey.mjs).
+//   POST /v1/survey, /v1/survey-50k, /v1/survey-150k, GET ...csv   survey answers (survey.mjs).
 // All of it lives in one Durable Object, class GlobalStats, namespace STATS, object 'global-v1' (AGENTS.md: these names must never change).
 // Storage keys: 'total', 'results', 'cpu:t0'..'cpu:t4', receipts 'rcpt:<slot>' (batch ids grouped by expiry, plus older 'batch:'/'expiry:' rows),
 // and migration markers 'migration:aggregate-v2', 'migration:cpu-seed-v1', 'migration:cpu-foreign-v1' (each runs once; never re-add them).
@@ -102,7 +102,7 @@ import {
 } from "../shared/official-build.mjs";
 import { overCap } from "../cloudflare/meter.mjs";
 export { RequestMeter } from "../cloudflare/meter.mjs";
-// The 10K player survey: its own Durable Object and routes (survey.mjs).
+// The player surveys: their own Durable Object and routes (survey.mjs).
 import { adminAllowed, surveyFor } from "./survey.mjs";
 import cpuSeed from "./cpu-seed.mjs";
 import cpuForeign from "./cpu-foreign.mjs";
@@ -113,7 +113,7 @@ export default {
   async fetch(request, env, ctx) {
     if (request.method === "OPTIONS")
       return new Response(null, { status: 204, headers });
-    // Each survey (10K, 50K) keeps its answers in its own object of the SURVEY namespace (survey.mjs SURVEYS).
+    // Each survey (10K, 50K, 150K) keeps its answers in its own object of the SURVEY namespace (survey.mjs SURVEYS).
     const path = new URL(request.url).pathname,
       survey = surveyFor(path);
     if (!survey && !["/v1/stats", "/v2/stats", "/v2/cpu-stats"].includes(path))

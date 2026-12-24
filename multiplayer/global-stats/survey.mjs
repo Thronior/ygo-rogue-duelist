@@ -1,4 +1,5 @@
-// Survey answer storage for the stats Worker (global-stats/worker.mjs routes /v1/survey* here; client: android/web/survey.js, tools/export_survey.mjs).
+// Survey answer storage for the stats Worker (global-stats/worker.mjs routes /v1/survey* here; clients: the surveys in
+// android/web/src/survey/; readers: tools/export_survey.mjs, survey_report.py, survey_site.py).
 // 10K player survey answers (android/web/survey.js, user 2026-11-24). Its own Durable Object (SURVEY, one object
 // "survey-v1"), so the STATS namespace, class and global-v1 object stay exactly as AGENTS.md requires.
 //   POST /v1/survey       one player's answers; the same response ID again is accepted and not stored twice
@@ -11,25 +12,10 @@ export const SURVEY_ID = "10k-2026";
 // the replies separately"): its own route, its own object "survey-50k" in the same SURVEY namespace (no new class or
 // migration) and its own CSV. SURVEY_50K_CLOSED=true ends it, like SURVEY_CLOSED for the 10K survey.
 //   POST /v1/survey-50k       GET /v1/survey-50k.csv (same token)
-// Route table: answer route -> survey id, Durable Object name inside the SURVEY namespace, the Worker variable that closes it ("true" = answers get 410),
-// and the CSV file name. Object names are live data and must stay.
-export const SURVEYS = {
-  "/v1/survey": {
-    id: SURVEY_ID,
-    object: "survey-v1",
-    closed: "SURVEY_CLOSED",
-    file: "survey-answers.csv",
-  },
-  "/v1/survey-50k": {
-    id: "50k-2026",
-    object: "survey-50k",
-    closed: "SURVEY_50K_CLOSED",
-    file: "survey-50k-answers.csv",
-  },
-};
-// The survey a path belongs to (its answer route or its .csv export), or null.
-export const surveyFor = (path) =>
-  SURVEYS[String(path).replace(/\.csv$/, "")] || null;
+// The 150K player + Christmas poll (user, 2026-12-24; client android/web/src/survey/survey-150k.js): the same flow
+// with four more picks (loadout, curse, sleeve, pack) and, instead of the free-text wish, a "Christmas wish shadow
+// relic": its name, positive and negative effect, and the card picture chosen for it (passcode and English name).
+//   POST /v1/survey-150k      GET /v1/survey-150k.csv (same token); SURVEY_150K_CLOSED=true ends it
 // The question keys a survey answer may contain (all string values); anything else makes the answer invalid.
 export const ANSWERS = [
   "fav_character",
@@ -41,15 +27,76 @@ export const ANSWERS = [
   "least_opponent",
   "fav_online_mode",
 ];
-// CSV column order (matches tools/survey_csv.py).
-export const COLUMNS = [
+export const POLL_150K_ANSWERS = [
+  "fav_character",
+  "least_character",
+  "fav_loadout",
+  "fav_relic",
+  "fav_shadow_relic",
+  "fav_fused_relic",
+  "fav_curse",
+  "fav_opponent",
+  "least_opponent",
+  "fav_online_mode",
+  "fav_sleeve",
+  "fav_pack",
+];
+// Longest kept answer text and wish text (characters).
+const ANSWER_MAX = 80;
+const WISH_MAX = 1000;
+// The 10K and 50K surveys' one free-text field; the 150K poll's wish relic fields. Column -> longest kept text.
+const WISH_TEXTS = { wish: WISH_MAX };
+const RELIC_TEXTS = {
+  relic_name: ANSWER_MAX,
+  relic_positive: WISH_MAX,
+  relic_negative: WISH_MAX,
+  relic_card: ANSWER_MAX,
+  relic_card_name: ANSWER_MAX,
+};
+// A card passcode (the wish relic's picture), or "" for none.
+const CARD_ID = /^\d{1,10}$/;
+// Route table: answer route -> survey id, Durable Object name inside the SURVEY namespace, the Worker variable that
+// closes it ("true" = answers get 410), the CSV file name, its question keys and its free-text fields. Object names are
+// live data and must stay.
+export const SURVEYS = {
+  "/v1/survey": {
+    id: SURVEY_ID,
+    object: "survey-v1",
+    closed: "SURVEY_CLOSED",
+    file: "survey-answers.csv",
+    answers: ANSWERS,
+    texts: WISH_TEXTS,
+  },
+  "/v1/survey-50k": {
+    id: "50k-2026",
+    object: "survey-50k",
+    closed: "SURVEY_50K_CLOSED",
+    file: "survey-50k-answers.csv",
+    answers: ANSWERS,
+    texts: WISH_TEXTS,
+  },
+  "/v1/survey-150k": {
+    id: "150k-2026",
+    object: "survey-150k",
+    closed: "SURVEY_150K_CLOSED",
+    file: "survey-150k-answers.csv",
+    answers: POLL_150K_ANSWERS,
+    texts: RELIC_TEXTS,
+  },
+};
+// The survey a path belongs to (its answer route or its .csv export), or null.
+export const surveyFor = (path) =>
+  SURVEYS[String(path).replace(/\.csv$/, "")] || null;
+// A survey's CSV column order (the 10K and 50K ones match tools/survey_csv.py).
+export const columnsOf = (survey) => [
   "received_utc",
   "response_id",
   "country_code",
   "country",
-  ...ANSWERS,
-  "wish",
+  ...survey.answers,
+  ...Object.keys(survey.texts),
 ];
+export const COLUMNS = columnsOf(SURVEYS["/v1/survey"]);
 const headers = {
   "Content-Type": "application/json",
   "Access-Control-Allow-Origin": "*",
@@ -57,17 +104,15 @@ const headers = {
 };
 const reply = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers });
-// MAX_BODY bytes per answer; ID = response id (UUID-like); COUNTRY = two-letter country code.
-const MAX_BODY = 8192,
+// MAX_BODY bytes per answer (the wish relic's two effects in a three-byte script need room); ID = response id
+// (UUID-like); COUNTRY = two-letter country code.
+const MAX_BODY = 16384,
   ID = /^[0-9a-fA-F-]{8,64}$/,
   COUNTRY = /^[A-Z]{2}$/;
 // Answers per address per day, counted in memory only: enough for a family or a school sharing one connection.
 const PER_ADDRESS = 10;
 // Addresses counted at most per day (more answer 429).
 const MAX_TRACKED_ADDRESSES = 50000;
-// Longest kept answer text and wish text (characters).
-const ANSWER_MAX = 80;
-const WISH_MAX = 1000;
 // Shortest SURVEY_ADMIN_TOKEN accepted.
 const MIN_TOKEN_LENGTH = 16;
 // Rows per storage page of the CSV export.
@@ -79,24 +124,28 @@ const clean = (value, limit) =>
     .trim()
     .slice(0, limit);
 
-// The answer as a stored row, or null when it isn't a valid answer to this survey.
-export function surveyRow(data, now = Date.now(), surveyId = SURVEY_ID) {
+// The answer as a stored row, or null when it isn't a valid answer to this survey. `survey` is its SURVEYS entry, or
+// for the older callers its id (the 10K/50K question list).
+export function surveyRow(data, now = Date.now(), survey = SURVEY_ID) {
+  if (typeof survey === "string")
+    survey = Object.values(SURVEYS).find((entry) => entry.id === survey) || {
+      id: survey,
+      answers: ANSWERS,
+      texts: WISH_TEXTS,
+    };
+  const keys = survey.answers,
+    texts = survey.texts;
   if (
     !data ||
     typeof data !== "object" ||
     Array.isArray(data) ||
-    data.survey !== surveyId
+    data.survey !== survey.id
   )
     return null;
-  if (
-    Object.keys(data).some(
-      (key) =>
-        !["survey", "id", "country", "countryName", "answers", "wish"].includes(
-          key,
-        ),
-    )
-  )
-    return null;
+  const allowed = ["survey", "id", "country", "countryName", "answers"].concat(
+    Object.keys(texts),
+  );
+  if (Object.keys(data).some((key) => !allowed.includes(key))) return null;
   const id = String(data.id || ""),
     country = String(data.country || ""),
     answers = data.answers ?? {};
@@ -104,13 +153,19 @@ export function surveyRow(data, now = Date.now(), surveyId = SURVEY_ID) {
   if (
     typeof answers !== "object" ||
     Array.isArray(answers) ||
-    Object.keys(answers).some((key) => !ANSWERS.includes(key)) ||
+    Object.keys(answers).some((key) => !keys.includes(key)) ||
     Object.values(answers).some((answer) => typeof answer !== "string")
   )
     return null;
   if (
-    typeof (data.wish ?? "") !== "string" ||
+    Object.keys(texts).some((key) => typeof (data[key] ?? "") !== "string") ||
     typeof (data.countryName ?? "") !== "string"
+  )
+    return null;
+  if (
+    "relic_card" in texts &&
+    data.relic_card &&
+    !CARD_ID.test(data.relic_card)
   )
     return null;
   const row = {
@@ -119,13 +174,15 @@ export function surveyRow(data, now = Date.now(), surveyId = SURVEY_ID) {
     country_code: country,
     country: country ? clean(data.countryName, ANSWER_MAX) : "",
   };
-  for (const key of ANSWERS) row[key] = clean(answers[key], ANSWER_MAX);
-  row.wish = clean(data.wish, WISH_MAX);
+  for (const key of keys) row[key] = clean(answers[key], ANSWER_MAX);
+  for (const [key, limit] of Object.entries(texts))
+    row[key] = clean(data[key], limit);
   return row;
 }
 
 // RFC 4180 with a byte-order mark for Excel. A cell starting with = + - @ gets a ' so a spreadsheet never runs it.
-export function surveyCsv(rows) {
+// `columns`: the survey's columns (columnsOf), the 10K/50K ones by default.
+export function surveyCsv(rows, columns = COLUMNS) {
   // One CSV cell: formula-like starts get a ', and cells with quotes, commas or line breaks are quoted.
   const cell = (value) => {
     let text = String(value ?? "");
@@ -135,9 +192,9 @@ export function surveyCsv(rows) {
   return (
     "﻿" +
     [
-      COLUMNS.join(","),
+      columns.join(","),
       ...rows.map((row) =>
-        COLUMNS.map((column) => cell(row[column])).join(","),
+        columns.map((column) => cell(row[column])).join(","),
       ),
     ].join("\r\n") +
     "\r\n"
@@ -198,7 +255,7 @@ export class SurveyAnswers {
     raw += decoder.decode();
     let row = null;
     try {
-      row = surveyRow(JSON.parse(raw), Date.now(), survey.id);
+      row = surveyRow(JSON.parse(raw), Date.now(), survey);
     } catch {}
     if (!row) return reply({ error: "Invalid survey answer" }, 400);
     const key = "a:" + row.response_id;
@@ -240,7 +297,7 @@ export class SurveyAnswers {
         a.received_utc.localeCompare(b.received_utc) ||
         a.response_id.localeCompare(b.response_id),
     );
-    return new Response(surveyCsv(rows), {
+    return new Response(surveyCsv(rows, columnsOf(survey)), {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": `attachment; filename="${survey.file}"`,

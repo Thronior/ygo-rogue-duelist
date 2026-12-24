@@ -79,7 +79,7 @@ for (const bad of [
 ])
   assert.equal((await post(bad)).status, 400, JSON.stringify(bad).slice(0, 60));
 // Oversized bodies stop early.
-assert.equal((await post(answer({ wish: "x".repeat(9000) }))).status, 413);
+assert.equal((await post(answer({ wish: "x".repeat(17000) }))).status, 413);
 // Long text is cut, control characters removed.
 assert.equal(surveyRow(answer({ wish: "a".repeat(2000) })).wish.length, 1000);
 assert.equal(

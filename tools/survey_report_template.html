@@ -20,6 +20,7 @@
         --s1: #2a78d6;
         --s2: #eb6834;
         --s3: #1baf7a;
+        --s4: #8a63d2;
         --accent: #b8860b;
         --chip: #efeee9;
         --shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
@@ -39,6 +40,7 @@
           --s1: #3987e5;
           --s2: #d95926;
           --s3: #199e70;
+          --s4: #9a77e0;
           --accent: #e2b04a;
           --chip: #252523;
           --shadow: none;
@@ -58,6 +60,7 @@
         --s1: #3987e5;
         --s2: #d95926;
         --s3: #199e70;
+        --s4: #9a77e0;
         --accent: #e2b04a;
         --chip: #252523;
         --shadow: none;
@@ -491,6 +494,49 @@
         white-space: pre-wrap;
         overflow-wrap: anywhere;
       }
+      /* 150K poll: the Christmas wish shadow relics, one card each with the chosen card picture. */
+      .relic-wishes {
+        list-style: none;
+        margin: 10px 0 0;
+        padding: 0;
+        max-height: 760px;
+        overflow: auto;
+      }
+      .relic-wishes li {
+        display: grid;
+        grid-template-columns: 64px 1fr;
+        gap: 12px;
+        padding: 10px 2px;
+        border-bottom: 1px solid var(--line);
+        overflow-wrap: anywhere;
+      }
+      .relic-wishes img,
+      .relic-wishes .noart {
+        width: 64px;
+        aspect-ratio: 0.69;
+        object-fit: contain;
+        border-radius: 4px;
+        background: var(--bg);
+      }
+      .relic-wishes b {
+        display: block;
+        font-size: 15px;
+      }
+      .relic-wishes p {
+        margin: 4px 0 0;
+        white-space: pre-wrap;
+      }
+      .relic-wishes .plus::before {
+        content: "+ ";
+        font-weight: 700;
+        color: var(--fav);
+      }
+      .relic-wishes .minus::before {
+        content: "− ";
+        font-weight: 700;
+        color: var(--least);
+      }
+      .relic-wishes small,
       .wishes li small {
         display: block;
         color: var(--muted);
@@ -655,6 +701,10 @@
       </section>
       <h2 style="margin: 22px 0 10px">Favourite relics</h2>
       <section class="grid3" id="relics"></section>
+      <h2 id="extras-title" style="margin: 22px 0 10px" hidden>
+        More favourites
+      </h2>
+      <section class="grid3" id="extras" hidden></section>
       <section class="grid2" style="margin-bottom: 16px">
         <div class="card">
           <h2>Favourite online mode</h2>
@@ -673,10 +723,22 @@
         <div id="world"></div>
         <div id="places"></div>
       </section>
-      <section class="card">
+      <section class="card" id="asks-card">
         <h2>Most asked-for things</h2>
         <p class="sub" id="asks-sub"></p>
         <div id="asks"></div>
+      </section>
+      <section class="card" id="relic-card" hidden>
+        <h2>Christmas wish shadow relics</h2>
+        <p class="sub" id="relic-sub"></p>
+        <input
+          class="search"
+          id="relic-search"
+          type="search"
+          placeholder="Search the relics…"
+          aria-label="Search the relics"
+        />
+        <ul class="relic-wishes" id="relic-wishes"></ul>
       </section>
       <section class="card" id="wish-card">
         <h2>What players want added</h2>
@@ -756,7 +818,12 @@
       $("#tiles").innerHTML = [
         [D.total, "players answered"],
         [places, "places represented"],
-        [wishCount, `wrote a wish (${pct(wishCount, D.total)})`],
+        D.relics
+          ? [
+              D.relics.length,
+              `designed a wish relic (${pct(D.relics.length, D.total)})`,
+            ]
+          : [wishCount, `wrote a wish (${pct(wishCount, D.total)})`],
         [q.fav_character.counts[0]?.[0] || "—", "most loved character", true],
       ]
         .map(
@@ -813,46 +880,64 @@
       diverging($("#chars"), "fav_character", "least_character");
       diverging($("#opps"), "fav_opponent", "least_opponent");
 
-      // Relic podiums with the top 10 below.
-      $("#relics").innerHTML = [
+      // Podiums with the top 10 below: the relics, and on the 150K poll its loadout, curse, sleeve and pack picks.
+      const podiums = (list) =>
+        list
+          .filter(([k]) => q[k])
+          .map(([k, label]) => {
+            const c = q[k].counts,
+              t = D.answered[k];
+            if (!c.length)
+              return `<div class="card"><h3>${label}</h3><p class="empty">No answers yet.</p></div>`;
+            const place = (i, cls) =>
+              c[i]
+                ? `<div class="step ${cls}" data-tip="<b>${esc(c[i][0])}</b><br>${c[i][1]} votes (${pct(c[i][1], t)})">${img(c[i][0]) ? `<img src="${img(c[i][0])}" alt="">` : ""}<span class="nm">${esc(c[i][0])}</span><div class="plinth">${pct(c[i][1], t)}</div></div>`
+                : "<div></div>";
+            const max = c[0][1];
+            return (
+              `<div class="card"><h3>${label} <span class="muted" style="font-weight:400">· ${t} votes</span></h3><div class="podium">${place(1, "second")}${place(0, "first")}${place(2, "third")}</div>` +
+              c
+                .slice(3, 10)
+                .map(
+                  ([n, v], i) =>
+                    `<div class="hbar" data-tip="<b>${esc(n)}</b><br>${v} votes (${pct(v, t)})"><span class="t">${i + 4}. ${esc(n)}</span><span class="track"><i style="width:${(v / max) * 80}%"></i><em>${v}</em></span></div>`,
+                )
+                .join("") +
+              table(
+                c.map(([n, v]) => [n, v, pct(v, t)]),
+                ["Answer", "Votes", "Share"],
+              ) +
+              `</div>`
+            );
+          })
+          .join("");
+      $("#relics").innerHTML = podiums([
         ["fav_relic", "Normal relics"],
         ["fav_shadow_relic", "Shadow relics"],
         ["fav_fused_relic", "Fused relics"],
-      ]
-        .map(([k, label]) => {
-          const c = q[k].counts,
-            t = D.answered[k];
-          if (!c.length)
-            return `<div class="card"><h3>${label}</h3><p class="empty">No answers yet.</p></div>`;
-          const place = (i, cls) =>
-            c[i]
-              ? `<div class="step ${cls}" data-tip="<b>${esc(c[i][0])}</b><br>${c[i][1]} votes (${pct(c[i][1], t)})">${img(c[i][0]) ? `<img src="${img(c[i][0])}" alt="">` : ""}<span class="nm">${esc(c[i][0])}</span><div class="plinth">${pct(c[i][1], t)}</div></div>`
-              : "<div></div>";
-          const max = c[0][1];
-          return (
-            `<div class="card"><h3>${label} <span class="muted" style="font-weight:400">· ${t} votes</span></h3><div class="podium">${place(1, "second")}${place(0, "first")}${place(2, "third")}</div>` +
-            c
-              .slice(3, 10)
-              .map(
-                ([n, v], i) =>
-                  `<div class="hbar" data-tip="<b>${esc(n)}</b><br>${v} votes (${pct(v, t)})"><span class="t">${i + 4}. ${esc(n)}</span><span class="track"><i style="width:${(v / max) * 80}%"></i><em>${v}</em></span></div>`,
-              )
-              .join("") +
-            table(
-              c.map(([n, v]) => [n, v, pct(v, t)]),
-              ["Relic", "Votes", "Share"],
-            ) +
-            `</div>`
-          );
-        })
-        .join("");
+      ]);
+      if (q.fav_loadout) {
+        $("#extras").innerHTML = podiums([
+          ["fav_loadout", "Loadouts"],
+          ["fav_curse", "Curses"],
+          ["fav_sleeve", "Card sleeves"],
+          ["fav_pack", "Booster packs"],
+        ]);
+        $("#extras").hidden = $("#extras-title").hidden = false;
+      }
 
       // Online modes: fixed slot per mode so colour follows the mode.
       {
-        const order = ["Tag Duels", "Draft Duels", "Ultimate Collector"],
+        const order = [
+            "Tag Duels",
+            "Draft Duels",
+            "Draft Duels (2v2)",
+            "Ultimate Collector",
+          ],
           slot = {
             "Tag Duels": "--s1",
             "Draft Duels": "--s2",
+            "Draft Duels (2v2)": "--s4",
             "Ultimate Collector": "--s3",
           },
           t = D.answered.fav_online_mode;
@@ -1096,8 +1181,38 @@
           : '<p class="empty">No answers yet.</p>';
       }
 
+      // The 150K poll's Christmas wish shadow relics (instead of free-text wishes): newest first, searchable.
+      if (D.relics) {
+        $("#asks-card").hidden = $("#wish-card").hidden = true;
+        $("#relic-card").hidden = false;
+        const list = $("#relic-wishes"),
+          search = $("#relic-search");
+        const draw = () => {
+          const term = search.value.trim().toLowerCase(),
+            shown = D.relics.filter(
+              (r) =>
+                !term ||
+                [r.name, r.positive, r.negative, r.cardName]
+                  .join("\n")
+                  .toLowerCase()
+                  .includes(term),
+            );
+          $("#relic-sub").textContent =
+            `${shown.length} of ${D.relics.length} relics, newest first. Each shows the card picture its designer picked.`;
+          list.innerHTML = shown.length
+            ? shown
+                .map(
+                  (r) =>
+                    `<li>${r.card && D.cards?.[r.card] ? `<img loading="lazy" src="${D.cards[r.card]}" alt="" title="${esc(r.cardName)}">` : '<span class="noart"></span>'}<div><b>${esc(r.name || "(no name)")}</b>${r.positive ? `<p class="plus">${esc(r.positive)}</p>` : ""}${r.negative ? `<p class="minus">${esc(r.negative)}</p>` : ""}<small>${esc(r.at)} UTC${r.from ? " · " + esc(r.from) : ""}${r.cardName ? " · card: " + esc(r.cardName) + " (" + esc(r.card) + ")" : ""}</small></div></li>`,
+                )
+                .join("")
+            : '<li class="empty">No relics match.</li>';
+        };
+        search.addEventListener("input", draw);
+        draw();
+      }
       // Wishes: popular words as filters, plus free search.
-      {
+      if (!D.relics) {
         let word = "",
           theme = -1;
         const list = $("#wishes"),

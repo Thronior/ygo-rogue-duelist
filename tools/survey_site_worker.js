@@ -1,17 +1,19 @@
-// The 50K survey results on their own subdomain (user, 2026-12-10: "host the survey results thing on an actual subdomain
-// rather than just running it locally"; password-protected, 50K survey only). tools/survey_site.py builds this file into
-// a Cloudflare Pages deployment (branch "survey" of the ygo-rogue project) as _worker.js, with CONFIG filled in.
+// The survey results on their own subdomain (user, 2026-12-10: "host the survey results thing on an actual subdomain
+// rather than just running it locally"; password-protected): the 150K + Christmas poll at / (user, 2026-12-24) and the
+// 50K survey at /50k. tools/survey_site.py builds this file into a Cloudflare Pages deployment (branch "survey" of the
+// ygo-rogue project) as _worker.js, with CONFIG filled in.
 //
 // It does what tools/survey_live.py does on the PC, in the cloud:
 // - every request needs the page password (HTTP Basic, any user name): the page holds players' free-text wishes. The
 //   password is the Pages secret SURVEY_PAGE_PASSWORD; without it set the page stays closed;
-// - the answers come from the stats Worker's /v1/survey-50k.csv with the SURVEY_ADMIN_TOKEN secret, which never
-//   reaches the browser; a download is reused for 2 minutes;
+// - the answers come from the stats Worker's CSV export of each survey (/v1/survey-150k.csv, /v1/survey-50k.csv) with
+//   the SURVEY_ADMIN_TOKEN secret, which never reaches the browser; a download is reused for 2 minutes;
 // - the page is the same template and the same numbers as tools/survey_report.py build(), and reloads itself every 5
 //   minutes keeping its scroll position. Pictures are small WebP thumbnails under /art/, behind the same password.
-// Filled in by survey_site.py: stats (the stats Worker's address), route (the CSV export path), questions
-// ([column, title] pairs), stop (words left out of the wish word cloud), template (the page HTML), art (name ->
-// thumbnail path), reload (the self-reload script and the closing </body>, put in place of the page's </body>).
+// Filled in by survey_site.py: stats (the stats Worker's address), pages (path -> { route: the CSV export path,
+// questions: [column, title] pairs, template: the page HTML, art: name -> thumbnail path, poll: true for the 150K poll,
+// cards: card passcode -> thumbnail path on the poll }), stop (words left out of the wish word cloud), themes (the wish
+// themes), reload (the self-reload script and the closing </body>, put in place of the page's </body>).
 const CONFIG = /*CONFIG*/ null;
 const REUSE_MS = 120e3;
 const STOP = new Set(CONFIG.stop);
@@ -22,11 +24,14 @@ const THEMES = CONFIG.themes.map((theme) => ({
   skip: theme.skip ? new RegExp(theme.skip, "g") : null,
   any: theme.any.map((pattern) => new RegExp(pattern)),
 }));
-// The last download and the page built from it (rebuilt only when the CSV changed).
 const BASIC_PREFIX_LENGTH = 6; // 'Basic '.length, before the base64 user:password
 const WORD_CLOUD_SIZE = 40; // words shown in the wish word cloud
 const PICTURED_ANSWERS = 40; // answers per question that get a thumbnail on the page
-let cache = { at: 0, csv: null, page: null };
+// Per page path: the last download and the page built from it (rebuilt only when the CSV changed).
+const caches = new Map();
+// The page a request path shows ("/50k/" and "/index.html" too), or undefined.
+const pageFor = (path) =>
+  CONFIG.pages[path.replace(/\/index\.html$/, "/").replace(/(.)\/$/, "$1")];
 
 export default {
   async fetch(request, env) {
@@ -57,10 +62,10 @@ export default {
       out.headers.set("Cache-Control", "private, max-age=86400");
       return out;
     }
-    if (path !== "/" && path !== "/index.html")
-      return new Response("Not found.", { status: 404, headers });
+    const survey = pageFor(path);
+    if (!survey) return new Response("Not found.", { status: 404, headers });
     try {
-      return new Response(await page(env), {
+      return new Response(await page(env, survey), {
         headers: { ...headers, "Content-Type": "text/html; charset=utf-8" },
       });
     } catch (error) {
@@ -98,11 +103,12 @@ function authorized(request, password) {
   return diff === 0;
 }
 
-// The results page HTML, downloading the answers at most every 2 minutes.
-async function page(env) {
+// A survey's results page HTML, downloading its answers at most every 2 minutes.
+async function page(env, survey) {
+  let cache = caches.get(survey.route) || { at: 0, csv: null, page: null };
   if (Date.now() - cache.at < REUSE_MS && cache.page) return cache.page;
   if (!env.SURVEY_ADMIN_TOKEN) throw new Error("the survey token is not set");
-  const response = await fetch(CONFIG.stats + CONFIG.route, {
+  const response = await fetch(CONFIG.stats + survey.route, {
     headers: {
       Authorization: "Bearer " + env.SURVEY_ADMIN_TOKEN,
       "User-Agent": "survey-site",
@@ -115,7 +121,8 @@ async function page(env) {
   const csv = (await response.text()).replace(/^﻿/, "");
   cache.at = Date.now();
   if (csv !== cache.csv || !cache.page)
-    cache = { at: cache.at, csv, page: render(csv) };
+    cache = { at: cache.at, csv, page: render(csv, survey) };
+  caches.set(survey.route, cache);
   return cache.page;
 }
 
@@ -198,12 +205,38 @@ function themesOf(text) {
   return found;
 }
 
-// Builds the page: the template with its data placeholder replaced by the tallies (the same fields as
+// The 150K poll's Christmas wish shadow relics, newest first (survey_report.py wish_relics()).
+const RELIC_COLUMNS = [
+  "relic_name",
+  "relic_positive",
+  "relic_negative",
+  "relic_card",
+  "relic_card_name",
+];
+const unquote = (text) => String(text || "").replace(/^'+/, "");
+function wishRelics(rows) {
+  return rows
+    .filter((answer) =>
+      RELIC_COLUMNS.some((column) => (answer[column] || "").trim()),
+    )
+    .map((answer) => ({
+      at: answer.received_utc || "",
+      from: answer.country || "",
+      name: unquote(answer.relic_name),
+      positive: unquote(answer.relic_positive),
+      negative: unquote(answer.relic_negative),
+      card: answer.relic_card || "",
+      cardName: unquote(answer.relic_card_name),
+    }))
+    .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+}
+
+// Builds a survey's page: the template with its data placeholder replaced by the tallies (the same fields as
 // survey_report.py build()).
-function render(csv) {
+function render(csv, survey) {
   const rows = parseCSV(csv);
   const tally = Object.fromEntries(
-    CONFIG.questions.map(([key]) => [
+    survey.questions.map(([key]) => [
       key,
       mostCommon(rows.map((answer) => answer[key]).filter(Boolean)),
     ]),
@@ -215,8 +248,8 @@ function render(csv) {
   );
   const images = Object.fromEntries(
     [...used]
-      .filter((name) => CONFIG.art[name])
-      .map((name) => [name, CONFIG.art[name]]),
+      .filter((name) => survey.art[name])
+      .map((name) => [name, "/" + survey.art[name]]),
   );
   const wishes = rows
     .filter((answer) => (answer.wish || "").trim())
@@ -232,13 +265,13 @@ function render(csv) {
     generated: `${now.slice(0, 10)} ${now.slice(11, 16)} UTC`,
     total: rows.length,
     answered: Object.fromEntries(
-      CONFIG.questions.map(([key]) => [
+      survey.questions.map(([key]) => [
         key,
         tally[key].reduce((sum, [, count]) => sum + count, 0),
       ]),
     ),
     questions: Object.fromEntries(
-      CONFIG.questions.map(([key, title]) => [
+      survey.questions.map(([key, title]) => [
         key,
         { title, counts: tally[key] },
       ]),
@@ -272,7 +305,17 @@ function render(csv) {
       "",
     ),
   };
-  return CONFIG.template
-    .replace("/*DATA*/null", () => JSON.stringify(data).replace(/<\//g, "<\\/"))
+  if (survey.poll) {
+    data.relics = wishRelics(rows);
+    data.cards = Object.fromEntries(
+      data.relics
+        .filter((relic) => survey.cards[relic.card])
+        .map((relic) => [relic.card, "/" + survey.cards[relic.card]]),
+    );
+  }
+  return survey.template
+    .replace(/\/\*DATA\*\/\s*null/, () =>
+      JSON.stringify(data).replace(/<\//g, "<\\/"),
+    )
     .replace("</body>", () => CONFIG.reload);
 }

@@ -4,6 +4,7 @@ the survey so far in an interesting way").
 Usage:
   python tools/survey_report.py                 download every answer from the stats Worker, then build the page
   python tools/survey_report.py --50k           the same for the 50K survey (its own answers and folder)
+  python tools/survey_report.py --150k          the 150K + Christmas poll, with its Christmas wish shadow relics
   python tools/survey_report.py answers.csv     build it from a CSV (tools/export_survey.mjs or the QA demo)
 
 Downloading needs the stats Worker secret SURVEY_ADMIN_TOKEN, read from $env:YGO_SURVEY_ADMIN_TOKEN or from
@@ -28,22 +29,30 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 # --50k: the 50K player survey (user, 2026-12-09), whose answers the stats Worker keeps apart from the 10K ones
 # (/v1/survey-50k.csv). Its reports and CSVs go to their own folder, D:/Codex Exports/Survey 50K/<time>/.
-FIFTY = "--50k" in sys.argv
-SURVEY = (
-    {
+# --150k: the 150K player + Christmas poll (user, 2026-12-24; /v1/survey-150k.csv): four more picks and, instead of the
+# free-text wish, a "Christmas wish shadow relic" per player (name, positive and negative effect, chosen card picture).
+SURVEYS = {
+    "--150k": {
+        "label": "150K",
+        "route": "/v1/survey-150k.csv",
+        "folder": "D:/Codex Exports/Survey 150K",
+        "csv": "survey-150k-answers.csv",
+    },
+    "--50k": {
         "label": "50K",
         "route": "/v1/survey-50k.csv",
         "folder": "D:/Codex Exports/Survey 50K",
         "csv": "survey-50k-answers.csv",
-    }
-    if FIFTY
-    else {
-        "label": "10K",
-        "route": "/v1/survey.csv",
-        "folder": "D:/Codex Exports/Survey",
-        "csv": "survey-answers.csv",
-    }
-)
+    },
+}
+FLAG = next((flag for flag in SURVEYS if flag in sys.argv), "")
+SURVEY = SURVEYS.get(FLAG) or {
+    "label": "10K",
+    "route": "/v1/survey.csv",
+    "folder": "D:/Codex Exports/Survey",
+    "csv": "survey-answers.csv",
+}
+POLL = FLAG == "--150k"
 WEB = ROOT / "android/web"
 # (CSV column, title on the page) per question, in page order.
 # The word list shows at most this many words; pictures are embedded for this many top answers per question.
@@ -59,6 +68,23 @@ QUESTIONS = [
     ("least_opponent", "Least favourite opponent"),
     ("fav_online_mode", "Favourite online mode"),
 ]
+# The 150K poll's extra picks (multiplayer/global-stats/survey.mjs POLL_150K_ANSWERS).
+if POLL:
+    QUESTIONS += [
+        ("fav_loadout", "Favourite loadout"),
+        ("fav_curse", "Favourite curse"),
+        ("fav_sleeve", "Favourite card sleeve"),
+        ("fav_pack", "Favourite booster pack"),
+    ]
+# The poll's wish relic columns, in the order the stats Worker exports them.
+RELIC_COLUMNS = [
+    "relic_name",
+    "relic_positive",
+    "relic_negative",
+    "relic_card",
+    "relic_card_name",
+]
+# Card pictures of the wish relics: thumbnail width in pixels.
 # Words left out of the wishes' word list: common words (English, Spanish, French, Portuguese) and words too general
 # to tell wishes apart (game, card, add, please...).
 STOP = set(
@@ -276,6 +302,71 @@ def thumb(path, size=96):
     return "data:image/webp;base64," + base64.b64encode(out.getvalue()).decode()
 
 
+CARD_THUMB_WIDTH = 72
+
+
+def card_file(card_id):
+    """A card's picture (the small one when there is one), as the poll's card picker shows it."""
+    small = WEB / "public/assets/cards-thumb" / f"{card_id}.jpg"
+    return small if small.exists() else WEB / "public/assets/cards" / f"{card_id}.jpg"
+
+
+def numbered(names):
+    """Repeated names get a number from the second one on ("Dark Magician (2)"), as survey-150k.js uniqueNames()."""
+    seen, out = Counter(), []
+    for name in names:
+        seen[name] += 1
+        out.append(name if seen[name] == 1 else f"{name} ({seen[name]})")
+    return out
+
+
+def poll_art(content, files):
+    """The 150K poll's extra tiles: loadouts (the character's portrait), curses, sleeves and packs."""
+    characters = content.get("characters", [])
+    # The game's curse icons: experience-ui.js CURSE_ICONS (key: "icon name").
+    source = (WEB / "src/packs/experience-ui.js").read_text(encoding="utf8")
+    block = source[source.index("const CURSE_ICONS = {") :]
+    curse_icons = dict(
+        re.findall(r'^\s+(\w+): "([\w-]+)",$', block[: block.index("};")], re.M)
+    )
+    for index in content.get("playable", []):
+        person = characters[index]
+        loadouts = [person.get("loadout_name") or "Standard"]
+        loadouts += [person["alternate"]["name"]] if person.get("alternate") else []
+        for loadout in loadouts:
+            files.setdefault(
+                f"{person['name']}: {loadout}",
+                WEB / "public/assets" / person["sprite"],
+            )
+    for key, (name, *_) in content.get("curses", {}).items():
+        icon = curse_icons.get(key, "cancel-out-effect")
+        files.setdefault(
+            name, WEB / "public/assets/icons/yugipedia" / f"genres-{icon}.png"
+        )
+    slug = lambda text: re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    sleeves = [
+        (characters[index]["name"], f"sleeves/{slug(characters[index]['name'])}.jpg")
+        for index in content.get("playable", [])
+    ] + [
+        (row.get("art", ""), f"sleeves/cards/{row['id']}.jpg")
+        for row in content.get("cardSleeves", [])
+    ]
+    for name, (_, path) in zip(numbered(n for n, _ in sleeves), sleeves):
+        files.setdefault(name, WEB / "public/assets" / path)
+    packs = content.get("packs", [])
+    repeated = Counter(pack["name"] for pack in packs)
+    labels = (
+        (
+            f"{pack['name']} ({pack['region']})"
+            if repeated[pack["name"]] > 1 and pack.get("region")
+            else pack["name"]
+        )
+        for pack in packs
+    )  # as survey-150k.js packName()
+    for name, pack in zip(numbered(labels), packs):
+        files.setdefault(name, WEB / "public/assets/packs" / f"{pack['id']}.jpg")
+
+
 def art_index():
     """English answer name -> image file, the same pictures the survey tiles show."""
     content = json.loads((WEB / "public" / "content.json").read_text(encoding="utf8"))
@@ -291,16 +382,38 @@ def art_index():
             files.setdefault(
                 row[0],
                 WEB
-                / "assets/relics"
+                / "public/assets/relics"
                 / (art if re.search(r"\.(png|svg)$", str(art), re.I) else f"{art}.jpg"),
             )
     for name, code in (
         ("Tag Duels", 81332143),
         ("Draft Duels", 3549275),
+        ("Draft Duels (2v2)", 3549275),
         ("Ultimate Collector", 17375316),
     ):
         files[name] = WEB / "public" / f"assets/menu/{code}.jpg"
+    if POLL:
+        poll_art(content, files)
     return files
+
+
+def wish_relics(rows):
+    """The poll's Christmas wish shadow relics, newest first (players who skipped the step are left out)."""
+    relics = [
+        {
+            "at": row.get("received_utc", ""),
+            "from": row.get("country", ""),
+            "name": row.get("relic_name", "").lstrip("'"),
+            "positive": row.get("relic_positive", "").lstrip("'"),
+            "negative": row.get("relic_negative", "").lstrip("'"),
+            "card": row.get("relic_card", ""),
+            "cardName": row.get("relic_card_name", "").lstrip("'"),
+        }
+        for row in rows
+        if any((row.get(column) or "").strip() for column in RELIC_COLUMNS)
+    ]
+    relics.sort(key=lambda relic: relic["at"], reverse=True)
+    return relics
 
 
 def words(wishes):
@@ -323,12 +436,15 @@ def words(wishes):
 def page_template():
     """The page with this survey's name and the world map (tools/survey-map.json) filled in; tools/survey_site.py uses it too."""
     template = (ROOT / "tools/survey_report_template.html").read_text(encoding="utf8")
+    name = SURVEY["label"] + (" Christmas Poll" if POLL else " Player Survey")
     template = template.replace(
         "10K Survey Results", SURVEY["label"] + " Survey Results"
-    ).replace("10K Player Survey", SURVEY["label"] + " Player Survey")
+    ).replace("10K Player Survey", name)
     world = (ROOT / "tools/survey-map.json").read_text(encoding="utf8").strip()
-    assert template.count("/*MAP*/null") == 1
-    return template.replace("/*MAP*/null", world)
+    # The formatter puts a space between a marker and its null.
+    marker = re.compile(r"/\*MAP\*/\s*null")
+    assert len(marker.findall(template)) == 1
+    return marker.sub(lambda _: world, template)
 
 
 def build(text):
@@ -394,15 +510,21 @@ def build(text):
         ],
         "last": max((row.get("received_utc") or "" for row in rows), default=""),
     }
-    return page_template().replace(
-        "/*DATA*/null", json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
-    )
+    if POLL:
+        data["relics"] = wish_relics(rows)
+        data["cards"] = {
+            relic["card"]: thumb(card_file(relic["card"]), CARD_THUMB_WIDTH)
+            for relic in data["relics"]
+            if relic["card"].isdigit() and card_file(relic["card"]).exists()
+        }
+    payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    return re.sub(r"/\*DATA\*/\s*null", lambda _: payload, page_template(), count=1)
 
 
 def main():
     """Command line (see the module docstring)."""
     stamp = datetime.now().strftime("%Y-%m-%dT%H-%M")
-    args = [arg for arg in sys.argv[1:] if arg != "--50k"]
+    args = [arg for arg in sys.argv[1:] if arg not in SURVEYS]
     default = Path(f"{SURVEY['folder']}/{stamp}/survey-report.html")
     if args:
         text = Path(args[0]).read_text(encoding="utf-8-sig")

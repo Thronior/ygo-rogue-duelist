@@ -639,6 +639,7 @@ import {
   maybeShowNewPatchNotes,
 } from "./src/core/patch-notes.js";
 import { initSurvey50k } from "./src/survey/survey-50k.js";
+import { initSurvey150k } from "./src/survey/survey-150k.js";
 import {
   savedDeckSort,
   savedDeckStatus,
@@ -4391,12 +4392,12 @@ function renderTitle() {
   );
   fitMenuTitles();
   initSurvey50k(dialog, content, {
-    unmodded: resultsAllowed,
     music: (id) => {
       surveyTrack = id;
       track(screenMusic());
     },
   });
+  initSurvey150k(dialog, content, { unmodded: resultsAllowed });
   void maybeShowNewPatchNotes(dialog, () => screen === "title" && !modal.open);
 }
 // Menu card names stay on one line in every language: a name too long for its box gets a smaller font instead

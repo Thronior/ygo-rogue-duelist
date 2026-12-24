@@ -11,6 +11,7 @@ the results of the survey that updates every 5 minutes"); the header counts down
 Usage: python tools/survey_live.py [port]          (opens the page in your browser; Ctrl+C stops it)
        python tools/survey_live.py [port] --no-open
        python tools/survey_live.py --50k              the 50K survey (its own answers), on 127.0.0.1:4241
+       python tools/survey_live.py --150k             the 150K + Christmas poll and its wish relics, on 127.0.0.1:4242
 """
 
 import runpy
@@ -94,8 +95,10 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     """Starts the server and opens the page."""
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    # --50k serves the 50K survey (survey_report.py reads the flag), on port 4241 so both pages can stay open.
-    port = int(args[0]) if args else (4241 if "--50k" in sys.argv else 4240)
+    # --50k and --150k serve those surveys (survey_report.py reads the flag), each on its own port so all pages can stay
+    # open.
+    ports = {"--50k": 4241, "--150k": 4242}
+    port = int(args[0]) if args else ports.get(report["FLAG"], 4240)
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     url = f"http://127.0.0.1:{port}/"
     print(

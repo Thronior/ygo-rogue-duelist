@@ -38794,5 +38794,161 @@
   "en": "Search packs or cards",
   "kind": "exact",
   "ctx": "Dec 24: Collection › Packs search box placeholder (mobile.js renderCollection)"
+ },
+ {
+  "group": "ui",
+  "en": "150K player Christmas poll",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "Vote for your favourites and design a Christmas wish shadow relic.",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "Continue poll",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "Take the poll now",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "150K players and Merry Christmas!",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "To celebrate 150K total players and Christmas, I'm running a new popularity poll! Tell me your favourite characters, loadouts, opponents, relics, curses, sleeves and packs.",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "At the end, you can design your own Christmas wish shadow relic. I'll add up to 20 of the relics players send in to the main game.",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "What is your favourite loadout?",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "What is your favourite curse?",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "What is your favourite card sleeve?",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "What is your favourite booster pack?",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "Christmas wish shadow relic",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "Design your own shadow relic: give it a name, a positive effect and a negative effect, then pick a card picture for it. Be as creative or rule-breaking as you like!",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "I'll look through every relic you send in and add up to 20 of them to the main game.",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "Relic name",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "Positive effect",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "Negative effect",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "Card picture",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "Name your shadow relic",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "What does it do for you?",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "What does it cost you?",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "Search for a card",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "No card picked yet.",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "Showing {0} of {1} cards. Type a card name to find more.",
+  "kind": "pattern",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "Thank you for taking the poll! Merry Christmas!",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
+ },
+ {
+  "group": "ui",
+  "en": "I'll share what everyone picked once the poll closes, and the shadow relics I pick will come to the game in a future update.",
+  "kind": "exact",
+  "ctx": "150K player Christmas poll (survey-150k.js, Dec 24): banner, questions and the Christmas wish shadow relic step"
  }
 ]

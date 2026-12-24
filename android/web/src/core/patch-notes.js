@@ -5,11 +5,12 @@
 // first one added to the game (v0.2.36). Fragments are already in the player's language, so i18n.js skips them.
 import { currentLanguage } from "./i18n.js";
 import { replayVersion } from "../generated/replay-version.js";
+import { surveyBanner50k } from "../survey/survey-50k.js";
 import {
-  surveyBanner50k,
-  maybeShowSurvey50k,
-  queueSurvey50k,
-} from "../survey/survey-50k.js";
+  surveyBanner150k,
+  maybeShowSurvey150k,
+  queueSurvey150k,
+} from "../survey/survey-150k.js";
 // localStorage: the last version whose notes the player closed; the name must stay.
 const SEEN_KEY = "ygo-patch-notes-seen";
 // The sheets are laid out 1400 px wide, like the image; the window zooms them to fit.
@@ -63,10 +64,10 @@ function fit(box) {
 async function show(dialog, entries, title, onClosed = null) {
   const parts = (await Promise.all(entries.map(sheet))).filter(Boolean);
   const notes = (html) => `<div class="patch-notes" data-no-i18n>${html}</div>`;
-  // The 50K survey card (survey-50k.js) sits at the very top, above the newest notes, until it is sent (user,
-  // 2026-12-10: "put the survey at the top of the patchnotes thing, not under the latest patchnotes image"); it is
-  // translated, so Arabic gets it too.
-  const top = surveyBanner50k();
+  // The 150K Christmas poll card (survey-150k.js) sits at the very top, above the newest notes, until it is sent (user,
+  // 2026-12-10, for the 50K survey: "put the survey at the top of the patchnotes thing, not under the latest patchnotes
+  // image"); the 50K survey's results card follows it. Both are translated, so Arabic gets them too.
+  const top = surveyBanner150k() + surveyBanner50k();
   dialog(
     title,
     parts.length
@@ -125,21 +126,21 @@ export async function maybeShowNewPatchNotes(dialog, canShow) {
     seen = localStorage.getItem(SEEN_KEY);
   } catch {}
   if (showing) return;
-  // The 50K survey opens once too: on its own when the notes were seen, else once they are closed (survey-50k.js waits
+  // The 150K poll opens once too: on its own when the notes were seen, else once they are closed (survey-150k.js waits
   // for the windows queued behind them).
   if (seen === replayVersion) {
-    maybeShowSurvey50k(canShow);
+    maybeShowSurvey150k(canShow);
     return;
   }
   const { versions } = await loadIndex(),
     entry = versions.find((candidate) => candidate.version === replayVersion);
   if (!entry) {
-    maybeShowSurvey50k(canShow);
+    maybeShowSurvey150k(canShow);
     return;
   }
   if (showing || !canShow()) return;
   showing = true;
-  queueSurvey50k(canShow);
+  queueSurvey150k(canShow);
   await show(dialog, [entry], `What's new in v${replayVersion}`, () => {
     try {
       localStorage.setItem(SEEN_KEY, replayVersion);

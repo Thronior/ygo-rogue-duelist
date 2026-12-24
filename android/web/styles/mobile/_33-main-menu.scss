@@ -19,9 +19,11 @@
   width: 100%;
   height: 100%;
 }
-/* 50K survey not sent yet: a small red dot on the bell, the chat badge's red (survey-50k.js syncSurveyBell50k, 2026-12-10).
-   The white rim keeps it apart from the logo's red characters, which reach the bell on phones. */
-.title .patch-notes-button.has-survey::after {
+/* A survey to answer or results to open: a small red dot on the bell, the chat badge's red (survey-50k.js has-survey,
+   survey-150k.js has-poll; 2026-12-10). The white rim keeps it apart from the logo's red characters, which reach the bell
+   on phones. */
+.title .patch-notes-button.has-survey::after,
+.title .patch-notes-button.has-poll::after {
   content: "";
   position: absolute;
   top: 3px;

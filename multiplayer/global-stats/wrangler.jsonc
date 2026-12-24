@@ -3,6 +3,7 @@
 // players update; set it at release. DAILY_REQUEST_CAP: requests a day before this Worker refuses calls until 00:00 UTC.
 // 10K survey (survey.mjs): SURVEY_CLOSED "true" ends it (closed 2026-11-27, user: results quiz in android/web/survey-results.js); the CSV export needs the secret SURVEY_ADMIN_TOKEN
 // (npx wrangler secret put SURVEY_ADMIN_TOKEN, 16+ characters). 50K survey: SURVEY_50K_CLOSED "true" ends it (closed 2026-12-13 with v0.2.60, the results reveal).
+// 150K + Christmas poll (/v1/survey-150k, user 2026-12-24): open while SURVEY_150K_CLOSED is unset; set it to "true" to end it.
 {
   "name": "ygo-rogue-stats",
   "main": "worker.mjs",
