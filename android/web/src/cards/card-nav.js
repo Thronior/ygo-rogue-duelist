@@ -18,6 +18,9 @@ const CARD_TILES = [
   ['[data-tag="inspect"][data-id]', "id"],
   ["[data-inspect]", "inspect"], // Collection, duel piles, pack card lists, deck lists
 ];
+// An opened pack's cards and the "All your pulls" screen (pack-opening.js; ItsCastle, itch Dec 24: each pull had to be
+// opened and closed on its own).
+const PULL_LISTS = ".pack-pulls,.pack-summary";
 // Shop step order: singles (0), then packs and decks (1), then relics (2); see the header.
 const SHOP_GROUP = { single: 0, pack: 1, deck: 1, artifact: 2 };
 const SHOP_WINDOW = { pack: "[data-pack-inspection]", artifact: ".relic-card" };
@@ -121,7 +124,10 @@ export function buildSequence(el) {
   } else {
     // The split deck editor steps through both panes: the Deck pane, then the Collection pane.
     const entry = CARD_TILES.find(([sel]) => el.matches(sel)),
-      list = el.closest(".draft-card-scroll") || el.closest(".cardgrid");
+      list =
+        el.closest(".draft-card-scroll") ||
+        el.closest(".cardgrid") ||
+        el.closest(PULL_LISTS);
     if (!entry || !list) return null;
     seq = [...list.querySelectorAll(entry[0])]
       .map((tile) => cardItem(tile, entry[1]))

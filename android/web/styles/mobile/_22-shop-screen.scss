@@ -724,6 +724,50 @@
     height: 40px;
   }
 }
+/* The duel's Type prompt on phones (ItsCastle, itch Dec 24: the rows were squashed, so names and icons overlapped). Rows are
+   never shorter than their text. Portrait: 3 columns, icon beside the name; landscape: 7 columns, icon over it. All 21 fit. */
+@media (max-width: 480px), (max-height: 480px) {
+  .prompt:has(.race-choice) > h3 {
+    display: none;
+  }
+}
+@media (max-width: 480px) and (orientation: portrait) {
+  .duel .duel-main .selection-dialog:has(.race-choice) {
+    max-height: calc(100% - 20px);
+  }
+  .prompt .type-choice-grid.race-choice {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: minmax(33px, max-content);
+    gap: 5px;
+  }
+  .prompt .type-choice-grid.race-choice button {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 2px 6px;
+    font-size: 12px;
+    text-align: left;
+  }
+  .prompt .type-choice-grid.race-choice .genre-icon {
+    flex: none;
+  }
+}
+@media (max-height: 480px) {
+  .prompt .type-choice-grid.race-choice {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-auto-rows: minmax(41px, max-content);
+  }
+  .prompt .type-choice-grid.race-choice button {
+    gap: 1px;
+    padding: 1px 2px;
+    font-size: 11px;
+  }
+  .prompt .type-choice-grid.race-choice .genre-icon {
+    width: 24px;
+    height: 24px;
+    flex: none;
+  }
+}
 /* Phone landscape: DNA Rewrite's 21 Types in 3 rows of 7. */
 @media (max-height: 480px) {
   #modal .type-choice-grid.race-choice {
