@@ -204,6 +204,16 @@ export const damageStepModifiers = new Set([
 export const exodiaPieces = new Set([
   33396948, 70903634, 7902349, 44519536, 8124921,
 ]);
+// Card of Safe Return draws only while our Deck holds more than this many cards (deck-out guard).
+const SAFE_RETURN_DECK_FLOOR = 8;
+// At most this many activations of cards with the same name per turn and player (user, 2026-11-23; see activation).
+const SAME_CARD_ACTIVATION_CAP = 3;
+// cpu-decks forum review Dec 24 (g6) rule thresholds (forumDec24BurnActivation).
+const INFERNO_FIRE_BLAST_DAMAGE = 2400; // Red-Eyes Black Dragon's original ATK
+const SWORDS_CONCEALING_MIN_ATK = 1500; // one face-up monster this strong is worth Swords of Concealing Light
+const DARK_SNAKE_LEAD = 1500; // LP lead before Dark Snake Syndrome's equal damage favours us
+const ARMED_LV7_MIN_GAIN = 1000; // value destroyed minus half the ATK of the monster sent
+const HAND_CARD_WORTH = 600; // a card in hand, for Ocean Dragon Lord - Neo-Daedalus's hand-and-field wipe
 // Names of the three Egyptian God cards.
 export const egyptianGods = new Set([
   "Slifer the Sky Dragon",
@@ -292,6 +302,11 @@ const BURN_ONLY = new Set([
   "Sparks",
   "Solar Flare Dragon",
   "Mine Golem",
+  // cpu-decks forum review Dec 24 (g6): the burn cards that had no rule.
+  "Raimei",
+  "Restructer Revolution",
+  "D.D. Dynamite",
+  "Inferno Fire Blast",
 ]);
 // flag Dec 11 (556a5b17): Field Spells whose whole value is the ATK/DEF change fieldSpellBonus prices (fieldSwapLoses).
 const STAT_FIELDS = new Set([
@@ -7072,10 +7087,28 @@ export function smartContext(e, p, L, prompt = null) {
         ? 20000 - Math.max(0, atk(x))
         : -Infinity;
     if (x.location === L.MZONE && (x.controller ?? p) === p) {
+      // cpu-decks forum review Dec 24 (g6, Shougo Aoyama: "utilize the loop ... using Card of Safe Return"): the other
+      // Manticore pays while Card of Safe Return draws for each revival; sent now, it comes back in this End Phase too.
+      if (name(x) === "Manticore of Darkness" && manticoreLoopDraws())
+        return 25000;
       const cost = data(x).type & 0x4000 ? 0 : expendable(x);
       return cost < 2300 ? 10000 - cost : -Infinity;
     }
     return -Infinity;
+  }
+  // True while a revival from our GY draws a card: a face-up Card of Safe Return of ours and a Deck its draw can afford
+  // (the same 8-card floor as its own draw rule). The 3-activations-per-turn cap ends the loop.
+  function manticoreLoopDraws() {
+    const safeReturn = back.find(
+      (x) => face(x) && !x.is_disabled && name(x) === "Card of Safe Return",
+    );
+    // Its draws count toward the same-name cap too: once they are spent, the loop draws nothing.
+    return (
+      !!safeReturn &&
+      myDeck > SAFE_RETURN_DECK_FLOOR &&
+      (e.activationCounts?.get(`${e.turn}:${p}:${safeReturn.code}`) || 0) <
+        SAME_CARD_ACTIVATION_CAP
+    );
   }
   function manticoreCost(c) {
     if (!effectsEnabled(p)) return null;
@@ -7648,12 +7681,13 @@ export function smartContext(e, p, L, prompt = null) {
       )
     )
       return -1;
-    // At most 3 activations of the same card per turn (user, 2026-11-23).
+    // At most SAME_CARD_ACTIVATION_CAP activations of the same card per turn (user, 2026-11-23).
     // Not for a flip-loop monster turning itself face-down (Pacman deck review, 2026-11-30): its script allows it once per
     // turn per copy, so it cannot loop, but with three copies the Flip Summon triggers and re-Sets passed the cap and the
     // third copy stayed face-up.
     if (
-      (e.activationCounts?.get(`${e.turn}:${p}:${c.code}`) || 0) >= 3 &&
+      (e.activationCounts?.get(`${e.turn}:${p}:${c.code}`) || 0) >=
+        SAME_CARD_ACTIVATION_CAP &&
       !(
         FLIP_LOOPERS.includes(name(c)) &&
         c.location === L.MZONE &&
@@ -8870,6 +8904,159 @@ export function smartContext(e, p, L, prompt = null) {
   // score (-1 = no; roughly 60 to 150 = yes, higher is more urgent) or null for no opinion (the generic scoring takes over).
   // A long list of `if (cardName === 'Card name')` blocks, most specific and most dated first; the shared checks (negation, protected
   // boards, equips, Exodia pieces) sit between them. Ends by handing the rest to the generic text-based guesses.
+  // cpu-decks forum review Dec 24 (g6: UberTrainer3000's Johnny Gale, Blue, Bob McGuire, Shougo Aoyama, Shotaro Akaboshi,
+  // Warashibe and Kekeru Goyu decks). Cards that had no rule: a null score passes every chain window, and most were never
+  // played in the 50-duel baselines. undefined = no rule here.
+  function forumDec24BurnActivation(c, cardName, chain) {
+    const ownMain =
+      !chain &&
+      e.player === p &&
+      (e.phase === PHASE_MAIN1 || e.phase === PHASE_MAIN2);
+    const faceUpHere = (zone, cardName) =>
+      zone.some((x) => face(x) && !x.is_disabled && name(x) === cardName);
+    // Restructer Revolution: 200 per card in their hand (0 of 651 offers).
+    if (cardName === "Restructer Revolution") {
+      const burn = burnDamage(200 * q(1 - p, L.HAND).length);
+      return burn >= e.lp[1 - p] ? 130 : burn >= 600 ? 90 : -1;
+    }
+    // D.D. Dynamite: 300 per banished card of theirs. It grows as they banish, so it waits for 1200 unless it wins now
+    // or their removal is about to take it.
+    if (cardName === "D.D. Dynamite") {
+      const burn = burnDamage(300 * q(1 - p, L.REMOVED).length);
+      if (burn <= 0) return -1;
+      if (burn >= e.lp[1 - p]) return 130;
+      if (chain && !face(c) && setCardThreatened(c)) return 95;
+      return burn >= 1200 ? 80 : -1;
+    }
+    // Inferno Fire Blast (0 of 333 offers): our face-up Red-Eyes Black Dragon's 2400 as damage, but it cannot attack this
+    // turn. In Main Phase 1 only when that wins, on the opening turn, or when it has no battle worth making.
+    if (cardName === "Inferno Fire Blast") {
+      const dragons = own.filter(
+        (x) => face(x) && name(x) === "Red-Eyes Black Dragon",
+      );
+      const burn = burnDamage(INFERNO_FIRE_BLAST_DAMAGE);
+      if (!ownMain || !dragons.length || burn <= 0) return -1;
+      if (burn >= e.lp[1 - p]) return 130;
+      if (e.phase === PHASE_MAIN2 || openingTurn) return 90;
+      const battle = dragons.some(
+        (dragon) =>
+          !enemy.length ||
+          enemy.some((x) => !known(x) || power(x) < atk(dragon)),
+      );
+      return battle ? -1 : 85;
+    }
+    // Black Dragon's Chick sends itself to the GY for a Red-Eyes Black Dragon from the hand.
+    if (cardName === "Black Dragon's Chick" && c.location === L.MZONE)
+      return ownMain && hand.some((x) => name(x) === "Red-Eyes Black Dragon")
+        ? 85
+        : -1;
+    // Red-Eyes Wyvern banishes itself from the GY in our End Phase for a Red-Eyes monster there: free (its trigger passed).
+    if (cardName === "Red-Eyes Wyvern" && c.location === L.GRAVE)
+      return chain ? 90 : -1;
+    // Swords of Concealing Light (0 of 503 offers): their face-up monsters go face-down and stay there for two of our
+    // turns. In our Main Phase, against a real monster or two (Tokens cannot be Set).
+    if (cardName === "Swords of Concealing Light") {
+      if (!ownMain) return -1;
+      const flipped = enemy.filter(
+        (x) => face(x) && !(data(x).type & TYPE_TOKEN),
+      );
+      return flipped.length &&
+        (danger ||
+          flipped.length >= 2 ||
+          flipped.some((x) => atk(x) >= SWORDS_CONCEALING_MIN_ATK) ||
+          remainingAttackers().length)
+        ? 80
+        : -1;
+    }
+    // Dark Snake Syndrome (0 of 205 offers) hurts both players the same, 200 then doubling: only while we lead clearly.
+    if (cardName === "Dark Snake Syndrome")
+      return ownMain &&
+        burnDamage(1000) > 0 &&
+        e.lp[p] >= e.lp[1 - p] + DARK_SNAKE_LEAD &&
+        !faceUpHere([...back, ...theirBack], cardName)
+        ? 70
+        : -1;
+    // Solomon's Lawbook (0 of 3,614 chain offers) skips our next Standby Phase: our Swords of Concealing Light counts its
+    // turns there, so it stays a turn longer, and Dark Snake Syndrome does not hit while we trail. Once, at their End Phase.
+    if (cardName === "Solomon's Lawbook")
+      return chain &&
+        e.player !== p &&
+        e.phase === PHASE_END &&
+        !(e.activationCounts?.get(`${e.turn}:${p}:${c.code}`) > 0) &&
+        (faceUpHere(back, "Swords of Concealing Light") ||
+          (faceUpHere(back, "Dark Snake Syndrome") && e.lp[p] <= e.lp[1 - p]))
+        ? 70
+        : -1;
+    // Pyro Clock of Destiny moves a turn count on by one: our Final Countdown (in our GY once activated) or their Swords
+    // of Revealing Light; its pick is pyroClockScore.
+    if (cardName === "Pyro Clock of Destiny")
+      return grave.some((x) => name(x) === "Final Countdown")
+        ? 85
+        : faceUpHere(theirBack, "Swords of Revealing Light")
+          ? 75
+          : -1;
+    // House of Adhesive Tape is only offered for their Normal or Flip Summoned monster with 500 or less DEF: destroy it.
+    if (cardName === "House of Adhesive Tape") return chain ? 90 : -1;
+    // Appropriate is only offered when they draw outside the Draw Phase; it then draws 2 for each such draw.
+    if (cardName === "Appropriate") return chain ? 85 : -1;
+    // Inferno Hammer's battle trigger turns one of their face-up monsters face-down (its pick avoids Flip monsters).
+    if (cardName === "Inferno Hammer" && c.location === L.MZONE)
+      return chain &&
+        enemy.some((x) => face(x) && !(data(x).type & (TYPE_TOKEN | TYPE_FLIP)))
+        ? 85
+        : -1;
+    // Armed Dragon LV7 (never used): a monster from the hand destroys every face-up monster of theirs with ATK at most its.
+    if (cardName === "Armed Dragon LV7" && c.location === L.MZONE)
+      return ownMain && (armedLv7Pick()?.gain ?? 0) >= ARMED_LV7_MIN_GAIN
+        ? 88
+        : -1;
+    // Ocean Dragon Lord - Neo-Daedalus sends our face-up Umi for both hands and every other card on the field: like
+    // Levia-Dragon - Daedalus, only when they lose clearly more than we do (a card in hand counted as 600).
+    if (
+      cardName === "Ocean Dragon Lord - Neo-Daedalus" &&
+      c.location === L.MZONE
+    ) {
+      const fuel = (x) =>
+        face(x) && ["Umi", "A Legendary Ocean"].includes(name(x));
+      if (!ownMain || !back.some(fuel)) return -1;
+      const theirs =
+          enemyPower +
+          theirBack.length * 800 +
+          q(1 - p, L.HAND).length * HAND_CARD_WORTH,
+        ours =
+          ownPower -
+          atk(c) +
+          back.filter((x) => !fuel(x)).length * 800 +
+          hand.length * HAND_CARD_WORTH;
+      return theirs > ours + 1000 ? 115 : -1;
+    }
+    return undefined;
+  }
+  // Armed Dragon LV7's cost: the monster in hand whose ATK destroys the most of theirs for the least we give up.
+  // {card, gain} or null.
+  function armedLv7Pick() {
+    let best = null;
+    for (const fodder of hand) {
+      if (!(data(fodder).type & TYPE_MONSTER) || exodiaPieces.has(fodder.code))
+        continue;
+      const reach = Math.max(0, atk(fodder));
+      const killed = enemy.filter((x) => face(x) && atk(x) <= reach);
+      if (!killed.length) continue;
+      const gain =
+        killed.reduce((sum, x) => sum + targetValue(x), 0) - reach / 2;
+      if (!best || gain > best.gain) best = { card: fodder, gain };
+    }
+    return best;
+  }
+  // Pyro Clock of Destiny's pick: our Final Countdown, else their Swords of Revealing Light; never a count of theirs that
+  // helps them or one of ours that would end our own lock sooner.
+  function pyroClockScore(cand) {
+    const mine = (cand.controller ?? cand.owner) === p;
+    if (name(cand) === "Final Countdown") return mine ? 100000 : -100000;
+    if (name(cand) === "Swords of Revealing Light")
+      return mine ? -90000 : 50000;
+    return mine ? 0 : -50000;
+  }
   function activationValue(c, chain = false) {
     const cardName = name(c),
       cardData = data(c),
@@ -8877,6 +9064,10 @@ export function smartContext(e, p, L, prompt = null) {
       text = e.cards.get(c.code)?.desc || "";
     // The game's own custom coin toss Spell: its policy lives in custom-card-policy.js.
     if (c.code === COIN_TOSS_SPELL) return coinSpellValue(e, p, L);
+    {
+      const forumRule = forumDec24BurnActivation(c, cardName, chain);
+      if (forumRule !== undefined) return forumRule;
+    }
     // Tower of Babel itself (a Continuous Trap): flip it at the first chance, since only Spells activated while it is
     // face-up count. Not when a Tower is already up, and not while you hold 3 or more Spells yourself, which would
     // mostly punish you.
@@ -13293,7 +13484,8 @@ export function smartContext(e, p, L, prompt = null) {
     // Set card of theirs in the Spell & Trap Zone (and its pick never takes ours, targetScore).
     if (cardName === "Bait Doll")
       return theirBack.some((x) => !face(x) && x.sequence < 5) ? 55 : -1;
-    if (cardName === "Card of Safe Return") return myDeck > 8 ? 45 : -1;
+    if (cardName === "Card of Safe Return")
+      return myDeck > SAFE_RETURN_DECK_FLOOR ? 45 : -1;
     if (cardName === "Coffin Seller" || cardName === "Temple of the Kings")
       return 45;
     // flag Dec 7 (05512797db): the "no second Steelcage beside our face-up Swords/Steelcage" rule further down was never
@@ -16149,6 +16341,7 @@ export function smartContext(e, p, L, prompt = null) {
       Sparks: 200,
       "Tremendous Fire": 1000,
       "Final Flame": 600,
+      Raimei: 300, // cpu-decks forum review Dec 24 (g6, Bob McGuire and Kekeru Goyu): 0 of 623 offers with no rule
     };
     if (cardName === "Goblin Thief" && !t4Review) return null;
     if (cardName in simpleBurn)
@@ -19184,6 +19377,15 @@ export function smartContext(e, p, L, prompt = null) {
     if (replayRule("efficient_sacrifice") && name(c) === "Dark Dust Spirit")
       return summonScore(c) > 0;
     if (exodiaPieces.has(c.code)) return false;
+    // cpu-decks forum review Dec 24 (g6, Bob McGuire after game 23 turn 1): Black Dragon's Chick only sends itself face-up,
+    // so beside a Red-Eyes Black Dragon in hand it is Summoned for it (it was Set and the Dragon stayed in hand).
+    if (
+      name(c) === "Black Dragon's Chick" &&
+      c.location === L.HAND &&
+      effectsEnabled(p) &&
+      hand.some((x) => name(x) === "Red-Eyes Black Dragon")
+    )
+      return true;
     /* review Dec 23b (55ceddf3; user: misplay): Hand of Nephthys beside a monster it can Tribute is summoned for Sacred Phoenix of Nephthys at once (summonScore 150); The Thing in the Crater was Set instead for turns. */ if (
       name(c) === "Hand of Nephthys" &&
       c.location === L.HAND &&
@@ -22971,6 +23173,33 @@ export function smartContext(e, p, L, prompt = null) {
         : -1000000000;
     if (effectName === "Hammer Shot" && cand.location === L.MZONE)
       return cand.controller !== p ? 10000 + targetValue(cand) : -1000000000;
+    // cpu-decks forum review Dec 24 (g6) picks for the rules in forumDec24BurnActivation.
+    if (effectName === "Pyro Clock of Destiny") return pyroClockScore(cand);
+    if (effectName === "Armed Dragon LV7" && cand.location === L.HAND) {
+      const pick = armedLv7Pick();
+      return pick && same(pick.card, cand) ? 100000 : -100000 - atk(cand);
+    }
+    // Crimson Ninja's FLIP destroys a Trap: theirs, a face-up one first (a Set card may be a Spell and stays).
+    if (effectName === "Crimson Ninja" && cand.location === L.SZONE)
+      return cand.controller !== p
+        ? face(cand)
+          ? 10000 + backValue(cand)
+          : 5000
+        : -1000000000;
+    // Mysterious Guard's FLIP returns its first target to the top of the Deck: their best face-up monster; one of ours
+    // only when it must, the cheapest.
+    // Inferno Hammer turns their best face-up monster face-down, not a Flip monster (it would flip again for its effect).
+    if (
+      (effectName === "Mysterious Guard" || effectName === "Inferno Hammer") &&
+      cand.location === L.MZONE
+    )
+      return cand.controller !== p
+        ? 10000 +
+            targetValue(cand) -
+            (effectName === "Inferno Hammer" && data(cand).type & TYPE_FLIP
+              ? 9000
+              : 0)
+        : -1000000 - targetValue(cand);
     if (effectName === "Mind Control" && cand.location === L.MZONE)
       return cand.controller !== p
         ? 20000 + (face(cand) ? targetValue(cand) + atk(cand) / 1000 : 900)

@@ -4046,6 +4046,15 @@ export function deckPolicy(x) {
       )
         return 197000;
       if (effectName === "Gold Sarcophagus") {
+        // cpu-decks forum review Dec 24 (g6, Shougo Aoyama: "He will use Gold Sarcophagus to banish Manticore of Darkness"):
+        // a Manticore for the End Phase loop with Card of Safe Return (held, or still in the Deck), below Giant Rex.
+        if (
+          nm === "Manticore of Darkness" &&
+          [...pool, ...q(p, L.DECK)].some(
+            (x) => name(x) === "Card of Safe Return",
+          )
+        )
+          return 108000;
         // cpu-decks forum review 2026-12-14 (plants group, Xaddgx's Infernal Flame Emperor: "Giant Rex, Pot of Greed, Graceful
         // Charity, Infernal Flame Emperor..."): a monster that comes back by itself when banished (Giant Rex) first, two cards from one.
         if (
