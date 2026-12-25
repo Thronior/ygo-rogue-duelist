@@ -2,6 +2,39 @@
  "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: the public Shadow Betting version this entry ships in (1.0, 1.1...; tools/shadow_betting_version.py); tools/publish_shadow_betting.py refuses to publish a version without its entry.",
  "entries": [
   {
+   "version": "1.18",
+   "date": "2026-12-25",
+   "notes": {
+    "en": [
+     "Updated to YGO Rogue Duelist 0.2.68: 41 new opponents from the cpu-decks forum and a smarter CPU that knows dozens more cards."
+    ],
+    "de": [
+     "Aktualisiert auf YGO Rogue Duelist 0.2.68: 41 neue Gegner aus dem cpu-decks-Forum und eine klügere CPU, die Dutzende weitere Karten kennt."
+    ],
+    "es": [
+     "Actualizado a YGO Rogue Duelist 0.2.68: 41 rivales nuevos del foro cpu-decks y una CPU más lista que conoce decenas de cartas más."
+    ],
+    "fr": [
+     "Mis à jour vers YGO Rogue Duelist 0.2.68 : 41 nouveaux adversaires venus du forum cpu-decks et un CPU plus malin qui connaît des dizaines de cartes en plus."
+    ],
+    "it": [
+     "Aggiornato a YGO Rogue Duelist 0.2.68: 41 nuovi avversari dal forum cpu-decks e una CPU più furba che conosce decine di carte in più."
+    ],
+    "ja": [
+     "YGO Rogue Duelist 0.2.68に更新：cpu-decksフォーラムからの新しい対戦相手41人と、さらに数十枚のカードを使いこなす賢くなったCPU。"
+    ],
+    "ko": [
+     "YGO Rogue Duelist 0.2.68로 업데이트: cpu-decks 포럼에서 온 새 상대 41명과 수십 장의 카드를 더 다룰 줄 아는 더 똑똑한 CPU."
+    ],
+    "pt": [
+     "Atualizado para YGO Rogue Duelist 0.2.68: 41 novos oponentes do fórum cpu-decks e uma CPU mais esperta que conhece dezenas de cartas a mais."
+    ],
+    "zh": [
+     "更新到 YGO Rogue Duelist 0.2.68：来自 cpu-decks 论坛的 41 名新对手，以及多掌握了数十张卡的更聪明的 CPU。"
+    ]
+   }
+  },
+  {
    "version": "1.17",
    "date": "2026-12-24",
    "notes": {
