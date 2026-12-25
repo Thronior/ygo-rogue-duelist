@@ -2,28 +2,34 @@
 
 A single-player roguelike deckbuilder built on Yu-Gi-Oh! duels: pick a duelist, draft from era-accurate booster packs, collect relics and fight through a campaign of CPU opponents.
 
-- **Webapp:** [itch.io](https://thronior.itch.io/ygo-rogue). It also runs in desktop browsers.
+It runs on four platforms, all from the same game files:
+
+- **Web:** play in the browser at [ygo-rogue.pages.dev](https://ygo-rogue.pages.dev) or on [itch.io](https://thronior.itch.io/ygo-rogue), on desktop or phone.
 - **Android:** install `YGO-Rogue-Android.apk` from the latest [GitHub release](https://github.com/Thronior/ygo-rogue-duelist/releases) on Android 10 or newer. See [android/README.md](android/README.md) for controls and save behavior.
-- **Arabic:** the interface and card text also ship in Arabic; see [docs/ARABIC.md](docs/ARABIC.md).
+- **Windows:** run `YGO-Rogue-Windows-Setup.exe` from the latest [GitHub release](https://github.com/Thronior/ygo-rogue-duelist/releases). It installs a small app that shows the game in Microsoft Edge WebView2 and keeps itself and the game up to date.
+- **Linux:** unpack `YGO-Rogue-Linux-x86_64.tar.gz` from the latest [GitHub release](https://github.com/Thronior/ygo-rogue-duelist/releases). It is a small app that shows the game in the system's WebKitGTK (2.36 or newer) and keeps itself and the game up to date.
+
+The game is in 13 languages: English, German, Spanish, French, Indonesian, Italian, Portuguese, Turkish, Japanese, Korean, Simplified Chinese, Traditional Chinese and Arabic. How the translations are made is in [docs/i18n/README.md](docs/i18n/README.md).
+
+It also has online Tag Duels and Draft Duels, spectating, replays and a mod loader.
 
 Making your own version? Online play needs its own servers: see [SELF-HOSTING.md](SELF-HOSTING.md).
 
-## Mods (this branch)
+## Mods
 
-The game is getting a mod loader. This `mod-maker` branch holds the **Mod Maker**, a web page that makes mod ZIPs
-without code, and the guides for anyone making mods:
+Every version of the game installs mods from ZIP files: **Mods** on the main menu, then **Install a mod…**. Mods can
+add cards, relics, duelists, packs and more.
 
-- Use the Maker online: https://mod-maker.ygo-rogue.pages.dev (its source is in [mod-maker/](mod-maker)).
-- Make a mod the in-game loader accepts: [docs/modding/README.md](docs/modding/README.md).
+- Make one without code in the **Mod Maker**: https://mod-maker.ygo-rogue.pages.dev, also behind **Make a mod** in
+  the game's Mods window. Its source is in [mod-maker/](mod-maker).
+- Make one by hand: [docs/modding/README.md](docs/modding/README.md).
 - Every file a mod can hold: [docs/modding/MODDING.md](docs/modding/MODDING.md), with examples in
   [docs/modding/examples/](docs/modding/examples).
 - Writing card scripts, relic scripts and effect blocks in Lua: [docs/modding/LUA.md](docs/modding/LUA.md).
 
-The game has the mod loader since 0.2.56: the Maker's "Test in game" opens https://ygo-rogue.pages.dev.
-
 The game is an unofficial fan project. Yu-Gi-Oh! cards, characters, artwork and music belong to their respective owners. See [assets/CREDITS.md](assets/CREDITS.md).
 
-> The native Windows desktop edition is retired and its source has been removed. The webapp and Android app are the only supported versions. Saves from the old desktop app can be imported in the webapp's Settings.
+> The old native Windows desktop edition is retired and its source has been removed; the Windows app above replaces it. Saves from the old desktop app can be imported in the game's Settings.
 
 ## Use the Dueling AI in your own project
 
@@ -35,13 +41,13 @@ runtime/ai/node.exe tools/dueling_ai_demo.mjs
 
 ## How it fits together
 
-The Android app and the webapp share one client. The duel runs on the Project Ignis/EDOPro core compiled to WebAssembly (`ocgcore-wasm`). The campaign rules are Python, run in the browser by Pyodide. Android wraps the same web client in a small WebView app.
+Every platform runs the same web client. The duel runs on the Project Ignis/EDOPro core compiled to WebAssembly (`ocgcore-wasm`). The campaign rules are Python, run in the browser by Pyodide. Android wraps the web client in a small WebView app (`android/`); the Windows and Linux apps are small launchers that download the web build and show it in WebView2 or WebKitGTK. Their source is kept outside this repository.
 
 ## Project layout
 
 | Path                           | What it holds                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `game/`                        | Campaign rules shared by both builds, sorted into folders (below). Every module ships; in the page they run under Pyodide from `/game/game/` (`tools/build_android.py`, `android/web/mobile.js`). Modules keep flat names (`import content`): `game/game_path.py` puts each folder on `sys.path` and knows where `data/` and `saves/` are. Tools and tests put `game/` on `sys.path` and call `game_path.install()`. New functions get type hints; `core/game_types.py` names the shared shapes, and `python -m mypy` checks them. |
+| `game/`                        | Campaign rules shared by every build, sorted into folders (below). Every module ships; in the page they run under Pyodide from `/game/game/` (`tools/build_android.py`, `android/web/mobile.js`). Modules keep flat names (`import content`): `game/game_path.py` puts each folder on `sys.path` and knows where `data/` and `saves/` are. Tools and tests put `game/` on `sys.path` and call `game_path.install()`. New functions get type hints; `core/game_types.py` names the shared shapes, and `python -m mypy` checks them. |
 | `android/web/`                 | The web/Android client. `index.html` and the `mobile.js` entry sit at its root; the stylesheets are SCSS in `styles/` (`mobile.scss` lists its parts in order), compiled to `.css` by `tools/build_styles.mjs`; every other module is in a feature folder of `src/` (`engine/` with `duel.js`, `ai/` with `smart_policy.js`, `duel/`, `deck/`, `shop/`, `mods/`, `multiplayer/` and so on; `generated/` holds the modules the build writes). `public/` holds the data and assets, served at the app's root; `vendor/` and `pyodide/` hold the vendored engine and Pyodide. Release builds bundle the modules into a few files (`tools/bundle_client.mjs`). |
 | `android/src/`, `android/res/` | The Android WebView shell and in-app updater.                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `assets/data/`                 | Game data in JSON: packs, characters, relics (`tuning.json`), opponents. CPU deck lists are in `assets/data/decks/*.ydk`. See [assets/data/EDITING.md](assets/data/EDITING.md). `assets/data/sources/` keeps reference material that the game doesn't read.                                                                                                                                                                                                                             |
@@ -60,10 +66,10 @@ The Android app and the webapp share one client. The duel runs on the Project Ig
 
 The campaign modules in `game/` are sorted into folders (`game_path.FOLDERS`):
 
-- **`core/`**, saves, game content and the shared campaign rules, plus `mobile_backend.py`, the client's entry point into Python: `storage.py`, `content.py`, `campaign.py`, `campaign_catalog.py`, `deck_files.py`, `custom_cards.py`, `encounters.py`, `loss_reason.py`, `debug_codes.py`, `mobile_backend.py`
-- **`run/`**, a run from start to finish: encounters, bosses, modes, Tag, Collector, the shop and duel rewards: `campaign_expansion.py`, `run_timeline.py`, `endless.py`, `easy_mode.py`, `sandbox.py`, `secret_challenge.py`, `boss_selection.py`, `boss_preview.py`, `tag_campaign.py`, `collector.py`, `fallen_collectors.py`, `stall_weights.py`, `payment.py`, `deck_slots.py`, `deck_view.py`, `feedback_update.py`, `shop_rewards.py`, `duel_rewards.py`, `reward_slots.py`
+- **`core/`**, saves, game content and the shared campaign rules, plus `mobile_backend.py`, the client's entry point into Python: `storage.py`, `content.py`, `game_types.py`, `campaign.py`, `campaign_catalog.py`, `deck_files.py`, `custom_cards.py`, `encounters.py`, `loss_reason.py`, `debug_codes.py`, `mobile_backend.py`
+- **`run/`**, a run from start to finish: encounters, bosses, modes, Tag, Collector, the shop and duel rewards: `campaign_expansion.py`, `run_timeline.py`, `endless.py`, `easy_mode.py`, `sandbox.py`, `secret_challenge.py`, `boss_selection.py`, `boss_preview.py`, `tag_campaign.py`, `collector.py`, `fallen_collectors.py`, `stall_weights.py`, `payment.py`, `single_prices.py`, `deck_slots.py`, `deck_view.py`, `feedback_update.py`, `shop_rewards.py`, `duel_rewards.py`, `reward_slots.py`
 - **`cards/`**, card rarity, packs and their odds, and randomized cards: `card_rarity.py`, `golden_cards.py`, `pack_odds.py`, `pack_merges.py`, `random_cards.py`, `randomizer.py`
-- **`relics/`**, relics, their effects, fusions and the weights that pick them: `approved_relics.py`, `approved_relic_effects.py`, `archetype_relics.py`, `artifact_effects.py`, `artifact_expansion.py`, `artifact_text.py`, `choice_relics.py`, `cursed_relics.py`, `draft_relics.py`, `variant_relics.py`, `relic_affinity.py`, `relic_fusions.py`, `passives.py`, `pure_chaos.py`, `relics_dec9.py`, `relics_dec9b.py`, `relics_dec10.py`, `relics_dec10_a.py`, `relics_dec10_b.py`, `relics_dec10_c.py`, `relics_dec13.py`
+- **`relics/`**, relics, their effects, fusions and the weights that pick them: `approved_relics.py`, `approved_relic_effects.py`, `archetype_relics.py`, `artifact_effects.py`, `artifact_expansion.py`, `artifact_text.py`, `choice_relics.py`, `cursed_relics.py`, `draft_relics.py`, `variant_relics.py`, `relic_affinity.py`, `relic_fusions.py`, `passives.py`, `pure_chaos.py`, `relics_dec9.py`, `relics_dec9b.py`, `relics_dec10.py`, `relics_dec10_a.py`, `relics_dec10_b.py`, `relics_dec10_c.py`, `relics_dec13.py`, `relics_dec24.py`, `relics_dec24b.py`, `relic_stats.py`
 - **`progression/`**, achievements, challenge levels, character unlocks, sleeves and device sync: `achievement_model.py`, `challenge_levels.py`, `character_progression.py`, `character_variants.py`, `unlocks.py`, `sleeve_progress.py`, `progress_sync.py`
 - **`modding/`**, what mods change in the campaign (mod_hooks and the other `mod_*` modules): `mod_deck_rules.py`, `mod_events.py`, `mod_feats.py`, `mod_hooks.py`, `mod_modes.py`, `mod_randomizer.py`, `mod_relic_blocks.py`, `mod_saves.py`, `mod_shop.py`, `mod_shop_items.py`, `mod_unlocks.py`, `mod_weights.py`
 
