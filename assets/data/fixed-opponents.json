@@ -236,10 +236,7 @@
         "tier": 3,
         "deck": "rex-raptor-tier-3",
         "source": "User-requested Dinosaur / Ultra Evolution Pill list (2026-11-06)",
-        "fixed": true,
-        "limit_exceptions": {
-          "Sinister Serpent": 2
-        }
+        "fixed": true
       }
     ],
     "9": [
@@ -265,10 +262,7 @@
         "tier": 3,
         "deck": "bonz-tier-3",
         "source": "User-requested Zombie / Vampire Genesis list (2026-11-06)",
-        "fixed": true,
-        "limit_exceptions": {
-          "Vampire Lord": 2
-        }
+        "fixed": true
       }
     ],
     "10": [

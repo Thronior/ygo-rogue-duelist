@@ -818,9 +818,9 @@ Example: `examples/roster-sample`.
   list or use `[]` to clear an inherited list. The core follows the same starting pool and Deck rules as signature cards.
 - **As an opponent:** `"opponent": {"decks": ["<tier 1 deck>", "<tier 2 deck>", "<tier 3 deck>"]}` (names from
   `data/decks/index.json` or `.ydk` file names). Optional: `"tiers": [2, 3]` keeps them to those tiers' duels,
-  `"boss": false` keeps them out of boss duels, and `"limited_list": false` lets their decks hold 3 of a card the
-  Limited List limits. Mod Studio's `studio_tiers`, `boss_allowed: false` and `deck_alternatives` (the first deck of
-  each tier is played; with them, `limited_list` defaults to false) are read the same way.
+  `"boss": false` keeps them out of boss duels. Opponent decks follow no banlist, only the 3-copy rule. Mod Studio's
+  `studio_tiers`, `boss_allowed: false` and `deck_alternatives` (the first deck of each tier is played) are read the
+  same way.
 - A new duelist is unlocked from the start, unless it has `"unlock": {"metric": "won_as:0", "target": 1,
 "description": "Win a run with Yami Yugi"}` or `"unlock": {"achievement": "<id>"}` (see "Unlocks" under
   Achievements). `"playable": false` keeps it off the roster.

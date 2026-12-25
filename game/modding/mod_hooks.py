@@ -386,13 +386,6 @@ def _add_character(content, raw):
             )
             for tier, deck in enumerate(decks)
         ]
-        # "limited_list": false lets this opponent's decks hold up to 3 of a card the Limited List limits. Mod Studio
-        # opponents (they give "deck_alternatives") are built that way (Sairox's GX Expansion, user Dec 21).
-        if opponent.get("limited_list") is False or (
-            opponent.get("limited_list") is None and "deck_alternatives" in opponent
-        ):
-            for row in rows:
-                row["ignore_limited_list"] = True
         content.FIXED_OPPONENTS[str(character_id)] = rows
         content.GAME_DECKS[character_id] = rows
     unlock = raw.get("unlock")

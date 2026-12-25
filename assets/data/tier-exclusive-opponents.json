@@ -437,10 +437,7 @@
         "continuous",
         "field"
       ],
-      "reward_pack": "WC4-24",
-      "limit_exceptions": {
-        "Graceful Charity": 2
-      }
+      "reward_pack": "WC4-24"
     },
     {
       "character": 56,
@@ -619,10 +616,6 @@
         "battle"
       ],
       "reward_pack": "EN-MFC",
-      "limit_exceptions": {
-        "Mystical Space Typhoon": 2,
-        "Call of the Haunted": 2
-      },
       "source": "User-approved exact 40-card deck; 205/430 wins against current T2 roster."
     },
     {
@@ -672,8 +665,7 @@
         "highlevel",
         "healing"
       ],
-      "reward_pack": "WC4-24",
-      "ignore_limited_list": true
+      "reward_pack": "WC4-24"
     },
     {
       "character": 76,
@@ -844,10 +836,7 @@
       ],
       "source": "User-provided deck assignment",
       "fixed": true,
-      "reward_pack": "WC4-24",
-      "limit_exceptions": {
-        "Creature Swap": 3
-      }
+      "reward_pack": "WC4-24"
     },
     {
       "character": 83,
@@ -1015,11 +1004,7 @@
       ],
       "source": "Player decklist (Nori, Discord #Gozaburo Kaiba T1, 2026-11-23; CPU deck review 2026-11-23), placed by the user as Gozaburo Kaiba Tier 1, 2026-11-23",
       "fixed": true,
-      "reward_pack": "WC4-23",
-      "limit_exceptions": {
-        "Painful Choice": 3,
-        "Witch of the Black Forest": 3
-      }
+      "reward_pack": "WC4-23"
     },
     {
       "character": 104,
@@ -1042,10 +1027,7 @@
       ],
       "source": "Player decklist (Kyky, Discord #Johnny Steps T1, 2026-11-22; CPU deck review 2026-11-23), placed by the user as Johnny Steps Tier 1, 2026-11-23",
       "fixed": true,
-      "reward_pack": "WC4-24",
-      "limit_exceptions": {
-        "Witch of the Black Forest": 3
-      }
+      "reward_pack": "WC4-24"
     },
     {
       "character": 122,
@@ -1234,12 +1216,7 @@
       ],
       "source": "Player decklist (Araw, Discord \"Mushroom Man Controll\", built from the Yami Yugi Tier 1 slot, 2026-11-29; CPU deck review 2026-11-30; deck sim 2026-11-30: 68.6% T1 / 62.9% T2 / 52.8% T3, rated Tier 3), placed by the user as Mushroom Man Tier 3, 2026-11-30; portrait: the user's picture",
       "fixed": true,
-      "reward_pack": "WC4-23",
-      "limit_exceptions": {
-        "Sangan": 3,
-        "Swords of Revealing Light": 3,
-        "Call of the Haunted": 3
-      }
+      "reward_pack": "WC4-23"
     },
     {
       "character": 141,
@@ -1262,10 +1239,7 @@
       ],
       "source": "Player decklist (Araw, Discord \"Relinquished Turbo chaos\", 2026-11-30; CPU deck review 2026-11-30; deck sim 2026-11-30: 85.9% T1 / 83.1% T2 / 66.9% T3, too strong for every tier), placed by the user as Relinquished Tier 4 (Endless), 2026-12-01; portrait: the user's picture",
       "fixed": true,
-      "reward_pack": "WC4-23",
-      "limit_exceptions": {
-        "Upstart Goblin": 2
-      }
+      "reward_pack": "WC4-23"
     },
     {
       "character": 142,
@@ -1625,14 +1599,7 @@
       ],
       "source": "Player decklist (MAGIKYLE, Discord cpu-decks forum \"Ryou Bakura (Opening | T1 | T2 | T3)\"; CPU deck review 2026-12-14) with the user's changes (Dec 14): Enemy Controller, Fissure and one Trap Hole -> Tribute to the Doomed and Acid Trap Hole, the 2nd copies of weak Normal Monsters out, 2 Vorse Raider and Shrink in, one Book of Taiyou and Dark Mirror Force out; deck sim 54.7% T1 / 42.5% T2 / 19.5% T3; placed at Tier 1 (user, 2026-12-15: \"Yes, add all five\"); portrait: the game's existing Ryou Bakura portrait; Tier 3 deck: MAGIKYLE's Discord cpu-decks forum list \"Ryou Bakura (Opening | T1 | T2 | T3)\" (40+0), deck sim 77.9% T1 / 73.1% T2 / 52.2% T3, placed (user, 2026-12-15: \"Yes, add them all\"; existing duelists get a deck only in a tier where they have none); limit_exceptions keep the Tier 3 list as MAGIKYLE posted and as simmed (3 Change of Heart, 3 Snatch Steal, 3 Creature Swap, 2 Monster Reborn, 3 Witch of the Black Forest)",
       "fixed": true,
-      "reward_pack": "WC4-24",
-      "limit_exceptions": {
-        "Change of Heart": 3,
-        "Snatch Steal": 3,
-        "Creature Swap": 3,
-        "Monster Reborn": 2,
-        "Witch of the Black Forest": 3
-      }
+      "reward_pack": "WC4-24"
     },
     {
       "character": 214,

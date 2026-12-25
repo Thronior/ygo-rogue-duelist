@@ -14,7 +14,7 @@ _ERA_CARDS = {}
 
 
 MIN_MAIN_CARDS = 20  # an opponent deck file needs at least this many Main Deck cards
-MAX_COPIES = 3  # Ultimate Collector's copy limit per card name, before its banlist
+MAX_COPIES = 3  # copy limit per card name in an opponent deck (no banlist)
 
 
 def _era_cards(path):
@@ -78,28 +78,13 @@ def read(name: str, fallback):
         raise ValueError(
             deck_path.name + ": unknown/out-of-pool card ID " + str(missing[0])
         )
-    counts = Counter(aliases.get(cid, cid) for cid in all_cards)
-    # Match Ultimate Collector: named copies count across Main, Extra and Side.
-    limits = json.loads(
-        (ROOT.parent / "collector-banlist.json").read_text(encoding="utf8")
-    )["names"]
-    named_counts = Counter(
-        cards[cid]["name"] for cid in counts for _ in range(counts[cid])
-    )
+    # Named copies count across Main, Extra and Side. Opponent decks follow no banlist, only the 3-copy rule
+    # (user, 2026-12-25: "remove banlist checks entirely ... for all").
+    named_counts = Counter(cards[aliases.get(cid, cid)]["name"] for cid in all_cards)
     for card_name, copies in named_counts.items():
-        maximum = (
-            MAX_COPIES
-            if fallback.get("ignore_limited_list")
-            else min(
-                MAX_COPIES,
-                fallback.get("limit_exceptions", {}).get(
-                    card_name, limits.get(card_name, MAX_COPIES)
-                ),
-            )
-        )
-        if copies > maximum:
+        if copies > MAX_COPIES:
             raise ValueError(
-                f"{deck_path.name}: {card_name} has {copies} copies; Ultimate Collector allows {maximum}."
+                f"{deck_path.name}: {card_name} has {copies} copies; a deck allows {MAX_COPIES}."
             )
     for section in ("main", "extra", "side"):
         result[section] = [aliases.get(cid, cid) for cid in result[section]]
