@@ -37426,6 +37426,138 @@ button.fusion-hint:focus-visible b {
   margin: 6px 0 0;
 }
 
+/* Mod work in the Mods window (mod-status.js, Dec 25): running installs and downloads with a bar, then messages that stay
+   until dismissed. Empty, it takes no space. It sticks to the top so a bar started from a mod far down stays in view,
+   and scrolls on its own past 40% of the screen so many messages never cover the list. */
+.mod-work {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 0 8px;
+  max-height: 40vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.mod-work:empty {
+  display: none;
+}
+
+.mod-work ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.mod-work-task,
+.mod-work-message {
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: rgba(18, 40, 56, 0.9490196078);
+  border: 1px solid rgba(188, 223, 246, 0.2);
+  overflow-wrap: anywhere;
+}
+
+.mod-work-task p {
+  margin: 0 0 5px;
+}
+
+.mod-work-task span,
+.mod-work-task small {
+  color: #bcdff6;
+}
+
+.mod-work-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: #0b1520;
+  overflow: hidden;
+}
+
+.mod-work-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 3px;
+  background: #bcdff6;
+  transition: width 0.2s linear;
+}
+
+/* No count to show: a short piece slides across (transform only, cheap on low-end WebViews). */
+.mod-work-bar.unknown i {
+  width: 30%;
+  animation: mod-work-slide 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes mod-work-slide {
+  from {
+    transform: translateX(-10%);
+  }
+  to {
+    transform: translateX(243%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mod-work-bar.unknown i {
+    animation: none;
+    width: 100%;
+    opacity: 0.45;
+  }
+}
+.mod-work-message {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.mod-work-message > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.mod-work-message.done {
+  border-color: rgba(159, 224, 176, 0.4);
+}
+
+.mod-work-message.error {
+  background: rgba(58, 31, 18, 0.9490196078);
+  border-color: rgba(255, 154, 154, 0.4);
+}
+
+.mod-work-message button {
+  flex: none;
+}
+
+.mod-work-dismiss {
+  min-width: 2em;
+  padding: 2px 6px;
+}
+
+.mod-work-clear {
+  margin-top: 6px;
+}
+
+/* Phones in landscape: too short to keep it on top, so it scrolls with the window. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .mod-work {
+    position: static;
+    max-height: none;
+  }
+}
+/* Phones: the message keeps its × beside it and the Restart game button goes under it. */
+@media (max-width: 640px) {
+  .mod-work-message {
+    flex-wrap: wrap;
+  }
+  .mod-work-message > span {
+    flex-basis: calc(100% - 3em);
+  }
+  .mod-work-message > [data-mod-do=restart] {
+    order: 3;
+  }
+}
 /* Mod test from the Mod Maker (mod-test.js) */
 .mod-test-wait {
   position: fixed;

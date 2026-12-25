@@ -45,6 +45,15 @@ import {
   askRecovery,
   removeAllMods,
 } from "./mod-recovery.js";
+import {
+  withTask,
+  notify,
+  dismiss,
+  clearMessages,
+  setFallbackToast,
+  statusMarkup,
+  STEP,
+} from "./mod-status.js";
 
 const esc = (text) =>
   String(text ?? "").replace(
@@ -115,7 +124,7 @@ export async function turnOnRequired(
   {
     info = getModInfo,
     update = updateMod,
-    toast = (text) => ui?.toast(text),
+    toast = (text) => notify(text),
   } = {},
 ) {
   const seen = new Set([mod.id]),
@@ -172,15 +181,19 @@ const loadedNow = (id) =>
 // game: {dialog(title, html), toast(text), close()}
 export async function openModManager(game) {
   ui = game;
+  setFallbackToast(game.toast);
+  clearMessages();
   await render();
 }
+// Opens one screen of the Mods window, with the status area of running mod work and its messages on top (mod-status.js).
+const show = (title, html) => ui.dialog(title, statusMarkup() + html);
 
 // Draws the Mods window: notes, install buttons and one row per installed mod, in load order.
 async function render() {
   freeIcons();
   const info = modsInfo(),
     mods = await listMods({ repair: true }).catch((error) => {
-      ui.toast(error.message);
+      notify(error.message, { kind: "error" });
       return [];
     });
   const loaded = new Set(info.mods.map((mod) => mod.id));
@@ -226,7 +239,7 @@ async function render() {
    ${mod.manifest.options?.length ? button("Options…", "options", mod.id) : ""}${button("Export", "export", mod.id)}${button("Remove", "remove", mod.id, "danger")}</div></li>`;
     })
     .join("");
-  ui.dialog(
+  show(
     "Mods",
     `<div class="mod-manager">${notes.join("")}
   <p class="muted">Select a mod's .zip file to install it.</p>
@@ -241,7 +254,7 @@ async function render() {
 function confirmInstall({ manifest, code, size: bytes }, files, old) {
   const changes = describeMod(files);
   freeIcons();
-  ui.dialog(
+  show(
     "Install mod",
     `<div class="mod-manager"><p class="mod-head">${icon(files, manifest)}<span><b>${esc(manifest.name)}</b> v${esc(manifest.version)}${manifest.author ? " by " + esc(manifest.author) : ""} · ${size(bytes)}</span></p>
   ${old ? `<p class="muted">Replaces the installed v${esc(old.manifest.version)}.</p>${updateNotesMarkup(files, manifest, old.manifest.version)}` : ""}
@@ -260,7 +273,7 @@ function chooseSave(mod, then) {
   saveFor = { id: mod.id, then };
   freeIcons();
   const own = usesOwnSave(mod);
-  ui.dialog(
+  show(
     "Which save should this mod use?",
     `<div class="mod-manager"><p class="mod-head">${icon(mod.files, mod.manifest, mod.icon)}<span><b>${esc(mod.manifest.name)}</b> v${esc(mod.manifest.version)}</span></p>
   <p class="muted"><b>A separate save</b>: <span>Starts fresh. Your normal save stays as it is.</span></p>
@@ -274,9 +287,11 @@ function chooseSave(mod, then) {
 async function installFromLink(url) {
   if (!String(url || "").trim())
     throw Error("Paste a mod's GitHub link first.");
-  checkLink(url);
-  ui.toast("Downloading the mod…");
-  const { files, info } = await downloadFromLink(url);
+  const source = checkLink(url);
+  const { files, info } = await withTask(
+    { label: source.label, step: STEP.download, unit: "bytes" },
+    (task) => downloadFromLink(url, task),
+  );
   pending = { files, info };
   confirmInstall(info, files, await getModInfo(info.manifest.id));
 }
@@ -289,42 +304,35 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// A large mod takes a while to read, save or remove: the window says what it is doing and, while it reads, how many
-// files are done, or the closed file picker looks like nothing happened (BabblesBaffoon on Discord, Dec 12: "Whenever I
-// click install then pick the zip the window closes and nothing happens"; tKwNw: Remove "seems to do nothing").
+// A large mod takes a while to remove: the window says what it is doing, or it looks like nothing happened (tKwNw on
+// Discord, Dec 12: Remove "seems to do nothing"). Reading and installing show in the status area instead (mod-status.js).
 const LARGE = 8 * 1048576;
 function busy(title, text) {
   freeIcons();
-  ui.dialog(
-    title,
-    `<div class="mod-manager"><p>${esc(text)}</p><p class="muted" id="mod-progress" role="status" aria-live="polite"></p></div>`,
-  );
-}
-function showProgress(done, total) {
-  const line = document.getElementById("mod-progress");
-  if (!line) return;
-  line.textContent =
-    done < total
-      ? `${done.toLocaleString("en")} of ${total.toLocaleString("en")} files read`
-      : "Checking the mod…";
+  show(title, `<div class="mod-manager mod-busy"><p>${esc(text)}</p></div>`);
 }
 
-// Reads a picked ZIP, checks it (inspectMod) and opens the confirmation window.
+// Reads a picked ZIP, checks it (inspectMod) and opens the confirmation window. The status area shows the files read
+// (BabblesBaffoon on Discord, Dec 12: "Whenever I click install then pick the zip the window closes and nothing happens").
 async function importFile(file) {
   if (/\.rar$/i.test(file.name))
     throw Error(
       "RAR mods cannot be read yet. Ask the mod maker for the ZIP version.",
     );
-  const large = file.size > LARGE;
-  if (large)
-    busy(
-      "Install mod",
-      `Reading ${file.name} (${size(file.size)}). Large mods take a minute…`,
-    );
-  const files = await readZip(file, {
-      onProgress: large ? showProgress : null,
-    }),
-    info = await inspectMod(files);
+  const { files, info } = await withTask(
+    {
+      label: `${file.name} (${size(file.size)})`,
+      step: STEP.read,
+      unit: "files",
+    },
+    async (task) => {
+      const files = await readZip(file, {
+        onProgress: (done, total) => task.progress(done, total),
+      });
+      task.step(STEP.check);
+      return { files, info: await inspectMod(files) };
+    },
+  );
   pending = { files, info };
   confirmInstall(info, files, await getModInfo(info.manifest.id));
 }
@@ -356,7 +364,7 @@ async function exportMod(id) {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), EXPORT_URL_LIFETIME);
-  ui.toast("Mod download started.");
+  notify("Mod download started.");
 }
 
 // One capturing click handler for every [data-mod-do] button in the Mods windows (capture, so other handlers never see them).
@@ -378,13 +386,17 @@ document.addEventListener(
         openModMaker();
         return;
       }
+      if (action === "status-dismiss") {
+        dismiss(id);
+        return;
+      }
       if (action === "restart") {
         location.reload();
         return;
       }
       if (action === "folder") {
         if (!(await openModsFolder()))
-          ui.toast("Could not open the mods folder.");
+          notify("Could not open the mods folder.", { kind: "error" });
         return;
       }
       // A chosen folder (user, Dec 10): its ZIPs are installed now, as at a start.
@@ -394,12 +406,19 @@ document.addEventListener(
             ? await chooseModsFolder()
             : await resetModsFolder();
         if (!path) return;
-        const synced = await syncModsFolder();
-        if (synced.installed.length) changed = true;
-        ui.toast(
-          `Mods folder: ${path}${synced.installed.length ? ` · installed ${synced.installed.join(", ")}` : ""}`,
+        const synced = await withTask({ label: path, step: STEP.install }, () =>
+          syncModsFolder(),
         );
-        for (const problem of synced.problems) ui.toast(problem);
+        if (synced.installed.length) changed = true;
+        notify(
+          `Mods folder: ${path}${synced.installed.length ? ` · installed ${synced.installed.join(", ")}` : ""}`,
+          {
+            kind: "done",
+            restart: synced.installed.length > 0,
+          },
+        );
+        for (const problem of synced.problems)
+          notify(problem, { kind: "error" });
         await render();
         return;
       }
@@ -410,14 +429,14 @@ document.addEventListener(
         return;
       }
       if (action === "backups") {
-        ui.dialog(
+        show(
           "Save copies",
           backupsMarkup(await listBackups().catch(() => []), { esc, button }),
         );
         return;
       }
       if (action === "backup-restore") {
-        ui.dialog(
+        show(
           "Restore a save copy",
           '<div class="mod-manager"><p>Put your save back to this copy? Your current save is kept as a copy too. The game restarts.</p>' +
             `<div class="actions">${button("Restore", "backup-restore-confirm", id, "primary")}${button("Back", "backups")}</div></div>`,
@@ -437,12 +456,16 @@ document.addEventListener(
         const { files, info, update } = pending;
         pending = null;
         const old = await getModInfo(info.manifest.id);
-        if (info.size > LARGE)
-          busy("Install mod", `Saving ${info.manifest.name}…`);
-        await installMod({ files, ...info }, { trusted: info.code.length > 0 });
+        await render();
+        await withTask({ label: info.manifest.name, step: STEP.install }, () =>
+          installMod({ files, ...info }, { trusted: info.code.length > 0 }),
+        );
         if (update) updateInstalled(update);
         changed = true;
-        ui.toast(`${info.manifest.name} installed.`);
+        notify(
+          `${info.manifest.name} v${info.manifest.version} installed. Restart the game to use it.`,
+          { kind: "done", restart: true },
+        );
         // A new mod that changes the game asks which save it plays on (an update keeps the choice made before).
         const mod = await getModInfo(info.manifest.id);
         if (mod?.enabled && !old?.saveChoice && !mod.looksOnly) {
@@ -477,7 +500,8 @@ document.addEventListener(
         });
         if (then === "toggle" || then === "install")
           await turnOnRequired({ ...mod, saveChoice: choice });
-        if (then === "change") ui.toast("Restart the game to use this save.");
+        if (then === "change")
+          notify("Restart the game to use this save.", { restart: true });
         await render();
         return;
       }
@@ -488,8 +512,15 @@ document.addEventListener(
       }
       // Updates (mod-updates.js): the offered ZIP goes through the same window as a ZIP the player picks.
       if (action === "update") {
-        ui.toast("Downloading the update…");
-        const { files, info, old } = await downloadUpdate(id);
+        const mod = await getModInfo(id);
+        const { files, info, old } = await withTask(
+          {
+            label: mod?.manifest.name || "Mod update",
+            step: STEP.download,
+            unit: "bytes",
+          },
+          (task) => downloadUpdate(id, task),
+        );
         pending = { files, info, update: id };
         confirmInstall(info, files, old);
         return;
@@ -505,14 +536,26 @@ document.addEventListener(
         return;
       }
       if (action === "check-updates") {
-        ui.toast("Checking for updates…");
-        const result = await checkModUpdates({ force: true });
-        for (const problem of result.problems) ui.toast(problem);
+        const result = await withTask(
+          { label: "Your mods", step: STEP.updates, unit: "mods" },
+          (task) => checkModUpdates({ force: true, task }),
+        );
+        for (const problem of result.problems)
+          notify(problem, { kind: "error" });
         for (const name of result.installed)
-          ui.toast(`${name} installed. Restart the game to use it.`);
+          notify(`${name} installed. Restart the game to use it.`, {
+            kind: "done",
+            restart: true,
+          });
         if (result.installed.length) changed = true;
+        const waiting =
+          Object.keys(result.offers).length - result.installed.length;
+        if (waiting > 0)
+          notify(
+            `${waiting === 1 ? "An update is" : `${waiting} updates are`} ready: choose Update on the mod.`,
+          );
         if (!result.problems.length && !Object.keys(result.offers).length)
-          ui.toast("Your mods are up to date.");
+          notify("Your mods are up to date.", { kind: "done" });
         await render();
         return;
       }
@@ -569,7 +612,7 @@ document.addEventListener(
         const mod = await getModInfo(id);
         if (!mod) return;
         freeIcons();
-        ui.dialog(
+        show(
           `${mod.manifest.name}: options`,
           `<div class="mod-manager">${optionsMarkup(mod, esc)}<div class="mod-actions">${button("Save", "options-save", id)}${button("Back", "back")}</div></div>`,
         );
@@ -585,7 +628,10 @@ document.addEventListener(
           ),
         });
         changed = true;
-        ui.toast("Options saved. Restart the game to use them.");
+        notify("Options saved. Restart the game to use them.", {
+          kind: "done",
+          restart: true,
+        });
         await render();
         return;
       }
@@ -594,7 +640,7 @@ document.addEventListener(
       if (action === "remove") {
         const mod = await getModInfo(id);
         if (!mod) {
-          ui.toast("This mod is no longer installed.");
+          notify("This mod is no longer installed.", { kind: "error" });
           await render();
           return;
         }
@@ -606,7 +652,7 @@ document.addEventListener(
           )
           .map((m) => m.manifest.name);
         freeIcons();
-        ui.dialog(
+        show(
           "Remove mod",
           `<div class="mod-manager"><p class="mod-head">${icon(null, mod.manifest, mod.icon)}<span>Remove <b>${esc(mod.manifest.name)}</b> v${esc(mod.manifest.version)}?</span></p>${needers.length ? `<p class="muted">${esc(needers.join(", "))} ${needers.length > 1 ? "need" : "needs"} it and will not load without it.</p>` : ""}${loadedNow(mod.id) ? '<p class="muted">It is on right now, so the game restarts and removes it before it loads.</p>' : ""}${mod.from ? `<p class="muted">It came from ${esc(mod.from)} in the mods folder. It stays removed while that ZIP is unchanged; delete the ZIP there too if you no longer want it.</p>` : ""}<div class="actions">${button("Remove", "remove-confirm", mod.id, "danger")}${button("Cancel", "back")}</div></div>`,
         );
@@ -618,7 +664,7 @@ document.addEventListener(
         busy("Remove all mods", "Removing every mod…");
         const result = await removeAllMods();
         if (!result.ok) {
-          ui.toast(result.problem);
+          notify(result.problem, { kind: "error" });
           await render();
           return;
         }
@@ -648,22 +694,29 @@ document.addEventListener(
         removalDone(key);
         changed = true;
         if (await getModInfo(id).catch(() => null))
-          ui.toast(
+          notify(
             "The mod could not be removed. Restart the game and try again.",
+            { kind: "error", restart: true },
           );
-        else if (mod) ui.toast(`${mod.manifest.name} removed.`);
+        else if (mod) notify(`${mod.manifest.name} removed.`, { kind: "done" });
         await render();
         return;
       }
     } catch (error) {
-      console.error(error);
-      ui.toast(error.message || String(error));
-      if (document.getElementById("mod-progress"))
-        await render().catch(() => {});
+      reportError(error);
     }
   },
   true,
 );
+
+// An error of mod work: a task already reported it (withTask); others become an error message. A busy screen goes back
+// to the list, where the message shows.
+async function reportError(error) {
+  console.error(error);
+  if (!error?.reported)
+    notify(error?.message || String(error), { kind: "error" });
+  if (document.querySelector(".mod-busy")) await render().catch(() => {});
+}
 
 // The hidden file input of the Install button: reads the chosen ZIP.
 document.addEventListener("change", async (e) => {
@@ -674,8 +727,6 @@ document.addEventListener("change", async (e) => {
   try {
     await importFile(file);
   } catch (error) {
-    console.error(error);
-    ui.toast(error.message || String(error));
-    if (document.getElementById("mod-progress")) await render().catch(() => {});
+    await reportError(error);
   }
 });

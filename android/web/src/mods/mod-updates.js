@@ -21,6 +21,7 @@ import { readZip, MAX_MOD_BYTES } from "./mod-zip.js";
 import { inspectMod, readJSON, CODE_FILE, sha256Hex } from "./mod-format.js";
 import { listMods, getMod, installMod, updateMod } from "./mod-store.js";
 import { modsReleased, modsInfo } from "./mod-loader.js";
+import { startTask, notify, setFallbackToast, STEP } from "./mod-status.js";
 
 // localStorage keys (save data, keep the names). NEWS_KEY: { modId: { from, to, notes } } updates waiting for a "What's new" window.
 // CHECKS_KEY: { modId: time of the last check }. OFFERS_KEY: { modId: { version, url, notes, sha256, notesFor, found } } newer versions found.
@@ -383,15 +384,19 @@ export function readUpdateFile(value) {
 // Checks every installed mod with an https "updateUrl" (each at most once a day unless force). Offers are kept in
 // localStorage for the Mod Manager. Mods marked "Update automatically" are installed. Returns {offers, problems, installed}.
 // `force` ignores the once-a-day limit. `now` can be replaced by tests.
+// task: a mod-status.js task told how many mods are checked, and the steps of automatic updates.
 export async function checkModUpdates({
   force = false,
   now = Date.now(),
+  task = null,
 } = {}) {
   const out = { offers: {}, problems: [], installed: [] };
   const mods = await listMods().catch(() => []),
     checks = store.get(CHECKS_KEY),
     offers = store.get(OFFERS_KEY);
+  let checked = 0;
   for (const mod of mods) {
+    task?.progress(checked++, mods.length);
     const url = String(mod.manifest.updateUrl || "");
     if (!url) {
       delete offers[mod.id];
@@ -430,7 +435,8 @@ export async function checkModUpdates({
   for (const mod of mods)
     if (offers[mod.id] && mod.autoUpdate) {
       try {
-        const record = await installUpdate(mod.id, { auto: true });
+        task?.rename(mod.manifest.name);
+        const record = await installUpdate(mod.id, { auto: true, task });
         out.installed.push(
           `${record.manifest.name} v${record.manifest.version}`,
         );
@@ -466,28 +472,65 @@ export const updateOffers = () => store.get(OFFERS_KEY);
 export const updateOffer = (id) => store.get(OFFERS_KEY)[id] || null;
 
 // A mod ZIP on GitHub, read: {files, info}. Updates and mod links (mod-link.js) download through it.
-export async function downloadModZip(address, sha256 = "") {
+// task (mod-status.js) is told each step and the bytes and files done.
+export async function downloadModZip(address, sha256 = "", task = null) {
   const url = downloadURL(address);
   if (!url) throw Error("the mod is not on GitHub");
+  task?.step(STEP.download, "bytes");
   const response = await fetchWithTimeout(url, DOWNLOAD_TIMEOUT_MS);
   if (!response.ok) throw Error(`the download answered ${response.status}`);
-  // A Blob, not bytes: a large mod (up to 2 GB, mod-zip.js) stays on disk while it is checked and read.
-  const zip =
-    typeof response.blob === "function"
-      ? await response.blob()
-      : new Blob([await response.arrayBuffer()]);
+  const zip = await responseBlob(response, task);
   if (zip.size > MAX_MOD_BYTES) throw Error("the mod is larger than 2 GB");
+  task?.step(STEP.check);
   if (sha256 && (await sha256Hex(zip)) !== String(sha256).toLowerCase())
     throw Error("the download does not match its sha256");
-  const files = await readZip(zip);
+  task?.step(STEP.read, "files");
+  const files = await readZip(zip, {
+    onProgress: task ? (done, total) => task.progress(done, total) : null,
+  });
+  task?.step(STEP.check);
   return { files, info: await inspectMod(files) };
 }
+// Chunks are folded into a Blob every this many bytes, so a large download can be paged out instead of held as chunks.
+const FOLD_BYTES = 16 * 1048576;
+// The answer as a Blob, not bytes: a large mod (up to 2 GB, mod-zip.js) stays on disk while it is checked and read.
+// With a task, the body is read piece by piece to count the bytes (Content-Length is the total when the server sends it).
+async function responseBlob(response, task) {
+  const reader = task && response.body?.getReader?.();
+  if (!reader)
+    return typeof response.blob === "function"
+      ? await response.blob()
+      : new Blob([await response.arrayBuffer()]);
+  const total = Number(response.headers?.get?.("content-length")) || 0;
+  let blob = new Blob([]),
+    chunks = [],
+    pending = 0,
+    done = 0;
+  for (;;) {
+    const { done: finished, value } = await reader.read();
+    if (finished) break;
+    chunks.push(value);
+    pending += value.byteLength;
+    done += value.byteLength;
+    if (done > MAX_MOD_BYTES) {
+      await reader.cancel?.();
+      throw Error("the mod is larger than 2 GB");
+    }
+    if (pending >= FOLD_BYTES) {
+      blob = new Blob([blob, ...chunks]);
+      chunks = [];
+      pending = 0;
+    }
+    task.progress(done, total);
+  }
+  return new Blob([blob, ...chunks]);
+}
 // Downloads and reads the offered ZIP: {files, info, old, offer}. Nothing is installed yet.
-export async function downloadUpdate(id) {
+export async function downloadUpdate(id, task = null) {
   const old = await getMod(id),
     offer = updateOffer(id);
   if (!old || !offer) throw Error("No update is waiting for this mod.");
-  const { files, info } = await downloadModZip(offer.url, offer.sha256);
+  const { files, info } = await downloadModZip(offer.url, offer.sha256, task);
   if (info.manifest.id !== id)
     throw Error(`the download is the mod "${info.manifest.id}", not "${id}"`);
   if (compareVersions(info.manifest.version, old.manifest.version) <= 0)
@@ -516,9 +559,10 @@ export function codeChanged(oldFiles, newFiles) {
   return false;
 }
 // Installs the offered update. A mod the player trusted stays trusted only when the update's code is the same.
-export async function installUpdate(id, { auto = false } = {}) {
-  const { files, info, old } = await downloadUpdate(id);
+export async function installUpdate(id, { auto = false, task = null } = {}) {
+  const { files, info, old } = await downloadUpdate(id, task);
   const trusted = !!old.trusted && !codeChanged(old.files, files);
+  task?.step(STEP.install);
   const record = await installMod({ files, ...info }, { trusted });
   if (old.autoUpdate && !record.autoUpdate)
     await updateMod(id, { autoUpdate: true });
@@ -578,13 +622,14 @@ export function updateNotesMarkup(files, manifest, oldVersion) {
 // started: startModUpdates runs once per page load.
 let started = false;
 // Called once the game is up: shows mod news after NEWS_DELAY_MS, then checks for mod updates after `delay` ms
-// and toasts what was installed or is waiting.
+// and reports what was installed or is waiting (a toast while the Mods window is closed).
 export async function startModUpdates(
   { dialog, toast },
   { delay = 8000 } = {},
 ) {
   if (started || !modsReleased() || modsInfo().test) return;
   started = true;
+  setFallbackToast(toast);
   setTimeout(
     () =>
       void showModNews({ dialog }).catch((error) =>
@@ -592,18 +637,29 @@ export async function startModUpdates(
       ),
     NEWS_DELAY_MS,
   );
+  // A task (mod-status.js), so a Mods window opened meanwhile shows the check; its messages are toasts while it is closed.
   setTimeout(async () => {
+    const task = startTask({
+      label: "Your mods",
+      step: STEP.updates,
+      unit: "mods",
+    });
     try {
-      const result = await checkModUpdates();
+      const result = await checkModUpdates({ task });
+      task.finish();
       for (const name of result.installed)
-        toast?.(`${name} was updated. Restart the game to use it.`);
+        notify(`${name} was updated. Restart the game to use it.`, {
+          kind: "done",
+          restart: true,
+        });
       const waiting =
         Object.keys(result.offers).length - result.installed.length;
       if (waiting > 0)
-        toast?.(
+        notify(
           `${waiting === 1 ? "A mod update is" : `${waiting} mod updates are`} ready in Mods.`,
         );
     } catch (error) {
+      task.finish();
       console.warn("Mod updates", error);
     }
   }, delay);

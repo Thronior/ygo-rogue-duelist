@@ -34,6 +34,7 @@ import {
   downloadable,
 } from "./mod-card-pictures.js";
 import { patchRandomTable } from "./mod-randomizer.js";
+import { startTask, STEP } from "./mod-status.js";
 import { keepEnglish, addLanguage, isModLanguage } from "../core/i18n.js";
 import { levelText } from "../campaign/challenge-level.js";
 import { optionValues, codeModFacts } from "./mod-options.js"; // codeModFacts: Dec 24
@@ -155,6 +156,7 @@ const state = {
   css: [],
   generatedScripts: {},
   images: new Map(),
+  pictureMods: [], // names of the mods whose card pictures download after the start
 };
 const decoder = new TextDecoder(),
   utf8 = (bytes) => decoder.decode(bytes).replace(/^﻿/, "");
@@ -613,12 +615,22 @@ async function activate(enabled) {
   // Real cards a mod adds without a picture: the one downloaded at an earlier start (mod-card-pictures.js), or a download
   // after this start (bootFinished). Until then they keep the drawn stand-in (patchContent).
   try {
-    const lacking = [
-      ...new Set(modCards(state.mods).added.map(({ card }) => Number(card.id))),
-    ].filter((id) => downloadable(id) && !state.cardArt.has(id));
+    const needs = modCards(state.mods).added.filter(
+      ({ card }) =>
+        downloadable(Number(card.id)) && !state.cardArt.has(Number(card.id)),
+    );
+    const lacking = [...new Set(needs.map(({ card }) => Number(card.id)))];
     const kept = await keptPictures(lacking);
     for (const [id, blob] of kept) keepPicture(id, blob);
     state.downloadPictures = lacking.filter((id) => !kept.has(id));
+    // The mods named on the Mods window's bar (mod-status.js) while they download.
+    state.pictureMods = [
+      ...new Set(
+        needs
+          .filter(({ card }) => !kept.has(Number(card.id)))
+          .map(({ mod }) => mod.manifest.name),
+      ),
+    ];
   } catch (error) {
     console.warn("Mods: card pictures", error);
   }
@@ -640,25 +652,47 @@ function keepPicture(id, blob) {
 }
 // After the game has started: the missing pictures download in the background; each one replaces its stand-in for every
 // card drawn from then on.
+// The picture downloads start this long after the game is up, off the start's busy moment.
+const PICTURE_DELAY_MS = 3000;
 function startPictureDownloads() {
   const ids = state.downloadPictures;
   state.downloadPictures = null;
   if (!ids?.length || state.test) return;
-  setTimeout(
-    () =>
-      downloadPictures(ids, (id, blob) => {
+  setTimeout(() => {
+    // Shown in the Mods window while it runs; its message is quiet (no toast) while the window is closed.
+    const task = startTask({
+      label: state.pictureMods?.join(", ") || "Mods",
+      step: STEP.pictures,
+      unit: "cards",
+    });
+    downloadPictures(
+      ids,
+      (id, blob) => {
         keepPicture(id, blob);
         cardImages.set(id, state.assets.get(`assets/cards/${id}.jpg`));
+      },
+      { onProgress: (done, total) => task.progress(done, total) },
+    )
+      .then((r) => {
+        if (r.got || r.missing)
+          console.info(
+            `Mods: ${r.got} card pictures downloaded, ${r.missing} not found, ${r.left} left for the next start`,
+          );
+        task.finish(
+          r.got || r.missing || r.left
+            ? `Card pictures: ${r.got} downloaded${r.missing ? `, ${r.missing} not found` : ""}${r.left ? `, ${r.left} left for the next start` : ""}.`
+            : "",
+          { kind: r.left ? "info" : "done", quiet: true },
+        );
       })
-        .then((r) => {
-          if (r.got || r.missing)
-            console.info(
-              `Mods: ${r.got} card pictures downloaded, ${r.missing} not found, ${r.left} left for the next start`,
-            );
-        })
-        .catch((error) => console.warn("Mods: card pictures", error)),
-    3000,
-  );
+      .catch((error) => {
+        console.warn("Mods: card pictures", error);
+        task.finish(
+          `Card pictures could not be downloaded (${error?.message || error}).`,
+          { kind: "error", quiet: true },
+        );
+      });
+  }, PICTURE_DELAY_MS);
 }
 
 // ---- Merging into the game's files (mod-merge.js) ------------------------------------------------------------------

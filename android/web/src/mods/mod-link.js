@@ -63,16 +63,16 @@ export function checkLink(address) {
     throw Error(source.error[0].toUpperCase() + source.error.slice(1) + ".");
   return source;
 }
-// The ZIP behind a link: {files, info, version}. Nothing is installed.
-export async function downloadFromLink(address) {
+// The ZIP behind a link: {files, info, version}. Nothing is installed. task: a mod-status.js task told each step.
+export async function downloadFromLink(address, task = null) {
   const source = checkLink(address);
   if (source.kind === "zip")
-    return { ...(await downloadModZip(source.url)), version: "" };
+    return { ...(await downloadModZip(source.url, "", task)), version: "" };
   const release = readRelease(
     await getJSON([source.api, PROXY + source.api], 512 * 1024),
   );
   return {
-    ...(await downloadModZip(release.url, release.sha256)),
+    ...(await downloadModZip(release.url, release.sha256, task)),
     version: release.version,
   };
 }

@@ -131,10 +131,11 @@ async function smaller(blob) {
 }
 // Downloads the pictures of these cards in the background and calls got(id, blob) for each one that arrives. Stops after
 // a few failed connections in a row (offline, relay down): the rest are tried at the next start.
+// onProgress(done, total) is told after each card tried (the Mods window's bar, mod-status.js).
 export async function downloadPictures(
   ids,
   got,
-  { fetchImpl = globalThis.fetch, parallel = 2 } = {},
+  { fetchImpl = globalThis.fetch, parallel = 2, onProgress = null } = {},
 ) {
   if (globalThis.navigator?.onLine === false)
     return { got: 0, missing: 0, left: ids.length };
@@ -142,7 +143,9 @@ export async function downloadPictures(
     queue = ids.filter((id) => !skip.has(id));
   let fetched = 0,
     missing = 0,
-    failures = 0;
+    failures = 0,
+    tried = 0;
+  const total = queue.length;
   const one = async (id) => {
     const r = await fetchImpl(RELAY + id + ".jpg").catch(() => null);
     if (!r || r.status >= 500) {
@@ -167,7 +170,10 @@ export async function downloadPictures(
     got(id, blob);
   };
   const worker = async () => {
-    while (queue.length && failures < 5) await one(queue.shift());
+    while (queue.length && failures < 5) {
+      await one(queue.shift());
+      onProgress?.(++tried, total);
+    }
   };
   await Promise.all(Array.from({ length: parallel }, worker));
   return { got: fetched, missing, left: queue.length };
