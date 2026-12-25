@@ -70,8 +70,12 @@
 .draft-card-scroll .cardbtn.selected.mouse-card-hover {
   scale: 1.085;
 }
-.draft-card-scroll .cardbtn:not(.selected) > img {
-  filter: brightness(0.78);
+.draft-card-scroll .cardbtn:not(.selected)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.22);
+  pointer-events: none;
 }
 /* Roster portraits: just the pointer, set inside the portrait instead of on its corner. */
 .pad-cursor.pad-cursor-pointer i {
