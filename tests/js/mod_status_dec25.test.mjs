@@ -14,7 +14,11 @@ import {
   STEP,
   STATUS_ID,
 } from "../../android/web/src/mods/mod-status.js";
-import { downloadPictures } from "../../android/web/src/mods/mod-card-pictures.js";
+import {
+  downloadPictures,
+  pictureResultText,
+} from "../../android/web/src/mods/mod-card-pictures.js";
+import fs from "node:fs";
 import {
   downloadModZip,
   setFetch,
@@ -178,5 +182,64 @@ describe("real counts from mod work", () => {
       [half, zip.length],
       [zip.length, zip.length],
     ]);
+  });
+});
+
+describe("status texts in every language", () => {
+  const LANGS = [
+    "de",
+    "es",
+    "fr",
+    "it",
+    "pt",
+    "ja",
+    "ko",
+    "zh",
+    "zh-tw",
+    "ar",
+    "tr",
+    "id",
+  ];
+  const ui = (lang) =>
+    JSON.parse(
+      fs.readFileSync(
+        new URL(`../../assets/data/i18n/ui/${lang}.json`, import.meta.url),
+        "utf8",
+      ),
+    );
+
+  it("gives the card picture result one of two fixed shapes", () => {
+    expect(pictureResultText({ got: 0, missing: 0, left: 0 })).toBe("");
+    expect(pictureResultText({ got: 1359, missing: 0, left: 0 })).toBe(
+      "Card pictures: 1,359 downloaded.",
+    );
+    expect(pictureResultText({ got: 12, missing: 1, left: 0 })).toBe(
+      "Card pictures: 12 downloaded, 1 not found, 0 left for the next start.",
+    );
+  });
+
+  it("translates every step (as a step and inside a failure), the counts and the buttons", () => {
+    const steps = Object.values(STEP);
+    const keys = [
+      ...steps.map((step) => `${step}…`),
+      ...steps.map((step) => step[0].toLowerCase() + step.slice(1)),
+      "{0}: {1} failed. {2}",
+      "{0}: {1} failed.",
+      "{0} of {1} files",
+      "{0} of {1} cards",
+      "{0} of {1} mods",
+      "{0} of {1} MB",
+      "Dismiss all",
+      "Dismiss",
+      "Card pictures: {0} downloaded.",
+      "Card pictures: {0} downloaded, {1} not found, {2} left for the next start.",
+    ];
+    for (const lang of LANGS) {
+      const table = ui(lang);
+      expect(
+        keys.filter((key) => !table[key]),
+        lang,
+      ).toEqual([]);
+    }
   });
 });

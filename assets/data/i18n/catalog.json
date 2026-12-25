@@ -38998,5 +38998,281 @@
   "en": "Opponent recovers {0} LP.",
   "kind": "pattern",
   "ctx": "Dec 24b: duel log lines (engine/engine.js); {0} = card name or LP amount"
+ },
+ {
+  "group": "ui",
+  "en": "Downloading…",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Reading the ZIP…",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Checking…",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Installing…",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Downloading missing card pictures…",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Checking for updates…",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "downloading",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "reading the ZIP",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "checking",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "installing",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "downloading missing card pictures",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "checking for updates",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "{0}: {1} failed. {2}",
+  "kind": "pattern",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "{0}: {1} failed.",
+  "kind": "pattern",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "{0} of {1} files",
+  "kind": "pattern",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "{0} of {1} cards",
+  "kind": "pattern",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "{0} of {1} mods",
+  "kind": "pattern",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "{0} of {1} MB",
+  "kind": "pattern",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Your mods",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Mod update",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Dismiss all",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Dismiss",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "{0} v{1} installed. Restart the game to use it.",
+  "kind": "pattern",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "{0} installed. Restart the game to use it.",
+  "kind": "pattern",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "{0} was updated. Restart the game to use it.",
+  "kind": "pattern",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "{0} removed.",
+  "kind": "pattern",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Your mods are up to date.",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Mod download started.",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Could not open the mods folder.",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Options saved. Restart the game to use them.",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "This mod is no longer installed.",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "The mod could not be removed. Restart the game and try again.",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "A mod update is ready in Mods.",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "{0} mod updates are ready in Mods.",
+  "kind": "pattern",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "An update is ready: choose Update on the mod.",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "{0} updates are ready: choose Update on the mod.",
+  "kind": "pattern",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Mods folder: {0} · installed {1}",
+  "kind": "pattern",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Mods folder: {0}",
+  "kind": "pattern",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Card pictures: {0} downloaded.",
+  "kind": "pattern",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Card pictures: {0} downloaded, {1} not found, {2} left for the next start.",
+  "kind": "pattern",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "Card pictures could not be downloaded ({0}).",
+  "kind": "pattern",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "GitHub answered {0}.",
+  "kind": "pattern",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "The download answered {0}.",
+  "kind": "pattern",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "The download does not match its sha256.",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "The mod is larger than 2 GB.",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
+ },
+ {
+  "group": "ui",
+  "en": "The mod is not on GitHub.",
+  "kind": "exact",
+  "ctx": "Dec 25, Mods window status area (mod-status.js)"
  }
 ]

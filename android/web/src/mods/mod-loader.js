@@ -31,6 +31,7 @@ import { makeModSleeves } from "./mod-sleeves.js"; // Dec 23b
 import {
   keptPictures,
   downloadPictures,
+  pictureResultText,
   downloadable,
 } from "./mod-card-pictures.js";
 import { patchRandomTable } from "./mod-randomizer.js";
@@ -678,12 +679,10 @@ function startPictureDownloads() {
           console.info(
             `Mods: ${r.got} card pictures downloaded, ${r.missing} not found, ${r.left} left for the next start`,
           );
-        task.finish(
-          r.got || r.missing || r.left
-            ? `Card pictures: ${r.got} downloaded${r.missing ? `, ${r.missing} not found` : ""}${r.left ? `, ${r.left} left for the next start` : ""}.`
-            : "",
-          { kind: r.left ? "info" : "done", quiet: true },
-        );
+        task.finish(pictureResultText(r), {
+          kind: r.left ? "info" : "done",
+          quiet: true,
+        });
       })
       .catch((error) => {
         console.warn("Mods: card pictures", error);

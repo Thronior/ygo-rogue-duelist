@@ -154,7 +154,7 @@ function taskMarkup(task) {
     percent = known ? Math.min(100, (100 * task.done) / task.total) : 0,
     count = amount(task);
   return `<li class="mod-work-task"><p><b>${esc(task.label)}</b> <span>${esc(task.step)}…</span>${count ? ` <small>${esc(count)}</small>` : ""}</p>
-  <div class="mod-work-bar${known ? "" : " unknown"}" role="progressbar" aria-label="${esc(task.step)}"${known ? ` aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(percent)}"` : ""}><i${known ? ` style="width:${percent.toFixed(1)}%"` : ""}></i></div></li>`;
+  <div class="mod-work-bar${known ? "" : " unknown"}" role="progressbar" aria-label="${esc(task.step)}…"${known ? ` aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(percent)}"` : ""}><i${known ? ` style="width:${percent.toFixed(1)}%"` : ""}></i></div></li>`;
 }
 function messageMarkup(message) {
   return `<li class="mod-work-message ${message.kind}"><span>${esc(message.text)}</span>${message.restart ? '<button data-mod-do="restart">Restart game</button>' : ""}<button class="mod-work-dismiss" data-mod-do="status-dismiss" data-mod="${message.id}" aria-label="Dismiss">×</button></li>`;

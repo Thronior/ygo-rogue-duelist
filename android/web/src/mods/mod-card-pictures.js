@@ -178,3 +178,11 @@ export async function downloadPictures(
   await Promise.all(Array.from({ length: parallel }, worker));
   return { got: fetched, missing, left: queue.length };
 }
+// The Mods window's message after the picture downloads (two fixed shapes, so the i18n patterns match them).
+export function pictureResultText({ got, missing, left }) {
+  if (!got && !missing && !left) return "";
+  const count = (n) => n.toLocaleString("en");
+  return missing || left
+    ? `Card pictures: ${count(got)} downloaded, ${count(missing)} not found, ${count(left)} left for the next start.`
+    : `Card pictures: ${count(got)} downloaded.`;
+}
