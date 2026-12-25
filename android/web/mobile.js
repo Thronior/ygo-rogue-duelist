@@ -584,6 +584,7 @@ import {
 } from "./src/audio/audio-balance.js";
 
 import { searches as deckSearches } from "./src/cards/card-search.js";
+import { soleFilter } from "./src/deck/deck-filters.js";
 import { searchMarks } from "./src/cards/card-search.js";
 // ★ in the solo deck editor's search window keeps cards marked Yes in this run (user, 2026-11-20).
 searchMarks("draft", () => state.run);
@@ -5820,7 +5821,7 @@ function renderDraft() {
       (readOnly ? `<p class="deck-read-only">${readOnly}</p>` : "") +
       bossCurseNote(run, curseIconFile);
   const extraView =
-    draftTab === "Extra" || deckSearches.draft?.frame === "fusion";
+    draftTab === "Extra" || soleFilter(deckSearches.draft?.frame) === "fusion";
   shell(
     "Build your deck",
     `<div class="scroll draft-scroll">${modDeckSections("top", esc)}${inlineQuickTypes ? "" : quickTypes}<div class="draft-tabs deck-filter-row deck-sort-row${draftSplit ? " split" : ""}" ${draftSplit ? splitStyle(draftSplit).replace(/ data-split-deck="\d+"/, "") : ""}>${markAllMarkup()}<select data-draft-deck aria-label="Deck status">${DECK_STATUS_OPTIONS.map(([value, label]) => `<option value="${value}" ${value === draftDeck ? "selected" : ""}>${label}</option>`).join("")}</select><select data-draft-sort aria-label="Sort">${DRAFT_SORTS.map((sort) => `<option value="${sort}" ${sort === draftSort ? "selected" : ""}>${sort === "Default" ? "Card frame" : sort}</option>`).join("")}${modDeckSorts(draftSort, esc)}</select>${inlineQuickTypes ? quickTypes + deckBarInRow("draft", deckBarFiltered("draft") || draftFiltered()) : ""}${modDeckButtons(esc)}<button class="deck-deselect" data-do="deselect-all" aria-label="Deselect all" title="Deselect all" ${copy ? "disabled" : ""}>${deselectIcon}</button><span class="deck-traits-line">${draftTraitsMarkup(run)}</span></div>${notes ? `<div class="deck-notes">${notes}</div>` : ""}${bountyBanner(run)}${draftSplit ? `<div class="draft-card-scroll deck-split" ${splitStyle(draftSplit)}>${splitDeckPanes(run)}</div>` : `<div class="draft-card-scroll"><div class="cardgrid">${draftGridCards(run) || (extraView ? '<p class="muted">No Extra Deck cards yet. Fusion Monsters you get will appear here.</p>' : "")}</div></div>`}${modDeckSections("bottom", esc)}</div>`,
@@ -6059,7 +6060,8 @@ function splitDeckPanes(run) {
       deckSide,
       rest,
       (i) => draftCard(run, i),
-      draftTab === "Extra" || deckSearches.draft?.frame === "fusion",
+      draftTab === "Extra" ||
+        soleFilter(deckSearches.draft?.frame) === "fusion",
       draftPage(run),
       null,
       isExtra,
@@ -6085,7 +6087,7 @@ function splitDeckPanes(run) {
         attr: "data-pick",
         pane: inDeck.has(i) ? "deck" : "collection",
       }),
-    draftTab === "Extra" || deckSearches.draft?.frame === "fusion",
+    draftTab === "Extra" || soleFilter(deckSearches.draft?.frame) === "fusion",
     draftPage(run),
     splitCounts(deckSide, rest, isExtra),
     isExtra,

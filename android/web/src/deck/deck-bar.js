@@ -4,7 +4,12 @@
 // the old search window, the card links and the editors' caches all see the same state.
 // A host (deckBarHost) tells the bar which cards its editor holds and how to redraw it.
 // Cost: markup only; one click and one input listener for the whole page; a grid window is built when a box is tapped.
-import { searches, LEVEL_FILTERS, MONSTER_RACES } from "../cards/card-search.js";
+import {
+  searches,
+  LEVEL_FILTERS,
+  MONSTER_RACES,
+  LIVE_SEARCH_MS,
+} from "../cards/card-search.js";
 import {
   frameChoices,
   subtypeChoices,
@@ -12,6 +17,7 @@ import {
   isCardFrame,
   isCardSubtype,
   hasInitial,
+  filterValues,
 } from "./deck-filters.js";
 import { TYPES } from "../cards/card-genres.js";
 import { t } from "../core/i18n.js";
@@ -51,6 +57,8 @@ export function deckBarHost(key, host) {
   hosts.set(key, host);
 }
 const stateOf = (key) => searches[key] || {};
+// The values picked in one row (an older single string reads as a list of one).
+const picked = (key, kind) => filterValues(stateOf(key)[kind]);
 const edit = (key, change) => {
   const next = { effects: [], ...stateOf(key) };
   change(next);
@@ -111,7 +119,7 @@ const allText = (cls = "") => {
 // The effect search window's own filters (effects, card type, ATK/DEF, ★ and ?), shown as a number on its box.
 const effectCount = (s) =>
   (s.effects?.length || 0) +
-  !!s.kind +
+  !!filterValues(s.kind).length +
   !!s.marked +
   !!s.random +
   ["atkMin", "atkMax", "defMin", "defMax"].some(
@@ -122,12 +130,7 @@ export const deckBarFiltered = (key) => {
   const s = stateOf(key);
   return !!(
     s.q ||
-    s.frame ||
-    s.subtype ||
-    s.attribute ||
-    s.race ||
-    s.level ||
-    s.letter ||
+    BOXES.some((kind) => picked(key, kind).length) ||
     effectCount(s)
   );
 };
@@ -142,9 +145,16 @@ const TITLES = {
   level: "Level",
   letter: "First letter",
 };
+// A box shows the first value picked and, when there are more, how many (the effect box's number badge).
 function face(kind, key) {
-  const s = stateOf(key),
-    host = hosts.get(key);
+  const count = picked(key, kind).length;
+  return count > 1
+    ? `${firstFace(kind, key)}<small data-no-i18n>${count}</small>`
+    : firstFace(kind, key);
+}
+function firstFace(kind, key) {
+  const host = hosts.get(key),
+    s = Object.fromEntries(BOXES.map((row) => [row, picked(key, row)[0]]));
   if (kind === "frame") {
     if (s.frame) return frameFace(s.frame);
     const tab = host?.tab?.();
@@ -173,12 +183,9 @@ function face(kind, key) {
     : `<b class="deck-bar-text small" data-no-i18n>${LETTER_ALL}</b>`;
 }
 const isOn = (kind, key) => {
-  const s = stateOf(key);
-  if (kind === "frame") {
-    const tab = hosts.get(key)?.tab?.();
-    return !!s.frame || (!!tab && tab !== "All");
-  }
-  return !!s[kind];
+  if (picked(key, kind).length) return true;
+  const tab = kind === "frame" && hosts.get(key)?.tab?.();
+  return !!tab && tab !== "All";
 };
 // The seven boxes. The last one opens the effect search window through the editors' own [data-effect-search] handlers.
 export function deckBarBoxes(key) {
@@ -186,11 +193,19 @@ export function deckBarBoxes(key) {
     n = effectCount(s);
   return `<div class="deck-bar" role="group" aria-label="Card filters">${BOXES.map((kind) => `<button type="button" class="deck-bar-box${isOn(kind, key) ? " on" : ""}" data-deck-bar="${kind}" data-deck-bar-key="${esc(key)}" title="${TITLES[kind]}" aria-label="${TITLES[kind]}" aria-haspopup="dialog">${face(kind, key)}</button>`).join("")}<button type="button" class="deck-bar-box deck-bar-effects${n ? " on" : ""}" data-effect-search="${esc(key)}" title="Search card text and effects" aria-label="Search card text and effects"><img class="deck-bar-icon" src="${EFFECT_ICON}" alt="" draggable="false">${n ? `<small>${n}</small>` : ""}</button></div>`;
 }
-// Direct access to the three broad frames. The frame window and quick buttons share the same selection.
+// The frames shown: those picked, else the one the editor's older type tab stands for.
+function shownFrames(key) {
+  const frames = picked(key, "frame"),
+    frame = TAB_FRAMES[hosts.get(key)?.tab?.() || "All"];
+  return frames.length || !frame ? frames : [frame];
+}
+// Direct access to the three broad frames. The frame window and quick buttons share the same selection: each toggles
+// its frame, All clears them.
 export function deckQuickTypes(key) {
-  const tab = hosts.get(key)?.tab?.() || "All";
-  const frame =
-    stateOf(key).frame || TAB_FRAMES[tab] || (tab === "All" ? "" : tab);
+  const tab = hosts.get(key)?.tab?.() || "All",
+    frames = shownFrames(key),
+    isActive = (value) =>
+      value ? frames.includes(value) : !frames.length && tab === "All";
   return `<div class="deck-quick-types" role="group" aria-label="Card type">${[
     ["", "All"],
     ["monster", "Monster"],
@@ -199,7 +214,7 @@ export function deckQuickTypes(key) {
   ]
     .map(
       ([value, label]) =>
-        `<button type="button" class="${frame === value ? "active" : ""}" data-deck-bar="quick-frame" data-deck-bar-key="${esc(key)}" data-frame="${value}" aria-pressed="${frame === value}">${label}</button>`,
+        `<button type="button" class="${isActive(value) ? "active" : ""}" data-deck-bar="quick-frame" data-deck-bar-key="${esc(key)}" data-frame="${value}" aria-pressed="${isActive(value)}">${label}</button>`,
     )
     .join("")}</div>`;
 }
@@ -233,19 +248,22 @@ export const deckPaneClear =
   '<button type="button" class="deck-pane-clear" data-deck-bar="clear-deck" title="Deselect all" aria-label="Deselect all"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18"/><rect x="7.500" y="3" width="9" height="18"/><path d="M7.500 3l9 18V3l-9 18"/></svg></button>';
 
 // ---- grids ----
+// Every option of a box's grid: { value, label, face, active, none (no card here has it), plain (a bare letter) }.
+// The first option, All (value ""), is active while nothing in the row is picked.
 function choices(kind, key) {
-  const s = stateOf(key),
-    host = hosts.get(key),
-    cards = host?.cards?.() || [];
+  const host = hosts.get(key),
+    cards = host?.cards?.() || [],
+    values = picked(key, kind),
+    on = (value) => values.includes(value);
   const some = (test) => cards.some(test);
   if (kind === "frame") {
     const tab = host?.tab?.() || "All",
-      shown = s.frame || TAB_FRAMES[tab],
+      shown = shownFrames(key),
       rows = frameChoices(cards).map(([id, label]) => ({
         value: id,
         label,
         face: frameFace(id),
-        active: shown === id,
+        active: shown.includes(id),
         none: !some((c) => isCardFrame(c, id)),
       }));
     const mods = (host?.tabs?.() || []).map((t) => ({
@@ -253,14 +271,14 @@ function choices(kind, key) {
       label: t.label,
       title: t.title,
       face: text(t.label, "small"),
-      active: tab === t.key && !s.frame,
+      active: tab === t.key && !values.length,
     }));
     return [
       {
         value: "",
         label: ALL,
         face: allText(),
-        active: !s.frame && tab === "All",
+        active: !values.length && tab === "All",
       },
       ...rows,
       ...mods,
@@ -268,23 +286,23 @@ function choices(kind, key) {
   }
   if (kind === "subtype")
     return [
-      { value: "", label: ALL, face: allText(), active: !s.subtype },
+      { value: "", label: ALL, face: allText(), active: !values.length },
       ...subtypeChoices(cards).map(([id, label, , group]) => ({
         value: id,
         label,
         face: subtypeFace(id, group, label),
-        active: s.subtype === id,
+        active: on(id),
         none: !some((c) => isCardSubtype(c, id)),
       })),
     ];
   if (kind === "attribute")
     return [
-      { value: "", label: ALL, face: allText(), active: !s.attribute },
+      { value: "", label: ALL, face: allText(), active: !values.length },
       ...ATTRIBUTES.map((a) => ({
         value: a,
         label: a,
         face: `<img class="deck-bar-icon" src="${orb(a)}" alt="" draggable="false">`,
-        active: s.attribute === a,
+        active: on(a),
         none: !some((c) => c.attribute === a),
       })),
     ];
@@ -298,14 +316,14 @@ function choices(kind, key) {
       .filter(Boolean)
       .sort();
     return [
-      { value: "", label: ALL, face: allText(), active: !s.race },
+      { value: "", label: ALL, face: allText(), active: !values.length },
       ...races.map((r) => ({
         value: r,
         label: r,
         face: typeIcon(r)
           ? `<img class="deck-bar-icon" src="${typeIcon(r)}" alt="" draggable="false">`
           : text(r, "small"),
-        active: s.race === r,
+        active: on(r),
         none: !some((c) => c.data?.type & 1 && c.race === r),
       })),
     ];
@@ -316,55 +334,74 @@ function choices(kind, key) {
         value: "",
         label: ALL,
         face: `<img class="deck-bar-star" src="${STAR}" alt="" draggable="false">${allText("level")}`,
-        active: !s.level,
+        active: !values.length,
       },
       ...LEVEL_FILTERS.map(([v, label]) => ({
         value: v,
         label,
         face: `<img class="deck-bar-star" src="${STAR}" alt="" draggable="false"><b class="deck-bar-text level" data-no-i18n>${v}</b>`,
-        active: s.level === v,
+        active: on(v),
       })),
     ];
   return [
-    { value: "", label: ALL, face: allText(), active: !s.letter },
+    { value: "", label: ALL, face: allText(), active: !values.length },
     ...LETTERS.map((l) => ({
       value: l,
       label: l,
       plain: true,
       face: `<b class="deck-bar-text letter" data-no-i18n>${l}</b>`,
-      active: s.letter === l,
+      active: on(l),
       none: !some((c) => hasInitial(c, l)),
     })),
   ];
 }
-function pick(kind, key, value) {
+// Tap to select, tap again to deselect (user, 2026-12-25); value "" (All) clears the row. A mod's own deck tab stays one
+// choice: picking it clears the frames, and picking a frame leaves it for All. Returns the row's new values.
+function toggle(kind, key, value) {
   const host = hosts.get(key);
-  if (kind === "frame") {
-    // A mod's own tab and a frame are one choice: picking either clears the other.
-    if (value.startsWith("tab:")) {
-      edit(key, (s) => {
-        delete s.frame;
-      });
-      host?.setTab?.(value.slice(4));
-    } else {
-      edit(key, (s) => {
-        if (value) s.frame = value;
-        else delete s.frame;
-      });
-      host?.setTab?.("All");
-    }
-  } else
+  if (kind === "frame" && value.startsWith("tab:")) {
     edit(key, (s) => {
-      if (value) s[kind] = value;
-      else delete s[kind];
+      delete s.frame;
     });
-  host?.render?.();
+    host?.setTab?.(value.slice(4));
+    return [];
+  }
+  // The older type tab (shoulder buttons, card links) counts as its frame being picked.
+  const before = kind === "frame" ? shownFrames(key) : picked(key, kind),
+    next = !value
+      ? []
+      : before.includes(value)
+        ? before.filter((other) => other !== value)
+        : [...before, value];
+  edit(key, (s) => {
+    if (next.length) s[kind] = next;
+    else delete s[kind];
+  });
+  if (kind === "frame") host?.setTab?.("All");
+  return next;
 }
+// One tap outside a grid (a quick frame button, or a right-click that resets a box): change and redraw at once.
+function pick(kind, key, value) {
+  toggle(kind, key, value);
+  hosts.get(key)?.render?.();
+}
+// A grid stays open while values are tapped; the editor behind follows LIVE_SEARCH_MS after the last tap, like the search
+// window, and at once when it closes. All and a mod's tab close it, since they are one choice; Done (the old × place)
+// and the backdrop close it too.
 function openGrid(kind, key) {
   const list = choices(kind, key),
     d = document.createElement("dialog");
   d.className = `effect-search deck-bar-grid deck-bar-grid-${kind}`;
-  d.innerHTML = `<form method="dialog"><header><strong>${TITLES[kind]}</strong><button value="cancel" aria-label="Close">×</button></header><div class="deck-bar-options">${list.map((o) => `<button type="button" class="deck-bar-option${o.none ? " none" : ""}${o.plain ? " plain" : ""}" data-value="${esc(o.value)}" aria-pressed="${!!o.active}" title="${esc(o.title || o.label)}"${o.plain ? " data-no-i18n" : ""}><span class="deck-bar-box">${o.face}</span>${o.plain ? "" : `<span class="deck-bar-option-name">${esc(o.label)}</span>`}</button>`).join("")}</div></form>`;
+  d.innerHTML = `<form method="dialog"><header><strong>${TITLES[kind]}</strong><button value="done" class="deck-bar-done">Done</button></header><div class="deck-bar-options">${list.map((o) => `<button type="button" class="deck-bar-option${o.none ? " none" : ""}${o.plain ? " plain" : ""}" data-value="${esc(o.value)}" aria-pressed="${!!o.active}" title="${esc(o.title || o.label)}"${o.plain ? " data-no-i18n" : ""}><span class="deck-bar-box">${o.face}</span>${o.plain ? "" : `<span class="deck-bar-option-name">${esc(o.label)}</span>`}</button>`).join("")}</div></form>`;
+  let redraw = 0,
+    changed = false;
+  const render = () => {
+    clearTimeout(redraw);
+    redraw = 0;
+    if (!changed) return;
+    changed = false;
+    hosts.get(key)?.render?.();
+  };
   d.addEventListener("click", (e) => {
     if (e.target === d) {
       d.close();
@@ -372,10 +409,27 @@ function openGrid(kind, key) {
     } // a tap on the backdrop
     const b = e.target.closest("[data-value]");
     if (!b) return;
-    d.close();
-    pick(kind, key, b.dataset.value);
+    const value = b.dataset.value,
+      next = toggle(kind, key, value);
+    changed = true;
+    if (!value || value.startsWith("tab:")) {
+      d.close();
+      return;
+    }
+    for (const option of d.querySelectorAll("[data-value]")) {
+      const at = option.dataset.value;
+      option.setAttribute(
+        "aria-pressed",
+        String(at ? next.includes(at) : !next.length),
+      );
+    }
+    clearTimeout(redraw);
+    redraw = setTimeout(render, LIVE_SEARCH_MS);
   });
-  d.addEventListener("close", () => d.remove());
+  d.addEventListener("close", () => {
+    render();
+    d.remove();
+  });
   document.body.append(d);
   d.showModal();
   d.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });

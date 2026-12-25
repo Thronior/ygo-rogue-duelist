@@ -6,7 +6,11 @@ import { pagedGrid } from "../deck/deck-paging.js";
 import { isRandomId } from "../collector/collector-rules.js";
 import { cardMark } from "./card-marks.js";
 import { cardMatchesQuery } from "../core/i18n.js";
-import { matchesDeckFilters } from "../deck/deck-filters.js";
+import {
+  matchesDeckFilters,
+  filterValues,
+  passesAny,
+} from "../deck/deck-filters.js";
 // Every monster Type in the game's card pool (50K survey, Dec 10: Plant and Reptile looked missing because the list only
 // held Types the player already owned). Types a mod adds still join from the cards given.
 export const MONSTER_RACES = [
@@ -194,7 +198,8 @@ const KIND_TESTS = new Map(CARD_KINDS.map(([value, , test]) => [value, test]));
 // True when the card's type bits match a CARD_KINDS filter value ('normal-trap', 'field-spell' ...).
 export const isCardKind = (card, value) =>
   !!KIND_TESTS.get(value)?.(card?.data?.type | 0);
-// Active filters per search key (one per deck editor): { q, race, attribute, level, kind, effects[], all, marked, random }.
+// Active filters per search key (one per deck editor): { q, race[], attribute[], level[], kind[], effects[], all, marked,
+// random }. A row's list matches any of its values (deck-filters.js filterValues; an older single string still works).
 export const searches = {};
 // ★ and ? in the search window (user, 2026-11-20, for CITYDRIVER's Favourites and Nori's randomized-cards asks): cards
 // marked ★ Yes, and randomized (rainbow) cards. Marks live in a run, so a deck editor names its run with searchMarks.
@@ -233,6 +238,11 @@ function inStats(c, s) {
   }
   return true;
 }
+// The search window's dropdowns whose filter holds a list (the deck bar's grids pick several values of each).
+const MULTI_FIELDS = ["kind", "race", "attribute", "level"];
+// A dropdown shows one value; when its row holds several, this option ("Selected · 3", translated part by part) stands
+// for them and keeps them on Apply.
+const SEVERAL = "*several*";
 // True when `card` passes every active filter of search `key` (effects: all of them when `all`, otherwise any).
 export function matchesSearch(card, key) {
   const filters = searches[key] || {};
@@ -241,10 +251,13 @@ export function matchesSearch(card, key) {
   if (filters.marked && cardMark(markRuns[key]?.(), card.id) !== 1)
     return false;
   if (filters.q && !cardMatchesQuery(card, filters.q)) return false;
-  if (filters.race && card.race !== filters.race) return false;
-  if (filters.attribute && card.attribute !== filters.attribute) return false;
-  if (filters.level && !inLevel(card, filters.level)) return false;
-  if (filters.kind && !isCardKind(card, filters.kind)) return false;
+  if (!passesAny(filters.race, (race) => card.race === race)) return false;
+  if (
+    !passesAny(filters.attribute, (attribute) => card.attribute === attribute)
+  )
+    return false;
+  if (!passesAny(filters.level, (level) => inLevel(card, level))) return false;
+  if (!passesAny(filters.kind, (kind) => isCardKind(card, kind))) return false;
   if (!matchesDeckFilters(card, filters)) return false;
   if (statFiltered(filters) && !inStats(card, filters)) return false;
   if (!filters.effects?.length) return true;
@@ -260,10 +273,8 @@ export function searchButton(key) {
     activeCount = filters
       ? (filters.effects?.length || 0) +
         !!filters.q +
-        !!filters.race +
-        !!filters.attribute +
-        !!filters.level +
-        !!filters.kind +
+        MULTI_FIELDS.filter((name) => filterValues(filters[name]).length)
+          .length +
         !!filters.marked +
         !!filters.random +
         statFiltered(filters)
@@ -489,15 +500,24 @@ export function openSearch(key, cards, onApply) {
   const filters = structuredClone(searches[key] || { effects: [] }),
     dialog = document.createElement("dialog");
   dialog.className = "effect-search";
-  const options = (values, value) =>
-    '<option value="">—</option>' +
-    values
-      .map(
-        (option) =>
-          `<option value="${escape(option)}" ${option === value ? "selected" : ""}>${escape(option)}</option>`,
-      )
-      .join("");
-  dialog.innerHTML = `<form method="dialog"><header><input name="q" aria-label="Search names and effect text" placeholder="Search names / effect text" value="${escape(filters.q)}"><button value="cancel" aria-label="Close">×</button></header><div class="search-fields"><select name="kind" title="Card type" aria-label="Card type"><option value="">—</option>${CARD_KINDS.map(([kind, label]) => `<option value="${kind}" ${kind === filters.kind ? "selected" : ""}>${label}</option>`).join("")}</select><select name="race" title="Monster Type" aria-label="Monster Type">${options([...new Set([...MONSTER_RACES, ...cards.filter((card) => card.data.type & TYPE_MONSTER).map((card) => card.race)])].filter(Boolean).sort(), filters.race)}</select><select name="attribute" title="Attribute" aria-label="Attribute">${options(["EARTH", "WATER", "FIRE", "WIND", "LIGHT", "DARK", "DIVINE"], filters.attribute)}</select><select name="level" title="Level" aria-label="Level"><option value="">—</option>${LEVEL_FILTERS.map(([level, label]) => `<option value="${level}" ${level === filters.level ? "selected" : ""}>${label}</option>`).join("")}</select>${STAT_FIELDS.map(([name, label]) => `<input name="${name}" class="stat-filter" type="number" inputmode="numeric" min="0" step="100" placeholder="${label}" aria-label="${label}" value="${escape(filters[name])}">`).join("")}<select name="match" aria-label="Match effect categories"><option value="any">Any selected</option><option value="all" ${filters.all ? "selected" : ""}>All selected</option></select></div><div class="effect-icon-grid">${FLAGS.filter(
+  // [value, label] pairs; a row holding one value selects it, one holding several selects the "N selected" option.
+  const options = (name, pairs) => {
+    const picked = filterValues(filters[name]);
+    return (
+      '<option value="">—</option>' +
+      (picked.length > 1
+        ? `<option value="${SEVERAL}" selected>Selected · ${picked.length}</option>`
+        : "") +
+      pairs
+        .map(
+          ([value, label]) =>
+            `<option value="${escape(value)}" ${picked.length === 1 && picked[0] === value ? "selected" : ""}>${escape(label)}</option>`,
+        )
+        .join("")
+    );
+  };
+  const same = (values) => values.map((value) => [value, value]);
+  dialog.innerHTML = `<form method="dialog"><header><input name="q" aria-label="Search names and effect text" placeholder="Search names / effect text" value="${escape(filters.q)}"><button value="cancel" aria-label="Close">×</button></header><div class="search-fields"><select name="kind" title="Card type" aria-label="Card type">${options("kind", CARD_KINDS)}</select><select name="race" title="Monster Type" aria-label="Monster Type">${options("race", same([...new Set([...MONSTER_RACES, ...cards.filter((card) => card.data.type & TYPE_MONSTER).map((card) => card.race)])].filter(Boolean).sort()))}</select><select name="attribute" title="Attribute" aria-label="Attribute">${options("attribute", same(["EARTH", "WATER", "FIRE", "WIND", "LIGHT", "DARK", "DIVINE"]))}</select><select name="level" title="Level" aria-label="Level">${options("level", LEVEL_FILTERS)}</select>${STAT_FIELDS.map(([name, label]) => `<input name="${name}" class="stat-filter" type="number" inputmode="numeric" min="0" step="100" placeholder="${label}" aria-label="${label}" value="${escape(filters[name])}">`).join("")}<select name="match" aria-label="Match effect categories"><option value="any">Any selected</option><option value="all" ${filters.all ? "selected" : ""}>All selected</option></select></div><div class="effect-icon-grid">${FLAGS.filter(
     ([flag]) =>
       filters[flag] ||
       (flag === "marked"
@@ -515,6 +535,15 @@ export function openSearch(key, cards, onApply) {
   // The form's current filters, in the shape stored in `searches`.
   const read = () => ({
     ...Object.fromEntries(new FormData(form)),
+    ...Object.fromEntries(
+      MULTI_FIELDS.map((name) => {
+        const value = form.elements[name].value;
+        return [
+          name,
+          value === SEVERAL ? filterValues(filters[name]) : filterValues(value),
+        ];
+      }),
+    ),
     all: form.elements.match.value === "all",
     effects: [...filters.effects],
     marked: !!filters.marked,

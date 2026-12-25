@@ -109,12 +109,32 @@ export function hasInitial(c, letter) {
   const local = localCardText(c)?.name;
   return !!local && nameInitial(local) === letter;
 }
-// s is one search (searches[key]); unset filters match every card.
+// Several values per filter row (user, 2026-12-25: "Tap to select, tap again to deselect. Tap none to reset"): a row holds
+// a list, and a card passes it when it matches any value in it. Older states and card links hold one string; this reads
+// either as a list, so "Dragon" and ["Dragon"] filter the same.
+export const filterValues = (value) =>
+  Array.isArray(value) ? value.filter(Boolean) : value ? [value] : [];
+// The row's value when exactly one is picked ("" otherwise): the Extra Deck view opens for the Fusion frame alone.
+export const soleFilter = (value) => {
+  const list = filterValues(value);
+  return list.length === 1 ? list[0] : "";
+};
+// True when the row is unset or the card passes one of its values.
+export const passesAny = (value, test) => {
+  const list = filterValues(value);
+  return !list.length || list.some(test);
+};
+// s is one search (searches[key]); unset filters match every card. Rows combine with AND, values in a row with OR.
 export function matchesDeckFilters(c, s) {
-  if (s.frame && !isCardFrame(c, s.frame)) return false;
-  if (s.subtype && !isCardSubtype(c, s.subtype)) return false;
-  if (s.letter && !hasInitial(c, s.letter)) return false;
+  if (!passesAny(s.frame, (frame) => isCardFrame(c, frame))) return false;
+  if (!passesAny(s.subtype, (subtype) => isCardSubtype(c, subtype)))
+    return false;
+  if (!passesAny(s.letter, (letter) => hasInitial(c, letter))) return false;
   return true;
 }
 export const deckFilterCount = (s) =>
-  s ? !!s.frame + !!s.subtype + !!s.letter : 0;
+  s
+    ? ["frame", "subtype", "letter"].filter(
+        (row) => filterValues(s[row]).length,
+      ).length
+    : 0;

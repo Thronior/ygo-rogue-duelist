@@ -39304,7 +39304,8 @@ button.deck-bar-box.on {
   image-rendering: pixelated;
 }
 
-.deck-bar-effects small {
+/* The effect box's filter count, and how many values a box holds when it has several (user, Dec 25) */
+.deck-bar-box > small {
   position: absolute;
   right: 1px;
   top: 1px;
@@ -39971,6 +39972,27 @@ button.deck-bar-box.on {
 .deck-bar-option[aria-pressed=true] {
   border-color: var(--ui-accent);
   background: var(--ui-active);
+}
+
+/* Several values per row (user, Dec 25): a picked value also gets a tick, so a grid with many picks reads at a glance */
+.deck-bar-option {
+  position: relative;
+}
+
+.deck-bar-option[aria-pressed=true]:not([data-value=""])::after {
+  content: "✓";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #bcdff6;
+  color: #0d2a38;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 16px;
+  text-align: center;
 }
 
 .deck-bar-option.none {
@@ -40641,7 +40663,7 @@ button.start-run):not(.cardbtn):not(:has(> img)):not(.phases *):not(.hand *) {
   box-shadow: inset 0 0 0 2px var(--ink);
 }
 
-:root[data-duel-theme=paper] .deck-bar-effects small {
+:root[data-duel-theme=paper] .deck-bar-box > small {
   background: var(--ink);
 }
 

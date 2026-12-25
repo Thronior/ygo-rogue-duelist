@@ -38,6 +38,7 @@ import {
   steadyStackOrder,
 } from "./deck-stacks.js";
 import { pagedGrid } from "./deck-paging.js";
+import { soleFilter } from "./deck-filters.js";
 import {
   cardMarkVersion,
   noMarksLast,
@@ -106,7 +107,7 @@ export function deckOrder(
       cardMarkVersion(run) +
       (filtering ? "|" + selected.join(",") : "");
   ed.deckPageKey = base;
-  ed.deckExtraView = searches[searchKey]?.frame === "fusion";
+  ed.deckExtraView = soleFilter(searches[searchKey]?.frame) === "fusion";
   // The split's Extra Deck pane (deckCardsArea) reads the pool through this.
   ed.deckIsExtra = (i) => isExtraDeckCard(lookup(pool[i]));
   // The pool's contents and the relics (ATK/DEF sorts read relic-adjusted stats) are part of the cache too: Draft rebuilds
