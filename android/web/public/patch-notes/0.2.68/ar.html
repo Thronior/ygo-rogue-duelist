@@ -1,0 +1,181 @@
+<style>@font-face{font-family:Bebas;src:url('assets/fonts/BebasNeue-Regular.ttf')}
+.patch-notes-sheet.pn0_2_68,.patch-notes-sheet.pn0_2_68 *{box-sizing:border-box}
+.patch-notes-sheet.pn0_2_68{width:1400px;margin-bottom:40px;color:#eef3f0;font-family:Arial,sans-serif;background:linear-gradient(#061419d9,#061419f2 300px,#061419),url('assets/character-select-background.png') top/cover;padding:44px 48px 48px}
+.patch-notes-sheet.pn0_2_68 h1{font:400 104px/0.95 Bebas;margin:0;letter-spacing:2px;color:#f3d78e}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-kick{font:400 34px Bebas;letter-spacing:5px;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_68 h2{font:400 38px Bebas;letter-spacing:3px;color:#f3d78e;margin:0 0 14px;border-bottom:2px solid #b5824a;padding-bottom:4px}
+.patch-notes-sheet.pn0_2_68 section{margin-top:30px}
+.patch-notes-sheet.pn0_2_68 b{color:#ffe7a8;font-weight:700}
+.patch-notes-sheet.pn0_2_68 ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.patch-notes-sheet.pn0_2_68 li{display:flex;align-items:flex-start;gap:12px;font-size:18px;line-height:1.3}
+.patch-notes-sheet.pn0_2_68 li>span:first-child{font-size:22px;width:30px;text-align:center;flex:none}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-big{position:relative;background:#10232d;border:1px solid #b5824a;border-radius:12px;padding:20px 22px;overflow:hidden}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-big .pn0_2_68-bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.14}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-big>*{position:relative}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-big h3{font:400 50px Bebas;letter-spacing:2px;margin:0;color:#fff}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-big em{font:400 22px Bebas;letter-spacing:2px;color:#8fd8d2;font-style:normal}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-big p.pn0_2_68-lead{font-size:20px;margin:4px 0 0;line-height:1.3}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-small li{font-size:17px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-ways{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:16px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-way{display:flex;gap:14px;align-items:flex-start;background:#0b1a22cc;border:1px solid #b5824a77;border-radius:10px;padding:12px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-way img,.patch-notes-sheet.pn0_2_68 .pn0_2_68-way .pn0_2_68-art{width:110px;height:110px;object-fit:cover;border-radius:8px;border:2px solid #b5824a;flex:none}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-way .pn0_2_68-art{background-size:136% auto;background-position:50% 27%;background-repeat:no-repeat;background-color:#0b1a22}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-way .pn0_2_68-sprite{object-fit:contain;background:radial-gradient(#2a3f4c,#0b1a22)}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-way p{margin:0;font-size:16px;line-height:1.32}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-way p b:first-child{font-size:21px;display:block;margin-bottom:4px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-way p i{color:#8fd8d2;font-style:normal}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-relics .pn0_2_68-way p{font-size:15px;line-height:1.3}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-packs .pn0_2_68-way p{font-size:16.5px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-marks{display:inline-flex;gap:8px;vertical-align:middle;margin:0 4px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-mark{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 17px/1 Arial,sans-serif;background:#07171acc;border:2px solid #9fb4ba;color:#9fb4ba}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-mark.pn0_2_68-yes{background:#3a2a07ee;border-color:#ffd76a;color:#ffd76a;box-shadow:0 0 12px #ffd76a88}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-mark.pn0_2_68-no{background:#3a0b0bee;border-color:#ff6b6b;color:#ff8a8a}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-gear{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:8px;background:#0d2028;border:2px solid #ffe3af;vertical-align:middle;margin:0 4px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-chip{display:inline-block;font:700 15px/1 Arial,sans-serif;padding:4px 8px;border-radius:12px;background:#2a1406;border:1px solid #ffb24a;color:#ffd38a;vertical-align:middle}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-fixhi{background:#2a1416;border-color:#d0675e}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-bal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:12px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-bal h4{font:400 26px Bebas;letter-spacing:2px;margin:0 0 8px;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-bal ul{gap:6px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-bal li{font-size:17px;gap:8px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-bal li>span:first-child{font-size:16px;width:auto;color:#8fd8d2}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-trade{display:inline-block;font:700 16px/1 Arial,sans-serif;padding:7px 12px;border-radius:6px;background:linear-gradient(#ffd86e,#f0a23a);border:1px solid #fff0b8;color:#2a1600;box-shadow:0 0 10px #ffb84a66;vertical-align:middle}
+.patch-notes-sheet.pn0_2_68 h1,.patch-notes-sheet.pn0_2_68 h2{color:#bcdff6}
+.patch-notes-sheet.pn0_2_68 h2{border-bottom-color:#bcdff633}
+.patch-notes-sheet.pn0_2_68 b{color:#fff}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-gold{color:#efca79}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-big,.patch-notes-sheet.pn0_2_68 .pn0_2_68-way,.patch-notes-sheet.pn0_2_68 .pn0_2_68-way img,.patch-notes-sheet.pn0_2_68 .pn0_2_68-way .pn0_2_68-art{border-color:transparent}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-big{background:#0a1e27b3}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-bul{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-bul li{display:block;background:#ffffff0d;border-radius:10px;padding:9px 13px;font-size:16.5px;line-height:1.35}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-two{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin-top:10px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-two .pn0_2_68-bul{margin:0}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-url{font:400 30px Bebas;letter-spacing:1.5px;color:#bcdff6;margin-top:14px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-lead{font-size:17px;color:#dfe9ec;margin:8px 0 0;line-height:1.35}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:12px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-tiles div{background:#ffffff0d;border-radius:12px;padding:12px 14px;font-size:15.5px;line-height:1.35;color:#dfe9ec}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-tiles div b:first-child{display:block;font:400 26px/1.05 Bebas;letter-spacing:1.3px;color:#bcdff6;margin-bottom:5px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-duel{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-duel div{display:flex;gap:12px;align-items:flex-start;background:#ffffff0d;border-radius:12px;padding:10px 12px;font-size:15px;line-height:1.33;color:#dfe9ec}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-duel img{width:78px;height:78px;object-fit:cover;object-position:50% 15%;border-radius:10px;flex:none;background:#0b1a22}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-duel b.pn0_2_68-n{display:block;font:400 24px/1.05 Bebas;letter-spacing:1.2px;color:#bcdff6;margin-bottom:3px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-rel{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-rel div{display:flex;gap:12px;align-items:center;background:#ffffff0d;border-radius:12px;padding:10px 13px;font-size:15.5px;line-height:1.35;color:#dfe9ec}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-rel img{width:78px;height:78px;object-fit:contain;filter:drop-shadow(0 4px 8px #000c);flex:none}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-rel b.pn0_2_68-n{display:block;font:400 25px/1.05 Bebas;letter-spacing:1.2px;color:#bcdff6;margin-bottom:3px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-rel .pn0_2_68-wide{grid-column:1/-1}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-art{display:grid;grid-template-columns:repeat(11,1fr);gap:8px;margin-top:12px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-art img{width:100%;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 6px 10px #000c)}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-mm{background:#0b2419c7!important;box-shadow:inset 0 0 0 1px #6fe3a033}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-mm em{color:#7ee8a8}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-mm h3{color:#c9f7dc}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-mm b{color:#a8f0c6}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-mm .pn0_2_68-bul li{background:#6fe3a014;color:#e4f7ec}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-mm .pn0_2_68-url{color:#7ee8a8}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-opp{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin-top:12px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-opp div{position:relative;padding:0!important;overflow:hidden;aspect-ratio:1}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-opp div img{width:100%;height:100%;margin:0!important;border-radius:10px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-opp div span{position:absolute;left:0;right:0;bottom:0;padding:14px 6px 5px;background:linear-gradient(#0000,#000d 55%);border-radius:0 0 10px 10px;line-height:1}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-opp div span b{display:block;font:400 15px/1.05 Bebas;letter-spacing:.8px;color:#fff}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-opp div span i{font:400 12.5px Bebas;letter-spacing:.8px;color:#bcdff6;font-style:normal}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-opp div{background:#ffffff0d;border-radius:12px;padding:9px 11px;font-size:14px;line-height:1.3;color:#dfe9ec}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-opp i.pn0_2_68-ph{display:grid;place-items:center;width:100%;aspect-ratio:1;border-radius:10px;background:#0b1a22;margin-bottom:8px;font:400 72px Bebas;color:#bcdff644;font-style:normal}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-opp img{width:100%;aspect-ratio:1;object-fit:cover;object-position:50% 12%;border-radius:10px;background:#0b1a22;margin-bottom:8px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-opp b.pn0_2_68-n{display:block;font:400 22px/1.05 Bebas;letter-spacing:1.2px;color:#bcdff6}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-opp .pn0_2_68-t{display:inline-block;font:400 17px Bebas;letter-spacing:1.2px;color:#06121a;background:#bcdff6;border-radius:6px;padding:1px 7px;margin:3px 0 6px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-art{grid-template-columns:repeat(12,1fr)}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-ex{margin-top:8px;font-size:14.5px;color:#cfdde3;background:#00000033;border-radius:8px;padding:8px 11px;line-height:1.45}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-look{margin-top:10px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:10px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-side{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px;align-items:center;margin:0}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-side .pn0_2_68-bul{margin:0}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-look img{width:100%;border-radius:10px;border:2px solid #bcdff6;box-shadow:0 10px 28px #000a}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-look p{font-size:16px;line-height:1.55;margin:0;color:#e6eff3}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-opph{margin-top:16px}
+.patch-notes-sheet.pn0_2_68 section{margin-top:18px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-big{padding:14px 20px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-big h3{font-size:42px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-tiles{margin-top:8px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-bul{gap:6px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-bul li{padding:7px 12px;font-size:16px}
+.patch-notes-sheet.pn0_2_68 h1{font-size:88px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-strip img{width:100%;display:block;margin-top:10px;border:0;box-shadow:none}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-ex{margin:8px 0 0}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-hero{display:grid;grid-template-columns:190px minmax(0,1fr);gap:16px;align-items:center;margin-top:10px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-hero .pn0_2_68-shot{width:100%;border-radius:10px;border:2px solid #bcdff6;box-shadow:0 10px 28px #000a}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-hero .pn0_2_68-tiles{margin-top:0}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-three-t{grid-template-columns:repeat(3,1fr)}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-withimg{display:grid;gap:16px;align-items:center;margin-top:10px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-withimg .pn0_2_68-tiles{margin-top:0}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-wi-tall{grid-template-columns:minmax(0,1fr) 230px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-wi-wide{grid-template-columns:minmax(0,1fr) 440px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-withimg .pn0_2_68-shot{width:100%;border-radius:10px;border:2px solid #bcdff6;box-shadow:0 10px 28px #000a}
+.patch-notes-sheet.pn0_2_68 section.pn0_2_68-big.pn0_2_68-sb{background:linear-gradient(100deg,#1c0507f5 0%,#2a080ce6 45%,#4a0d14b8 100%),url('assets/menu/83241722.jpg') center 40%/cover!important;border-color:transparent;box-shadow:inset 0 0 0 1px #ff3b4f40}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-sb em{color:#ff9d9d}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-sb h3{color:#ffe6e6!important;text-shadow:0 0 18px #ff3b4f}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-sb b{color:#ffe6e6}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-sb .pn0_2_68-tiles div{background:#14050799}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-sb .pn0_2_68-tiles div b:first-child{color:#ffe6e6}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-mm .pn0_2_68-tiles div{background:#6fe3a014}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-mm .pn0_2_68-tiles div b:first-child{color:#a8f0c6}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-cols3{grid-template-columns:repeat(3,minmax(0,1fr));gap:26px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-cols3 .pn0_2_68-small li{font-size:16px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-two-t{grid-template-columns:1fr 1fr}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-ways.pn0_2_68-three{grid-template-columns:repeat(3,1fr)}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-way .pn0_2_68-cut{object-fit:contain;background:radial-gradient(#24414f,#0b1a22)}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-shadow b:first-child{color:#e9b3ff}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-green b{color:#a8f0c6}
+.patch-notes-sheet.pn0_2_68 li.pn0_2_68-green{background:#6fe3a014;border-radius:8px;padding:4px 6px;color:#e4f7ec}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-namelist{margin-top:14px;font-size:16.5px;line-height:1.45;background:#ffffff0d;border-radius:10px;padding:10px 14px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-ops{display:grid;grid-template-columns:repeat(11,1fr);gap:6px;margin-top:14px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-op{background:radial-gradient(#27465a,#0b1a22);border-radius:9px;padding:4px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-op img{width:100%;height:96px;object-fit:contain;display:block}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-op span{display:block;font-size:14px;margin-top:4px;color:#bcdff6}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-pair{display:grid;grid-template-columns:minmax(0,1.38fr) minmax(0,1fr);gap:14px;align-items:center;margin-top:14px}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-pair img{width:100%;border-radius:10px;display:block}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-green b{color:#a8f0c6}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-big.pn0_2_68-green{border-color:#6fe3a066}
+.patch-notes-sheet.pn0_2_68 .pn0_2_68-big.pn0_2_68-green h3{color:#a8f0c6}
+.patch-notes-sheet.pn0_2_68 li.pn0_2_68-green{background:#6fe3a014;border-radius:8px;padding:4px 6px;color:#e4f7ec}</style><div class="patch-notes-sheet pn0_2_68"><div class="pn0_2_68-kick">YGO Rogue Duelist</div><h1>Update 0.2.68</h1>
+
+<section class="pn0_2_68-big"><em>الخصوم</em><h3>41 خصمًا جديدًا من مجموعاتكم</h3>
+<p class="pn0_2_68-lead">جُرّبت كل <b>المجموعات الـ42</b> المنشورة في منتدى <b>cpu-decks</b> في آلاف المبارزات، وضُبطت لتناسب مستوياتها وأُضيفت إلى اللعبة، في <b>المستويات 1 إلى 3</b> و<b>لا نهاية لها</b> و<b>المبارزات الافتتاحية</b>.</p>
+<div class="pn0_2_68-tiles pn0_2_68-two-t">
+<div><b>صوركم</b>قصّ الصور: <b>Xaddgx</b> و<b>UberTrainer3000</b> و<b>Ago</b> و<b>Deds</b>.</div>
+<div><b>خصم آلي أذكى</b>تعلّم الخصم الآلي <b>عشرات البطاقات</b> من ملاحظاتكم، مثل فخاخ الضرر وزر التفجير الذاتي والإختيار المؤلم والاضطهاد الملكي وسيوف الضوء الخاتم.</div>
+</div>
+<div class="pn0_2_68-ops"><div class="pn0_2_68-op"><img src="assets/opponents/a-peculiar-trio.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/armed-dragon.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/celtic-guardian.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/cyber-commander.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/darknite.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/desert-mage.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/dinosaur-extinction-event.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/earu.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/forest-mage.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/garma-sword.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/granmarg.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/high-mage-anubisius.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/high-mage-atenza.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/high-mage-kepura.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/high-mage-martis.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/high-mage-secmeton.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/knights-of-jackal.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/labyrinth-mage.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/mage-soldier.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/manawyddan-fab-llyr.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/meadow-mage.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/mountain-mage.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/mucus-yolk.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/neku.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/nightmare-horse.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/nitemare.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/ocean-mage.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/old-man.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/people-running-about.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/rare-fish.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/roboyarou-and-robolady.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/sealmaster-meisei.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/sebek.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/slot-machines-jackpot.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/star-boy.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/ushio.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/villager-1.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/villager-2.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/villager-3.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/witty-phantom.png" alt=""></div><div class="pn0_2_68-op"><img src="assets/opponents/woodland-sprite.png" alt=""></div></div>
+</section>
+
+<section class="pn0_2_68-big"><em>عيد الميلاد</em><h3>تصويت عيد الميلاد لـ150 ألف لاعب</h3>
+<div class="pn0_2_68-withimg" style="grid-template-columns:minmax(0,1fr) 420px"><div class="pn0_2_68-tiles" style="grid-template-columns:1fr">
+<div><b>مفضلاتكم</b>صوّت لمبارزيك وبطاقاتك وآثارك ولعناتك وتجهيزاتك وأغلفتك وحزمك المفضلة.</div>
+<div><b>أثر الظل لأمنية عيد الميلاد</b>أعطه <b>اسمًا</b> و<b>تأثيرًا إيجابيًا</b> و<b>تأثيرًا سلبيًا</b> واختر <b>صورة بطاقته</b>. كن مبدعًا واكسر القواعد كما تشاء: ستدخل <b>حتى 20</b> أمنية إلى اللعبة.</div>
+<div><b>نتائج التصويت السابق</b>عند إنهاء التصويت ترى كيف انتهى <b>استطلاع الـ50 ألف</b>.</div>
+</div><img class="pn0_2_68-shot" src="assets/patch-notes/0.2.68/poll50k.jpg" alt=""></div></section>
+
+<section class="pn0_2_68-big"><em>مستوى التحدي 6</em><h3>شاشة فوز حقيقية</h3>
+<p class="pn0_2_68-lead">إنهاء مستوى التحدي 6 يعرض الآن <b>لافتة بألوان قوس قزح</b> تتلاشى ببطء، وتحصل بطاقة جولتك على <b>إطار معدني بألوان قوس قزح</b>.</p>
+<div class="pn0_2_68-pair"><img src="assets/patch-notes/0.2.68/banner.jpg" alt=""><img src="assets/patch-notes/0.2.68/frame.jpg" alt="" style="max-height:330px;object-fit:contain"></div>
+</section>
+
+<section class="pn0_2_68-big"><em>بناء المجموعة والمتجر</em><h3>اعثر على البطاقات أسرع</h3>
+<div class="pn0_2_68-withimg" style="grid-template-columns:minmax(0,1fr) 470px"><div class="pn0_2_68-tiles" style="grid-template-columns:1fr">
+<div><b>عدة مرشحات معًا</b>المس الأنواع والسمات والمستويات وغيرها <b>لاختيار أكثر من واحد</b>، والمس مرة أخرى لإلغاء الاختيار، والمس <b>الجميع</b> لإعادة الضبط.</div>
+<div><b>البحث في كل مكان</b>مربعات بحث في قائمة تعزيزات المتجر و<b>نافذة الحزمة</b> و<b>المقتنيات › حزم</b>.</div>
+<div><b>بطاقات الحزمة</b><b>السابق</b> و<b>التالي</b> على بطاقات الحزمة المفتوحة، ومعاينة الحزمة عند تمرير المؤشر في شاشة الخصوم.</div>
+</div><img class="pn0_2_68-shot" src="assets/patch-notes/0.2.68/filters.jpg" alt=""></div></section>
+
+<section class="pn0_2_68-big pn0_2_68-green"><em>التعديلات</em><h3>منطقة الحالة في نافذة التعديلات</h3>
+<div class="pn0_2_68-withimg" style="grid-template-columns:minmax(0,1fr) 470px"><div class="pn0_2_68-tiles" style="grid-template-columns:1fr">
+<div><b>أشرطة التقدم</b>تعرض عمليات التثبيت والتحديثات وتنزيلات GitHub وصور البطاقات الناقصة <b>خطوتها</b> و<b>شريط تقدم</b>.</div>
+<div><b>رسائل تبقى</b>يترك ما ينتهي أو يفشل رسالة <b>حتى تغلقها</b>، مع زر «إعادة تشغيل اللعبة» عند الحاجة.</div>
+<div><b>لصانعي التعديلات</b>تحصل تعديلات الشيفرة على <b>api.options</b> و<b>api.mods</b>.</div>
+</div><img class="pn0_2_68-shot" src="assets/patch-notes/0.2.68/mods.jpg" alt=""></div></section>
+<div style="height:18px"></div>
+
+<section class="pn0_2_68-cols pn0_2_68-cols3">
+<div><h2>الآثار واللعنات</h2><ul class="pn0_2_68-small"><li><span>🪞</span><span><b>القرين</b> ينسخ بطاقات من المجموعة التي استخدمتها في <b>مبارزتك السابقة</b>.</span></li><li><span>😈</span><span><b>صفقة مع الشيطان</b>: يتضاعف سعر آثار الظل <b>بعد</b> الدفع، ويتوقف عند <b>900,000</b>.</span></li><li><span>🃏</span><span>لم يعد <b>منتقي الآثار</b> يُباع عندما لا يبقى أثر للاختيار.</span></li><li><span>🐺</span><span><b>المفترس الأعلى</b> و<b>الإقليم</b> و<b>راية الطليعة</b> تحسب محاربي الوحوش أيضًا.</span></li><li><span>🥷</span><span>تُعامل كلب نين-كين وأ.أ. المهاجم ومُعْتَدِ الظلام ومهاجمة الليل وأنساتسو دائمًا كبطاقات <b>«نينجا»</b>.</span></li><li><span>🐛</span><span>لعنة <b>أوجاماجيك</b> تستدعي <b>رمزَي أوجاما</b> مرة واحدة، في أول Standby Phase لك.</span></li></ul></div>
+<div><h2>قواعد البطاقات</h2><ul class="pn0_2_68-small"><li><span>🐑</span><span><b>انتقام موكي موكي</b>: يحتفظ الوحش المُعاد بـ3000 هجوم.</span></li><li><span>🌀</span><span><b>بوابة الدمج</b> يواصل عرض استدعاء الدمج عندما يكون ملعب الخصم ممتلئًا.</span></li><li><span>🌊</span><span><b>سيادة المحيط</b> يتبع قاعدة تعويذة الملعب الواحدة.</span></li><li><span>⏸️</span><span><b>سلسلة في بعض الأحيان</b> يسأل في End Phase الخصم عن البطاقات المصممة لذلك.</span></li><li><span>🤖</span><span>مزيد من إصلاحات الخصم الآلي بفضل <b>بلاغات السلوك</b>.</span></li></ul></div>
+<div><h2>الإصلاحات</h2><ul class="pn0_2_68-small"><li><span>💾</span><span><b>نسخة واحدة فقط من اللعبة</b> تحفظ في وقت واحد، وتعرض علامة التبويب الأقدم <b>العب هنا</b>.</span></li><li><span>📱</span><span>يفتح Android <b>نافذة لعبة واحدة</b> بعد التحديث.</span></li><li><span>🌐</span><span><b>سجل المبارزة</b> مترجم إلى اللغات الـ12 كلها.</span></li><li><span>📐</span><span>الشاشات الصغيرة الأفقية ولمعان البطاقات اللامعة وقائمة نوع الوحش أسهل في القراءة.</span></li><li><span>📊</span><span>يمكن لحاسبات موقع الآثار <b>استخدام جولتك في اللعبة</b>.</span></li></ul></div>
+</section></div>
