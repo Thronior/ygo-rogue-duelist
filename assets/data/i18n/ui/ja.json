@@ -7343,7 +7343,7 @@
  "Regenerating Limbs": "再生する四肢",
  "Each time a \"Forbidden One\" monster is sent from your hand to the GY: Add 1 card with the same name from your Deck to your hand.": "「封印されし」モンスターが自分の手札から墓地へ送られる度に、同名カード１枚をデッキから手札に加える。",
  "Doppelganger": "ドッペルゲンガー",
- "When you acquire this relic: Add 1 more copy of 5 random cards in your Deck to your card pool.": "入手時、自分のデッキのランダムなカード５枚を、それぞれ１枚ずつ自分のカードプールに加える。",
+ "When you acquire this relic: Add 1 more copy of 5 random cards from the Deck you used in your previous Duel to your card pool.": "入手時、前のデュエルで使用した自分のデッキのランダムなカード５枚を、それぞれ１枚ずつ自分のカードプールに加える。",
  "Deal with the Devil": "悪魔との取引",
  "Each relic slot in your shop has a 1 in 5 chance to offer a shadow relic instead. The first shadow relic you buy this way costs 10 coins, and each one after that costs twice as much as the last.": "ショップのレリック枠はそれぞれ５分の１の確率で、代わりに影のレリックを販売する。この方法で最初に購入する影のレリックは１０コインで、その後は購入する度に前回の２倍の値段になる。",
  "Take it Steady": "急がば回れ",

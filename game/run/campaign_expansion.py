@@ -2271,6 +2271,8 @@ def install(g) -> None:
             raise ValueError("Result already processed.")
         minimum_before = ar.minimum(run)
         run["new_cards_from"] = len(run["pool"])
+        # The deck this duel was played with: Doppelganger copies from it, so emptying the Deck first gains nothing.
+        relics_dec24b.remember_duel_deck(run)
         run["last_deck_minimum_increase"] = 0
         duel_number = run["round"] + 1
         duel_opponent = run.get("duel", {}).get("opponent", run["opponent"])

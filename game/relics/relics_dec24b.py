@@ -84,7 +84,7 @@ ROWS = [
         "doppelganger",
         "Doppelganger",
         90,
-        "When you acquire this relic: Add 1 more copy of 5 random cards in your Deck to your card pool.",
+        "When you acquire this relic: Add 1 more copy of 5 random cards from the Deck you used in your previous Duel to your card pool.",
         "Copycat",
         "economy",
     ),
@@ -159,6 +159,7 @@ REVENGE_ATK = 3000  # the original ATK a revived weak monster gets
 SUPER_BOOST = 500  # Super Metamorphosis's ATK/DEF gain
 DECK_LIMIT = 500  # Impossible Shuffle's Main Deck maximum (user: "just in case having too many cards might break the game")
 DOPPELGANGER_CARDS = 5  # Deck cards Doppelganger copies
+LAST_DUEL_DECK = "last_duel_deck"  # run key: the Main Deck of the previous Duel, which Doppelganger copies from
 DEVIL_CHANCE = (
     0.2  # a relic slot's chance to hold a shadow relic under Deal with the Devil
 )
@@ -563,13 +564,22 @@ def weight(key: str, run: Run) -> float:
 
 
 def acquired(run: Run, key: str, rng: Rng = random):
-    """Doppelganger's card ids for the card pool when it is acquired (1 more copy of 5 random different Deck cards)."""
+    """Doppelganger's card ids for the card pool when it is acquired: 1 more copy of 5 random different cards of the
+    Deck you used in your previous Duel (Sigma on Discord, 2026-12-25: emptying the Deck down to 5 cards before buying
+    it picked them). Before the run's first Duel it uses the current Deck."""
     if key != "doppelganger":
         return []
     import campaign as g
 
-    cards = sorted(set(g.deck(run)))
+    cards = sorted(set(run.get(LAST_DUEL_DECK) or g.deck(run)))
     return rng.sample(cards, min(DOPPELGANGER_CARDS, len(cards)))
+
+
+def remember_duel_deck(run: Run) -> None:
+    """Called when a Duel ends: the Main Deck it was played with, for Doppelganger."""
+    import campaign as g
+
+    run[LAST_DUEL_DECK] = list(g.deck(run))
 
 
 def slow_penalty(run: Run, tally: dict) -> None:

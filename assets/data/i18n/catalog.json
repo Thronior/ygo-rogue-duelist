@@ -38695,7 +38695,7 @@
  },
  {
   "group": "relic",
-  "en": "When you acquire this relic: Add 1 more copy of 5 random cards in your Deck to your card pool.",
+  "en": "When you acquire this relic: Add 1 more copy of 5 random cards from the Deck you used in your previous Duel to your card pool.",
   "kind": "exact",
   "ctx": "relic (relics_dec24b)"
  },

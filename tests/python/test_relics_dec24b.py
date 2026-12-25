@@ -53,6 +53,17 @@ def test_doppelganger_copies_5_deck_cards(run):
     assert len(set(copies)) == relics_dec24b.DOPPELGANGER_CARDS
 
 
+def test_doppelganger_copies_the_previous_duels_deck(run):
+    # Sigma (Discord, 2026-12-25): emptying the Deck down to 5 cards before buying it chose the copies.
+    run["selected"] = list(range(len(run["pool"])))
+    played = set(g.deck(run))
+    relics_dec24b.remember_duel_deck(run)
+    run["selected"] = run["selected"][:5]
+    given = relics_dec24b.acquired(run, "doppelganger", random.Random(2))
+    assert len(given) == relics_dec24b.DOPPELGANGER_CARDS
+    assert set(given) <= played
+
+
 def test_take_it_steady_waits_for_100_slow_duel_coins(run):
     assert not campaign_expansion.shop_relic_eligible(run, "take_it_steady")
     tally = {"Victory": 30, "Slow duel": -60}
