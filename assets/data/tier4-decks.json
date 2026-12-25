@@ -1591,5 +1591,12 @@
     "tier": 4,
     "deck": "opponent-60-tier-4",
     "source": "Player decklist (MAGIKYLE, Discord cpu-decks forum \"Strings Endless\"; CPU deck review 2026-12-14; deck sim 85.4% T1 / 81.4% T2 / 64.6% T3), placed as Strings Tier 4 (Endless) (user, 2026-12-15: \"Yes, add them all\"; existing duelists get a deck only in a tier where they have none)"
+  },
+  "343": {
+    "character": 343,
+    "title": "Granmarg",
+    "tier": 4,
+    "deck": "opponent-343-tier-4",
+    "source": "Player decklist (Xaddgx, Discord cpu-decks forum \"Granmarg\"; CPU deck review 2026-12-24); Tier 4: granmarg (40+0, list as posted), deck sim 64.7% T3; placed (user, 2026-12-25: \"add these to the following tiers and into the main game for the next update\"); portrait: Xaddgx's cutout"
   }
 }

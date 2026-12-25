@@ -39001,6 +39001,498 @@
  },
  {
   "group": "ui",
+  "en": "Enchanting Fitting Room leads this deck, backed by Human-Wave Tactics and Spirit Barrier.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "A Peculiar Trio",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Armed Dragon LV7 leads this deck, backed by Level Up! and Armed Dragon LV5.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Armed Dragon",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Celtic Guardian leads this deck, backed by Mass Driver and Dark Factory of Mass Production.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Celtic Guardian",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Cyber Commander leads this deck, backed by DNA Surgery and Two-Man Cell Battle.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Cyber Commander",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Destiny Board leads this deck, backed by Catapult Turtle and Magical Scientist.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Darknite",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Garuda the Wind Spirit leads this deck, backed by Rising Air Current and Gust Fan.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Desert Mage",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Hydrogeddon leads this deck, backed by Jurassic World and Gold Sarcophagus.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Dinosaur Extinction Event",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Dark Prisoner leads this deck, backed by Happy Lover and Key Mace.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Earu",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Gaia Power leads this deck, backed by Giant Soldier of Stone and The Rock Spirit.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Forest Mage",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Garma Sword leads this deck, backed by Garma Sword Oath and Backup Soldier.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Garma Sword",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Granmarg the Rock Monarch leads this deck, backed by Ultimate Offering and Gold Sarcophagus.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Granmarg",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Moth LV8 leads this deck, backed by Level Up! and Cocoon of Evolution - S.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "High Mage Anubisius",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Winged Dragon, Guardian of the Fortress #1 leads this deck, backed by King of the Swamp and Polymerization.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "High Mage Atenza",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Command Knight leads this deck, backed by Sogen and Marauding Captain.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "High Mage Kepura",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Ryu Kokki leads this deck, backed by Pyramid Turtle and Book of Life.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "High Mage Martis",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "A Legendary Ocean leads this deck, backed by Skilled Dark Magician and Magical Dimension.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "High Mage Secmeton",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Mystical Knight of Jackal leads this deck, backed by Mausoleum of the Emperor and The End of Anubis.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Knights of Jackal",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Mystic Plasma Zone leads this deck, backed by Dark Master - Zorc and Sword of Dark Destruction.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Labyrinth Mage",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Wave-Motion Cannon leads this deck, backed by Messenger of Peace and Nightmare's Steelcage.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Mage Soldier",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Red-Eyes Black Dragon leads this deck, backed by King Dragun and Black Skull Dragon.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Manawyddan fab Llyr",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Blue-Eyes White Dragon leads this deck, backed by Luminous Spark and Shining Angel.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Meadow Mage",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Solar Flare Dragon leads this deck, backed by Molten Destruction and Ultimate Baseball Kid.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Mountain Mage",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Mucus Yolk leads this deck, backed by Umi and Torrential Tribute.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Mucus Yolk",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Secret Barrel leads this deck, backed by Just Desserts and Barrel Behind the Door.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Neku",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Reaper on the Nightmare leads this deck, backed by Nightmare Horse and Spirit Reaper.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Nightmare Horse",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Chaos Emperor Dragon - Envoy of the End leads this deck, backed by Black Luster Soldier - Envoy of the Beginning and Obelisk the Tormentor.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Nitemare",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Fenrir leads this deck, backed by A Legendary Ocean and Salvage.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Ocean Mage",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Tyhone leads this deck, backed by Fiend Reflection #2 and Kurama.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Old Man",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Huge Revolution leads this deck, backed by People Running About and Oppressed People.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "People Running About",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Forgotten Temple of the Deep leads this deck, backed by Fish Depth Charge and Fish and Kicks.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Rare Fish",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Super Roboyarou leads this deck, backed by Super Robolady and Cybernetic Fusion Support.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Roboyarou & Robolady",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Sealmaster Meisei leads this deck, backed by Talisman of Spell Sealing and Talisman of Trap Sealing.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Sealmaster Meisei",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Exodia the Forbidden One leads this deck, backed by Gemini Elf and Heart of the Underdog.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Sebek",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Slot Machine leads this deck, backed by 7 Completed and Barrel Dragon.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Slot Machine's Jackpot",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Star Boy leads this deck, backed by Power of Kaishin and Big Wave Small Wave.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Star Boy",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Gate Guardian leads this deck, backed by Ancient Dragon and Ante.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Ushio",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Thousand-Eyes Restrict leads this deck, backed by Metamorphosis and Gravity Bind.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Villager 1",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Soul-Absorbing Bone Tower leads this deck, backed by Pyramid Turtle and Pinch Hopper.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Villager 2",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Brain Control leads this deck, backed by Exchange and Ameba.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Villager 3",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Witty Phantom leads this deck, backed by Sealmaster Meisei and Curtain of the Dark Ones.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Witty Phantom",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Woodland Sprite leads this deck, backed by Black Pendant and Botanical Lion.",
+  "kind": "exact",
+  "ctx": "opponent theme added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
+  "en": "Woodland Sprite",
+  "kind": "exact",
+  "ctx": "opponent name added 2026-12-25 (cpu-decks forum placement)"
+ },
+ {
+  "group": "ui",
   "en": "Downloading…",
   "kind": "exact",
   "ctx": "Dec 25, Mods window status area (mod-status.js)"
