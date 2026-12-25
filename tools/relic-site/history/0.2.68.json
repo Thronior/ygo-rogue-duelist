@@ -1,0 +1,2981 @@
+{
+"absolute_random": {
+"name": "Absolute Random",
+"price": 100,
+"text": "After each victory, open a free Random Pack of 9 randomized cards. Randomized cards last for this run only.",
+"type": "relic"
+},
+"agents_of_heaven": {
+"name": "Agents of Heaven",
+"needed": 2,
+"price": 250,
+"recipe": [
+"Blessing of Mars",
+"The Divine Knowledge from Agents"
+],
+"text": "Once per turn, when you activate a Field Spell Card: You can Special Summon up to 3 \"The Agent\" monsters from your Deck. Each time you Normal Summon a \"The Agent\" monster: Add 1 \"The Sanctuary in the Sky\" from your Deck to your hand. While \"The Sanctuary in the Sky\" is face-up on the field, \"The Agent\" monsters you control are unaffected by your opponent's Spell and Trap effects.",
+"type": "fused"
+},
+"all_for_one_terrorking": {
+"name": "All for One Terrorking",
+"price": 100,
+"text": "When you acquire this relic: Add 1 \"Terrorking Archfiend\" to your card pool. \"Terrorking Archfiend\" gains 500 ATK for each other \"Archfiend\" monster on the field.",
+"type": "relic"
+},
+"almighty": {
+"name": "Almighty",
+"price": 300,
+"text": "The ATK/DEF of monsters you control cannot be reduced.",
+"type": "relic"
+},
+"amazoness_hunters": {
+"name": "Amazoness Hunters",
+"price": 90,
+"text": "Your \"Amazoness\" monsters gain 200 ATK for each face-up matching monster on the field.",
+"type": "relic"
+},
+"amazoness_standard": {
+"name": "Amazoness Standard",
+"price": 85,
+"text": "Every shop and reroll offers 1 additional random card from this pool: \"Amazoness\" cards and support.",
+"type": "relic"
+},
+"amazoness_village": {
+"name": "Amazoness Village",
+"needed": 2,
+"price": 175,
+"recipe": [
+"Amazoness Hunters",
+"Amazoness Standard"
+],
+"text": "Your \"Amazoness\" monsters gain 800 ATK and inflict piercing battle damage.",
+"type": "fused"
+},
+"anime_rule": {
+"name": "Anime Rule #1",
+"price": 55,
+"text": "You can Normal Summon monsters in face-up Defense Position.",
+"type": "relic"
+},
+"ankh": {
+"name": "Diamond Ankh",
+"price": 75,
+"text": "When you acquire this relic: Gain 2000 LP. Increase your between-duel healing limit by 2000 LP, including challenge-level and boss-victory healing limits.",
+"type": "relic"
+},
+"apex_predator": {
+"name": "Apex Predator",
+"needed": 2,
+"price": 160,
+"recipe": [
+"Beast Fang",
+"Territory"
+],
+"text": "Beast and Beast-Warrior monsters you control gain 500 ATK. While you control a face-up Beast or Beast-Warrior monster, each monster your opponent Normal or Special Summons loses 800 ATK/DEF. Once per turn, if a Beast or Beast-Warrior monster you control destroys one of those monsters by battle: Gain LP equal to its original ATK.",
+"type": "fused"
+},
+"arcane_resonance": {
+"name": "Arcane Resonance",
+"price": 130,
+"text": "Monsters you control gain 100 ATK for each face-up Spell/Trap on the field.",
+"type": "relic"
+},
+"archfiend_contract": {
+"name": "Archfiend Contract",
+"price": 85,
+"text": "Adds 1 extra random \"Archfiend\" card to every shop and reroll.",
+"type": "relic"
+},
+"armory_aid": {
+"name": "Armory Aid",
+"price": 70,
+"text": "Once per Duel, during either player's Standby Phase, if you have an Equip Spell in your Deck: Add 1 of them to your hand at random.",
+"type": "relic"
+},
+"armory_crest": {
+"name": "Armory Crest",
+"price": 85,
+"text": "Equipped monsters you control gain 300 ATK.",
+"type": "relic"
+},
+"attribute_dark": {
+"name": "Dark Transplant",
+"price": 90,
+"text": "Your monsters in your hand, Deck, GY, and on the field become DARK. With other Transplant relics, they have all of those Attributes.",
+"type": "relic"
+},
+"attribute_earth": {
+"name": "Earth Transplant",
+"price": 90,
+"text": "Your monsters in your hand, Deck, GY, and on the field become EARTH. With other Transplant relics, they have all of those Attributes.",
+"type": "relic"
+},
+"attribute_fire": {
+"name": "Fire Transplant",
+"price": 90,
+"text": "Your monsters in your hand, Deck, GY, and on the field become FIRE. With other Transplant relics, they have all of those Attributes.",
+"type": "relic"
+},
+"attribute_light": {
+"name": "Light Transplant",
+"price": 90,
+"text": "Your monsters in your hand, Deck, GY, and on the field become LIGHT. With other Transplant relics, they have all of those Attributes.",
+"type": "relic"
+},
+"attribute_mutation": {
+"name": "Attribute Mutation",
+"needed": 3,
+"price": 270,
+"recipe": [
+"Dark Transplant",
+"Earth Transplant",
+"Fire Transplant",
+"Light Transplant",
+"Water Transplant",
+"Wind Transplant"
+],
+"text": "All your monsters are treated as having every Attribute.",
+"type": "fused"
+},
+"attribute_water": {
+"name": "Water Transplant",
+"price": 90,
+"text": "Your monsters in your hand, Deck, GY, and on the field become WATER. With other Transplant relics, they have all of those Attributes.",
+"type": "relic"
+},
+"attribute_wind": {
+"name": "Wind Transplant",
+"price": 90,
+"text": "Your monsters in your hand, Deck, GY, and on the field become WIND. With other Transplant relics, they have all of those Attributes.",
+"type": "relic"
+},
+"bandage": {
+"name": "Red Medicine",
+"price": 55,
+"text": "After each victory, gain 200 LP for every 10 coins you held before the victory payout, up to your current healing limit.",
+"type": "relic"
+},
+"banner_of_the_vanguard": {
+"name": "Banner of the Vanguard",
+"needed": 2,
+"price": 170,
+"recipe": [
+"Vanguard Call",
+"Warrior Blade"
+],
+"text": "Warrior and Beast-Warrior monsters you control gain 500 ATK. Once per turn, when you Normal Summon a Warrior or Beast-Warrior monster: You can Special Summon 1 Warrior or Beast-Warrior monster from your hand.",
+"type": "fused"
+},
+"bargain": {
+"name": "Merchant Sigil",
+"price": 80,
+"text": "Shop prices are reduced by 20%.",
+"type": "relic"
+},
+"battle_proficiency": {
+"name": "Battle Proficiency",
+"price": 110,
+"text": "Increase battle damage your opponent takes by 50% (rounded down).",
+"type": "relic"
+},
+"bedrock": {
+"name": "Bedrock",
+"price": 85,
+"text": "Any battle damage your opponent takes from battles involving a Defense Position EARTH monster you control is doubled.",
+"type": "relic"
+},
+"black_chaos_rite": {
+"name": "Black Chaos Rite",
+"price": 110,
+"text": "Once per Duel: You can Tribute 1 \"Dark Magician\" you control; Special Summon 1 \"Dark Magician of Chaos\" from your hand or Deck, ignoring its Summoning conditions.",
+"type": "relic"
+},
+"blade": {
+"name": "Warrior Blade",
+"price": 70,
+"text": "Warrior and Beast-Warrior monsters you control gain 300 ATK.",
+"type": "relic"
+},
+"blank_relic": {
+"name": "Blank Relic",
+"price": 50,
+"text": "After your next Duel, this relic becomes an Attribute Orb matching the most common Attribute among monsters in your Main and Extra Decks. If there are no monsters, or the most common Attribute has no matching Orb, it becomes \"Earth Orb\".",
+"type": "relic"
+},
+"blessing_of_mars": {
+"name": "Blessing of Mars",
+"price": 100,
+"text": "When you acquire this relic: Add 1 \"The Sanctuary in the Sky\" to your card pool. While \"The Sanctuary in the Sky\" is face-up on the field, \"The Agent\" monsters you control are unaffected by Spell and Trap Cards other than \"The Sanctuary in the Sky\".",
+"type": "relic"
+},
+"blissfully_unaware": {
+"name": "Blissfully Unaware",
+"price": 80,
+"text": "You take no battle damage from battles involving monsters you control with 1 to 500 original ATK.",
+"type": "relic"
+},
+"blue_eyes_radiance": {
+"name": "Blue-Eyes Radiance",
+"price": 85,
+"text": "Once per turn: You can send 3 \"Blue-Eyes White Dragon\" from your hand and/or field to the GY; Special Summon 1 \"Blue-Eyes Shining Dragon\" from your hand or Deck, ignoring its Summoning conditions. It is unaffected by other card effects until the end of your opponent's next turn.",
+"type": "relic"
+},
+"bond_of_egypt": {
+"name": "Bond of Egypt",
+"price": 80,
+"text": "If you Normal or Tribute Summon a \"Sphinx\" monster: Add 1 \"Sphinx\" card, or 1 card that mentions \"Sphinx\" in its text, from your Deck to your hand.",
+"type": "relic"
+},
+"bone": {
+"name": "Zombie Crystal",
+"price": 70,
+"text": "Zombie monsters you control gain 300 ATK.",
+"type": "relic"
+},
+"booster_shelf": {
+"name": "Booster Box",
+"price": 90,
+"text": "Shops offer a fourth booster pack. Adds the extra pack immediately when purchased and on every shop visit and reroll.",
+"type": "relic"
+},
+"boss_monster": {
+"name": "Boss Monster",
+"price": 100,
+"text": "Once per Duel, when your opponent activates a card or effect that targets a Level 7 or higher monster you control: Negate that effect, and if you do, destroy that card.",
+"type": "relic"
+},
+"bottomless_purse": {
+"name": "Bottomless Purse",
+"needed": 3,
+"price": 120,
+"recipe": [
+"Champion Trophy",
+"Loaded Purse",
+"Merchant Urn"
+],
+"text": "Earn 80 additional coins after each victory, and 80 more after each boss victory. You can select up to 3 shadow relics after each boss fight.",
+"type": "fused"
+},
+"bounty_list": {
+"name": "Bounty List",
+"price": 50,
+"text": "Each Duel, receive a random bounty objective in the deck editor. Complete it to earn a random 50–120 coins.",
+"type": "relic"
+},
+"broken_limiter": {
+"name": "Broken Limiter",
+"price": 110,
+"text": "There is no three-copy limit for cards in your Deck.",
+"type": "relic"
+},
+"buckler": {
+"name": "Millennium Shield",
+"price": 60,
+"text": "Monsters you control gain 600 DEF.",
+"type": "relic"
+},
+"burn_proficiency": {
+"name": "Burn Proficiency",
+"price": 100,
+"text": "Increase effect damage you inflict to your opponent by 50% (rounded down).",
+"type": "relic"
+},
+"carbon_copy": {
+"name": "Carbon Copy",
+"price": 85,
+"text": "Each card obtained from a booster pack or single-card purchase has a 15% chance to grant an extra copy.",
+"type": "relic"
+},
+"card_picker": {
+"name": "Card Picker",
+"price": 120,
+"text": "When you acquire this relic: Choose any card in the game and add it to your card pool. This relic is then consumed.",
+"type": "relic"
+},
+"chalice": {
+"name": "Silver Chalice",
+"price": 65,
+"text": "After each victory, gain 600 LP. After-duel healing past your current healing limit, from any source, is not lost: every 100 LP over becomes 3 coins.",
+"type": "relic"
+},
+"champion_trophy": {
+"name": "Champion Trophy",
+"price": 60,
+"text": "You can select a second shadow relic after each boss fight.",
+"type": "relic"
+},
+"chaos_orb": {
+"name": "Chaos Orb",
+"needed": 2,
+"price": 130,
+"recipe": [
+"Dark Orb",
+"Light Orb"
+],
+"text": "LIGHT and DARK monsters you control gain 400 ATK/DEF.",
+"type": "fused"
+},
+"chimera_sphinx": {
+"name": "Chimera Sphinx",
+"needed": 3,
+"price": 230,
+"recipe": [
+"Bond of Egypt",
+"Pyramid of Lightning",
+"Shadow of Anubis"
+],
+"text": "Once per Duel, during either player's Standby Phase, if you have \"Pyramid of Light\" in your Deck: Place it face-up in your Spell & Trap Zone. \"Pyramid of Light\" you control cannot be destroyed by card effects. If you Normal or Tribute Summon a \"Sphinx\" monster: Special Summon 1 \"Sphinx\" monster, or 1 monster that mentions \"Sphinx\" in its text, from your Deck, ignoring its Summoning conditions. \"Sphinx\" monsters in your hand become Level 4.",
+"type": "fused"
+},
+"chitin_carapace": {
+"name": "Chitin Carapace",
+"price": 85,
+"text": "Insect monsters you control gain 800 DEF.",
+"type": "relic"
+},
+"clown_party": {
+"name": "Clown Party",
+"needed": 2,
+"price": 160,
+"recipe": [
+"Safety Net",
+"Send in the Clowns"
+],
+"text": "Monsters you control with \"Clown\" in their original names gain 600 ATK/DEF. Once per turn, if one of those monsters would be destroyed by battle or card effect, it is not destroyed. Once per Duel, during your Standby Phase, if you have a monster with \"Clown\" in its original name in your Deck: Add up to 3 of them to your hand at random.",
+"type": "fused"
+},
+"cold_blood": {
+"name": "Cold Blood",
+"price": 90,
+"text": "While a Field Spell is face-up on the field, Reptile monsters you control are also treated as each Type that Field Spell gives ATK/DEF to, and gain 300 ATK/DEF.",
+"type": "relic"
+},
+"commoners_crown": {
+"name": "Commoner's Crown",
+"needed": 4,
+"price": 310,
+"recipe": [
+"Commoner's Chain",
+"Commoner's Epitaph",
+"Normal Barrier",
+"Normal Power"
+],
+"text": "Normal Monsters you control gain 1000 ATK/DEF and cannot be destroyed by your opponent's card effects.",
+"type": "fused"
+},
+"copycat_mirror": {
+"name": "Copycat Mirror",
+"needed": 2,
+"price": 210,
+"recipe": [
+"Echo Glass",
+"Magic Mirror"
+],
+"text": "Before each Duel: Choose 1 other relic you own, except \"Blank Relic\"; copy its effects during that Duel. Once per turn, when your opponent Normal or Special Summons a face-up monster: You can Special Summon 1 copy of that monster from outside the Duel to your field, ignoring its Summoning conditions.",
+"type": "fused"
+},
+"corpse_ritual": {
+"name": "Corpse Ritual",
+"price": 80,
+"text": "When you Ritual Summon, you can banish monsters from your GY as material instead of Tributing them from your hand or field.",
+"type": "relic"
+},
+"counterweight": {
+"name": "Counterweight",
+"price": 90,
+"text": "Monsters you control gain 100 ATK for each Spell Counter on your field.",
+"type": "relic"
+},
+"court_audience": {
+"name": "Court Audience",
+"price": 90,
+"text": "During your Main Phase, you can Normal Summon 1 \"Queen's Knight\", \"King's Knight\", or \"Jack's Knight\" in addition to your Normal Summon or Set. (You can only gain this effect once per turn.) Once per turn, \"Jack's Knight\" can be Normal Summoned without Tributing.",
+"type": "relic"
+},
+"crump_card": {
+"name": "Crump Card",
+"price": 120,
+"text": "Each time a monster on the field is returned to its owner's hand, monsters you control gain 500 ATK/DEF.",
+"type": "relic"
+},
+"cursed_anime_rule_2": {
+"name": "Anime Rule #2",
+"price": 0,
+"text": "Each time you destroy an opponent's monster by card effect, inflict damage to your opponent equal to half its ATK. Monsters you control cannot attack directly.",
+"type": "shadow"
+},
+"cursed_anime_rule_3": {
+"name": "Anime Rule #3",
+"price": 0,
+"text": "You can Normal Summon or Set Level 5 or higher monsters without Tributing. Monsters you control lose 1000 ATK and DEF unless you control a face-up Field Spell.",
+"type": "shadow"
+},
+"cursed_ashen_nursery": {
+"name": "Ashen Nursery",
+"price": 0,
+"text": "Level 3 or lower monsters you control gain 700 ATK. Level 5 or higher monsters you control lose 700 ATK.",
+"type": "shadow"
+},
+"cursed_barbarians_rage": {
+"name": "Barbarian's Rage",
+"price": 0,
+"text": "Attack Position monsters your opponent controls must attack, if able. Attack Position monsters you control must also attack, if able.",
+"type": "shadow"
+},
+"cursed_berserkers_pact": {
+"name": "Berserker's Pact",
+"price": 0,
+"text": "Monsters you control can make 1 more attack during each Battle Phase than they otherwise could. You cannot Set monsters or Special Summon them in Defense Position. Monsters you control must attack, if able. You must conduct your Battle Phase, if able.",
+"type": "shadow"
+},
+"cursed_black_market_seal": {
+"name": "Black Market Seal",
+"price": 0,
+"text": "Single-card prices are reduced by 40%. Booster-pack prices are increased by 40%.",
+"type": "shadow"
+},
+"cursed_blind_fortune": {
+"name": "Blind Fortune",
+"price": 0,
+"text": "Earn 20 additional coins after each victory. You always go second.",
+"type": "shadow"
+},
+"cursed_blood_crown": {
+"name": "Blood Crown",
+"price": 0,
+"text": "Monsters you control gain 500 ATK. Once per turn, at the start of your End Phase: You take 300 damage.",
+"type": "shadow"
+},
+"cursed_blood_toll": {
+"name": "Blood Toll",
+"price": 0,
+"text": "You pay with LP instead of coins: 10 LP for every coin a purchase or reroll costs, after discounts and refunds. You cannot pay if it would leave you below 1 LP.",
+"type": "shadow"
+},
+"cursed_bloodletting": {
+"name": "Bloodletting",
+"price": 0,
+"text": "You can Normal Summon/Set any number of times per turn. You must pay 600 LP to Normal Summon or Set a monster.",
+"type": "shadow"
+},
+"cursed_brittle_armor": {
+"name": "Brittle Armor",
+"price": 0,
+"text": "Monsters you control gain 900 DEF, but lose 300 ATK.",
+"type": "shadow"
+},
+"cursed_collectors_burden": {
+"name": "Collector's Burden",
+"price": 0,
+"text": "After each victory, add 2 additional random cards from the defeated opponent's Deck to your card pool. Your Main Deck minimum is 10 cards higher.",
+"type": "shadow"
+},
+"cursed_commoners_chain": {
+"name": "Commoner's Chain",
+"price": 0,
+"text": "Normal Monsters you control gain 300 ATK/DEF. Effect Monsters you control lose 200 ATK/DEF.",
+"type": "shadow"
+},
+"cursed_conscription_drum": {
+"name": "Conscription Drum",
+"price": 0,
+"text": "You can Normal Summon or Set 1 additional monster each turn. Monsters you control cannot attack the turn they are Normal Summoned.",
+"type": "shadow"
+},
+"cursed_cracked_sword": {
+"name": "Cracked Sword",
+"price": 0,
+"text": "Monsters you control gain 300 ATK, but lose 1000 DEF.",
+"type": "shadow"
+},
+"cursed_crowded_crypt": {
+"name": "Crowded Crypt",
+"price": 0,
+"text": "Monsters you control gain 75 ATK for each monster in your GY (max. 750). Your hand size limit is reduced by 4 (min. 0).",
+"type": "shadow"
+},
+"cursed_cursed_refund": {
+"name": "Cursed Refund",
+"price": 0,
+"text": "After buying a booster pack, receive a refund of 20 coins (up to its price minus 1). Single-card prices are increased by 50%.",
+"type": "shadow"
+},
+"cursed_cursed_restock": {
+"name": "Cursed Restock",
+"price": 0,
+"text": "You get 2 free rerolls per shop. You can only buy 1 item from each shop stock: the first stock, and each new stock after a reroll.",
+"type": "shadow"
+},
+"cursed_defense_proficiency": {
+"name": "Defense Proficiency",
+"price": 0,
+"text": "Halve all damage you take (rounded down). Halve all battle damage your opponent takes (rounded down).",
+"type": "shadow"
+},
+"cursed_duelists_wager": {
+"name": "Duelist's Wager",
+"price": 0,
+"text": "Increase battle damage either player takes by 50% (rounded down).",
+"type": "shadow"
+},
+"cursed_empty_hand_pact": {
+"name": "Empty-Hand Pact",
+"price": 0,
+"text": "While your hand is empty, monsters you control gain 1000 ATK. Your hand size limit is reduced by 2 (min. 0).",
+"type": "shadow"
+},
+"cursed_fusion_fever": {
+"name": "Fusion Fever",
+"price": 0,
+"text": "Fusion Monsters you control gain 1000 ATK and inflict piercing battle damage. You cannot Tribute Summon or Tribute Set monsters.",
+"type": "shadow"
+},
+"cursed_giants_oath": {
+"name": "Giant's Oath",
+"price": 0,
+"text": "Level 5 or higher monsters you control gain 800 ATK. Level 4 or lower monsters you control lose 300 ATK.",
+"type": "shadow"
+},
+"cursed_glass_treasury": {
+"name": "Glass Treasury",
+"price": 0,
+"text": "Earn 25% more victory coins (rounded down). You cannot recover LP between Duels.",
+"type": "shadow"
+},
+"cursed_golden_grave": {
+"name": "Golden Grave",
+"price": 0,
+"text": "After each victory, earn 6 additional coins for each monster in your GY. Monsters you control lose 400 DEF.",
+"type": "shadow"
+},
+"cursed_graceful_skull_dice": {
+"name": "Graceful & Skull Dice",
+"price": 0,
+"text": "The first time you roll a die each turn: Gain LP equal to the result x100. Your face-up monsters lose ATK equal to the result x100 until the end of this turn.",
+"type": "shadow"
+},
+"cursed_heartstrings": {
+"name": "Heartstrings",
+"price": 0,
+"text": "Each time you gain LP, monsters you control gain ATK/DEF equal to half the LP you gained. Each time you lose LP, monsters you control lose ATK/DEF equal to half the LP you lost. At the start of your End Phase: You take 500 damage.",
+"type": "shadow"
+},
+"cursed_hollow_chalice": {
+"name": "Hollow Chalice",
+"price": 0,
+"text": "Once per turn, at the start of your Standby Phase: Gain 600 LP. Increase all damage you receive by 50% (rounded down).",
+"type": "shadow"
+},
+"cursed_iron_silence": {
+"name": "Iron Silence",
+"price": 0,
+"text": "Monsters you control gain 600 ATK/DEF, but their effects are negated. Negate all your monsters' activated effects everywhere.",
+"type": "shadow"
+},
+"cursed_jesters_coin": {
+"name": "Jester's Coin",
+"price": 0,
+"text": "At the start of your Standby Phase: Toss a coin. Heads: Monsters you control gain 300 ATK/DEF until your next Standby Phase. Tails: They lose 300 ATK/DEF until then.",
+"type": "shadow"
+},
+"cursed_loaded_purse": {
+"name": "Loaded Purse",
+"price": 0,
+"text": "Earn 60 additional coins after each victory. Your opponent starts each Duel with 4000 additional LP.",
+"type": "shadow"
+},
+"cursed_mulligans_offer": {
+"name": "Mulligan's Offer",
+"price": 0,
+"text": "Once per Duel, at the start of your first Standby Phase: You can return any number of cards from your hand to the Deck, shuffle it, then draw that many cards. You cannot add cards from your Deck to your hand except by drawing them.",
+"type": "shadow"
+},
+"cursed_mystery_party": {
+"name": "Mystery Party",
+"price": 0,
+"text": "Every booster pack your shop stocks is a Random Pack.",
+"type": "shadow"
+},
+"cursed_narrow_gate": {
+"name": "Narrow Gate",
+"price": 0,
+"text": "Neither player can use the leftmost or rightmost Main Monster Zone or Spell & Trap Zone. Field Zones are unaffected.",
+"type": "shadow"
+},
+"cursed_nocturnal_guard": {
+"name": "Nocturnal Guard",
+"price": 0,
+"text": "During your opponent's turn, monsters you control gain 600 DEF. During your turn, monsters you control lose 300 ATK.",
+"type": "shadow"
+},
+"cursed_ominous_clock": {
+"name": "Ominous Clock",
+"price": 0,
+"text": "At the start of your opponent's Standby Phase: Inflict 600 damage to them. Every 10 turns, across all your Duels, this drops by 100. Below 0, it heals them instead.",
+"type": "shadow"
+},
+"cursed_poison_of_the_old_man": {
+"name": "Poison of the Old Man",
+"price": 0,
+"text": "Once per turn, during your End Phase: Toss a coin. Heads: Gain 500 LP. Tails: Lose 500 LP.",
+"type": "shadow"
+},
+"cursed_pot_of_biblical_greed": {
+"name": "Pot of Biblical Greed",
+"price": 0,
+"text": "Each time you draw a card(s): Draw 1 additional card, then lose LP equal to the total number of cards you drew x 200.",
+"type": "shadow"
+},
+"cursed_premature_triumph": {
+"name": "Premature Triumph",
+"price": 0,
+"text": "You always go first. Your opening hand contains 1 fewer card (min. 0).",
+"type": "shadow"
+},
+"cursed_reckless_spear": {
+"name": "Reckless Spear",
+"price": 0,
+"text": "Monsters you control can attack directly. They lose 700 ATK.",
+"type": "shadow"
+},
+"cursed_reversed_remedy": {
+"name": "Reversed Remedy",
+"price": 0,
+"text": "Each time either player would take effect damage or pay LP, they gain that much LP instead. Each time either player would gain LP during a Duel, they take that much damage instead.",
+"type": "shadow"
+},
+"cursed_ritual_scar": {
+"name": "Ritual Scar",
+"price": 0,
+"text": "Monsters you control lose 300 ATK. They gain 100 ATK for each time you Ritual Summon a monster after getting this relic, across all Duels.",
+"type": "shadow"
+},
+"cursed_rusted_compass": {
+"name": "Rusted Compass",
+"price": 0,
+"text": "Each shop offers 2 additional regular relics. All shop prices are increased by 15%.",
+"type": "shadow"
+},
+"cursed_sands_of_time": {
+"name": "Sands of Time",
+"price": 0,
+"text": "At the start of your opponent's End Phase: They send the top 2 cards of their Deck to the GY. At the start of your End Phase: Send the top 2 cards of your Deck to the GY.",
+"type": "shadow"
+},
+"cursed_scorched_clock": {
+"name": "Scorched Clock",
+"price": 0,
+"text": "Once per turn, at the start of your Standby Phase: Inflict 400 damage to your opponent. Once per turn, at the start of your End Phase: You take 300 damage.",
+"type": "shadow"
+},
+"cursed_scorching_strikes": {
+"name": "Scorching Strikes",
+"price": 0,
+"text": "Battle damage your opponent would take is inflicted as effect damage instead. Halve that damage (rounded down). Effects that change damage into LP gain do not apply to that damage.",
+"type": "shadow"
+},
+"cursed_set_it_up": {
+"name": "Set It Up",
+"price": 0,
+"text": "When you acquire this relic: Choose 1 card in your Deck. Once per Duel, during either player's Standby Phase, if you have that card in your Deck: Add it to your hand. Your starting hand is 3 cards smaller.",
+"type": "shadow"
+},
+"cursed_shield_bash": {
+"name": "Shield Bash",
+"price": 0,
+"text": "Defense Position monsters you control can attack, using their DEF for damage calculation. Attack Position monsters you control cannot attack.",
+"type": "shadow"
+},
+"cursed_singleton_pact": {
+"name": "Singleton Pact",
+"price": 0,
+"text": "Your Main Deck minimum is always 20 cards. Your Deck can contain only 1 copy of each card.",
+"type": "shadow"
+},
+"cursed_solitary_tyrant": {
+"name": "Solitary Tyrant",
+"price": 0,
+"text": "While you control exactly 1 monster, it gains 600 ATK. While you control 2 or more monsters, they lose 400 ATK.",
+"type": "shadow"
+},
+"cursed_speed_duelist": {
+"name": "Speed Duelist",
+"price": 0,
+"text": "If you win a Duel by turn 8, double that Duel's victory coins. If you win a Duel after turn 12, halve that Duel's victory coins.",
+"type": "shadow"
+},
+"cursed_spell_sanctuary": {
+"name": "Spell Sanctuary",
+"price": 0,
+"text": "You can activate Spell Cards during your opponent's turn. You cannot activate Spell Cards unless they are Set first. You cannot activate a Set Spell Card the turn it was Set.",
+"type": "shadow"
+},
+"cursed_starving_library": {
+"name": "Starving Library",
+"price": 0,
+"text": "Draw 1 additional card for your normal draw during your Draw Phase. Your hand size limit is 3.",
+"type": "shadow"
+},
+"cursed_trapbound_idol": {
+"name": "Trapbound Idol",
+"price": 0,
+"text": "Your Trap Monsters cannot be destroyed by battle. You pay 300 LP to activate each Spell Card.",
+"type": "shadow"
+},
+"cursed_vampiric_contact": {
+"name": "Vampiric Contact",
+"price": 0,
+"text": "Each time you destroy a monster by battle, gain 500 LP. Each time a monster you control is destroyed by battle, you lose LP equal to its ATK.",
+"type": "shadow"
+},
+"cursed_warriors_vow": {
+"name": "Warrior's Vow",
+"price": 0,
+"text": "Monsters you control gain 200 ATK. You cannot manually change your monsters from Attack Position to Defense Position.",
+"type": "shadow"
+},
+"cursed_wounded_merchant": {
+"name": "Wounded Merchant",
+"price": 0,
+"text": "Shop prices are reduced by 50%. You start each Duel with 1000 fewer LP (min. 1).",
+"type": "shadow"
+},
+"cursed_zombies_bargain": {
+"name": "Zombie's Bargain",
+"price": 0,
+"text": "Monsters you control gain 800 ATK. You cannot gain LP.",
+"type": "shadow"
+},
+"cyber_jar": {
+"name": "Cyber Jar",
+"price": 100,
+"text": "Gain 1 free opponent reveal per encounter and 1 free boss reroll per boss encounter.",
+"type": "relic"
+},
+"cyclone_crown": {
+"name": "Cyclone Crown",
+"needed": 2,
+"price": 155,
+"recipe": [
+"Gale Orb",
+"Tailwind"
+],
+"text": "WIND monsters you control gain 400 ATK/DEF. Each time you Normal or Flip Summon a WIND monster: You can target 1 card your opponent controls; return it to the hand. When an opponent's monster declares an attack on a WIND monster you control, while it is the only monster you control: You can make that attack a direct attack.",
+"type": "fused"
+},
+"dark": {
+"name": "Dark Orb",
+"price": 65,
+"text": "DARK monsters you control gain 200 ATK/DEF.",
+"type": "relic"
+},
+"dark_lotus": {
+"name": "Dark Lotus",
+"price": 500,
+"text": "Once per Duel, at the start of your first Standby Phase: You can Special Summon 1 monster from your Deck or Extra Deck, ignoring its Summoning conditions.",
+"type": "relic"
+},
+"dark_rulers_court": {
+"name": "Dark Ruler's Court",
+"needed": 3,
+"price": 230,
+"recipe": [
+"Fiend Horn",
+"Infernal Recruiter",
+"Infernal Tithe"
+],
+"text": "Fiend monsters you control gain 600 ATK. Each time you pay LP or take effect damage, Fiend monsters you control gain 300 ATK. Once per turn, if a Fiend monster is sent to your GY: You can Special Summon 1 Fiend monster with 1500 or less ATK from your Deck.",
+"type": "fused"
+},
+"dark_scorpion_squad": {
+"name": "Dark Scorpion Squad",
+"price": 90,
+"text": "Your \"Dark Scorpion\" monsters and \"Don Zaloog\" gain 200 ATK for each face-up matching monster on the field and each matching monster in your GY.",
+"type": "relic"
+},
+"deal_with_the_devil": {
+"name": "Deal with the Devil",
+"price": 200,
+"text": "Each relic slot in your shop has a 1 in 5 chance to offer a shadow relic instead. The first shadow relic you buy this way costs 10 coins, and each one after that costs twice as much as the last.",
+"type": "relic"
+},
+"deck_spyglass": {
+"name": "Deck Spyglass",
+"price": 85,
+"text": "Reveals opponent portraits and lets you view their Decks on the opponent-selection screen.",
+"type": "relic"
+},
+"deck_thinning": {
+"name": "Deck Thinning",
+"price": 100,
+"text": "Your Main Deck minimum is 10 cards lower (min. 20).",
+"type": "relic"
+},
+"deep_pockets": {
+"name": "Deep Pockets",
+"price": 70,
+"text": "Your hand size limit is increased by 3.",
+"type": "relic"
+},
+"demonic_pact": {
+"name": "Demonic Pact",
+"price": 90,
+"text": "Recover half the LP cost each time you pay it for an \"Archfiend\" card. If \"Pandemonium\" prevents an \"Archfiend\" monster's Standby Phase cost, recover half of the prevented amount.",
+"type": "relic"
+},
+"desert_sunlight": {
+"name": "Desert Sunlight",
+"price": 90,
+"text": "Once per turn, during your Standby Phase, if you control a face-up Divine-Beast monster: Gain 1000 LP for each face-up Divine-Beast monster you control.",
+"type": "relic"
+},
+"desperate": {
+"name": "Underdog's Emblem",
+"price": 90,
+"text": "While your LP are lower than your opponent's and you control fewer monsters than they do, monsters you control gain 900 ATK.",
+"type": "relic"
+},
+"destiny_draw": {
+"name": "Destiny Draw",
+"needed": 2,
+"price": 100,
+"recipe": [
+"Millennium Eye",
+"Set It Up"
+],
+"text": "Your opening hand contains 2 additional cards. Once per Duel, during your Draw Phase, instead of conducting your normal draw: You can add 1 card of your choice from your Deck to your hand.",
+"type": "fused"
+},
+"destiny_hourglass": {
+"name": "Destiny Hourglass",
+"price": 60,
+"text": "Every shop and reroll offers 1 additional random card from this pool: \"Destiny Board\", \"Spirit Message\" cards, or \"Final Countdown\". When you acquire this relic: Add 1 random card from this pool to your card pool. \"Destiny Board\" and \"Spirit Message\" cards your card pool is missing come first.",
+"type": "relic"
+},
+"dice_jar": {
+"name": "Dice Jar",
+"price": 100,
+"text": "Gain 1 free reroll in each shop and 1 additional reroll for each shadow relic choice.",
+"type": "relic"
+},
+"dimensional_rift": {
+"name": "Dimensional Rift",
+"price": 300,
+"text": "All cards that would be sent to the GY are banished instead. This relic appears less often than other relics.",
+"type": "relic"
+},
+"dimensional_sovereign": {
+"name": "Dimensional Sovereign",
+"needed": 3,
+"price": 260,
+"recipe": [
+"Exile Standard",
+"Ghost Destruction",
+"Omni Banishment"
+],
+"text": "Monsters you control gain 100 ATK for each banished card. Once per turn, during your Standby Phase: You can banish 1 card from your Deck. Each time a monster you control inflicts battle damage to your opponent: You can target 1 card in either GY; banish it. Once per turn, during your End Phase: You can target 1 of your banished monsters; Special Summon it.",
+"type": "fused"
+},
+"disturbed_sleep": {
+"name": "Disturbed Sleep",
+"price": 80,
+"text": "During each player's End Phase: Change all face-down Defense Position monsters to face-up Attack Position.",
+"type": "relic"
+},
+"divine_knowledge": {
+"name": "The Divine Knowledge from Agents",
+"price": 150,
+"text": "Once per turn, when you Normal or Special Summon a \"The Agent\" monster: You can add 1 \"The Sanctuary in the Sky\", or 1 \"The Agent\" monster with a different name, from your Deck to your hand.",
+"type": "relic"
+},
+"divine_might": {
+"name": "Divine Might",
+"price": 100,
+"text": "Divine-Beast monsters you control gain 1000 ATK.",
+"type": "relic"
+},
+"dna_rewrite": {
+"name": "DNA Rewrite",
+"price": 300,
+"text": "When you acquire this relic: Choose a monster Type. All your monsters become that Type, including future cards and Extra Deck monsters.",
+"type": "relic"
+},
+"doomsday_clock": {
+"name": "Doomsday Clock",
+"needed": 2,
+"price": 110,
+"recipe": [
+"Fire Extinguisher",
+"Ominous Clock"
+],
+"text": "At the start of your opponent's Standby Phase: Inflict 300 damage to them. Each time this effect inflicts damage, the damage it inflicts during this Duel increases by 100. Once per turn, the first time you would take effect damage, you take no damage instead, and the next damage this effect inflicts is increased by that amount.",
+"type": "fused"
+},
+"doppelganger": {
+"name": "Doppelganger",
+"price": 90,
+"text": "When you acquire this relic: Add 1 more copy of 5 random cards from the Deck you used in your previous Duel to your card pool.",
+"type": "relic"
+},
+"dragon": {
+"name": "Dragon Crest",
+"price": 70,
+"text": "Dragon monsters you control gain 400 ATK/DEF.",
+"type": "relic"
+},
+"dragon_blood_fusion": {
+"name": "Dragon Blood Fusion",
+"price": 100,
+"text": "Once per turn: You can banish 1 \"Blue-Eyes\" or \"Red-Eyes\" monster you control; Special Summon 1 Fusion Monster from your Extra Deck that lists the banished monster as Fusion Material, ignoring its Summoning conditions.",
+"type": "relic"
+},
+"dragon_lords_decree": {
+"name": "Dragon Lord's Decree",
+"price": 90,
+"text": "Once per Duel: You can discard 2 Dragon monsters; Special Summon 1 Level 7 or higher Dragon monster from your hand.",
+"type": "relic"
+},
+"dragon_triumph": {
+"name": "Dragon's Claws",
+"price": 90,
+"text": "Each time a Dragon monster you control destroys an opponent's monster by battle, inflict 500 damage to your opponent.",
+"type": "relic"
+},
+"duelist_catalogue": {
+"name": "Duelist's Catalogue",
+"price": 120,
+"text": "Character draft packs can appear in the random booster slots on shop visits and rerolls.",
+"type": "relic"
+},
+"duelist_kingdom_rules": {
+"name": "Duelist Kingdom Rules",
+"needed": 3,
+"price": 210,
+"recipe": [
+"Anime Rule #3",
+"Field Amplifier",
+"Terraforming"
+],
+"text": "Once per Duel, during either player's Standby Phase, if you have a Field Spell in your Deck: Add 1 of them to your hand at random. While you control a face-up Field Spell, monsters you control gain ATK/DEF equal to 30% of their original ATK/DEF. You can Normal Summon or Set Level 5 or higher monsters without Tributing.",
+"type": "fused"
+},
+"earth": {
+"name": "Earth Orb",
+"price": 65,
+"text": "EARTH monsters you control gain 200 ATK/DEF.",
+"type": "relic"
+},
+"echo_glass": {
+"name": "Echo Glass",
+"price": 100,
+"text": "Once per Duel, the first time your opponent Normal, Flip, or Special Summons a face-up Level 4 or lower monster: Add 1 copy of 1 of those monsters to your hand.",
+"type": "relic"
+},
+"eclipse": {
+"name": "Eclipse Locket",
+"price": 100,
+"text": "While you have both a LIGHT and a DARK monster in your GY, monsters you control gain 350 ATK/DEF.",
+"type": "relic"
+},
+"ember": {
+"name": "Ember Orb",
+"price": 65,
+"text": "FIRE monsters you control gain 200 ATK/DEF.",
+"type": "relic"
+},
+"endless_archive": {
+"name": "Divine Archive",
+"needed": 3,
+"price": 185,
+"recipe": [
+"Bottomless Draw",
+"Deep Pockets",
+"Starving Library"
+],
+"text": "Draw 1 additional card for your normal draw during your Draw Phase. Your hand size limit is 8.",
+"type": "fused"
+},
+"epitaph": {
+"name": "Commoner's Epitaph",
+"price": 95,
+"text": "Monsters you control gain 75 ATK for each Normal Monster in your GY (max. 600).",
+"type": "relic"
+},
+"eternal_garden": {
+"name": "Eternal Garden",
+"needed": 3,
+"price": 260,
+"recipe": [
+"Photosynthesis",
+"Pollinator",
+"Spring Growth"
+],
+"text": "Plant monsters you control gain 800 ATK. Each time a face-up non-Token Plant monster you control is destroyed: Gain LP equal to the ATK it had on the field, then Special Summon 1 \"Dandelion Token\" (Plant/EARTH/Level 3/ATK 1000/DEF 1000).",
+"type": "fused"
+},
+"evolution_tablet": {
+"name": "Evolution Tablet",
+"price": 85,
+"text": "Every shop and reroll offers 1 additional random card from this pool: \"LV\" monsters and dedicated support.",
+"type": "relic"
+},
+"exile_standard": {
+"name": "Exile Standard",
+"price": 100,
+"text": "Monsters you control gain 50 ATK for each banished monster belonging to either player.",
+"type": "relic"
+},
+"eye": {
+"name": "Millennium Eye",
+"price": 100,
+"text": "Your opening hand contains 1 additional card.",
+"type": "relic"
+},
+"eye_of_the_typhoon": {
+"name": "Eye of the Typhoon",
+"needed": 2,
+"price": 215,
+"recipe": [
+"Mind Reader",
+"Typhoon"
+],
+"text": "Once per turn, during your opponent's End Phase: You can target 1 Spell/Trap your opponent controls; destroy it, then look at all face-down monsters your opponent controls. They stay face-down, and their FLIP effects do not activate.",
+"type": "fused"
+},
+"fang": {
+"name": "Beast Fang",
+"price": 70,
+"text": "Beast and Beast-Warrior monsters you control gain 300 ATK.",
+"type": "relic"
+},
+"faulty_printer": {
+"name": "Faulty Printer",
+"price": 85,
+"text": "Each monster purchased as a single or pulled from a purchased booster has a 20% chance to become a misprint. A misprint changes that copy's original ATK and DEF independently by a random amount from -1000 to +1000 (min. 0) and gives it a random Type and Attribute. Free Random Packs count too.",
+"type": "relic"
+},
+"feral_instinct": {
+"name": "Feral Instinct",
+"price": 90,
+"text": "If a Beast, Beast-Warrior, or Winged Beast monster you control attacks a Defense Position monster, inflict piercing battle damage to your opponent. Those monsters gain 300 ATK during your Battle Phase only.",
+"type": "relic"
+},
+"field_amplifier": {
+"name": "Field Amplifier",
+"price": 120,
+"text": "Double ATK/DEF increases applied by the effects of face-up Field Spells you control. ATK/DEF decreases are unchanged.",
+"type": "relic"
+},
+"field_of_attraction": {
+"name": "Field of Attraction",
+"price": 90,
+"text": "Each time you Normal Summon a \"Magnet Warrior\" monster, add 1 \"Magnet Warrior\" monster with a different name, or 1 \"Valkyrion the Magna Warrior\", from your Deck to your hand.",
+"type": "relic"
+},
+"final_hour": {
+"name": "Final Hour",
+"price": 150,
+"text": "When you acquire this relic: Add 1 \"Final Countdown\" to your card pool. Once per Duel, during either player's Standby Phase, if you have \"Final Countdown\" in your Deck: Add it to your hand.",
+"type": "relic"
+},
+"final_message": {
+"name": "Final Message",
+"needed": 2,
+"price": 140,
+"recipe": [
+"Destiny Hourglass",
+"Sealed Fate"
+],
+"text": "When you acquire this relic: Add each \"Destiny Board\" and \"Spirit Message\" card your card pool is missing to your card pool. Once per Duel, during either player's Standby Phase, if you have \"Destiny Board\" in your Deck: Add it to your hand. \"Destiny Board\" and \"Spirit Message\" cards you control cannot be targeted by card effects.",
+"type": "fused"
+},
+"fire_extinguisher": {
+"name": "Fire Extinguisher",
+"price": 110,
+"text": "Once per turn, the first time you would take effect damage from a card's effect, you take no damage instead. LP costs and relics are not affected.",
+"type": "relic"
+},
+"flame": {
+"name": "Eternal Flame",
+"price": 100,
+"text": "Once per turn, at the start of your End Phase: Inflict 200 damage to your opponent.",
+"type": "relic"
+},
+"fossil": {
+"name": "Scales and Claws",
+"price": 70,
+"text": "Dinosaur and Reptile monsters you control gain 300 ATK.",
+"type": "relic"
+},
+"four_elements": {
+"name": "Four Elements",
+"needed": 4,
+"price": 260,
+"recipe": [
+"Earth Orb",
+"Ember Orb",
+"Gale Orb",
+"Tide Orb"
+],
+"text": "Monsters you control gain 200 ATK/DEF for each different Attribute among monsters you control.",
+"type": "fused"
+},
+"funeral_pyre": {
+"name": "Funeral Pyre",
+"price": 90,
+"text": "Each time a FIRE monster you control is destroyed and sent to your GY: Inflict 600 damage to your opponent.",
+"type": "relic"
+},
+"fusion_chamber": {
+"name": "Fusion Chamber",
+"price": 80,
+"text": "Every shop and reroll offers 1 additional random card from this pool: Fusion support cards, and Fusion Monsters you own at least 1 Fusion Material for.",
+"type": "relic"
+},
+"fusion_gate": {
+"name": "Fusion Gate",
+"needed": 3,
+"price": 290,
+"recipe": [
+"Fusion Chamber",
+"Fusion Dividend",
+"Tainted Goddess Blessing"
+],
+"text": "Fusion Monsters you control gain 500 ATK. Any monster can be used as any Fusion Material for your Fusion Summons. During your Standby Phase, if you control no monsters: Special Summon 1 monster from your Extra Deck.",
+"type": "fused"
+},
+"fusion_rescue": {
+"name": "Fusion Rescue",
+"price": 90,
+"text": "Once per turn, when a Fusion Monster you control is destroyed and sent to the GY: Target the monsters in your GY and/or banishment that were used as Fusion Material for its Fusion Summon; add them to your hand.",
+"type": "relic"
+},
+"fusion_time": {
+"name": "Fusion Time",
+"price": 120,
+"text": "Fusion Summon Fusion Monsters from your Extra Deck using Fusion Materials from your field, without \"Polymerization\".",
+"type": "relic"
+},
+"gadget_call": {
+"name": "Gadget Call",
+"price": 90,
+"text": "Once per turn, when a \"Gadget\" monster's effect would add another \"Gadget\" monster to your hand, Special Summon it instead, if you can.",
+"type": "relic"
+},
+"gadget_gadget": {
+"name": "Gadget Gadget",
+"needed": 2,
+"price": 160,
+"recipe": [
+"Gadget Call",
+"Gadget Stronghold"
+],
+"text": "Once per Duel, during either player's Standby Phase, if you have \"Stronghold the Moving Fortress\" in your Deck: Add it to your hand. \"Gadget\" monsters you control gain 500 ATK. Each time you Normal Summon a \"Gadget\" monster, Special Summon 2 \"Gadget\" monsters with different names from your Deck, then add 1 \"Stronghold the Moving Fortress\" from your Deck to your hand.",
+"type": "fused"
+},
+"gadget_stronghold": {
+"name": "Gadget Stronghold",
+"price": 70,
+"text": "When you acquire this relic: Add 1 \"Stronghold the Moving Fortress\" to your card pool. Once per Duel, during either player's Standby Phase, if you have \"Stronghold the Moving Fortress\" in your Deck: Add it to your hand.",
+"type": "relic"
+},
+"gaia_plate": {
+"name": "Gaia Plate",
+"needed": 2,
+"price": 60,
+"recipe": [
+"Brittle Armor",
+"Millennium Shield"
+],
+"text": "Monsters you control gain 1500 DEF. Once per turn, a Defense Position monster you control cannot be destroyed by battle.",
+"type": "fused"
+},
+"gaias_bulwark": {
+"name": "Gaia's Bulwark",
+"needed": 3,
+"price": 150,
+"recipe": [
+"Barbarian's Rage",
+"Bedrock",
+"Earth Orb"
+],
+"text": "EARTH monsters you control gain 400 ATK/DEF. Any battle damage your opponent takes from battles involving a Defense Position EARTH monster you control is doubled. Attack Position monsters your opponent controls must attack, if able. Once per turn, at the start of your opponent's Battle Phase: You can change 1 Defense Position monster your opponent controls to face-up Attack Position.",
+"type": "fused"
+},
+"gale": {
+"name": "Gale Orb",
+"price": 65,
+"text": "WIND monsters you control gain 200 ATK/DEF.",
+"type": "relic"
+},
+"gate_calling": {
+"name": "Gate Calling",
+"price": 80,
+"text": "Once per turn, when you Tribute Summon or Special Summon \"Sanga of the Thunder\", \"Kazejin\", or \"Suijin\": You can Special Summon 1 of the other 2 from your hand.",
+"type": "relic"
+},
+"gear": {
+"name": "Ancient Gear",
+"price": 70,
+"text": "Machine monsters you control gain 300 ATK.",
+"type": "relic"
+},
+"genetic_override": {
+"name": "Genetic Override",
+"needed": 2,
+"price": 755,
+"recipe": [
+"Attribute Mutation",
+"Unstable DNA"
+],
+"text": "All your monsters are treated as having every Type and Attribute. Monsters you control gain 300 ATK for each monster on the field. At the start of each Duel: Select 1 Type and 1 Attribute. All of your opponent's monsters everywhere become the selected Type and Attribute.",
+"type": "fused"
+},
+"ghost_destruction": {
+"name": "Ghost Destruction",
+"price": 80,
+"text": "If a monster you control inflicts battle damage to your opponent: You can target 1 monster in your or your opponent's GY; banish it.",
+"type": "relic"
+},
+"giant_killers_cradle": {
+"name": "Giant-Killer's Cradle",
+"needed": 3,
+"price": 170,
+"recipe": [
+"Ashen Nursery",
+"Protect the Weak",
+"Tiny Courage"
+],
+"text": "Level 3 or lower monsters you control gain 1000 ATK and cannot be destroyed by battle with Level 5 or higher monsters.",
+"type": "fused"
+},
+"glass_shard": {
+"name": "Glass Shard",
+"price": 70,
+"text": "Your starting LP become 2000 in each Duel, before boss LP penalties. Triple your victory coin rewards.",
+"type": "relic"
+},
+"gold_sarcophagus": {
+"name": "Pharaoh's Hoard",
+"needed": 4,
+"price": 310,
+"recipe": [
+"Golden Receipt",
+"Golden Scale",
+"Merchant Sigil",
+"Merchant Urn"
+],
+"text": "Shop prices are reduced by 50%. Earn 50 additional coins after each victory.",
+"type": "fused"
+},
+"golden_sleeve": {
+"name": "Golden Card Sleeve",
+"price": 90,
+"text": "Designate 1 card in the deck editor. If you win a Duel, earn 10 additional coins for each time you Summoned, Set, or activated a card with that name during that Duel.",
+"type": "relic"
+},
+"good_spirits": {
+"name": "Good Spirits",
+"price": 80,
+"text": "Spirit monsters you control do not have to return to the hand during the End Phase. You choose for each one.",
+"type": "relic"
+},
+"grand_bazaar": {
+"name": "Grand Bazaar",
+"needed": 3,
+"price": 165,
+"recipe": [
+"Booster Box",
+"Rusted Compass",
+"Treasure Map"
+],
+"text": "Each shop offers 3 additional regular relics and a fourth booster pack. All shop prices are reduced by 15%.",
+"type": "fused"
+},
+"grand_ritual_altar": {
+"name": "Grand Ritual Altar",
+"needed": 3,
+"price": 175,
+"recipe": [
+"Ritual Incense",
+"Ritual Scar",
+"Ritual Vestment"
+],
+"text": "Monsters you control gain 200 ATK for each time you Ritual Summon a monster during this run, across all Duels. Each time you Ritual Summon, draw 1 card.",
+"type": "fused"
+},
+"grandmasters_scroll": {
+"name": "Grandmaster's Scroll",
+"needed": 2,
+"price": 155,
+"recipe": [
+"Ninja Scroll",
+"Substitution Jutsu"
+],
+"text": "When you acquire this relic: Add 1 \"Ninjitsu Art of Transformation\" to your card pool. Once per Duel, during either player's Standby Phase, if you have \"Ninjitsu Art of Transformation\" in your Deck: Add it to your hand. \"Ninja\" monsters you control gain 500 ATK/DEF. If a \"Ninja\" monster you control is destroyed by a card effect: Special Summon 1 \"Ninja\" monster with a different name from your hand or GY in face-down Defense Position.",
+"type": "fused"
+},
+"grave_lantern": {
+"name": "Grave Lantern",
+"price": 80,
+"text": "Monsters you control gain 100 DEF for each monster in your GY (max. 800).",
+"type": "relic"
+},
+"gravekeepers_union": {
+"name": "Gravekeeper's Union",
+"price": 90,
+"text": "Your \"Gravekeeper's\" monsters gain 200 ATK for each face-up matching monster on the field.",
+"type": "relic"
+},
+"grimoire_of_greed": {
+"name": "Grimoire of Greed",
+"needed": 2,
+"price": 100,
+"recipe": [
+"Millennium Eye",
+"Mulligan's Offer"
+],
+"text": "At the start of each Duel: Draw 6 cards, then discard 5 cards.",
+"type": "fused"
+},
+"guardian_arsenal": {
+"name": "Guardian Arsenal",
+"price": 60,
+"text": "Every shop and reroll offers 1 additional random card from this pool: \"Guardian\" monsters and their dedicated equipment. When you acquire this relic: Add 1 random card from this pool to your card pool.",
+"type": "relic"
+},
+"guardians_armory": {
+"name": "Guardian’s Armory",
+"needed": 3,
+"price": 215,
+"recipe": [
+"Armory Aid",
+"Armory Crest",
+"Guardian Arsenal"
+],
+"text": "Once per Duel, during either player's Standby Phase: Add 1 random \"Guardian\" monster and its corresponding Equip Spell to your hand. Equipped monsters you control gain 500 ATK. A \"Guardian\" monster you control cannot be targeted or destroyed by your opponent's card effects while its corresponding Equip Spell is face-up on the field.",
+"type": "fused"
+},
+"guardians_call": {
+"name": "Guardian's Call",
+"price": 70,
+"text": "Once per turn, you can Special Summon 1 \"Guardian\" monster from your hand while you control a face-up Equip Spell that lists its name.",
+"type": "relic"
+},
+"gun": {
+"name": "Gun",
+"price": 200,
+"text": "During your first Standby Phase of the Duel: You have a 1 in 10 chance to win the Duel.",
+"type": "relic"
+},
+"halo": {
+"name": "Silver Halo",
+"price": 70,
+"text": "Fairy monsters you control gain 300 ATK.",
+"type": "relic"
+},
+"harpie_feather": {
+"name": "Harpie Feather",
+"price": 85,
+"text": "Every shop and reroll offers 1 additional random card from this pool: \"Harpie\" cards and support.",
+"type": "relic"
+},
+"harpie_nest": {
+"name": "Harpie Lady Sisters' Nest",
+"needed": 3,
+"price": 265,
+"recipe": [
+"Harpie Feather",
+"Harpie's Call",
+"Harpies of a Feather"
+],
+"text": "Once per Duel, during either player's Standby Phase, if you have \"Harpie Lady\" in your Deck: Add up to 3 of them to your hand at random. Once per Duel, during either player's Standby Phase, if you have \"Harpie's Pet Dragon\" in your Deck: Special Summon it in Attack Position. Your \"Harpie\" monsters gain 800 ATK. The first time each turn that one or more of your \"Harpie\" monsters would be destroyed by battle, they are not destroyed.",
+"type": "fused"
+},
+"harpies_call": {
+"name": "Harpie's Call",
+"price": 90,
+"text": "When you acquire this relic: Add 1 \"Harpie Lady\" to your card pool. Once per Duel, during either player's Standby Phase, if you have \"Harpie Lady\" in your Deck: Add up to 3 of them to your hand at random.",
+"type": "relic"
+},
+"harpies_of_a_feather": {
+"name": "Harpies of a Feather",
+"price": 90,
+"text": "Your \"Harpie\" monsters gain 200 ATK for each face-up matching monster on the field.",
+"type": "relic"
+},
+"healing_echo": {
+"name": "Healing Echo",
+"price": 100,
+"text": "Each time you gain LP by an effect other than \"Healing Echo\", gain 200 additional LP.",
+"type": "relic"
+},
+"hearts_and_wings": {
+"name": "Hearts and Wings",
+"price": 90,
+"text": "Once per turn, if a monster you control with 1 to 500 original ATK is destroyed: You can Special Summon 1 monster with 1 to 500 original ATK from your Deck.",
+"type": "relic"
+},
+"heavenly_court": {
+"name": "Heavenly Court",
+"needed": 3,
+"price": 260,
+"recipe": [
+"Herald of Heaven",
+"Sanctuary Hymn",
+"Silver Halo"
+],
+"text": "Once per Duel, during either player's Standby Phase, if you have \"The Sanctuary in the Sky\" in your Deck: Activate it from your Deck. Each time you gain LP: Inflict damage to your opponent equal to the LP you gained, and Fairy monsters you control gain ATK equal to the LP you gained until the end of this turn. Once per turn, while \"The Sanctuary in the Sky\" is face-up on the field: You can Tribute 1 Fairy monster; Special Summon 1 Level 7 or higher Fairy monster from your hand or Deck, ignoring its Summoning conditions.",
+"type": "fused"
+},
+"herald_of_heaven": {
+"name": "Herald of Heaven",
+"price": 100,
+"text": "When you acquire this relic: Add 1 \"The Sanctuary in the Sky\" to your card pool. Once per Duel, while \"The Sanctuary in the Sky\" is face-up on the field: You can Tribute 1 Fairy monster; Special Summon 1 Level 7 or higher Fairy monster from your hand or Deck, ignoring its Summoning conditions.",
+"type": "relic"
+},
+"hive": {
+"name": "Wildwood Charm",
+"price": 70,
+"text": "Insect and Plant monsters you control gain 300 ATK.",
+"type": "relic"
+},
+"horn": {
+"name": "Fiend Horn",
+"price": 70,
+"text": "Fiend monsters you control gain 300 ATK.",
+"type": "relic"
+},
+"hot_deck": {
+"name": "Hot Deck",
+"price": 100,
+"text": "Each time your opponent draws 1 or more cards, they also send that many cards from the top of their Deck to the GY.",
+"type": "relic"
+},
+"illusionary_tribute": {
+"name": "Illusionary Tribute",
+"price": 150,
+"text": "Once per Duel, you can Tribute Spells and Traps you control for a Tribute Summon in place of monsters.",
+"type": "relic"
+},
+"immortal_dark_magic": {
+"name": "Immortal Dark Magic",
+"needed": 4,
+"price": 340,
+"recipe": [
+"Black Chaos Rite",
+"Magician Staff",
+"Magician's Bond",
+"Master and Apprentice"
+],
+"text": "Spellcaster and \"Dark Magician\" monsters you control gain 600 ATK. When you Normal Summon a Spellcaster monster: You can Special Summon 1 \"Dark Magician\" monster from your Deck, and add 1 card that mentions \"Dark Magician\" from your Deck to your hand. When a \"Dark Magician\" monster you control is destroyed and sent to the GY: Special Summon 1 monster that mentions \"Dark Magician\" from your Deck or Extra Deck, ignoring its Summoning conditions.",
+"type": "fused"
+},
+"impossible_shuffle": {
+"name": "Impossible Shuffle",
+"price": 60,
+"text": "Your Main Deck can contain up to 500 cards.",
+"type": "relic"
+},
+"infernal_recruiter": {
+"name": "Infernal Recruiter",
+"price": 70,
+"text": "Once per Duel, if a Fiend monster you control is destroyed and sent to your GY: You can add 1 Fiend monster with 1500 or less ATK from your Deck to your hand.",
+"type": "relic"
+},
+"infernal_tithe": {
+"name": "Infernal Tithe",
+"price": 90,
+"text": "Each time you pay LP or take effect damage, Fiend monsters you control gain 400 ATK until the end of this turn.",
+"type": "relic"
+},
+"inferno_crown": {
+"name": "Inferno Crown",
+"needed": 2,
+"price": 155,
+"recipe": [
+"Ember Orb",
+"Funeral Pyre"
+],
+"text": "FIRE monsters you control gain 400 ATK/DEF. Each time a FIRE monster you control is destroyed and sent to your GY: Inflict 1000 damage to your opponent. Once per turn, if a FIRE monster you control destroys an opponent's monster by battle: Inflict damage to your opponent equal to half that monster's original ATK.",
+"type": "fused"
+},
+"inherited_blade": {
+"name": "Inherited Blade",
+"price": 80,
+"text": "Once per turn, if a monster you control that is equipped with an Equip Spell is destroyed: You can equip that Equip Spell from your GY to another face-up monster you control.",
+"type": "relic"
+},
+"inkwell": {
+"name": "Bottomless Draw",
+"price": 115,
+"text": "Once per turn, at the start of your End Phase, if you have no cards in your hand: Draw 1 card.",
+"type": "relic"
+},
+"insect_swarm": {
+"name": "Insect Swarm",
+"needed": 3,
+"price": 245,
+"recipe": [
+"Chitin Carapace",
+"Moth Brood",
+"Wildwood Charm"
+],
+"text": "Insect monsters you control gain 800 ATK/DEF. Once per turn, during your Standby Phase, if you control a face-up Insect monster: Special Summon 1 \"Moth Token\" whose ATK/DEF are equal to the combined ATK/DEF of all face-up Insect monsters you control.",
+"type": "fused"
+},
+"instant_morph": {
+"name": "Instant Morph",
+"price": 120,
+"text": "When you Fusion Summon a Level 6 or lower Fusion Monster: Equip 1 monster used as its Fusion Material from your GY to it. It gains ATK equal to half the equipped monster's original ATK, and if it would be destroyed, destroy that equipped monster instead.",
+"type": "relic"
+},
+"interest": {
+"name": "Golden Scale",
+"price": 90,
+"text": "After each victory, earn additional coins equal to 30% of your held coins, rounded down.",
+"type": "relic"
+},
+"invincible": {
+"name": "Invincible",
+"needed": 2,
+"price": 600,
+"recipe": [
+"Spells No More",
+"Traps No More"
+],
+"text": "Monsters you control cannot be targeted or destroyed by your opponent's Spell and Trap effects.",
+"type": "fused"
+},
+"jar_of_echoes": {
+"name": "Jar of Echoes",
+"price": 90,
+"text": "Once per turn, during your Standby Phase: Change 1 face-up monster you control to face-down Defense Position.",
+"type": "relic"
+},
+"jar_of_greed": {
+"name": "Jar of Greed",
+"needed": 3,
+"price": 300,
+"recipe": [
+"Cyber Jar",
+"Dice Jar",
+"Morphing Jar #2"
+],
+"text": "Gain 1 free reroll in each shop and 1 additional reroll for each shadow relic choice. Gain 1 free opponent reveal per encounter and 1 free boss reroll per boss encounter. Shop rerolls restock your character booster pack. Draw 1 additional card during your first turn. 1 relic in each shop costs 0 coins.",
+"type": "fused"
+},
+"jin_trio": {
+"name": "Jin Trio",
+"price": 60,
+"text": "Your \"Sanga of the Thunder\", \"Kazejin\", and \"Suijin\" gain these effects, depending on how many of them you control.\n● 1 or more: When this card attacks an opponent's monster, that monster's ATK becomes 0 in the Damage Step, until the End Phase.\n● 2 or more: Once per turn, during your opponent's turn, when your opponent activates a Trap Card or monster effect: You can negate the activation, and if you do, destroy that card.\n● 3: Once per turn, you can Special Summon \"Gate Guardian\" from your Deck, ignoring its Summoning conditions.",
+"type": "relic"
+},
+"kindred_bond": {
+"name": "Kindred Bond",
+"price": 95,
+"text": "Monsters you control gain 100 ATK/DEF for each other face-up monster you control with the same Type.",
+"type": "relic"
+},
+"labyrinth_bastion": {
+"name": "Labyrinth Bastion",
+"needed": 3,
+"price": 145,
+"recipe": [
+"Anime Rule #1",
+"Patient Guardian",
+"Shield Bash"
+],
+"text": "Defense Position monsters you control can attack, using their DEF for damage calculation. You can Normal Summon monsters in face-up Defense Position. Monsters you control gain 600 DEF. During your End Phase: Gain LP equal to half the battle damage you inflicted to your opponent this turn.",
+"type": "fused"
+},
+"last_word": {
+"name": "Last Word",
+"price": 95,
+"text": "While you have no cards in your hand, monsters you control gain 700 ATK.",
+"type": "relic"
+},
+"legacy_of_the_sword": {
+"name": "Legacy of the Sword",
+"needed": 3,
+"price": 280,
+"recipe": [
+"Armory Aid",
+"Inherited Blade",
+"Ultimate Armory"
+],
+"text": "Once per Duel, during either player's Standby Phase, if you have an Equip Spell in your Deck: Add 1 of them to your hand at random. Each time a monster you control that is equipped with 1 or more Equip Spells leaves the field: You can equip those Equip Spells from your GY to other face-up monsters you control. Monsters you control that are equipped with 2 or more Equip Spells can make a second attack during each Battle Phase, and cannot be destroyed by card effects.",
+"type": "fused"
+},
+"legendary_shackles": {
+"name": "Legendary Shackles",
+"price": 85,
+"text": "Adds 1 extra random Exodia piece you do not own yet to every shop and reroll. Once you own all 5, it adds a random Exodia support card instead.",
+"type": "relic"
+},
+"lets_go_gambling": {
+"name": "Let's Go Gambling",
+"price": 85,
+"text": "Once per turn, retry a coin toss or dice roll.",
+"type": "relic"
+},
+"level_one": {
+"name": "Level One",
+"price": 90,
+"text": "Once per Duel, during either player's Standby Phase, if you have a Level 1–4 \"LV\" monster in your Deck: Add 1 of them to your hand at random.",
+"type": "relic"
+},
+"level_up_chain": {
+"name": "Level Up Chain",
+"needed": 3,
+"price": 265,
+"recipe": [
+"LEVEL UP",
+"Level Bonus",
+"Level One"
+],
+"text": "Once per Duel, during either player's Standby Phase, if you have a Level 1–4 \"LV\" monster in your Deck: Add 1 of them to your hand at random. Once per Duel, during either player's Standby Phase, if you have \"Level Up!\" in your Deck: Add it to your hand. Your \"LV\" monsters gain 500 ATK and are unaffected by your opponent's monster effects.",
+"type": "fused"
+},
+"level_up_relic": {
+"name": "LEVEL UP",
+"price": 90,
+"text": "When you acquire this relic: Add 1 \"Level Up!\" to your card pool. Once per Duel, during either player's Standby Phase, if you have \"Level Up!\" in your Deck: Add it to your hand.",
+"type": "relic"
+},
+"light": {
+"name": "Light Orb",
+"price": 65,
+"text": "LIGHT monsters you control gain 200 ATK/DEF.",
+"type": "relic"
+},
+"living_monolith": {
+"name": "Living Monolith",
+"needed": 3,
+"price": 280,
+"recipe": [
+"Granite Heart",
+"Jar of Echoes",
+"Restless Stone"
+],
+"text": "Rock monsters you control gain 600 ATK/DEF and can change their battle positions the turn they are Summoned or Set. Monsters you control gain this effect.\n● Twice per turn, during your Main Phase: You can change this card to face-down Defense Position.",
+"type": "fused"
+},
+"living_traps": {
+"name": "Living Traps",
+"needed": 2,
+"price": 80,
+"recipe": [
+"Trap Weaver",
+"Trapbound Idol"
+],
+"text": "Once per Duel, during either player's Standby Phase, if you have a Trap Monster card in your Deck: Add 1 of them to your hand at random. Trap Monsters you control gain 600 ATK/DEF and cannot be destroyed by your opponent's Spell/Trap effects. The first time each Duel you Special Summon a Trap Monster: You can Set a different Trap Monster directly from your Deck.",
+"type": "fused"
+},
+"loyalty": {
+"name": "Loyalty",
+"price": 100,
+"text": "Your opponent cannot take control of monsters you control.",
+"type": "relic"
+},
+"lucky_loot": {
+"name": "Lucky Loot",
+"needed": 3,
+"price": 155,
+"recipe": [
+"Carbon Copy",
+"Collector's Burden",
+"Travel Satchel"
+],
+"text": "After each victory, choose 1 card from your opponent's Deck; add 3 copies of it to your card pool. Does not apply to Copycat or Dueling Engine.",
+"type": "fused"
+},
+"machine_duplication": {
+"name": "Machine Duplication",
+"price": 110,
+"text": "Once per turn, during your End Phase: You can target 1 Machine monster you control; Special Summon 1 \"Clone Token\" in Attack Position with half that monster's ATK and DEF (rounded down).",
+"type": "relic"
+},
+"machine_foundry": {
+"name": "Fusion Dividend",
+"price": 90,
+"text": "Earn 30 coins each time you Fusion Summon. Coins are collected after the Duel.",
+"type": "relic"
+},
+"machine_kings_coating": {
+"name": "Machine King's Coating",
+"needed": 3,
+"price": 270,
+"recipe": [
+"Ancient Gear",
+"Machine Duplication",
+"Metal Coating"
+],
+"text": "Once per Duel, during either player's Standby Phase, if you have \"Metalmorph\" in your Deck: Add it to your hand. Machine monsters you control gain 600 ATK. Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 \"Clone Token\" with the same original ATK/DEF as that monster. Each time a Machine monster you control destroys an opponent's monster by battle: Special Summon 1 monster that mentions \"Metalmorph\" from your hand or Deck, ignoring its Summoning conditions.",
+"type": "fused"
+},
+"maelstrom": {
+"name": "Maelstrom",
+"needed": 2,
+"price": 125,
+"recipe": [
+"Riptide",
+"Tide Orb"
+],
+"text": "WATER monsters you control gain 400 ATK/DEF. Each time a WATER monster you control is destroyed by battle, return the monster that destroyed it to the hand. WATER monsters you control gain this effect.\n● Once per turn, during your Main Phase, if you control 3 or more face-up WATER monsters: You can target 1 card your opponent controls; return it to the hand.",
+"type": "fused"
+},
+"mage": {
+"name": "Magician Staff",
+"price": 70,
+"text": "Spellcaster and \"Dark Magician\" monsters you control gain 300 ATK. \"Dark Magician\" monsters you control gain 300 more ATK.",
+"type": "relic"
+},
+"magic_mirror": {
+"name": "Magic Mirror",
+"price": 110,
+"text": "At the start of each Duel: Copy the effects of 1 random other relic you own, except \"Blank Relic\". Keep those effects until the next Duel starts.",
+"type": "relic"
+},
+"magicians_bond": {
+"name": "Magician's Bond",
+"price": 90,
+"text": "Once per turn, if you Normal or Special Summon a \"Dark Magician\" monster: You can add 1 \"Dark Magician\" monster, or 1 card that mentions \"Dark Magician\", from your Deck to your hand.",
+"type": "relic"
+},
+"map": {
+"name": "Treasure Map",
+"price": 75,
+"text": "Shops offer 1 additional relic.",
+"type": "relic"
+},
+"mass_grave": {
+"name": "Mass Grave",
+"needed": 2,
+"price": 80,
+"recipe": [
+"Crowded Crypt",
+"Grave Lantern"
+],
+"text": "Monsters you control gain 100 ATK/DEF for each monster in your GY (max. 1500). Your hand size limit is reduced by 2.",
+"type": "fused"
+},
+"master_and_apprentice": {
+"name": "Master and Apprentice",
+"price": 70,
+"text": "Once per turn, if a \"Dark Magician\" monster you control is destroyed: You can Special Summon 1 \"Dark Magician\" monster from your hand, ignoring its Summoning conditions.",
+"type": "relic"
+},
+"masterwork_blade": {
+"name": "Masterwork Blade",
+"needed": 3,
+"price": 180,
+"recipe": [
+"Cracked Sword",
+"Demonic Sword",
+"Warrior Blade"
+],
+"text": "Monsters you control gain 800 ATK.",
+"type": "fused"
+},
+"menagerie": {
+"name": "Prismatic Menagerie",
+"price": 100,
+"text": "Monsters you control gain 100 ATK for each different Type among face-up monsters you control (max. 500).",
+"type": "relic"
+},
+"metal_coating": {
+"name": "Metal Coating",
+"price": 90,
+"text": "When you acquire this relic: Add 1 \"Metalmorph\" to your card pool. Once per Duel, during either player's Standby Phase, if you have \"Metalmorph\" in your Deck: Add it to your hand.",
+"type": "relic"
+},
+"mimicry": {
+"name": "Mimicry",
+"price": 90,
+"text": "Reptile monsters you control gain this effect.\n● Once per turn: You can target this card and 1 monster in either GY; until the end of this turn, this card's name and original ATK/DEF become the same as that monster's.",
+"type": "relic"
+},
+"mind_reader": {
+"name": "Mind Reader",
+"price": 80,
+"text": "Once per turn, at the start of your Standby Phase: Look at 1 Set card your opponent controls. It stays Set.",
+"type": "relic"
+},
+"morphing_jar_2": {
+"name": "Morphing Jar #2",
+"price": 100,
+"text": "Shop rerolls restock your character booster pack, allowing you to buy it again.",
+"type": "relic"
+},
+"moth_brood": {
+"name": "Moth Brood",
+"price": 90,
+"text": "Once per turn, during your Standby Phase, if you control a face-up Insect monster: Special Summon 1 \"Moth Token\" with the same Level and Type as the face-up Insect monster you control with the highest ATK, and half its ATK/DEF.",
+"type": "relic"
+},
+"my_pride_and_soul": {
+"name": "My Pride and Soul",
+"needed": 4,
+"price": 395,
+"recipe": [
+"Blue-Eyes Radiance",
+"Dragon Crest",
+"Dragon's Claws",
+"Twin Eyes"
+],
+"text": "Dragon monsters you control gain 800 ATK/DEF. Your opponent cannot activate Trap Cards during your Battle Phase. Once per Duel, during either player's Standby Phase, if you have a \"Blue-Eyes\" monster in your Deck: Special Summon 1 of them in Attack Position, then add 1 card that mentions \"Blue-Eyes White Dragon\" from your Deck to your hand. Once per turn, when a \"Blue-Eyes\" monster you control is destroyed: You can Special Summon 1 LIGHT Dragon monster from your hand, Deck, or Extra Deck, ignoring its Summoning conditions.",
+"type": "fused"
+},
+"name_changer": {
+"name": "Name Changer",
+"price": 150,
+"text": "When you acquire this relic: Choose an archetype. Monsters in your hand, Deck, GY, and on the field are also treated as that archetype. Choosing Toon also makes them Toon monsters.",
+"type": "relic"
+},
+"necrovalley_tablet": {
+"name": "Necrovalley Tablet",
+"price": 85,
+"text": "Every shop and reroll offers 1 additional random card from this pool: \"Gravekeeper's\" cards and \"Necrovalley\" support.",
+"type": "relic"
+},
+"necrovalley_throne": {
+"name": "Necrovalley Throne",
+"needed": 2,
+"price": 175,
+"recipe": [
+"Gravekeeper's Union",
+"Necrovalley Tablet"
+],
+"text": "When you acquire this relic: Add 1 \"Necrovalley\" to your card pool. Once per Duel, during either player's Standby Phase, if you have \"Necrovalley\" in your Deck: Add it to your hand. Your \"Gravekeeper's\" monsters gain 800 ATK/DEF. Your Field Spell cannot be destroyed.",
+"type": "fused"
+},
+"ninja_scroll": {
+"name": "Ninja Scroll",
+"price": 60,
+"text": "Every shop and reroll offers 1 additional random card from this pool: \"Ninja\" monsters and \"Ninjitsu Art\" support. When you acquire this relic: Add 1 random card from this pool to your card pool.",
+"type": "relic"
+},
+"no_pain_no_gain": {
+"name": "No Pain No Gain",
+"price": 70,
+"text": "Earn 5 coins every time you lose LP, paid after each victory.",
+"type": "relic"
+},
+"normal": {
+"name": "Normal Power",
+"price": 65,
+"text": "Normal Monsters you control gain 400 ATK.",
+"type": "relic"
+},
+"normal_barrier": {
+"name": "Normal Barrier",
+"price": 150,
+"text": "Normal Monsters you control are unaffected by your opponent's Spell Cards.",
+"type": "relic"
+},
+"oblivion_fusion_destruction": {
+"name": "Oblivion Fusion Destruction",
+"needed": 3,
+"price": 290,
+"recipe": [
+"Fusion Chamber",
+"Fusion Rescue",
+"Soul Fusion"
+],
+"text": "Once per Duel, you can Fusion Summon 1 Fusion Monster from your Extra Deck by banishing its Fusion Materials from your Deck. Once per Duel, you can Fusion Summon 1 Fusion Monster from your Extra Deck by banishing its Fusion Materials from your GY. Each time a Fusion Monster you control leaves the field: Special Summon the Fusion Materials used for its Fusion Summon from your GY or banishment, if possible. Every shop and reroll offers 1 additional random card from this pool: Fusion support cards, and Fusion Monsters you own at least 1 Fusion Material for.",
+"type": "fused"
+},
+"ocean_dominion": {
+"name": "Ocean Dominion",
+"needed": 2,
+"price": 155,
+"recipe": [
+"Ocean Relic",
+"Shell Spikes"
+],
+"text": "Once per Duel, during either player's Standby Phase, if you have \"Umi\" or \"A Legendary Ocean\" in your Deck: Place 1 of them face-up in your Field Zone. Field Spells you control cannot be destroyed by card effects. Aqua, Fish, and Sea Serpent monsters you control gain 600 ATK.",
+"type": "fused"
+},
+"ocean_relic": {
+"name": "Ocean Relic",
+"price": 85,
+"text": "Every shop and reroll offers 1 additional random card from this pool: \"Umi\" cards and dedicated support.",
+"type": "relic"
+},
+"ojama_gang": {
+"name": "Ojama Gang",
+"price": 60,
+"text": "\"Ojama\" monsters gain 1000 ATK for each face-up \"Ojama\" monster on the field.",
+"type": "relic"
+},
+"omni_banishment": {
+"name": "Omni Banishment",
+"price": 80,
+"text": "Once per turn, during your Standby Phase: You can banish 1 card from your Deck.",
+"type": "relic"
+},
+"overcharge": {
+"name": "Overcharge",
+"price": 95,
+"text": "Thunder monsters you control gain 200 ATK for each other face-up Thunder monster you control.",
+"type": "relic"
+},
+"overkill_bounty": {
+"name": "Overkill Bounty",
+"price": 90,
+"text": "If you win the Duel, earn 20 additional coins for each 1000 damage the final blow dealt beyond your opponent's remaining LP.",
+"type": "relic"
+},
+"overkill_streak": {
+"name": "XxOverkillstreak420xX",
+"needed": 2,
+"price": 140,
+"recipe": [
+"Bounty List",
+"Overkill Bounty"
+],
+"text": "If you win the Duel, earn a random 20–100 additional coins for each 1000 damage the final blow dealt beyond your opponent's remaining LP.",
+"type": "fused"
+},
+"overwhelming_power": {
+"name": "Overwhelming Power",
+"needed": 3,
+"price": 290,
+"recipe": [
+"Boss Monster",
+"Dragon Lord's Decree",
+"Titan's Charge"
+],
+"text": "Once per Duel, during your first Standby Phase: Special Summon 1 Level 7 or higher monster from your Deck. Once per turn, when your opponent activates a card or effect that targets 1 or more Level 7 or higher monsters you control: Negate that effect, and if you do, destroy that card, then the targeted monster(s) gain 500 ATK. Each time a Level 7 or higher monster you control destroys an opponent's monster by battle: Inflict damage to your opponent equal to the destroyed monster's original ATK, then Level 7 or higher monsters you control gain 500 ATK.",
+"type": "fused"
+},
+"pack_of_tyrants": {
+"name": "Pack of Tyrants",
+"needed": 2,
+"price": 160,
+"recipe": [
+"Scales and Claws",
+"Stampede"
+],
+"text": "Dinosaur monsters you control gain 600 ATK. If a Dinosaur monster you control destroys an opponent's monster by battle: You can Special Summon 1 Level 4 or lower Dinosaur monster from your hand. Once per turn, if a Dinosaur monster you control destroys an opponent's monster by battle: It can make a second attack in a row.",
+"type": "fused"
+},
+"parasite_infestation": {
+"name": "Parasite Infestation",
+"price": 80,
+"text": "At the start of each Duel: Shuffle 1 \"Parasite Paracide\" from outside the Duel into your opponent's Deck face-up.",
+"type": "relic"
+},
+"parting_gift": {
+"name": "Parting Gift",
+"price": 80,
+"text": "Once per turn, when a monster you own is sent to your GY by an opponent's card effect: Draw 1 card.",
+"type": "relic"
+},
+"patient_guardian": {
+"name": "Patient Guardian",
+"price": 90,
+"text": "Once per turn, at the start of your Standby Phase, if you control no Attack Position monsters: Gain 300 LP.",
+"type": "relic"
+},
+"pendulum": {
+"name": "Sun and Moon Dial",
+"price": 105,
+"text": "During your turn, monsters you control gain 200 ATK. During your opponent's turn, monsters you control gain 200 DEF.",
+"type": "relic"
+},
+"perfect_adaptation": {
+"name": "Perfect Adaptation",
+"needed": 2,
+"price": 180,
+"recipe": [
+"Cold Blood",
+"Mimicry"
+],
+"text": "Reptile monsters you control gain 600 ATK, are also treated as every Type and Attribute, and gain this effect.\n● Once per turn: You can target 1 monster in either GY; the names, Levels, and original ATK/DEF of all Reptile monsters you control become the same as that monster's.",
+"type": "fused"
+},
+"phoenix_debt": {
+"name": "Phoenix IOU",
+"price": 90,
+"text": "If you win a Duel with less than 2000 LP, earn 40 additional coins. Check your LP before post-duel healing.",
+"type": "relic"
+},
+"phoenix_rebirth": {
+"name": "Phoenix Feather",
+"price": 120,
+"text": "Once per Duel, if your LP become 0, your LP become 1000 instead and you do not lose the Duel for having 0 LP. After this effect is applied, this relic is consumed.",
+"type": "relic"
+},
+"photosynthesis": {
+"name": "Photosynthesis",
+"price": 85,
+"text": "Once per turn, during your Standby Phase: Gain 300 LP for each face-up Plant monster you control.",
+"type": "relic"
+},
+"pierce": {
+"name": "Lancer Spear",
+"price": 125,
+"text": "If a monster you control attacks a Defense Position monster, inflict piercing battle damage.",
+"type": "relic"
+},
+"pollinator": {
+"name": "Pollinator",
+"price": 85,
+"text": "Once per turn, during your End Phase, if you control a face-up Plant monster: Special Summon 1 \"Moth Token\" (Insect/EARTH/Level 1/ATK 300/DEF 300) in Defense Position.",
+"type": "relic"
+},
+"prism": {
+"name": "Life Shield",
+"price": 100,
+"text": "Each time you would take effect damage, reduce that damage by 400 (min. 0).",
+"type": "relic"
+},
+"prospector_lens": {
+"name": "Prospector's Lens",
+"price": 60,
+"text": "Each shop visit and reroll offers 1 additional ultra rare card in the general stock.",
+"type": "relic"
+},
+"protect_the_weak": {
+"name": "Protect the Weak",
+"price": 100,
+"text": "While you control 2 or more monsters, your face-up monster with the lowest ATK cannot be attacked.",
+"type": "relic"
+},
+"protection_charm": {
+"name": "Protection Charm",
+"price": 120,
+"text": "If curses are active, 1 random curse is disabled until the end of the Duel. \"Relic Seal\" stops this.",
+"type": "relic"
+},
+"pure_chaos": {
+"name": "Pure Chaos",
+"price": 90,
+"text": "Randomly generates an effect that works with your current Deck. The effect of this relic changes after every Duel.",
+"type": "relic"
+},
+"pyramid_of_lightning": {
+"name": "Pyramid of Lightning",
+"price": 60,
+"text": "When you acquire this relic: Add 1 \"Pyramid of Light\" to your card pool. Once per Duel, during either player's Standby Phase, if you have \"Pyramid of Light\" in your Deck: Place it face-up in your Spell & Trap Zone.",
+"type": "relic"
+},
+"quiet_library": {
+"name": "Quiet Library",
+"price": 80,
+"text": "Once per turn, at the start of your End Phase, if you did not declare an attack this turn: Gain 250 LP.",
+"type": "relic"
+},
+"rallying_banner": {
+"name": "Rallying Banner",
+"needed": 3,
+"price": 260,
+"recipe": [
+"Twin Banner",
+"Underdog's Emblem",
+"Veteran's Might"
+],
+"text": "Level 4 monsters you control gain 500 ATK/DEF. While your LP are lower than your opponent's, monsters you control gain 700 ATK.",
+"type": "fused"
+},
+"rapid_morph": {
+"name": "Rapid Morph",
+"price": 90,
+"text": "You can Fusion Summon a Level 6 or lower Fusion Monster from your Extra Deck by Tributing 1 monster you control that is one of its Fusion Materials, without \"Polymerization\" or its other Fusion Materials.",
+"type": "relic"
+},
+"razor": {
+"name": "Razor Ledger",
+"price": 85,
+"text": "If you win a Duel while your Main Deck has exactly this run's current minimum number of cards, earn 30 additional coins.",
+"type": "relic"
+},
+"receipt": {
+"name": "Golden Receipt",
+"price": 80,
+"text": "After buying a booster pack, receive a refund of 12 coins (up to the price paid minus 1).",
+"type": "relic"
+},
+"regenerating_limbs": {
+"name": "Regenerating Limbs",
+"price": 80,
+"text": "Each time a \"Forbidden One\" monster is sent from your hand to the GY: Add 1 card with the same name from your Deck to your hand.",
+"type": "relic"
+},
+"relic_picker": {
+"name": "Relic Picker",
+"price": 100,
+"text": "When you acquire this relic: Choose 1 of 3 random regular relics you do not own and gain it (1 reroll). This relic is then consumed.",
+"type": "relic"
+},
+"restless_dead": {
+"name": "Restless Dead",
+"price": 100,
+"text": "Once per turn, at the start of your opponent's Standby Phase, if you control no monsters: Special Summon 1 random Zombie monster from your GY in Defense Position.",
+"type": "relic"
+},
+"restless_stone": {
+"name": "Restless Stone",
+"price": 120,
+"text": "Once per turn, a Rock monster you control can change its battle position the turn it was Summoned or Set.",
+"type": "relic"
+},
+"resupply": {
+"name": "Resupply",
+"price": 110,
+"text": "Your shop's boosted single-card category stays when you reroll the shop, instead of becoming general stock.",
+"type": "relic"
+},
+"retribution_ward": {
+"name": "Retribution Ward",
+"needed": 3,
+"price": 170,
+"recipe": [
+"Defense Proficiency",
+"Life Shield",
+"No Pain No Gain"
+],
+"text": "Each time you would take effect damage, reduce that damage by 400 (min. 0), and inflict damage to your opponent equal to the amount reduced. Halve battle damage you take (rounded down). Earn 7 coins every time you lose LP, paid after each victory.",
+"type": "fused"
+},
+"returning_tide": {
+"name": "Returning Tide",
+"price": 300,
+"text": "Once per turn, at the start of your Standby Phase: Return 1 Spell/Trap on the field to the hand.",
+"type": "relic"
+},
+"revenge_of_the_mokey_mokey": {
+"name": "Revenge of the Mokey Mokey",
+"price": 100,
+"text": "Once per Duel, if a monster you control with 1 to 500 original ATK is destroyed: Special Summon that monster in Attack Position. Its original ATK becomes 3000, and its effects are negated.",
+"type": "relic"
+},
+"ring_of_defense": {
+"name": "Ring of Defense",
+"price": 110,
+"text": "After each Duel, recover the LP you lost to your own card effects and costs during it (up to your LP limit).",
+"type": "relic"
+},
+"riptide": {
+"name": "Riptide",
+"price": 60,
+"text": "Once per Duel, if a WATER monster you control is destroyed by battle: Return the monster that destroyed it to the hand.",
+"type": "relic"
+},
+"ritual_archive": {
+"name": "Ritual Archive",
+"price": 90,
+"text": "Ritual Spell Cards you activate can Ritual Summon their Ritual Monster from your Deck, as well as from your hand.",
+"type": "relic"
+},
+"ritual_dagger": {
+"name": "Ritual Dagger",
+"price": 80,
+"text": "Every shop and reroll offers 1 additional random card from this pool: Ritual Monsters and Ritual Spells.",
+"type": "relic"
+},
+"ritual_incense": {
+"name": "Ritual Incense",
+"price": 90,
+"text": "Each time you Ritual Summon, draw 1 card.",
+"type": "relic"
+},
+"ritual_vestment": {
+"name": "Ritual Vestment",
+"price": 85,
+"text": "Ritual Monsters you control gain 300 ATK/DEF.",
+"type": "relic"
+},
+"royal_guard": {
+"name": "Royal Guard",
+"needed": 3,
+"price": 370,
+"recipe": [
+"Loyalty",
+"Protection Charm",
+"Solemn Relic"
+],
+"text": "Your opponent cannot take control of monsters you control. Once per Duel, the first time your opponent activates a Spell, Trap, or monster effect that can be negated: Negate that activation, and for the rest of the Duel, your opponent cannot activate cards or effects with that card's name. If curses are active, 2 random curses are disabled until the end of the Duel.",
+"type": "fused"
+},
+"rulebook": {
+"name": "Broke Man's Rulebook",
+"price": 60,
+"text": "Both players start each Duel with 1 card in their hand, regardless of other opening-hand bonuses.",
+"type": "relic"
+},
+"sacred_phoenix": {
+"name": "Sacred Phoenix",
+"needed": 3,
+"price": 320,
+"recipe": [
+"Phoenix Feather",
+"Phoenix IOU",
+"Second Wind"
+],
+"text": "Once per Duel, if your LP become 0, your LP become 1000 instead and you do not lose the Duel for having 0 LP. If you win a Duel in which this saved you, earn 40 additional coins.",
+"type": "fused"
+},
+"sacrifice_the_weak": {
+"name": "Sacrifice the Weak",
+"price": 100,
+"text": "While you control 2 or more monsters, your face-up monster with the highest ATK cannot be attacked.",
+"type": "relic"
+},
+"safety_net": {
+"name": "Safety Net",
+"price": 80,
+"text": "Once per turn, if a monster you control with \"Clown\" in its original name would be destroyed by battle, it is not destroyed.",
+"type": "relic"
+},
+"sanctuary_hymn": {
+"name": "Sanctuary Hymn",
+"price": 90,
+"text": "When you acquire this relic: Add 1 \"The Sanctuary in the Sky\" to your card pool. While \"The Sanctuary in the Sky\" is face-up on the field, each time you gain LP by the effect of a Fairy monster, inflict damage to your opponent equal to the LP you gained.",
+"type": "relic"
+},
+"satchel": {
+"name": "Travel Satchel",
+"price": 70,
+"text": "After each victory, add 1 additional random card from your opponent's Duel decklist to your card pool. Dueling Engine gains 1 additional Deck choice instead. Does not apply to Copycat.",
+"type": "relic"
+},
+"scapegoat_pasture": {
+"name": "Scapegoat Pasture",
+"needed": 4,
+"price": 370,
+"recipe": [
+"Token Defender",
+"Token Martyrs",
+"Token Regiment",
+"Token Resonance"
+],
+"text": "During your opponent's Standby Phase: Special Summon 1 \"Sheep Token\" in Defense Position. Once per turn, during your Standby Phase: Select 1 face-up monster on either side of the field. All Tokens you control receive the same Type, Level, Attribute, name, and original ATK and DEF as that monster until the End Phase.",
+"type": "fused"
+},
+"scarab": {
+"name": "Jade Pendant",
+"price": 100,
+"text": "After each victory, gain 1000 LP before entering the shop, up to your current healing limit.",
+"type": "relic"
+},
+"scorched_hourglass": {
+"name": "Scorched Hourglass",
+"needed": 3,
+"price": 190,
+"recipe": [
+"Damage Echo",
+"Eternal Flame",
+"Scorched Clock"
+],
+"text": "At the start of your Standby Phase: Inflict 500 damage to your opponent. Each time you inflict effect damage to your opponent from another source, inflict 500 additional damage. This bonus applies once per originating damage event. Damage caused by this relic cannot trigger the bonus.",
+"type": "fused"
+},
+"scorpion_emblem": {
+"name": "Scorpion Emblem",
+"price": 60,
+"text": "Every shop and reroll offers 1 additional random card from this pool: \"Dark Scorpion\" cards and \"Don Zaloog\". When you acquire this relic: Add 1 random card from this pool to your card pool.",
+"type": "relic"
+},
+"seal": {
+"name": "Broken Seal",
+"price": 90,
+"text": "Your opponent starts each Duel with 2000 fewer LP. Apply this reduction after challenge-level starting LP rules (minimum 1 LP).",
+"type": "relic"
+},
+"seal_of_the_sun": {
+"name": "Seal of the Sun",
+"price": 90,
+"text": "Each time a Divine-Beast monster is Summoned to your field, it cannot be destroyed by card effects until the end of your next Standby Phase.",
+"type": "relic"
+},
+"sealed_fate": {
+"name": "Sealed Fate",
+"price": 80,
+"text": "When you acquire this relic: Add 1 \"Destiny Board\" to your card pool. \"Destiny Board\" and \"Spirit Message\" cards you control cannot be targeted by card effects.",
+"type": "relic"
+},
+"second_coin_toss": {
+"name": "Divine Gambler",
+"needed": 4,
+"price": 285,
+"recipe": [
+"Jester's Coin",
+"Let's Go Gambling",
+"Weighted Coins",
+"Weighted Dice"
+],
+"text": "You choose the results of all your coin tosses and dice rolls.",
+"type": "fused"
+},
+"second_wind": {
+"name": "Second Wind",
+"price": 110,
+"text": "Once per Duel, at the start of your End Phase, if your hand is empty: Draw 2 cards.",
+"type": "relic"
+},
+"send_in_the_clowns": {
+"name": "Send in the Clowns",
+"price": 80,
+"text": "Monsters you control with \"Clown\" in their original names gain 500 ATK/DEF.",
+"type": "relic"
+},
+"shadow_of_anubis": {
+"name": "Shadow of Anubis",
+"price": 90,
+"text": "While you control \"Andro Sphinx\" or \"Sphinx Teleia\", \"Sphinx\" monsters in your hand become Level 4.",
+"type": "relic"
+},
+"shell": {
+"name": "Shell Spikes",
+"price": 70,
+"text": "Aqua, Fish, and Sea Serpent monsters you control gain 300 ATK.",
+"type": "relic"
+},
+"silent_rite": {
+"name": "Silent Rite",
+"price": 100,
+"text": "Once per turn, you can Ritual Summon 1 Ritual Monster from your hand without a Ritual Spell Card, by Tributing monsters from your hand or field whose total Levels equal or exceed its Level.",
+"type": "relic"
+},
+"small": {
+"name": "Tiny Courage",
+"price": 70,
+"text": "Level 3 or lower monsters you control gain 400 ATK.",
+"type": "relic"
+},
+"solar_covenant": {
+"name": "Solar Covenant",
+"needed": 2,
+"price": 190,
+"recipe": [
+"Sun's Judgment",
+"This Life Is Mine"
+],
+"text": "Each time you pay LP for an effect, inflict damage to your opponent equal to half the LP you paid (rounded down), then gain LP equal to half the LP you paid (rounded down). The first time you pay LP each Duel, gain LP equal to all the LP you paid instead.",
+"type": "fused"
+},
+"solemn_relic": {
+"name": "Solemn Relic",
+"price": 150,
+"text": "Once per Duel, the first time your opponent activates a Spell, Trap, or monster effect that can be negated: Negate that activation.",
+"type": "relic"
+},
+"solo": {
+"name": "Lone Champion",
+"price": 70,
+"text": "While you control exactly 1 monster, it gains 200 ATK.",
+"type": "relic"
+},
+"soul_fusion": {
+"name": "Soul Fusion",
+"price": 120,
+"text": "Once per Duel, you can Fusion Summon a monster from your Extra Deck by banishing its Fusion Materials from your GY. It cannot attack the turn it is Summoned.",
+"type": "relic"
+},
+"spell_ambush": {
+"name": "Spell Ambush",
+"needed": 2,
+"price": 300,
+"recipe": [
+"Returning Tide",
+"Spell Sanctuary"
+],
+"text": "You can activate Set Spell Cards during your opponent's turn, including the turn they were Set. Once per turn, when a Set Spell Card you activated during your opponent's turn resolves and would be sent to the GY: Return it to your hand instead. Once per turn, at the start of your Standby Phase: You can return 1 Spell/Trap Card your opponent controls to the hand.",
+"type": "fused"
+},
+"spell_counter_engine": {
+"name": "Spell Counter Engine",
+"needed": 3,
+"price": 280,
+"recipe": [
+"Arcane Resonance",
+"Counterweight",
+"Spell Provider"
+],
+"text": "During your Standby Phase: Place up to 2 Spell Counters on cards you control that can hold them. Monsters you control gain 200 ATK for each Spell Counter on your field.",
+"type": "fused"
+},
+"spell_provider": {
+"name": "Spell Provider",
+"price": 60,
+"text": "Once per turn, during your Standby Phase: You can place 1 Spell Counter on a card you control that can hold a Spell Counter.",
+"type": "relic"
+},
+"spells_no_more": {
+"name": "Spells No More",
+"price": 300,
+"text": "Negate all Spell effects on the field and all activated Spell effects.",
+"type": "relic"
+},
+"spirit_sanctuary": {
+"name": "Spirit Sanctuary",
+"needed": 2,
+"price": 150,
+"recipe": [
+"Good Spirits",
+"Spiritual Retribution"
+],
+"text": "Spirit monsters you control gain 500 ATK and may stay on the field during the End Phase. You can Tribute Summon Spirit monsters by banishing monsters from your GY in place of Tributes. Each time a monster returns from the field to your hand, gain 500 LP.",
+"type": "fused"
+},
+"spiritual_retribution": {
+"name": "Spiritual Retribution",
+"price": 70,
+"text": "Once per Duel, you can Tribute Summon a Spirit monster by banishing monsters from your GY as the Tributes.",
+"type": "relic"
+},
+"spring": {
+"name": "Healing Spring",
+"price": 85,
+"text": "Once per turn, at the start of your Standby Phase: Gain 200 LP.",
+"type": "relic"
+},
+"spring_growth": {
+"name": "Spring Growth",
+"price": 90,
+"text": "Once per turn, during your Standby Phase: Each face-up Plant monster you control gains 200 ATK.",
+"type": "relic"
+},
+"stamp": {
+"name": "Collector's Stamp",
+"price": 80,
+"text": "Each single-card purchase includes 1 additional random unlocked card at no cost.",
+"type": "relic"
+},
+"stampede": {
+"name": "Stampede",
+"price": 90,
+"text": "Once per turn, if a Dinosaur monster you control destroys an opponent's monster by battle: It can make a second attack in a row.",
+"type": "relic"
+},
+"stand_tall": {
+"name": "Stand Tall",
+"price": 90,
+"text": "Stat reductions on monsters you control are halved.",
+"type": "relic"
+},
+"stars_aligned": {
+"name": "Stars Aligned",
+"price": 100,
+"text": "Once per turn, during your End Phase, if you have at least 1 monster in your GY and all monsters in your GY and on your field have the same Level: Special Summon 1 monster of that Level from your hand.",
+"type": "relic"
+},
+"static_coil": {
+"name": "Damage Echo",
+"price": 90,
+"text": "Each time you inflict effect damage to your opponent, inflict 200 additional effect damage. This cannot trigger itself.",
+"type": "relic"
+},
+"stone": {
+"name": "Granite Heart",
+"price": 70,
+"text": "Rock monsters you control gain 300 ATK.",
+"type": "relic"
+},
+"storm_conduit": {
+"name": "Storm Conduit",
+"needed": 2,
+"price": 165,
+"recipe": [
+"Lightning Fire",
+"Overcharge"
+],
+"text": "Thunder monsters you control gain 600 ATK, plus 300 ATK for each other face-up Thunder monster on the field. Once per turn, when a Thunder monster you control leaves the field: Special Summon 1 Thunder monster from your Deck.",
+"type": "fused"
+},
+"storm_core": {
+"name": "Lightning Fire",
+"price": 70,
+"text": "Pyro and Thunder monsters you control gain 300 ATK.",
+"type": "relic"
+},
+"straw_doll": {
+"name": "Straw Doll",
+"price": 250,
+"text": "Once per turn, during your opponent's turn, the first time you would take battle damage, you take no damage instead.",
+"type": "relic"
+},
+"structured_approach": {
+"name": "Structured Approach",
+"price": 90,
+"text": "Each shop has at least a 20% chance to offer a Starter or Structure Deck.",
+"type": "relic"
+},
+"substitution_jutsu": {
+"name": "Substitution Jutsu",
+"price": 95,
+"text": "Once per turn, when a card or effect your opponent activates targets a \"Ninja\" monster you control: You can return that monster to the hand, then Special Summon 1 \"Ninja\" monster with a different name from your hand or Deck in face-down Defense Position.",
+"type": "relic"
+},
+"sudden_death": {
+"name": "Sudden Death",
+"needed": 3,
+"price": 160,
+"recipe": [
+"Broken Seal",
+"Glass Shard",
+"Speed Duelist"
+],
+"text": "Both players start each Duel with exactly 2000 LP; boss and challenge level LP changes do not apply. If you win a Duel, triple its victory coins (x6 if you win by turn 6).",
+"type": "fused"
+},
+"sun_gods_ascension": {
+"name": "Sun God's Ascension",
+"needed": 3,
+"price": 280,
+"recipe": [
+"Desert Sunlight",
+"Divine Might",
+"Seal of the Sun"
+],
+"text": "Divine-Beast monsters you control gain 1500 ATK and cannot be destroyed by card effects. Once per turn, during your Standby Phase, if you control a face-up Divine-Beast monster: Gain 1000 LP for each face-up Divine-Beast monster you control.",
+"type": "fused"
+},
+"sun_judgment": {
+"name": "Sun's Judgment",
+"price": 100,
+"text": "Each time you pay LP for an effect, inflict damage to your opponent equal to half the LP you paid (rounded down).",
+"type": "relic"
+},
+"super_metamorphosis": {
+"name": "Super Metamorphosis",
+"needed": 2,
+"price": 210,
+"recipe": [
+"Instant Morph",
+"Rapid Morph"
+],
+"text": "Level 6 or lower Fusion Monsters you control gain 500 ATK/DEF. You can Fusion Summon them by Tributing 1 monster you control that is one of their Fusion Materials, without \"Polymerization\" or their other Fusion Materials. When you Fusion Summon one: You can equip monsters from your GY to it, up to the number of Fusion Materials used for its Summon; it gains ATK equal to their original ATK. If it would be destroyed, return 1 of those equipped monsters to your hand instead.",
+"type": "fused"
+},
+"sword": {
+"name": "Demonic Sword",
+"price": 110,
+"text": "Monsters you control gain 100 ATK.",
+"type": "relic"
+},
+"sword_and_shield": {
+"name": "Sword and Shield",
+"price": 90,
+"text": "Swap the original ATK and DEF of all monsters.",
+"type": "relic"
+},
+"swordsman_oath": {
+"name": "Level Bonus",
+"price": 85,
+"text": "Your \"LV\" monsters gain 400 ATK.",
+"type": "relic"
+},
+"tactical_espionage": {
+"name": "Tactical Espionage",
+"price": 100,
+"text": "When you Normal Summon a monster, no Trap Cards can be activated.",
+"type": "relic"
+},
+"tailwind": {
+"name": "Tailwind",
+"price": 90,
+"text": "Once per turn, when you Normal or Flip Summon a WIND monster: You can target 1 Spell/Trap your opponent controls; return it to the hand.",
+"type": "relic"
+},
+"tainted_goddess_blessing": {
+"name": "Tainted Goddess Blessing",
+"price": 120,
+"text": "Monsters you control gain this effect.\n● Once per turn, during your Main Phase: You can reveal 1 Fusion Monster in your Extra Deck, then target 2 monsters you control; until the end of this turn, they are treated as the Fusion Materials listed on the revealed monster.",
+"type": "relic"
+},
+"take_it_steady": {
+"name": "Take it Steady",
+"price": 150,
+"text": "The Slow Duel penalty no longer applies to your post-Duel rewards.",
+"type": "relic"
+},
+"ten_thousand_hands": {
+"name": "Ten-thousand Hands",
+"price": 90,
+"text": "Once per Duel, during either player's Standby Phase, if you have a Ritual Monster or Ritual Spell in your Deck: Add 1 of them to your hand at random.",
+"type": "relic"
+},
+"tenacity_of_the_weak": {
+"name": "Tenacity of the Weak",
+"price": 100,
+"text": "Your Level 3 or lower Normal Monsters cannot be destroyed by card effects.",
+"type": "relic"
+},
+"terraforming_relic": {
+"name": "Terraforming",
+"price": 90,
+"text": "Once per Duel, during either player's Standby Phase, if you have a Field Spell in your Deck: Add 1 of them to your hand at random.",
+"type": "relic"
+},
+"territory": {
+"name": "Territory",
+"price": 90,
+"text": "While you control 2 or more face-up Beast and/or Beast-Warrior monsters, each monster your opponent Normal or Special Summons loses 500 ATK/DEF.",
+"type": "relic"
+},
+"terrorking_magnus": {
+"name": "Terrorking Magnus",
+"needed": 3,
+"price": 275,
+"recipe": [
+"All for One Terrorking",
+"Archfiend Contract",
+"Demonic Pact"
+],
+"text": "Each time you pay LP for an \"Archfiend\" card, recover twice the amount paid. If \"Pandemonium\" prevents an \"Archfiend\" monster's Standby Phase cost, recover twice the prevented amount. Each \"Archfiend\" monster you control gains 400 ATK for each \"Archfiend\" monster you control, including itself.",
+"type": "fused"
+},
+"the_creator": {
+"name": "The Creator",
+"price": 300,
+"text": "Once per turn, during your Standby Phase: Special Summon 1 monster from your GY. This relic appears less often than other relics.",
+"type": "relic"
+},
+"the_weak_united": {
+"name": "The Weak United",
+"needed": 3,
+"price": 270,
+"recipe": [
+"Blissfully Unaware",
+"Hearts and Wings",
+"Revenge of the Mokey Mokey"
+],
+"text": "Once per turn, if a monster you control with 1 to 500 original ATK leaves the field: You can Special Summon 1 monster with 1 to 500 original ATK from your Deck or GY; its original ATK becomes 3000. While you control only monsters with 1 to 500 original ATK, you take no battle or effect damage.",
+"type": "fused"
+},
+"third_gate": {
+"name": "The Third Gate",
+"price": 100,
+"text": "Count non-Token cards from either player that would be sent to the GY. Banish every third card instead. The count resets at the start of each Duel.",
+"type": "relic"
+},
+"this_life_mine": {
+"name": "This Life Is Mine",
+"price": 90,
+"text": "The first time you pay LP to activate a card each Duel: Recover the same amount.",
+"type": "relic"
+},
+"thousand_hand_rite": {
+"name": "Thousand-Hand Rite",
+"needed": 4,
+"price": 340,
+"recipe": [
+"Corpse Ritual",
+"Ritual Dagger",
+"Ritual Incense",
+"Ten-thousand Hands"
+],
+"text": "Ritual Monsters in your Main Deck are placed in your Extra Deck instead. Once per Duel, during either player's Standby Phase, if you have a Ritual Monster in your Extra Deck: Special Summon 1 of them at random, ignoring its Summoning conditions. You can Ritual Summon Ritual Monsters from your Extra Deck with Ritual Spell Cards in your hand, by banishing monsters from your hand or GY whose total Levels equal or exceed its Level instead of Tributing. Each time a Ritual Monster is Special Summoned to your field: Draw 2 cards.",
+"type": "fused"
+},
+"tide": {
+"name": "Tide Orb",
+"price": 65,
+"text": "WATER monsters you control gain 200 ATK/DEF.",
+"type": "relic"
+},
+"titans_charge": {
+"name": "Titan's Charge",
+"price": 100,
+"text": "Once per turn, when a Level 7 or higher monster you control destroys an opponent's monster by battle: It can make a second attack in a row.",
+"type": "relic"
+},
+"titans_covenant": {
+"name": "Titan's Covenant",
+"needed": 3,
+"price": 185,
+"recipe": [
+"Giant's Oath",
+"Tribute Free",
+"Tribute Power"
+],
+"text": "Level 5 or higher monsters you control gain 1200 ATK. Level 7 or higher monsters you Tribute Summon require 1 less Tribute.",
+"type": "fused"
+},
+"token_defender": {
+"name": "Token Defender",
+"price": 90,
+"text": "During your End Phase, if you control no monsters: Special Summon 1 \"Lamb Token\" (Beast/EARTH/Level 1/ATK 0/DEF 0) in Defense Position.",
+"type": "relic"
+},
+"token_martyrs": {
+"name": "Token Martyrs",
+"price": 90,
+"text": "Each time a Token you control is destroyed, inflict 500 damage to your opponent.",
+"type": "relic"
+},
+"token_regiment": {
+"name": "Token Regiment",
+"price": 90,
+"text": "Tokens you control gain 750 ATK.",
+"type": "relic"
+},
+"token_resonance": {
+"name": "Token Resonance",
+"price": 100,
+"text": "Tokens you control gain double the ATK and DEF from any card or relic.",
+"type": "relic"
+},
+"toon_kingdom": {
+"name": "Toon Kingdom",
+"needed": 2,
+"price": 175,
+"recipe": [
+"Toon Premiere",
+"Toon World"
+],
+"text": "Once per Duel, during either player's Standby Phase, if you have \"Toon World\" in your Deck: Place it face-up in your Spell & Trap Zone. \"Toon World\" you control cannot be destroyed by card effects. Toon monsters you control gain 500 ATK and can attack the turn they are Summoned.",
+"type": "fused"
+},
+"toon_premiere": {
+"name": "Toon Premiere",
+"price": 90,
+"text": "When you acquire this relic: Add 1 \"Toon World\" to your card pool. Once per Duel, during either player's Standby Phase, if you have \"Toon World\" in your Deck: Place it face-up in your Spell & Trap Zone.",
+"type": "relic"
+},
+"toon_world": {
+"name": "Toon World",
+"price": 85,
+"text": "Adds 1 extra random card with \"Toon\" in its name to every shop and reroll.",
+"type": "relic"
+},
+"trap_weaver": {
+"name": "Trap Weaver",
+"price": 80,
+"text": "Trap Monsters you control gain 400 ATK/DEF.",
+"type": "relic"
+},
+"traps_no_more": {
+"name": "Traps No More",
+"price": 300,
+"text": "Negate all Trap effects on the field and all activated Trap effects.",
+"type": "relic"
+},
+"tribute": {
+"name": "Tribute Power",
+"price": 75,
+"text": "Level 5 or higher monsters you control gain 400 ATK.",
+"type": "relic"
+},
+"tribute_dividend": {
+"name": "Tribute Dividend",
+"price": 75,
+"text": "Earn 15 additional coins for each successful Tribute Summon if you win the Duel.",
+"type": "relic"
+},
+"tribute_free": {
+"name": "Tribute Free",
+"price": 110,
+"text": "Level 7 or higher monsters you Tribute Summon require 1 less Tribute.",
+"type": "relic"
+},
+"twin_banner": {
+"name": "Twin Banner",
+"price": 85,
+"text": "While you control exactly 2 face-up monsters with different Types and no other monsters, they gain 200 ATK/DEF.",
+"type": "relic"
+},
+"twin_eyes": {
+"name": "Twin Eyes",
+"price": 150,
+"text": "Once per Duel, during your first Standby Phase: Special Summon 1 \"Blue-Eyes\" or \"Red-Eyes\" monster from your hand or Deck in Attack Position.",
+"type": "relic"
+},
+"typhoon": {
+"name": "Typhoon",
+"price": 135,
+"text": "Once per turn, during your opponent's End Phase: You can destroy 1 Spell/Trap you control, and if you do, destroy 1 Spell/Trap your opponent controls.",
+"type": "relic"
+},
+"tyrants_throne": {
+"name": "Tyrant's Throne",
+"needed": 3,
+"price": 180,
+"recipe": [
+"Demonic Sword",
+"Lone Champion",
+"Solitary Tyrant"
+],
+"text": "While you control exactly 1 monster, it gains 1200 ATK, can make a second attack during each Battle Phase, and is unaffected by your opponent's Spell Cards.",
+"type": "fused"
+},
+"ultimate_armory": {
+"name": "Ultimate Armory",
+"price": 130,
+"text": "While a monster you control is equipped with 3 or more Equip Spells, it cannot be destroyed by card effects.",
+"type": "relic"
+},
+"ultimate_gate_combination": {
+"name": "Ultimate Gate Combination",
+"needed": 2,
+"price": 140,
+"recipe": [
+"Gate Calling",
+"Jin Trio"
+],
+"text": "Once per Duel, during either player's Standby Phase, if you have \"Sanga of the Thunder\", \"Kazejin\" or \"Suijin\" in your Deck: Add 1 of each of them from your Deck to your hand, except any already in your hand. Your \"Gate Guardian\", \"Sanga of the Thunder\", \"Kazejin\", and \"Suijin\" gain these effects, whatever else you control.\n● When this card attacks an opponent's monster, that monster's ATK becomes 0 in the Damage Step, until the End Phase.\n● Once per turn, during your opponent's turn, when your opponent activates a Trap Card or monster effect: You can negate the activation, and if you do, destroy that card.\n● Once per turn, you can Special Summon \"Gate Guardian\" from your Deck, ignoring its Summoning conditions.",
+"type": "fused"
+},
+"unbound_rite": {
+"name": "Unbound Rite",
+"needed": 2,
+"price": 190,
+"recipe": [
+"Ritual Archive",
+"Silent Rite"
+],
+"text": "You can Ritual Summon 1 Ritual Monster from your hand or Extra Deck without a Ritual Spell Card, by Tributing monsters from your hand or field whose total Levels equal or exceed its Level. Ritual Spell Cards you activate can Ritual Summon any Ritual Monster from your hand, Deck, or Extra Deck, without Tributing.",
+"type": "fused"
+},
+"underdog_clause": {
+"name": "The Underdog Clause",
+"price": 70,
+"text": "After each victory, earn 3 additional coins for each Level 3 or lower monster in your Main Deck.",
+"type": "relic"
+},
+"undying_legion": {
+"name": "Undying Legion",
+"needed": 3,
+"price": 170,
+"recipe": [
+"Restless Dead",
+"Zombie Crystal",
+"Zombie's Bargain"
+],
+"text": "Zombie monsters you control gain 1200 ATK. Once per turn, at the start of your Standby Phase, if you have a free Monster Zone: Special Summon 1 random Zombie monster from your GY in Attack Position. Once per turn, if a Zombie monster you control is destroyed by battle: Special Summon it from your GY at the end of the Battle Phase. All LP you gain are halved.",
+"type": "fused"
+},
+"union_buster": {
+"name": "Union Buster",
+"needed": 3,
+"price": 255,
+"recipe": [
+"Union Dock",
+"Union Hangar",
+"Unionize"
+],
+"text": "Monsters you control gain 400 ATK for each monster equipped to them. When you Normal Summon a monster whose name is listed on a Union monster in your hand or Deck: Equip 1 of those Union monsters to that monster.",
+"type": "fused"
+},
+"union_dock": {
+"name": "Union Dock",
+"price": 85,
+"text": "Every shop and reroll offers 1 additional random card from this pool: Union monsters, Union support, and XYZ Fusion Monsters.",
+"type": "relic"
+},
+"union_hangar": {
+"name": "Union Hangar",
+"price": 90,
+"text": "Once per Duel, during either player's Standby Phase, if you have a Union monster in your Deck: Add 1 of them to your hand at random.",
+"type": "relic"
+},
+"unionize": {
+"name": "Unionize",
+"price": 80,
+"text": "Monsters you control gain 300 ATK for each Union monster equipped to them.",
+"type": "relic"
+},
+"unstable_dna": {
+"name": "Unstable DNA",
+"needed": 3,
+"price": 485,
+"recipe": [
+"DNA Rewrite",
+"Dark Transplant",
+"Earth Transplant",
+"Fire Transplant",
+"Kindred Bond",
+"Light Transplant",
+"Water Transplant",
+"Wind Transplant"
+],
+"text": "At the start of each Duel: Select 1 Type and 1 Attribute. All of both players' monsters everywhere become the selected Type and Attribute. Monsters you control gain 100 ATK for every face-up monster on the field with the selected Type and Attribute.",
+"type": "fused"
+},
+"urn": {
+"name": "Merchant Urn",
+"price": 60,
+"text": "Earn 20 additional coins after each victory.",
+"type": "relic"
+},
+"vampires_feast": {
+"name": "Vampire's Feast",
+"needed": 3,
+"price": 200,
+"recipe": [
+"Healing Echo",
+"Jade Pendant",
+"Vampiric Contact"
+],
+"text": "Each time a monster you control destroys an opponent's monster by battle, gain LP equal to half the destroyed monster's original ATK. Each time you gain LP by an effect other than \"Vampire's Feast\", gain 200 additional LP.",
+"type": "fused"
+},
+"vanguard_call": {
+"name": "Vanguard Call",
+"price": 100,
+"text": "Once per turn, when you Normal Summon a Warrior monster: You can Special Summon 1 Level 4 or lower Warrior monster from your hand in Defense Position.",
+"type": "relic"
+},
+"village_banner": {
+"name": "Veteran's Might",
+"price": 85,
+"text": "Level 4 monsters you control gain 200 ATK/DEF.",
+"type": "relic"
+},
+"waning_star": {
+"name": "Waning Star",
+"price": 95,
+"text": "Once per turn, at the start of your Standby Phase: Reduce the Level of 1 random Level 2 or higher monster in your hand by 1 until the end of this turn.",
+"type": "relic"
+},
+"weighted_coins": {
+"name": "Weighted Coins",
+"price": 100,
+"text": "When you acquire this relic: Choose heads or tails. Your coins are twice as likely to land on the chosen face.",
+"type": "relic"
+},
+"weighted_dice": {
+"name": "Weighted Dice",
+"price": 100,
+"text": "When you acquire this relic: Choose a number from 1 to 6. Your dice are three times as likely to land on the chosen number.",
+"type": "relic"
+},
+"wildfire": {
+"name": "Wildfire",
+"needed": 2,
+"price": 135,
+"recipe": [
+"Ember Orb",
+"Lightning Fire"
+],
+"text": "Pyro monsters you control gain 600 ATK. FIRE monsters you control gain 200 ATK/DEF. Each time a Pyro monster you control destroys an opponent's monster by battle: Inflict 1000 damage to your opponent.",
+"type": "fused"
+},
+"wing": {
+"name": "Wind Plume",
+"price": 70,
+"text": "Winged Beast monsters you control gain 300 ATK.",
+"type": "relic"
+},
+"x_ray_glasses": {
+"name": "X-Ray Glasses",
+"price": 300,
+"text": "You can see the exact cards inside the booster packs on sale before you purchase them.",
+"type": "relic"
+},
+"zaloog_hideout": {
+"name": "Don Zaloog's Hideout",
+"needed": 2,
+"price": 150,
+"recipe": [
+"Dark Scorpion Squad",
+"Scorpion Emblem"
+],
+"text": "Your \"Dark Scorpion\" monsters and \"Don Zaloog\" gain 800 ATK and can attack your opponent directly.",
+"type": "fused"
+}
+}
