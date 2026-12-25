@@ -161,17 +161,19 @@ const SPECIAL = {
     line: "rgba(255,79,163,.6)",
     glow: "rgba(255,79,163,.22)",
   },
+  // Level 6 (user, 2026-12-25): rainbow metal under the prism foil, and pastel rainbow trim; on the old dark purple
+  // metal the foil showed as mostly purple.
   shadow: {
     frame: [
-      [0, "#160622"],
-      [0.18, "#7a3fd1"],
-      [0.34, "#2a0f4a"],
-      [0.5, "#e6c8ff"],
-      [0.66, "#2a0f4a"],
-      [0.84, "#7a3fd1"],
-      [1, "#160622"],
+      [0, "#ff5f8f"],
+      [0.17, "#ffb347"],
+      [0.33, "#ffe66b"],
+      [0.5, "#6be6a0"],
+      [0.67, "#5cc8ff"],
+      [0.83, "#9b7bff"],
+      [1, "#ff6ad5"],
     ],
-    metal: ["#2a0f4a", "#7a3fd1", "#e6c8ff"],
+    metal: ["#86d6ff", "#ff8fc4", "#fff08a"],
     flair: "prism",
     accent: "#d9b0ff",
     good: "#d9b0ff",
