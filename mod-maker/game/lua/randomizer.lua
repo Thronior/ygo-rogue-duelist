@@ -3822,7 +3822,8 @@ R.Act.decktop_battle_target={cat=CATEGORY_TODECK,
 	end,
 	op=function(e,tp,eg,ep,ev,re,r,rp,p)
 		local tc=e:GetHandler():GetBattleTarget()
-		if tc and tc:IsRelateToBattle() and tc:IsLocation(LOCATION_GRAVE) then
+		-- Dec 24 (flag 254b9d85): a monster in the GY no longer relates to the battle, so IsRelateToBattle kept it there.
+		if tc and tc:IsLocation(LOCATION_GRAVE) and tc:IsReason(REASON_BATTLE) then
 			Duel.SendtoDeck(tc,nil,SEQ_DECKTOP,REASON_EFFECT)
 		end
 	end}
