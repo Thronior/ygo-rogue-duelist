@@ -5760,7 +5760,7 @@ let deckFillPicks = null;
 // in the page, unseen, for the controller's shoulder buttons (stepTab) and for a mod's own tabs.
 const draftCountMarkup = (r, main) => {
   const limit = copyLimitText(r);
-  return `${main} / ${deckMinimum(r, content.characters[r.character])}+ minimum main ${deckKindsMarkup(
+  return `${main} / ${deckMinimum(r, character())}+ minimum main ${deckKindsMarkup(
     r.selected
       .map((i) => card(r.pool[i]))
       .filter((c) => c && !isExtraDeckCard(c))
@@ -5806,7 +5806,7 @@ function renderDraft() {
     main = run.selected.filter(
       (i) => !isExtraDeckCard(card(run.pool[i])),
     ).length,
-    minimum = deckMinimum(run, content.characters[run.character]),
+    minimum = deckMinimum(run, character()),
     short = !copy && main < minimum;
   const quickTypes = deckQuickTypes("draft"),
     inlineQuickTypes = desktopDeckToolbar.matches;
@@ -5837,7 +5837,7 @@ function renderDraft() {
     );
   head.insertAdjacentHTML(
     "beforeend",
-    `<button class="tag-choose-opponent draft-next deck-count-arrow${short ? " needs-fill" : ""}" data-do="${short ? "deck-fill" : "routes"}" ${!copy && main > deckMaximum(run, content.characters[run.character]) ? "disabled" : ""} aria-label="${main}/${minimum}+ main deck cards — Next duel"><span><span class="tag-next-label"><strong>${main}/${minimum}+</strong></span></span></button>`,
+    `<button class="tag-choose-opponent draft-next deck-count-arrow${short ? " needs-fill" : ""}" data-do="${short ? "deck-fill" : "routes"}" ${!copy && main > deckMaximum(run, character()) ? "disabled" : ""} aria-label="${main}/${minimum}+ main deck cards — Next duel"><span><span class="tag-next-label"><strong>${main}/${minimum}+</strong></span></span></button>`,
   );
   markGoldenCards(app, run);
   deckReadyFeedback(app, main, minimum);
@@ -6168,13 +6168,12 @@ function updateDraft() {
     main = run.selected.filter(
       (i) => !isExtraDeckCard(card(run.pool[i])),
     ).length;
-  const minimum = deckMinimum(run, content.characters[run.character]),
+  const minimum = deckMinimum(run, character()),
     arrow = document.querySelector(".deck-count-arrow");
   if (arrow) {
     const fixed = fixedDeck(run, character()),
       short = !fixed && main < minimum;
-    arrow.disabled =
-      !fixed && main > deckMaximum(run, content.characters[run.character]);
+    arrow.disabled = !fixed && main > deckMaximum(run, character());
     arrow.classList.toggle("needs-fill", short);
     arrow.dataset.do = short ? "deck-fill" : "routes";
     arrow.querySelector("strong").textContent = `${main}/${minimum}+`;
