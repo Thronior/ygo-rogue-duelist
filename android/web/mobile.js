@@ -16429,6 +16429,8 @@ async function action(a, el = { dataset: {} }, silent = false) {
       "card-pick-confirm",
       "name-pick-select",
       "name-pick-confirm",
+      "relic-card-select",
+      "relic-card",
       "relic-ledger",
       "relic-detail",
       "fusion-info",
