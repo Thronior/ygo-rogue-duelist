@@ -212,7 +212,8 @@ def type_script(run: Run) -> str:
         or run.get("monster_type") not in RACE_VALUES
     ):
         return ""
-    return f"""do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_CHANGE_RACE)
+    # EFFECT_FLAG_SET_AVAILABLE: the core skips face-down cards without it, and "all your monsters" includes Set ones.
+    return f"""do local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_CHANGE_RACE) e:SetProperty(EFFECT_FLAG_SET_AVAILABLE)
 e:SetTargetRange(LOCATION_ALL,0) e:SetTarget(function(e,c) return c:IsMonster() end)
 e:SetValue({RACE_VALUES[run["monster_type"]]}) Duel.RegisterEffect(e,0) end"""
 
