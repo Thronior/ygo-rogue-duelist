@@ -2,6 +2,39 @@
  "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: the public Shadow Betting version this entry ships in (1.0, 1.1...; tools/shadow_betting_version.py); tools/publish_shadow_betting.py refuses to publish a version without its entry.",
  "entries": [
   {
+   "version": "1.19",
+   "date": "2026-12-27",
+   "notes": {
+    "en": [
+     "Updated to YGO Rogue Duelist 0.2.69: 28 new opponents, 13 Christmas wish shadow relics and anime style cards."
+    ],
+    "de": [
+     "Aktualisiert auf YGO Rogue Duelist 0.2.69: 28 neue Gegner, 13 Weihnachtswunsch-Schattenrelikte und Karten im Anime-Stil."
+    ],
+    "es": [
+     "Actualizado a YGO Rogue Duelist 0.2.69: 28 rivales nuevos, 13 reliquias de sombra de los deseos de Navidad y cartas de estilo anime."
+    ],
+    "fr": [
+     "Mis à jour vers YGO Rogue Duelist 0.2.69 : 28 nouveaux adversaires, 13 reliques de l'ombre issues des vœux de Noël et des cartes style anime."
+    ],
+    "it": [
+     "Aggiornato a YGO Rogue Duelist 0.2.69: 28 nuovi avversari, 13 reliquie dell'ombra dai desideri di Natale e carte in stile anime."
+    ],
+    "ja": [
+     "YGO Rogue Duelist 0.2.69に更新：新しい対戦相手28人、クリスマスの願いから生まれた影のレリック13個、アニメ風のカード。"
+    ],
+    "ko": [
+     "YGO Rogue Duelist 0.2.69로 업데이트: 새 상대 28명, 크리스마스 소원으로 만든 그림자 유물 13개, 애니메이션 스타일 카드."
+    ],
+    "pt": [
+     "Atualizado para YGO Rogue Duelist 0.2.69: 28 novos oponentes, 13 relíquias das sombras dos desejos de Natal e cards em estilo anime."
+    ],
+    "zh": [
+     "更新至 YGO Rogue Duelist 0.2.69：28 名新对手、13 个来自圣诞愿望的暗影遗物，以及动画风格卡片。"
+    ]
+   }
+  },
+  {
    "version": "1.18",
    "date": "2026-12-25",
    "notes": {
