@@ -16,11 +16,47 @@ import {
 } from "./tokens.js";
 import { project, alwaysOnAfterMoment } from "./store.js";
 import {
+  addedToCard,
+  allChanges,
   archetypeName,
   cardArchetypes,
   ownArchetypes,
   readArchetype,
 } from "./archetypes.js";
+import {
+  canSplit,
+  isModBlock,
+  pieceWords,
+  setModBlocks,
+  specOf,
+  splitEffect,
+} from "./mod-block-text.js";
+import {
+  BRANCH_TYPE,
+  LINK_TYPE,
+  cardSettingText,
+  filterFields,
+  gainedFields,
+  gainedRelicFields,
+  holderDefs,
+  holderInputs,
+  holders,
+  modBlockDef,
+  readCardSetting,
+  readFilterField,
+  readHolders,
+  registerFilterField,
+  setBlockTexts,
+  toolboxInputs,
+} from "./mod-block-fields.js";
+import {
+  joinRelicWords,
+  phaseWords,
+  relicPartWords,
+  sideWords,
+  timesWords,
+  coinWords,
+} from "./relic-block-text.js";
 // Blocks whose text names cards ({name}, {names}, {names_or}: "you control face-up {names}") get a "cards" box: names or
 // IDs, comma separated, saved as the codes and names the game reads (randomizer.py _fmt, randomizer.lua p.codes; one-card
 // blocks also p.code / p.name). Player feedback, Dec 10 (Sleepy 567, Spyroking): control_named could not take a name.
@@ -256,6 +292,26 @@ const ZONE_WORDS = {
   deck_hand_gy: "hand, Deck or GY",
   hand_field: "hand or field",
   field_gy: "Monster Zones or GY",
+  gy_banished: "GY or banished",
+  extra: "Extra Deck",
+  hand_field_gy: "hand, field or GY",
+};
+// Where the cards go, in words.
+const DESTINATION_WORDS = {
+  destroy: "destroy",
+  banish: "banish",
+  banish_down: "banish face-down",
+  hand: "to the hand",
+  gy: "to the GY",
+  grave: "to the GY",
+  deck: "into the Deck (shuffle)",
+  decktop: "top of the Deck",
+  deckbottom: "bottom of the Deck",
+  give: "to the other player's control",
+  facedown: "face-down",
+  defense: "Defense Position",
+  attack: "Attack Position",
+  toggle: "change position",
 };
 function fieldFor(key, b) {
   const info = paramInfo[key],
@@ -276,15 +332,28 @@ function fieldFor(key, b) {
   // An archetype (user, Dec 11): typed as its name, the game's or the mod's own; saved as its set code.
   if (key === "setcode")
     return { type: "field_input", name, text: "", spellcheck: false };
-  // How long an ATK/DEF change lasts (randomizer.STAT_DURATIONS), in words; empty is the game's default, the End Phase.
+  if (key === "to" && info?.values.size) {
+    const own = b?.params?.to;
+    const values = Array.isArray(own) ? own : [...info.values].sort();
+    return {
+      type: "field_dropdown",
+      name,
+      options: [
+        ["—", ""],
+        ...values
+          .filter(Boolean)
+          .map((value) => [DESTINATION_WORDS[value] || value, value]),
+      ],
+    };
+  }
+  // How long an ATK/DEF change lasts, in words; empty is the game's default, the End Phase.
   if (key === "duration" && game.statDurations)
     return {
       type: "field_dropdown",
       name,
-      options: Object.entries(game.statDurations).map(([value, text]) => [
-        text.trim() || "permanently",
-        value === "end_phase" ? "" : value,
-      ]),
+      options: Object.entries(game.modBlocks.durations.labels).map(
+        ([value, label]) => [label, value === "end_phase" ? "" : value],
+      ),
     };
   if (info?.types.has("boolean"))
     return { type: "field_checkbox", name, checked: false };
@@ -413,6 +482,8 @@ function toolboxBlock(cat, block) {
   };
   if (cat === "others" && block.key === "dice_branch")
     out.inputs = { BANDS: { block: band(1, 3, band(4, 6)) } };
+  const held = toolboxInputs(block.key);
+  if (held) out.inputs = held;
   return out;
 }
 // Registers one Blockly block type per card effect block in game-data.json.
@@ -421,6 +492,10 @@ function defineCardBlocks() {
   for (const [cat, label, colour] of CATS)
     for (const block of game.blocks[cat]) {
       if (cat === "others" && WRAP_KEYS.includes(block.key)) continue;
+      if (isModBlock(block.key)) {
+        defs.push(modBlockDef(cat, block, blockType(cat, block.key), colour));
+        continue;
+      }
       // The block reads as its effect text (shortened), with each setting where the text names it; the rest follow it.
       const params = paramsOf(block),
         args = [],
@@ -457,6 +532,10 @@ function defineCardBlocks() {
           args.push(fieldFor(param, block));
           message += ` · ${param === "setcode" ? "archetype" : param.replace(/_/g, " ")} %${args.length}`;
         }
+      for (const { label, field } of gainedFields(block, params)) {
+        args.push(field);
+        message += ` · ${label} %${args.length}`;
+      }
       const extras = extrasOf(block);
       let tooltip = `${block.label ? block.label + " (" + block.key + ")" : block.key}: ${block.text || ""}`;
       if (params.includes("setcode"))
@@ -483,7 +562,7 @@ Extra settings (optional) are JSON, for example ${JSON.stringify(extras)}. Leave
         tooltip: tooltip,
       });
     }
-  defs.push(...WRAP_DEFS());
+  defs.push(...WRAP_DEFS(), ...holderDefs());
   defs.push({
     type: "ygo_effect",
     message0: "Effect %1",
@@ -551,6 +630,8 @@ function relicArchetypes() {
   for (const card of project.files["cards/cards.json"]?.add || [])
     for (const archetype of cardArchetypes(card))
       if (!archetype.dropped) names.push(archetype.name);
+  for (const [id, change] of allChanges())
+    names.push(...addedToCard(id, change).joined.map(({ name }) => name));
   for (const match of JSON.stringify(
     project.files["relics.json"] || {},
   ).matchAll(/"set:([^"]+)"/g))
@@ -613,6 +694,7 @@ function relicField(key, spec) {
     side: [
       ["your", "you"],
       ["your opponent's", "opponent"],
+      ["either player's", "either"],
     ],
     // Archetypes (player question, Dec 10: "all Harpie monsters gain XX"): "set:<name>", checked by set code in the game.
     // A menu made each time it opens: the mod's own archetypes and those its cards are in come first (user, Dec 11).
@@ -624,17 +706,27 @@ function relicField(key, spec) {
 // relic (game-data relicBlocks.cardActs / cardConds, mod_relic_blocks.card_blocks) snap into a relic's "do" and "if"
 // and are saved as "c:<key>". Relic and card blocks share these connection checks.
 const RELIC_LINK = {
-  when: ["relic_when"],
-  if: ["relic_if", "ygo_conds"],
+  when: ["relic_when", "ygo_conds"],
+  if: ["relic_if", "ygo_conds", "ygo_costs"],
   do: ["relic_do", "ygo_acts"],
 };
-const CARD_PART = { do: "acts", if: "conds" };
-const cardRelicBlocks = (part) => {
-  const keys = new Set(
-    game.relicBlocks[part === "do" ? "cardActs" : "cardConds"] || [],
-  );
-  return game.blocks[CARD_PART[part]].filter((b) => keys.has(b.key));
+// Costs snap into "if" as well (they are paid when the player uses the effect), and a card's timing into "when".
+const RELIC_CARD_KEYS = {
+  when: ["conds", "cardWhens"],
+  if: ["conds", "cardConds"],
+  cost: ["costs", "cardCosts"],
+  do: ["acts", "cardActs"],
 };
+const cardRelicBlocks = (part) => {
+  const [category, list] = RELIC_CARD_KEYS[part],
+    keys = new Set(game.relicBlocks[list] || []);
+  return game.blocks[category].filter((block) => keys.has(block.key));
+};
+// The card block list a relic's "c:<key>" block of a part is from.
+const relicCardCategory = (part, key) =>
+  part === "if" && (game.relicBlocks.cardCosts || []).includes(key)
+    ? "costs"
+    : RELIC_CARD_KEYS[part][0];
 // Summon rules (user, Dec 12: "these blocks are in when not in do, make sure that the blocks make sense with where they
 // are"): a summon procedure is a rule a relic gives a card, not a moment, so it has its own category and says so. To
 // Special Summon a card as an action, a "do" block does it ("Special Summon 1 ... from your Deck").
@@ -693,6 +785,14 @@ function defineRelicBlocks() {
           return `%${args.length}`;
         });
       if (isRule(block)) message = "Summon rule: " + message;
+      for (const { label, field } of gainedRelicFields(
+        part,
+        block,
+        game.relicBlocks.settings,
+      )) {
+        args.push(field);
+        message += ` · ${label} %${args.length}`;
+      }
       const tip = isRule(block)
         ? `${block.text.replace(/\{(\w+)\}/g, "…")}\n\nA rule the relic gives the card: while you own the relic, you may Special Summon it this way, like Blue-Eyes Radiance. Costs ("send … to the GY", "pay … LP") go in "if"; "it" blocks in "do" act on the summoned monster.`
         : block.text.replace(/\{(\w+)\}/g, "…");
@@ -749,7 +849,7 @@ function defineRelicBlocks() {
       },
     ],
     message1: "when %1",
-    args1: [{ type: "input_statement", name: "when", check: "relic_when" }],
+    args1: [{ type: "input_statement", name: "when", check: RELIC_LINK.when }],
     message2: "if %1",
     args2: [{ type: "input_statement", name: "if", check: RELIC_LINK.if }],
     message3: "do %1",
@@ -786,10 +886,22 @@ function defineRelicBlocks() {
 export function setupBlocks(data) {
   game = data;
   setTokenGame(data);
+  setModBlocks(data.modBlocks);
+  setBlockTexts((key) => {
+    const row = Object.values(game.blocks)
+      .flat()
+      .find((block) => block.key === key);
+    return `${row?.tclause || ""} ${row?.text || ""}`;
+  });
 }
 // Registers all block types on first use (needs game data and Blockly).
 function ensureDefined() {
   if (defined) return;
+  registerFilterField({
+    box: { read: readCards, text: cardsBoxText },
+    races: game.relicBlocks.races,
+    attributes: game.relicBlocks.attributes,
+  });
   paramInfo = collectParams();
   defineCardBlocks();
   defineRelicBlocks();
@@ -824,6 +936,8 @@ const parse = (text) => {
   if (text === "true" || text === "false") return text === "true";
   return text;
 };
+// An action's "link": it happens only if the one before it did something. On the workspace it is a block of its own.
+const LINKED = "if_done";
 // Builds a chain of Blockly blocks (connected top to bottom) from a list of effect JSON blocks.
 function chain(items, typeOf, fieldsOf, inputsOf = () => null) {
   let head = null,
@@ -834,6 +948,12 @@ function chain(items, typeOf, fieldsOf, inputsOf = () => null) {
     const { _data, ...fields } = fieldsOf(item, type),
       block = { type, fields };
     if (_data) block.data = _data;
+    if (item.link === LINKED) {
+      const link = { type: LINK_TYPE };
+      if (tail) tail.next = { block: link };
+      else head = link;
+      tail = link;
+    }
     const inputs = inputsOf(item, type);
     if (inputs && Object.keys(inputs).length) block.inputs = inputs;
     if (tail) tail.next = { block };
@@ -843,22 +963,26 @@ function chain(items, typeOf, fieldsOf, inputsOf = () => null) {
   return head ? { block: head } : undefined;
 }
 // The actions a coin or die block holds, as nested chains (Tails; each range of the die).
-const actChain = (list) =>
-  chain(list || [], (block) => blockType("acts", block.k), cardFields);
+const actChain = (list) => cardChain("acts", list || []);
+// Card blocks of one list as a chain, with the blocks they hold.
+const cardChain = (category, list) =>
+  chain(
+    list,
+    (block) => blockType(category, block.k),
+    cardFields,
+    (item) => ({
+      ...(category === "others" ? wrapInputs(item) : {}),
+      ...holderInputs(item, cardChain, (rows, typeOf, inputsOf) =>
+        chain(rows, typeOf, () => ({}), inputsOf),
+      ),
+    }),
+  );
 // The statement inputs of one die range (ygo_band): its actions, costs and limits.
 const bandInputs = (band) => {
   const out = {},
     acts = actChain(band.acts),
-    costs = chain(
-      band.costs || [],
-      (block) => blockType("costs", block.k),
-      cardFields,
-    ),
-    limits = chain(
-      band.limits || [],
-      (block) => blockType("limits", block.k),
-      cardFields,
-    );
+    costs = cardChain("costs", band.costs || []),
+    limits = cardChain("limits", band.limits || []);
   if (acts) out.ACTS = acts;
   if (costs) out.COSTS = costs;
   if (limits) out.LIMITS = limits;
@@ -912,6 +1036,7 @@ function archetypeFilter(item) {
     (/\{n\} \{filter\}/.test(text) && Number(item.n) > 1);
   item.filter = `"${archetypeName(item.setcode) || item.setcode}" ${noun}${many ? "s" : ""}`;
 }
+const holderKeys = (key) => holders(key).map(([name]) => name);
 // Settings that hold nested block lists (coin Tails actions, die ranges) and are read from inputs, not fields.
 const NESTED = ["tails_acts", "bands"];
 // Field values for a loaded effect block: the picked token, and the "cards" text rebuilt from names/codes. `known` lists the keys already shown as fields; the rest go to the "extra settings" box (MORE) or, on blocks without one, to the block's hidden data (_data).
@@ -936,10 +1061,12 @@ function cardFields(item, type) {
       known.add(key),
     );
   }
+  if (item.link === LINKED) known.add("link");
+  holderKeys(item.k).forEach((key) => known.add(key));
   for (const input of blockly().Blocks[type] && blockArgs(type))
     if (input.startsWith("P_")) {
       const key = input.slice(2),
-        value = item[key],
+        value = cardSettingText(item, key, known) ?? item[key],
         options = dropdowns.get(type)?.get(input);
       if (picked.has(key)) continue;
       // A value a dropdown does not offer stays in "extra settings" (or the hidden data), so nothing is lost on save.
@@ -959,8 +1086,11 @@ function cardFields(item, type) {
             ? value
               ? "TRUE"
               : "FALSE"
-            : value;
+            : options
+              ? String(value)
+              : value;
     }
+  Object.assign(fields, filterFields(item, blockArgs(type), known));
   // A coin's Tails and a die's ranges are blocks inside the coin or die block, not settings.
   const nested =
     WRAP_KEYS.includes(item.k) && type === blockType("others", item.k);
@@ -1004,11 +1134,22 @@ function blockArgs(type) {
 // relic: a relic's chain, where card blocks are saved as "c:<key>".
 function readChain(block, prefix, relic = false) {
   const out = [];
+  let linked = false;
   for (let current = block; current; current = current.getNextBlock()) {
+    if (current.type === LINK_TYPE) {
+      if (!current.getNextBlock())
+        throw Error('"and if you do" needs an action below it.');
+      linked = true;
+      continue;
+    }
+    if (!relic && prefix && current.type.startsWith("ygo_relic_"))
+      throw Error(
+        "Only card blocks can go inside another block: relic blocks cannot.",
+      );
     const key = current.type.split("__")[1],
       item = { k: key };
-    const card = relic && /^ygo_(acts|conds)__/.test(current.type);
-    if (card) prefix = current.type.startsWith("ygo_acts__") ? "acts" : "conds";
+    const card = relic && /^ygo_(acts|conds|costs)__/.exec(current.type);
+    if (card) prefix = card[1];
     if (current.data)
       try {
         Object.assign(item, JSON.parse(current.data));
@@ -1016,6 +1157,8 @@ function readChain(block, prefix, relic = false) {
     for (const input of current.inputList)
       for (const field of input.fieldRow) {
         if (!field.name) continue;
+        if (readFilterField(field, item) || readCardSetting(field, key, item))
+          continue;
         if (field.name === "CARDS") {
           delete item.names;
           delete item.codes;
@@ -1085,8 +1228,11 @@ function readChain(block, prefix, relic = false) {
     }
     if (item.setcode != null && !String(item.filter ?? "").trim())
       archetypeFilter(item);
+    readHolders(current, key, item, (first, category) =>
+      readChain(first, category),
+    );
     if (current.getInput("TAILS")) {
-      const tails = readChain(current.getInputTargetBlock("TAILS"));
+      const tails = readChain(current.getInputTargetBlock("TAILS"), "acts");
       if (tails.length) item.tails_acts = tails;
       else delete item.tails_acts;
     }
@@ -1100,10 +1246,13 @@ function readChain(block, prefix, relic = false) {
         const band = {
           lo: Number(bandBlock.getFieldValue("LO")),
           hi: Number(bandBlock.getFieldValue("HI")),
-          acts: readChain(bandBlock.getInputTargetBlock("ACTS")),
+          acts: readChain(bandBlock.getInputTargetBlock("ACTS"), "acts"),
         };
-        const costs = readChain(bandBlock.getInputTargetBlock("COSTS")),
-          limits = readChain(bandBlock.getInputTargetBlock("LIMITS"));
+        const costs = readChain(
+            bandBlock.getInputTargetBlock("COSTS"),
+            "costs",
+          ),
+          limits = readChain(bandBlock.getInputTargetBlock("LIMITS"), "limits");
         if (costs.length) band.costs = costs;
         if (limits.length) band.limits = limits;
         bands.push(band);
@@ -1152,6 +1301,8 @@ function readChain(block, prefix, relic = false) {
       else delete item.bands;
     }
     if (card) item.k = "c:" + key;
+    if (linked) item.link = LINKED;
+    linked = false;
     out.push(item);
   }
   return out;
@@ -1164,12 +1315,7 @@ function buildState(kind, owner) {
     (owner.effects || []).forEach((effect, i) => {
       const inputs = {};
       for (const [cat] of CATS) {
-        const nested = chain(
-          effect[cat] || [],
-          (block) => blockType(cat, block.k),
-          cardFields,
-          cat === "others" ? wrapInputs : undefined,
-        );
+        const nested = cardChain(cat, effect[cat] || []);
         if (nested) inputs[cat] = nested;
       }
       state.blocks.blocks.push({
@@ -1185,34 +1331,43 @@ function buildState(kind, owner) {
     (owner.blocks || []).forEach((effect, i) => {
       const inputs = {};
       // A relic block's settings become its Blockly fields P_<setting>; `k` is the block type itself.
-      const relicFields = (block) =>
-        Object.fromEntries(
-          Object.entries(block)
-            .filter(([key]) => key !== "k" && key !== "token_name")
+      const relicFields = (block, type) => {
+        const known = new Set(["k", "token_name", "link"]);
+        const filters = filterFields(block, blockArgs(type), known);
+        return Object.fromEntries([
+          ...Object.entries(filters),
+          ...Object.entries(block)
+            .filter(([key]) => !known.has(key))
             .map(([key, value]) => [
               "P_" + key,
               key === "token" ? String(value || 0) : value,
             ]),
-        );
+        ]);
+      };
       const isCard = (x) => String(x.k || "").startsWith("c:"),
         typeOf = (part) => (x) =>
           isCard(x)
-            ? blockType(CARD_PART[part], x.k.slice(2))
+            ? blockType(relicCardCategory(part, x.k.slice(2)), x.k.slice(2))
             : `ygo_relic_${part}__${x.k}`;
       const fieldsOf = (x, type) =>
         isCard(x)
           ? cardFields({ ...x, k: x.k.slice(2) }, type)
-          : relicFields(x);
+          : relicFields(x, type);
+      const slotsOf = (x) =>
+        isCard(x)
+          ? holderInputs(
+              { ...x, k: x.k.slice(2) },
+              cardChain,
+              (rows, typeOf2, inputsOf) =>
+                chain(rows, typeOf2, () => ({}), inputsOf),
+            )
+          : null;
       const rule = PROCEDURES.includes(effect.when?.k);
       const when = rule
           ? null
-          : chain(
-              effect.when ? [effect.when] : [],
-              (block) => `ygo_relic_when__${block.k}`,
-              relicFields,
-            ),
-        conditions = chain(effect.if || [], typeOf("if"), fieldsOf),
-        actions = chain(effect.do || [], typeOf("do"), fieldsOf);
+          : chain(effect.when ? [effect.when] : [], typeOf("when"), fieldsOf),
+        conditions = chain(effect.if || [], typeOf("if"), fieldsOf, slotsOf),
+        actions = chain(effect.do || [], typeOf("do"), fieldsOf, slotsOf);
       if (when) inputs.when = when;
       if (conditions) inputs.if = conditions;
       if (actions) inputs.do = actions;
@@ -1256,6 +1411,27 @@ function buildState(kind, owner) {
   }
   return state;
 }
+// A relic effect's moment: a relic "when" block, or one of the card timings a relic can follow.
+function readWhen(first) {
+  const when = readChain(first, undefined, true);
+  if (when.length > 1)
+    throw Error(
+      'An effect has one "when" block: give the other one an effect of its own.',
+    );
+  const key = String(when[0]?.k || "");
+  if (
+    key.startsWith("c:") &&
+    !(game.relicBlocks.cardWhens || []).includes(key.slice(2))
+  )
+    throw Error(
+      `"${blockLabel("conds", key.slice(2))}" is not a moment a relic can follow: put it in "if".`,
+    );
+  return when[0];
+}
+const blockLabel = (category, key) => {
+  const row = game.blocks[category].find((block) => block.key === key);
+  return row?.label || row?.text || key;
+};
 // Effects read back from a workspace, top to bottom.
 function readWorkspace(kind, workspace) {
   const tops = workspace.getTopBlocks(true);
@@ -1280,7 +1456,7 @@ function readWorkspace(kind, workspace) {
               card: top.getFieldValue("P_card"),
               from: top.getFieldValue("P_from"),
             }
-          : readChain(top.getInputTargetBlock("when"))[0];
+          : readWhen(top.getInputTargetBlock("when"));
       // Discord Dec 19 #50: "always on" and a moment do not go together.
       if (
         top.type === "ygo_relic_effect" &&
@@ -1313,6 +1489,79 @@ export function roundTrip(kind, owner, state = null) {
   }
 }
 
+// The blocks that hold or join others, in a category of their own.
+const COMBINE_KEYS = [
+  "choose_effect",
+  "do_if",
+  "do_later",
+  "do_after_paying",
+  "opponent_can_stop",
+  "reveal_top_card",
+];
+const COMBINE_CATEGORY = {
+  kind: "category",
+  name: "Choose and combine",
+  colour: "160",
+  custom: "YGO_COMBINE",
+};
+const combineBlocks = () => [
+  {
+    kind: "label",
+    text: "Effects to choose from, and actions that hold others.",
+  },
+  ...game.blocks.acts
+    .filter((block) => COMBINE_KEYS.includes(block.key))
+    .map((block) => toolboxBlock("acts", block)),
+  { kind: "block", type: BRANCH_TYPE },
+  { kind: "block", type: LINK_TYPE },
+];
+// What the relic editor says above each list of card blocks.
+const RELIC_CARD_LISTS = {
+  when: ["Card timings", 'Card timings: they go in "when".'],
+  if: ["Card conditions", 'Card conditions: they go in "if".'],
+  cost: [
+    "Card costs",
+    'Card costs: they go in "if", with "if you choose to". You pay them to use the effect.',
+  ],
+  do: [
+    "Card actions",
+    'Card actions: they go in "do", as on a Spell Card. "You" is the relic\'s owner.',
+  ],
+};
+// The effects with their big blocks as smaller ones ("Split into smaller blocks"); null when there is nothing to split.
+export function splitBlocks(kind, effects) {
+  const { splits } = game.modBlocks;
+  if (kind === "card") {
+    if (!effects.some((effect) => canSplit(effect))) return null;
+    return effects.map((effect) => splitEffect(game.modBlocks, effect));
+  }
+  // a relic takes the splits made only of actions
+  const smaller = (block) => {
+    const split = splits[String(block.k).replace(/^c:/, "")];
+    if (!split || Object.keys(split).join() !== "acts") return [block];
+    return split.acts.map((act, i) => ({
+      ...act,
+      k: "c:" + act.k,
+      ...(i === 0 && block.link ? { link: block.link } : {}),
+    }));
+  };
+  const made = effects.map((effect) => ({
+    ...effect,
+    do: (effect.do || []).flatMap(smaller),
+  }));
+  return JSON.stringify(made) === JSON.stringify(effects) ? null : made;
+}
+
+// Puts the effects one under the other by their real height: an effect with an "or" block is several times taller than
+// the space buildState leaves.
+function stackEffects(workspace) {
+  let top = WORKSPACE_MARGIN;
+  for (const block of workspace.getTopBlocks(true)) {
+    block.moveBy(0, top - block.getRelativeToSurfaceXY().y);
+    top += block.getHeightWidth().height + WORKSPACE_MARGIN;
+  }
+}
+
 // ---- The editor window -----------------------------------------------------------------------------------------------
 // kind: 'card' (value = card), 'relic' (value = relic) or 'curse' (value = curse: relic blocks that last one duel, so no
 // shop or after-duel blocks, mod_hooks._curse_lua). onSave(newValue) gets effects / blocks.
@@ -1338,6 +1587,12 @@ export function openBlockEditor(kind, owner, onSave) {
   });
   const preview = el("p", { class: "block-preview" }),
     area = el("div", { class: "blockly-area" });
+  const split = el("button", {
+    type: "button",
+    text: "Split into smaller blocks",
+    title:
+      "Some blocks do several things (a die roll, a choice of effects). This puts the smaller blocks that do the same in their place, so you can change each part.",
+  });
   const save = el("button", { type: "button", class: "primary", text: "Save" }),
     cancel = el("button", { type: "button", text: "Cancel" });
   const overlay = el(
@@ -1353,6 +1608,7 @@ export function openBlockEditor(kind, owner, onSave) {
             : `Effect of ${owner.name || (kind === "curse" ? "the curse" : "the relic")}`,
       }),
       search,
+      split,
       cancel,
       save,
     ),
@@ -1396,6 +1652,7 @@ export function openBlockEditor(kind, owner, onSave) {
               colour: String(colour),
               custom: "YGO_" + cat,
             })),
+            COMBINE_CATEGORY,
           ]
         : [
             found,
@@ -1429,6 +1686,19 @@ export function openBlockEditor(kind, owner, onSave) {
               colour: "120",
               custom: "RELIC_carddo",
             },
+            {
+              kind: "category",
+              name: "Card costs",
+              colour: "20",
+              custom: "RELIC_cardcost",
+            },
+            {
+              kind: "category",
+              name: "Card timings",
+              colour: "200",
+              custom: "RELIC_cardwhen",
+            },
+            COMBINE_CATEGORY,
           ],
   };
   const workspace = blockly().inject(area, {
@@ -1477,7 +1747,8 @@ export function openBlockEditor(kind, owner, onSave) {
     { kind: "block", type: "ygo_relic_rule" },
   ]);
   // The card blocks that work in a relic, at most 80 at a time (search to find the others).
-  for (const part of ["if", "do"])
+  workspace.registerToolboxCategoryCallback("YGO_COMBINE", combineBlocks);
+  for (const part of Object.keys(RELIC_CARD_LISTS))
     workspace.registerToolboxCategoryCallback("RELIC_card" + part, () => {
       const query = search.value.trim().toLowerCase(),
         list = cardRelicBlocks(part)
@@ -1487,12 +1758,11 @@ export function openBlockEditor(kind, owner, onSave) {
         ? [
             {
               kind: "label",
-              text:
-                part === "do"
-                  ? 'Card actions: they go in "do", as on a Spell Card. "You" is the relic\'s owner.'
-                  : 'Card conditions: they go in "if".',
+              text: RELIC_CARD_LISTS[part][1],
             },
-            ...list.map((block) => toolboxBlock(CARD_PART[part], block)),
+            ...list.map((block) =>
+              toolboxBlock(RELIC_CARD_KEYS[part][0], block),
+            ),
           ]
         : [{ kind: "label", text: "No block matches the search." }];
     });
@@ -1542,7 +1812,7 @@ export function openBlockEditor(kind, owner, onSave) {
             })),
           );
       }
-      for (const part of ["if", "do"]) {
+      for (const part of Object.keys(RELIC_CARD_LISTS)) {
         const list = cardRelicBlocks(part)
           .filter((b) => match(b, query))
           .slice(0, 40);
@@ -1550,9 +1820,9 @@ export function openBlockEditor(kind, owner, onSave) {
           out.push(
             {
               kind: "label",
-              text: part === "do" ? "Card actions" : "Card conditions",
+              text: RELIC_CARD_LISTS[part][0],
             },
-            ...list.map((b) => toolboxBlock(CARD_PART[part], b)),
+            ...list.map((b) => toolboxBlock(RELIC_CARD_KEYS[part][0], b)),
           );
       }
     }
@@ -1586,7 +1856,18 @@ export function openBlockEditor(kind, owner, onSave) {
       search.oninput();
     }
   };
-  blockly().serialization.workspaces.load(buildState(kind, owner), workspace);
+  const show = (owned) => {
+    blockly().serialization.workspaces.load(
+      buildState(kind, owned),
+      workspace,
+      {
+        recordUndo: true,
+      },
+    );
+    stackEffects(workspace);
+  };
+  show(owner);
+  workspace.clearUndo();
   const read = () => readWorkspace(kind, workspace);
   // The line under the workspace: the relic's text, or for a card how many effects will be saved; a block error shows
   // instead.
@@ -1597,8 +1878,10 @@ export function openBlockEditor(kind, owner, onSave) {
         kind !== "card"
           ? relicText(effects)
           : `${effects.length} effect${effects.length === 1 ? "" : "s"}. Blocks not inside an Effect block are not saved.`;
+      split.disabled = !splitBlocks(kind, effects);
       preview.classList.remove("error");
     } catch (error) {
+      split.disabled = true;
       preview.textContent = error.message;
       preview.classList.add("error");
     }
@@ -1607,6 +1890,12 @@ export function openBlockEditor(kind, owner, onSave) {
     if (!event.isUiEvent) update();
   });
   update();
+  // The split replaces the workspace in one step, so Ctrl+Z brings the old blocks back.
+  split.onclick = () => {
+    const smaller = splitBlocks(kind, read());
+    if (!smaller) return;
+    show(kind === "card" ? { effects: smaller } : { blocks: smaller });
+  };
   const close = () => {
     workspace.dispose();
     overlay.remove();
@@ -1696,7 +1985,11 @@ const TO_WORDS = {
   deck: ["shuffle", " into the Deck"],
 };
 function cardBlockText(b, part) {
-  const meta = game.blocks[CARD_PART[part]].find((x) => x.key === b.k.slice(2));
+  const key = b.k.slice(2),
+    category = relicCardCategory(part, key);
+  if (category === "costs" || specOf({ ...b, k: key }))
+    return pieceWords(category, { ...b, k: key });
+  const meta = game.blocks[category].find((x) => x.key === key);
   if (!meta) return b.k.slice(2);
   const vals = { ...(meta.example || {}), ...b };
   const put = (t) =>
@@ -1716,6 +2009,11 @@ function cardBlockText(b, part) {
     ? `${put(meta.tclause)}; ${put(meta.text)}`
     : put(meta.text);
 }
+// A cost among a relic effect's "if" blocks: the relic's own, or a card's.
+const isCost = (block) =>
+  block.k.startsWith("cost_") ||
+  (block.k.startsWith("c:") &&
+    (game.relicBlocks.cardCosts || []).includes(block.k.slice(2)));
 // The "token" block's text (mod_relic_blocks._token_text).
 function relicTokenText(b) {
   const t = {
@@ -1784,8 +2082,16 @@ export function relicText(effects) {
           : dest,
       );
   };
-  // Fills one block's text template ({card}, {from}, {whose}, {n}...) with the block's settings.
+  // One block in words: with the settings the older blocks gained, then its usual text.
   const fill = (text, block, always) =>
+    relicPartWords(
+      phaseWords(sideWords(text, block), block),
+      block,
+      game.relicBlocks,
+      (words, plain) => fillPlain(words, plain, always),
+    );
+  // Fills one block's text template ({card}, {from}, {whose}, {n}...) with the block's settings.
+  const fillPlain = (text, block, always) =>
     block.k === "token"
       ? relicTokenText(block)
       : named(text, block)
@@ -1833,12 +2139,16 @@ export function relicText(effects) {
           .replace("{s}", block.n === 1 ? "" : "s")
           .replace(block.n === 1 ? /\b1 (additional )?coins/ : /$^/, "1 $1coin")
           // Menus of words ({mult}, {count}, {dest}, {foe}: mod_relic_blocks.PARAM_CHOICES), the first one by default.
-          .replace(/\{(mult|count|dest|foe)\}/g, (all, key) => {
-            const o =
-              game.relicBlocks.do.find((x) => x.key === block.k)?.params?.[key]
-                ?.options || [];
-            return (o.find((x) => x[1] === block[key]) || o[0] || [key])[0];
-          })
+          .replace(
+            /\{(mult|count|dest|foe|moved_to|moved_from)\}/g,
+            (all, key) => {
+              const o =
+                [...game.relicBlocks.do, ...game.relicBlocks.when].find(
+                  (x) => x.key === block.k,
+                )?.params?.[key]?.options || [];
+              return (o.find((x) => x[1] === block[key]) || o[0] || [key])[0];
+            },
+          )
           .replace(
             CARD_KINDS.includes(block.monster)
               ? new RegExp(`(an? )?${monsterWord(block.monster)} monster`, "g")
@@ -1864,8 +2174,7 @@ export function relicText(effects) {
               ? "Once per duel"
               : "";
         // Blocks named cost_* in `if` are the procedure's costs, written apart from its conditions.
-        const isCost = (block) => block.k.startsWith("cost_"),
-          conds = ifs
+        const conds = ifs
             .filter(
               (block) =>
                 !isCost(block) &&
@@ -1925,22 +2234,26 @@ export function relicText(effects) {
           .filter(
             (block) =>
               !limits.includes(block) &&
+              !isCost(block) &&
               block.k !== "you_choose" &&
               !rolls.includes(block.k),
           )
           .map((block) => card(block, "if", ifTexts));
       // An extra Normal Summon after a "when" block lasts that turn (mod_relic_blocks.MOMENT_TOO).
       const acts = (effect.do || []).map((block) => card(block, "do", doTexts));
-      let body = acts.join(", then ");
+      let body = joinRelicWords(effect.do || [], acts);
       // A coin toss or a die roll comes before the actions ("toss a coin, and if it is heads, draw 1 card").
       for (const b of effect.if || []) {
-        if (b.k === "coin_heads")
-          body = "toss a coin, and if it is heads, " + body;
+        if (b.k === "coin_heads") body = coinWords(b) + body;
         else if (b.k === "dice_at_least")
           body =
             `roll a six-sided die, and if the result is ${b.n} or higher, ` +
             body;
       }
+      const costs = (effect.if || [])
+        .filter(isCost)
+        .map((block) => card(block, "if", ifTexts));
+      if (costs.length) body = costs.join(" and ") + "; " + body;
       if ((effect.if || []).some((b) => b.k === "you_choose"))
         body = "you can " + body;
       // Lasting effects are separate statements ("Shop prices are 10% lower. Shops offer 1 additional relic").
@@ -1950,9 +2263,9 @@ export function relicText(effects) {
           : acts
               .map((action) => action.charAt(0).toUpperCase() + action.slice(1))
               .join(". ")
-        : `${fill(whenTexts[effect.when.k] || effect.when.k, effect.when)}: ${conds.length ? "if " + conds.join(" and ") + ", " : ""}${body}`;
+        : `${card(effect.when, "when", whenTexts)}: ${conds.length ? "if " + conds.join(" and ") + ", " : ""}${body}`;
       if (limits.length)
-        sentence += ` (${limits.map((block) => fill(ifTexts[block.k], block)).join(", ")})`;
+        sentence += ` (${limits.map((block) => timesWords(block, fill(ifTexts[block.k], block))).join(", ")})`;
       return sentence + ".";
     })
     .join(" ");

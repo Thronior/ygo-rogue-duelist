@@ -188,7 +188,8 @@ function field(spec, obj, rerender) {
         spec.icon ? icon(spec.icon) : null,
         el("span", { text: spec.label }),
       );
-    case "textarea": { // edit; user, Dec 13). Text left the same as the base is not saved, so only a real change changes the card. // spec.base: the text the box starts with when nothing is saved (a changed game card shows its own text, ready to
+    case "textarea": {
+      // edit; user, Dec 13). Text left the same as the base is not saved, so only a real change changes the card. // spec.base: the text the box starts with when nothing is saved (a changed game card shows its own text, ready to
       const base =
         spec.base == null ? null : String(spec.base).replace(/\r\n?/g, "\n");
       input = el("textarea", {
@@ -344,6 +345,19 @@ function field(spec, obj, rerender) {
           ),
           pick,
         );
+        // spec.more {label, run()}: a button under the chips; they are drawn again after it (the list of archetypes).
+        if (spec.more)
+          box.append(
+            el("button", {
+              type: "button",
+              class: "chips-more",
+              text: spec.more.label,
+              onclick: async () => {
+                await spec.more.run();
+                draw();
+              },
+            }),
+          );
         // spec.note(obj): a line under the chips that follows them (the archetypes a card's name gives it).
         const note = spec.note?.(obj);
         if (note)

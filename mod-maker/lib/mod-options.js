@@ -199,3 +199,21 @@ export function variableValue(vars, run, profile, mod, name) {
   const value = Number(store?.[key]);
   return Number.isFinite(value) ? value : (spec?.start ?? 0);
 }
+
+// Dec 24 (tKwNw's All-in-One and UMC read these by importing bundled game files, which 0.2.67 renamed per build): what
+// a code mod's api.options and api.mods are (mod-loader.js startCodeMods, docs/modding/MODDING.md "Code"). Plain
+// frozen copies of this start's values: options apply after a restart, so they never change while the game runs.
+export function codeModFacts(mods, mod) {
+  const list = mods.map((loaded, order) =>
+    Object.freeze({
+      id: loaded.id,
+      name: loaded.manifest?.name || loaded.id,
+      version: loaded.manifest?.version || "",
+      order,
+    }),
+  );
+  return {
+    options: Object.freeze(optionValues(mod)),
+    mods: Object.freeze(list),
+  };
+}

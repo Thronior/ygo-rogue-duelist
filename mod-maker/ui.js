@@ -85,8 +85,10 @@ export function ask({
     );
     document.body.append(back);
     addEventListener("keydown", onKey, true);
-    // Focus the primary button so Enter confirms.
-    (row.querySelector(".primary") || row.querySelector("button"))?.focus();
+    // Focus the primary button so Enter confirms; a long dialog still opens at its top.
+    (row.querySelector(".primary") || row.querySelector("button"))?.focus({
+      preventScroll: true,
+    });
   });
 }
 

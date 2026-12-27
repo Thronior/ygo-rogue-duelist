@@ -11,7 +11,11 @@ import { readZip } from "./lib/mod-zip.js";
 import { inspectMod, readJSON } from "./lib/mod-format.js";
 import { project, saveSoon } from "./store.js";
 import {
+  addedToCard,
   archetypeCode,
+  archetypeCodeProblem,
+  cardArchetypes,
+  isCode,
   parseArchetypeCode,
   setArchetypeRows,
 } from "./archetypes.js";
@@ -53,7 +57,8 @@ async function stored() {
 async function open(zip) {
   const files = await readZip(zip, { blobs: false }),
     info = await inspectMod(files),
-    cards = readJSON(files, "cards/cards.json")?.add;
+    cardsFile = readJSON(files, "cards/cards.json"),
+    cards = cardsFile?.add;
   const m = info.manifest;
   return {
     id: m.id,
@@ -65,6 +70,7 @@ async function open(zip) {
     files,
     code: info.code,
     cards: Array.isArray(cards) ? cards.filter((c) => c && Number(c.id)) : [],
+    changes: Object.entries(cardsFile?.change || {}),
   };
 }
 // The dependencies' cards and archetypes in the Maker's game data, after the game's own (game.cards rows:
@@ -73,6 +79,8 @@ function apply() {
   if (!game) return;
   baseCards ??= game.cards;
   baseArchetypes ??= game.archetypes || [];
+  setArchetypeRows(baseArchetypes); // name-made codes come from EDOPro's rows alone, as in the game
+  archetypeCards = null;
   const own = new Set(baseCards.map((c) => c[0])),
     rows = [...baseCards],
     arch = [...baseArchetypes],
@@ -99,7 +107,8 @@ function apply() {
         const n = String(name ?? "").trim();
         if (n && !names.has(n.toLowerCase())) {
           names.add(n.toLowerCase());
-          arch.push([code ?? archetypeCode(n), n, 0]);
+          const given = code && !archetypeCodeProblem(code);
+          arch.push([given ? code : archetypeCode(n), n, 1, d.name, given]);
         }
       };
     for (const e of Array.isArray(file.archetypes) ? file.archetypes : [])
@@ -108,10 +117,14 @@ function apply() {
         : e &&
           typeof e === "object" &&
           add(e.name, parseArchetypeCode(e.code) ?? undefined);
+    for (const [, change] of d.changes)
+      for (const a of Array.isArray(change?.archetypes)
+        ? change.archetypes
+        : [])
+        if (typeof a === "string" && !isCode(a)) add(a);
     for (const c of d.cards) {
       for (const a of Array.isArray(c.archetypes) ? c.archetypes : [])
-        if (typeof a === "string" && !/^\s*(0x[\da-f]+|\d+)\s*$/i.test(a))
-          add(a);
+        if (typeof a === "string" && !isCode(a)) add(a);
       const s = String(c.subtype ?? "").trim();
       if (s && !/^(spirit|union|gemini|tuner|flip|toon)$/i.test(s)) add(s);
     }
@@ -184,6 +197,24 @@ export const dependencyZips = () =>
   deps
     .filter((d) => requires().includes(d.id))
     .map((d) => d.zip.slice().buffer);
+// The dependencies' cards in each archetype, and the game cards they put in one: Map(set code -> Set of card IDs).
+let archetypeCards = null;
+export function depArchetypeCards() {
+  if (archetypeCards) return archetypeCards;
+  archetypeCards = new Map();
+  const add = (code, id) => {
+    if (!archetypeCards.has(code)) archetypeCards.set(code, new Set());
+    archetypeCards.get(code).add(Number(id));
+  };
+  for (const d of deps) {
+    for (const card of d.cards)
+      for (const { code, dropped } of cardArchetypes(card, []))
+        if (!dropped) add(code, card.id);
+    for (const [id, change] of d.changes)
+      for (const { code } of addedToCard(id, change, []).joined) add(code, id);
+  }
+  return archetypeCards;
+}
 const urls = new Map();
 // A dependency's own picture (its cards/art/<id>.jpg) for the card pickers.
 export function depAssetURL(path) {

@@ -17,7 +17,14 @@ const FNV_PRIME = 0x01000193;
 const MAX_SET_CODE = 0xffff;
 const MAX_CARD_SET_CODES = 4;
 let archetypeRows = [];
-// Sets the game's archetype rows [code, name, by-name flag] (data/archetypes.json).
+// The game cards' own set codes, {card ID: [codes]} (game-data.json cardSetcodes): cards in none are left out.
+let gameSetcodes = {};
+export function setGameSetcodes(setcodes) {
+  gameSetcodes = setcodes || {};
+}
+export const gameCardSetcodes = (id) => gameSetcodes[id] || [];
+// Sets the archetype rows [code, name, by-name flag] (data/archetypes.json). Those of the mods this one requires follow
+// (deps.js): [code, name, 1, the mod's name, whether that mod gives the code].
 export function setArchetypeRows(rows) {
   archetypeRows = rows || [];
 }
@@ -48,7 +55,12 @@ function tables() {
   const rows = archetypeRows,
     codes = new Map(),
     names = new Map(),
-    bases = new Set(rows.map(([code]) => code & ARCHETYPE_BITS));
+    // EDOPro's own: a required mod's code is not reserved in the game, so two mods can clash on one.
+    official = rows.filter((row) => !row[3]),
+    officialNames = new Map(),
+    bases = new Set(official.map(([code]) => code & ARCHETYPE_BITS));
+  for (const [code, name] of official)
+    if (!officialNames.has(code)) officialNames.set(code, name);
   for (const [code, name] of rows) {
     if (!codes.has(name.toLowerCase())) codes.set(name.toLowerCase(), code);
     if (!names.has(code)) names.set(code, name);
@@ -57,11 +69,12 @@ function tables() {
     rows,
     codes,
     names,
+    officialNames,
     bases,
     byName: rows.filter((row) => row[2]).map(([code, name]) => [code, name]),
   });
 }
-// True when EDOPro has an archetype of this name (any capitals).
+// True when EDOPro or a required mod has an archetype of this name (any capitals).
 export const knownArchetype = (name) =>
   tables().codes.has(String(name).trim().toLowerCase());
 // EDOPro's set code for a name it knows; a new name gets a stable code of its own that EDOPro does not use.
@@ -80,9 +93,11 @@ export function archetypeCode(name) {
   return code;
 }
 // True for a set code (a number, or text like "0x3b" or "59") rather than a name.
-const isCode = (value) =>
+export const isCode = (value) =>
   typeof value === "number" || /^\s*(0x[\da-f]+|\d+)\s*$/i.test(String(value));
 const cardsFile = () => project.files["cards/cards.json"] || {};
+// The game cards the mod changes, [[card ID, what changes]].
+export const allChanges = () => Object.entries(cardsFile().change || {});
 // A set code the mod gives one of its own archetypes ("archetypes": [{"name": "Crew Member", "code": "0xa42"}], user Dec 14:
 // name-made codes could clash once several mods are loaded). The game's rules (mod-merge.js parseArchetypeCode and
 // archetypeCodeProblem): 1 to 0xffff, not an EDOPro archetype's code nor a bare EDOPro base (0x103b, a new sub-archetype
@@ -101,7 +116,8 @@ export function parseArchetypeCode(value) {
 }
 export function archetypeCodeProblem(code) {
   const t = tables();
-  if (t.names.has(code)) return `is EDOPro's "${t.names.get(code)}"`;
+  if (t.officialNames.has(code))
+    return `is EDOPro's "${t.officialNames.get(code)}"`;
   if (!(code & 0xf000) && t.bases.has(code))
     return "is an EDOPro archetype's code";
   return "";
@@ -145,6 +161,11 @@ export function ownArchetypes() {
   for (const card of file.add || [])
     for (const picked of Array.isArray(card?.archetypes) ? card.archetypes : [])
       if (!isCode(picked) && !knownArchetype(picked)) add(picked);
+  for (const [, change] of allChanges())
+    for (const picked of Array.isArray(change?.archetypes)
+      ? change.archetypes
+      : [])
+      if (!isCode(picked) && !knownArchetype(picked)) add(picked);
   // a card's own subtype is an archetype of its name (mod-merge.js cardSubtype; Discord Dec 19 #54)
   for (const card of file.add || []) {
     const s = String(card?.subtype ?? "")
@@ -159,20 +180,45 @@ export function ownArchetypes() {
   }
   return [...out.values()];
 }
+// The archetypes of the mods this one requires: [{code, name, mod, given}].
+export const requiredArchetypes = () =>
+  tables()
+    .rows.filter((row) => row[3])
+    .map(([code, name, , mod, given]) => ({ code, name, mod, given: !!given }));
+// Every custom archetype, this mod's first and then the required mods': [{code, name, mod, given, clash}]. mod: "" for
+// this mod's own. given: its set code is a chosen one, not made from the name. clash: the others with the same set code,
+// which a duel would count as one archetype.
+export function customArchetypes() {
+  const given = givenArchetypeCodes(),
+    all = [
+      ...ownArchetypes().map(([code, name]) => ({
+        code,
+        name,
+        mod: "",
+        given: given.has(name.toLowerCase()),
+      })),
+      ...requiredArchetypes(),
+    ];
+  return all.map((entry) => ({
+    ...entry,
+    clash: all
+      .filter((other) => other !== entry && other.code === entry.code)
+      .map((other) => other.name),
+  }));
+}
 // The set code of an archetype written by name: the mod's own first (with the code it gives), then EDOPro's or name-made.
-export function ownArchetypeCode(name) {
+export function ownArchetypeCode(name, own = ownArchetypes()) {
   const key = String(name ?? "")
     .trim()
     .toLowerCase();
   return (
-    ownArchetypes().find(([, n]) => n.toLowerCase() === key)?.[0] ??
-    archetypeCode(name)
+    own.find(([, n]) => n.toLowerCase() === key)?.[0] ?? archetypeCode(name)
   );
 }
 // The name of a set code: the mod's own archetype, else EDOPro's (undefined when neither has it).
-export function archetypeName(code) {
-  const own = ownArchetypes().find((row) => row[0] === Number(code));
-  return own ? own[1] : tables().names.get(Number(code));
+export function archetypeName(code, own = ownArchetypes()) {
+  const mine = own.find((row) => row[0] === Number(code));
+  return mine ? mine[1] : tables().names.get(Number(code));
 }
 // Every archetype a card may pick, [[saved value, name]]: the mod's own first (saved by name), then EDOPro's (by code).
 export const allArchetypes = () => [
@@ -183,14 +229,14 @@ export const allArchetypes = () => [
 const inSet = (base, code) =>
   (code & ARCHETYPE_BITS) === (base & ARCHETYPE_BITS) && (code & base) === base;
 // A card's archetypes as the game will see them: [{code, name, how: 'data' | 'picked' | 'name'}], at most 4.
-export function cardArchetypes(card) {
-  const list = [],
-    own = ownArchetypes();
+// own: ownArchetypes(), given by callers that read many cards.
+export function cardArchetypes(card, own = ownArchetypes()) {
+  const list = [];
   for (const setcode of card.data?.setcodes || [])
     list.push({ code: Number(setcode), how: "data" });
   for (const picked of Array.isArray(card.archetypes) ? card.archetypes : [])
     list.push({
-      code: isCode(picked) ? Number(picked) : ownArchetypeCode(picked),
+      code: isCode(picked) ? Number(picked) : ownArchetypeCode(picked, own),
       how: "picked",
     });
   if (card.archetypes_by_name !== false)
@@ -216,9 +262,35 @@ export function cardArchetypes(card) {
   );
   return kept.map((entry) => ({
     ...entry,
-    name: archetypeName(entry.code) || `0x${entry.code.toString(16)}`,
+    name: archetypeName(entry.code, own) || `0x${entry.code.toString(16)}`,
     dropped: kept.indexOf(entry) >= MAX_CARD_SET_CODES,
   }));
+}
+// A game card's archetypes with those the mod adds (cards.json "change": {id: {"archetypes": [...]}}), as mod-merge.js
+// joinArchetypes: its own come first, one it is in already takes no place, and `left` did not fit in the 4 it keeps.
+// {official, joined, left}, each [{code, name}].
+export function addedToCard(id, change, own = ownArchetypes()) {
+  const named = (code) => ({
+      code,
+      name: archetypeName(code, own) || `0x${code.toString(16)}`,
+    }),
+    official = change?.data?.setcodes || gameSetcodes[id] || [],
+    codes = official.map(Number),
+    joined = [],
+    left = [];
+  for (const picked of Array.isArray(change?.archetypes)
+    ? change.archetypes
+    : []) {
+    const code = isCode(picked)
+      ? parseArchetypeCode(picked)
+      : ownArchetypeCode(picked, own);
+    if (!code || codes.some((other) => inSet(code, other))) continue;
+    if (codes.length < MAX_CARD_SET_CODES) {
+      codes.push(code);
+      joined.push(named(code));
+    } else left.push(named(code));
+  }
+  return { official: official.map(Number).map(named), joined, left };
 }
 // The set codes the game gives a card (cardArchetypes without the dropped ones).
 export const cardSetcodes = (card) =>

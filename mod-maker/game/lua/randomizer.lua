@@ -74,7 +74,7 @@ R.State={
 	main_phase=function(e,tp) return Duel.IsMainPhase() end,
 	your_standby_phase_state=function(e,tp) return Duel.IsTurnPlayer(tp) and Duel.IsPhase(PHASE_STANDBY) end,
 	necrovalley_environment=function(e,tp) return Duel.IsEnvironment(CARD_NECROVALLEY,tp) end,
-	lp_low=function(e,tp,p) return Duel.GetLP(tp)<=2000 end,
+	lp_low=function(e,tp,p) return Duel.GetLP(tp)<=(p.n or 2000) end,
 	lp_behind=function(e,tp,p) return Duel.GetLP(tp)<Duel.GetLP(1-tp) end,
 	control_race=function(e,tp,p)
 		return Duel.IsExistingMatchingCard(function(c) return c:IsFaceup() and c:IsRace(p.race) end,tp,LOCATION_MZONE,0,1,nil)
@@ -305,20 +305,20 @@ R.Event={
 		con=function(e,tp,eg) return eg and eg:IsExists(function(c,p)
 			return c:IsPreviousLocation(LOCATION_GRAVE) and c:IsPreviousControler(p)
 		end,1,nil,tp) end},
-	beast_battle_damage_opp={code=EVENT_BATTLE_DAMAGE,
-		con=function(e,tp,eg,ep) return ep~=tp and eg and eg:IsExists(function(c,p)
-			return c:IsControler(p) and c:IsRace(RACE_BEAST)
-		end,1,nil,tp) end},
+	beast_battle_damage_opp={build=function(p) return {code=EVENT_BATTLE_DAMAGE,
+		con=function(e,tp,eg,ep) return ep~=tp and eg and eg:IsExists(function(c)
+			return c:IsControler(tp) and c:IsRace(p.race or RACE_BEAST)
+		end,1,nil) end} end},
 	your_battle_damage_opp={code=EVENT_BATTLE_DAMAGE,
 		con=function(e,tp,eg,ep) return ep~=tp and eg and eg:IsExists(function(c,p)
 			return c:IsControler(p)
 		end,1,nil,tp) end},
-	your_faceup_fire_destroyed={code=EVENT_TO_GRAVE,delay=true,
-		con=function(e,tp,eg) return eg and eg:IsExists(function(c,p)
+	your_faceup_fire_destroyed={build=function(p) return {code=EVENT_TO_GRAVE,delay=true,
+		con=function(e,tp,eg) return eg and eg:IsExists(function(c)
 			return c:IsPreviousPosition(POS_FACEUP) and c:IsPreviousLocation(LOCATION_MZONE)
-				and c:IsPreviousControler(p) and c:IsControler(p) and c:IsReason(REASON_DESTROY)
-				and c:IsAttribute(ATTRIBUTE_FIRE)
-		end,1,nil,tp) end},
+				and c:IsPreviousControler(tp) and c:IsControler(tp) and c:IsReason(REASON_DESTROY)
+				and c:IsAttribute(p.attr or ATTRIBUTE_FIRE)
+		end,1,nil) end} end},
 	any_standby_phase={code=EVENT_PHASE+PHASE_STANDBY,once=true},
 	non_token_banished={code=EVENT_REMOVE,forced=true,
 		con=function(e,tp,eg) return eg and eg:IsExists(function(c) return not c:IsType(TYPE_TOKEN) end,1,nil) end},
@@ -398,12 +398,12 @@ R.Event={
 			local target=c:GetBattleTarget()
 			return Duel.GetAttacker()==c and target and target:IsRace(RACE_INSECT)
 		end},
-	attacked_by_non_zombie={single=true,code=EVENT_BATTLED,forced=true,
+	attacked_by_non_zombie={build=function(p) return {single=true,code=EVENT_BATTLED,forced=true,
 		con=function(e)
 			local c=e:GetHandler()
 			local attacker=Duel.GetAttacker()
-			return Duel.GetAttackTarget()==c and attacker and not attacker:IsRace(RACE_ZOMBIE)
-		end},
+			return Duel.GetAttackTarget()==c and attacker and not attacker:IsRace(p.race or RACE_ZOMBIE)
+		end} end},
 	opp_attacks_this_card={single=true,code=EVENT_BATTLE_CONFIRM,forced=true,
 		con=function(e,tp)
 			local c=e:GetHandler()
@@ -1249,6 +1249,33 @@ local function summon_from(loc)
 			if #g>0 then Duel.SpecialSummon(g,0,tp,tp,false,false,POS_FACEUP) end
 		end}
 end
+--How long a change lasts (p.duration; randomizer.py STAT_DURATIONS), or `usual` when the block does not say. tp is the
+--player whose turns the text names ("your opponent's turn"). The engine's RESET_SELF_TURN and RESET_OPPO_TURN count the
+--turns of the changed card's controller, which is the wrong player for a card of the opponent, so with tp the phases
+--are counted instead: how many of them end before the one the text names (settings sweep, Dec 26).
+local function lasting(p,usual,tp)
+	local d=p and p.duration
+	if d=='permanent' then return RESET_EVENT|RESETS_STANDARD
+	elseif d=='end_phase' then return RESETS_STANDARD_PHASE_END
+	elseif d=='battle_phase' then return RESET_EVENT|RESETS_STANDARD|RESET_PHASE|PHASE_BATTLE end
+	local mine=tp~=nil and Duel.GetTurnPlayer()==tp
+	local before_standby=Duel.GetCurrentPhase()<=PHASE_STANDBY
+	if d=='opp_turn' then
+		if tp==nil then return RESETS_STANDARD_PHASE_END|RESET_OPPO_TURN end
+		return RESETS_STANDARD_PHASE_END,mine and 2 or 1
+	elseif d=='your_standby' then
+		local standby=RESET_EVENT|RESETS_STANDARD|RESET_PHASE|PHASE_STANDBY
+		--counted twice when used in that phase itself, which is not the "next" one
+		if tp==nil then return standby|RESET_SELF_TURN,Duel.IsPhase(PHASE_STANDBY) and 2 or 1 end
+		--this turn's Standby Phase if it has not ended, then your opponent's next one if this is your turn, then yours
+		return standby,(mine and 2 or 1)+(before_standby and 1 or 0)
+	elseif d=='your_next_turn' then
+		if tp==nil then return RESETS_STANDARD_PHASE_END|RESET_SELF_TURN,2 end
+		--this turn's End Phase and your opponent's turn, then your next turn
+		return RESETS_STANDARD_PHASE_END,mine and 3 or 2
+	end
+	return usual or RESETS_STANDARD_PHASE_END
+end
 --Block that changes this card itself until the end of the turn: code is an EFFECT_* (EFFECT_UPDATE_ATTACK, ...) and
 --value(p,m) gives the amount from the block numbers p and the die result m.
 local function self_boost(code,value)
@@ -1261,7 +1288,7 @@ local function self_boost(code,value)
 			e1:SetType(EFFECT_TYPE_SINGLE)
 			e1:SetCode(code)
 			if value then e1:SetValue(value(p,m)) end
-			e1:SetReset(RESETS_STANDARD_DISABLE_PHASE_END)
+			e1:SetReset(lasting(p,RESETS_STANDARD_DISABLE_PHASE_END,tp))
 			c:RegisterEffect(e1)
 		end}
 end
@@ -1276,6 +1303,8 @@ local function real_ss_loc(p)
 	if p.zone=='deck_gy' then return LOCATION_DECK|LOCATION_GRAVE end
 	if p.zone=='hand_gy' then return LOCATION_HAND|LOCATION_GRAVE end
 	if p.zone=='deck_hand_gy' then return LOCATION_DECK|LOCATION_HAND|LOCATION_GRAVE end
+	if p.zone=='gy_banished' then return LOCATION_GRAVE|LOCATION_REMOVED end
+	if p.zone=='extra' then return LOCATION_EXTRA end
 	return LOCATION_HAND
 end
 --A monster the selector names, matching p.race, p.attr, p.level_max and p.atk_max, that can be Special Summoned
@@ -1307,7 +1336,8 @@ real_sel=function(c,p)
 	if k=='spell' and not c:IsSpell() then return false end
 	if k=='trap' and not c:IsTrap() then return false end
 	if k=='st' and not c:IsSpellTrap() then return false end
-	if p.stype and not c:IsType(REAL_STYPE[p.stype]) then return false end
+	if p.stype=='normal' then if not (c:IsSpellTrap() and c:GetType()&(TYPE_CONTINUOUS|TYPE_EQUIP|TYPE_FIELD|TYPE_QUICKPLAY|TYPE_RITUAL|TYPE_COUNTER)==0) then return false end
+	elseif p.stype and not c:IsType(REAL_STYPE[p.stype]) then return false end
 	if p.race and not c:IsRace(p.race) then return false end
 	if p.exclude_race and c:IsRace(p.exclude_race) then return false end
 	if p.attr and not c:IsAttribute(p.attr) then return false end
@@ -1323,6 +1353,8 @@ real_sel=function(c,p)
 	if p.token and not c:IsType(TYPE_TOKEN) then return false end
 	if p.not_token and c:IsType(TYPE_TOKEN) then return false end
 	if p.normal and not c:IsType(TYPE_NORMAL) then return false end
+	if p.non_effect and (not c:IsMonster() or c:IsType(TYPE_EFFECT)) then return false end
+	if p.tribute_summoned and not c:IsSummonType(SUMMON_TYPE_TRIBUTE) then return false end
 	if p.normal_summonable and not c:IsSummonableCard() then return false end
 	if p.frame and not c:IsType(REAL_FRAME[p.frame]) then return false end
 	if p.codes and not c:IsCode(table.unpack(p.codes)) then return false end
@@ -1337,7 +1369,10 @@ local REAL_LOC={mzone=LOCATION_MZONE,st=LOCATION_SZONE,field=LOCATION_ONFIELD,gy
 	deck=LOCATION_DECK,banished=LOCATION_REMOVED,field_gy=LOCATION_MZONE|LOCATION_GRAVE,
 	--Deck zones for mods' blocks (Discord Dec 19 #56/57: choose from the Deck too)
 	deck_gy=LOCATION_DECK|LOCATION_GRAVE,deck_hand=LOCATION_DECK|LOCATION_HAND,hand_gy=LOCATION_HAND|LOCATION_GRAVE,
-	deck_hand_gy=LOCATION_DECK|LOCATION_HAND|LOCATION_GRAVE}
+	deck_hand_gy=LOCATION_DECK|LOCATION_HAND|LOCATION_GRAVE,
+	--more places for mods' blocks (user, Dec 26)
+	extra=LOCATION_EXTRA,gy_banished=LOCATION_GRAVE|LOCATION_REMOVED,hand_field=LOCATION_HAND|LOCATION_ONFIELD,
+	hand_field_gy=LOCATION_HAND|LOCATION_ONFIELD|LOCATION_GRAVE}
 --The two location arguments (yours, your opponent's) of a block with side (you|opp|both) and zone.
 local function real_locs(p)
 	local l=p.zone=='hand_field' and (LOCATION_HAND|LOCATION_ONFIELD) or REAL_LOC[p.zone or 'mzone']
@@ -1350,7 +1385,8 @@ local function real_group(tp,p,except)
 	local l1,l2=real_locs(p)
 	return Duel.GetMatchingGroup(real_sel,tp,l1,l2,except,p)
 end
---Moves a group where p.to says (destroy|hand|grave|banish|deck|decktop|facedown|defense|attack).
+--Moves a group where p.to says (destroy|hand|grave|banish|banish_down|deck|decktop|deckbottom|give|facedown|defense|
+--attack|toggle). give: control goes to the other player.
 local function real_move(g,p)
 	if #g==0 then return 0 end
 	local to=p.to or 'destroy'
@@ -1360,6 +1396,12 @@ local function real_move(g,p)
 	elseif to=='banish' then return Duel.Remove(g,POS_FACEUP,REASON_EFFECT)
 	elseif to=='deck' then return Duel.SendtoDeck(g,nil,SEQ_DECKSHUFFLE,REASON_EFFECT)
 	elseif to=='decktop' then return Duel.SendtoDeck(g,nil,SEQ_DECKTOP,REASON_EFFECT)
+	elseif to=='deckbottom' then return Duel.SendtoDeck(g,nil,SEQ_DECKBOTTOM,REASON_EFFECT)
+	elseif to=='banish_down' then return Duel.Remove(g,POS_FACEDOWN,REASON_EFFECT)
+	elseif to=='give' then
+		local moved=0
+		for tc in g:Iter() do if Duel.GetControl(tc,1-tc:GetControler()) then moved=moved+1 end end
+		return moved
 	elseif to=='facedown' then return Duel.ChangePosition(g,POS_FACEDOWN_DEFENSE)
 	elseif to=='defense' then return Duel.ChangePosition(g,POS_FACEUP_DEFENSE)
 	elseif to=='attack' then return Duel.ChangePosition(g,POS_FACEUP_ATTACK)
@@ -1368,7 +1410,7 @@ local function real_move(g,p)
 end
 --The category each p.to destination announces (used for the block category and operation info).
 local REAL_MOVE_CAT={destroy=CATEGORY_DESTROY,hand=CATEGORY_TOHAND,grave=CATEGORY_TOGRAVE,banish=CATEGORY_REMOVE,
-	deck=CATEGORY_TODECK,decktop=CATEGORY_TODECK,facedown=CATEGORY_POSITION,defense=CATEGORY_POSITION,attack=CATEGORY_POSITION,toggle=CATEGORY_POSITION}
+	deck=CATEGORY_TODECK,decktop=CATEGORY_TODECK,deckbottom=CATEGORY_TODECK,banish_down=CATEGORY_REMOVE,give=CATEGORY_CONTROL,facedown=CATEGORY_POSITION,defense=CATEGORY_POSITION,attack=CATEGORY_POSITION,toggle=CATEGORY_POSITION}
 --Whether card c can be moved where p.to says (destroying is always allowed).
 local function real_can_move(c,p)
 	local to=p.to or 'destroy'
@@ -1376,7 +1418,9 @@ local function real_can_move(c,p)
 	elseif to=='hand' then return c:IsAbleToHand()
 	elseif to=='grave' then return c:IsAbleToGrave()
 	elseif to=='banish' then return c:IsAbleToRemove()
-	elseif to=='deck' or to=='decktop' then return c:IsAbleToDeck()
+	elseif to=='banish_down' then return c:IsAbleToRemove(c:GetControler(),POS_FACEDOWN)
+	elseif to=='give' then return c:IsControlerCanBeChanged()
+	elseif to=='deck' or to=='decktop' or to=='deckbottom' then return c:IsAbleToDeck()
 	else return c:IsCanChangePosition() end
 end
 --You control (side you, default) or your opponent controls at least p.n (default 1) cards the selector names.
@@ -1855,7 +1899,7 @@ R.Act={
 			--"sub" loses the amount (it gained it before, Discord Nov 21: "Five-Headed Dragon")
 			if p.mode=='sub' then value=-math.abs(p.n or 0) end
 			local e1=Effect.CreateEffect(e:GetHandler())
-			e1:SetType(EFFECT_TYPE_SINGLE) e1:SetCode(code) e1:SetValue(value) e1:SetReset(RESETS_STANDARD_PHASE_END)
+			e1:SetType(EFFECT_TYPE_SINGLE) e1:SetCode(code) e1:SetValue(value) e1:SetReset(lasting(p,nil,tp))
 			tc:RegisterEffect(e1)
 		end}),
 	atk_down=targeted({cat=CATEGORY_ATKCHANGE,target=true,loc1=0,loc2=LOCATION_MZONE,hint=HINTMSG_FACEUP,
@@ -1867,7 +1911,7 @@ R.Act={
 			e1:SetType(EFFECT_TYPE_SINGLE)
 			e1:SetCode(EFFECT_UPDATE_ATTACK)
 			e1:SetValue(-p.n*m)
-			e1:SetReset(RESETS_STANDARD_PHASE_END)
+			e1:SetReset(lasting(p,nil,tp))
 			tc:RegisterEffect(e1)
 		end}),
 	pos_def=targeted({cat=CATEGORY_POSITION,target=true,loc1=0,loc2=LOCATION_MZONE,hint=HINTMSG_POSCHANGE,
@@ -1967,7 +2011,7 @@ R.Act={
 				e1:SetType(EFFECT_TYPE_SINGLE)
 				e1:SetCode(code)
 				e1:SetValue(p.n or 0)
-				e1:SetReset(RESETS_STANDARD_DISABLE_PHASE_END)
+				e1:SetReset(lasting(p,RESETS_STANDARD_DISABLE_PHASE_END,tp))
 				c:RegisterEffect(e1)
 			end
 		end},
@@ -2223,10 +2267,7 @@ R.Act={
 					e1:SetCode(stat=='DEF' and EFFECT_UPDATE_DEFENSE or EFFECT_UPDATE_ATTACK)
 					e1:SetValue(value)
 					--how long it lasts (mods, Dec 8; randomizer.STAT_DURATIONS): the End Phase unless the block says otherwise
-					if p.duration=='permanent' then e1:SetReset(RESET_EVENT|RESETS_STANDARD)
-					elseif p.duration=='opp_turn' then e1:SetReset(RESETS_STANDARD_PHASE_END|RESET_OPPO_TURN)
-					elseif p.duration=='battle_phase' then e1:SetReset(RESET_EVENT|RESETS_STANDARD|RESET_PHASE|PHASE_BATTLE)
-					else e1:SetReset(RESETS_STANDARD_PHASE_END) end
+					e1:SetReset(lasting(p,nil,tp))
 					tc:RegisterEffect(e1)
 				end
 			end
@@ -3399,14 +3440,14 @@ R.Act.no_attack_facedown_turn={cat=0,
 	end}
 R.Act.all_your_monsters_dragon_turn={cat=0,
 	check=function(e,tp) return Duel.IsExistingMatchingCard(Card.IsFaceup,tp,LOCATION_MZONE,0,1,nil) end,
-	op=function(e,tp)
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
 		local g=Duel.GetMatchingGroup(Card.IsFaceup,tp,LOCATION_MZONE,0,nil)
 		for tc in aux.Next(g) do
 			local e1=Effect.CreateEffect(e:GetHandler())
 			e1:SetType(EFFECT_TYPE_SINGLE)
 			e1:SetCode(EFFECT_CHANGE_RACE)
 			e1:SetReset(RESETS_STANDARD_PHASE_END)
-			e1:SetValue(RACE_DRAGON)
+			e1:SetValue(p.race or RACE_DRAGON)
 			tc:RegisterEffect(e1)
 		end
 	end}
@@ -3603,14 +3644,14 @@ R.Act.opponent_tribute_monster={cat=0,
 	end}
 R.Act.hand_limit_7_duel={cat=0,player_target=true,
 	prep=function(e,tp) Duel.SetTargetPlayer(tp) end,
-	op=function(e,tp)
+	op=function(e,tp,eg,ep,ev,re,r,rp,p_)
 		local p=Duel.GetChainInfo(0,CHAININFO_TARGET_PLAYER)
 		local e1=Effect.CreateEffect(e:GetHandler())
 		e1:SetType(EFFECT_TYPE_FIELD)
 		e1:SetCode(EFFECT_HAND_LIMIT)
 		e1:SetProperty(EFFECT_FLAG_PLAYER_TARGET)
-		e1:SetTargetRange(1,0)
-		e1:SetValue(7)
+		e1:SetTargetRange(p_.who~='opp' and 1 or 0,(p_.who=='opp' or p_.who=='both') and 1 or 0)
+		e1:SetValue(p_.n or 7)
 		Duel.RegisterEffect(e1,p)
 	end}
 R.Act.discard_drawn_card={cat=CATEGORY_HANDES,
@@ -3640,12 +3681,12 @@ R.Act.cup_of_ace_effect={cat=CATEGORY_COIN+CATEGORY_DRAW,
 		if player then Duel.Draw(player,2,REASON_EFFECT) end
 	end}
 R.Act.indestructible_low_water_turn={cat=0,
-	op=function(e,tp)
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
 		local function protect(code)
 			local e1=Effect.CreateEffect(e:GetHandler())
 			e1:SetType(EFFECT_TYPE_FIELD)
 			e1:SetCode(code)
-			e1:SetTarget(function(se,c) return c:IsFaceup() and c:IsLevelBelow(3) and c:IsAttribute(ATTRIBUTE_WATER) end)
+			e1:SetTarget(function(se,c) return c:IsFaceup() and c:IsLevelBelow(p.level_max or 3) and c:IsAttribute(p.attr or ATTRIBUTE_WATER) end)
 			e1:SetTargetRange(LOCATION_MZONE,0)
 			e1:SetReset(RESET_PHASE|PHASE_END)
 			e1:SetValue(1)
@@ -3716,10 +3757,10 @@ R.Act.heal_1000_plus_named_gy={cat=CATEGORY_RECOVER,
 		if n>0 then Duel.Recover(player,500*n,REASON_EFFECT) end
 	end}
 R.Act.recover_per_banished={cat=CATEGORY_RECOVER,
-	prep=function(e,tp,eg)
+	prep=function(e,tp,eg,ep,ev,re,r,rp,p)
 		local n=eg:FilterCount(function(c) return not c:IsType(TYPE_TOKEN) end,nil)
-		Duel.SetTargetPlayer(tp) Duel.SetTargetParam(n*500)
-		Duel.SetOperationInfo(0,CATEGORY_RECOVER,nil,0,tp,n*500)
+		Duel.SetTargetPlayer(tp) Duel.SetTargetParam(n*(p.n or 500))
+		Duel.SetOperationInfo(0,CATEGORY_RECOVER,nil,0,tp,n*(p.n or 500))
 	end,
 	op=function(e,tp)
 		local p,n=Duel.GetChainInfo(0,CHAININFO_TARGET_PLAYER,CHAININFO_TARGET_PARAM)
@@ -3865,7 +3906,10 @@ R.Act.electric_lizard_lock_attacker={cat=0,op=function(e,tp)
 end}
 R.Act.dreamsprite_redirect={cat=0,target=true,loc1=LOCATION_MZONE,loc2=0,
 	filter=function(tc,e,tp,p) return tc:IsMonster() and tc~=e:GetHandler() end,
-	check=function() return true end,
+	check=function(e,tp)
+		return e:IsHasType(EFFECT_TYPE_TRIGGER_F)
+			or Duel.IsExistingMatchingCard(Card.IsMonster,tp,LOCATION_MZONE,0,1,e:GetHandler())
+	end,
 	prep=function(e,tp,eg,ep,ev,re,r,rp,p)
 		local f=function(tc,se,player,params) return tc:IsMonster() and tc~=se:GetHandler() end
 		local g=Duel.GetMatchingGroup(f,tp,LOCATION_MZONE,0,e:GetHandler(),e,tp,p)
@@ -5460,11 +5504,14 @@ R.Act.damage_battle_destroyer={cat=CATEGORY_DAMAGE,player_target=true,
 		Duel.Damage(player,damage,REASON_EFFECT)
 	end}
 R.Act.ultimate_offering_summon={cat=CATEGORY_SUMMON,
-	check=function(e,tp)
-		return Duel.GetMatchingGroupCount(Card.CanSummonOrSet,tp,LOCATION_HAND|LOCATION_MZONE,0,nil,true,nil)>0
+	group=function(tp,p)
+		return Duel.GetMatchingGroup(function(c) return real_sel(c,p) and c:CanSummonOrSet(true,nil) end,tp,LOCATION_HAND|LOCATION_MZONE,0,nil)
 	end,
-	op=function(e,tp)
-		local group=Duel.GetMatchingGroup(Card.CanSummonOrSet,tp,LOCATION_HAND|LOCATION_MZONE,0,nil,true,nil)
+	check=function(e,tp,eg,ep,ev,re,r,rp,p)
+		return #R.Act.ultimate_offering_summon.group(tp,p)>0
+	end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local group=R.Act.ultimate_offering_summon.group(tp,p)
 		if #group==0 then return end
 		Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_SUMMON)
 		local selected=group:Select(tp,1,1,nil)
@@ -5685,16 +5732,16 @@ U.fiber_reset={cat=CATEGORY_TODECK+CATEGORY_DRAW,
 	end}
 U.morphing_jar_effect={cat=CATEGORY_HANDES+CATEGORY_DRAW,
 	check=function() return true end,
-	prep=function(e,tp)
+	prep=function(e,tp,eg,ep,ev,re,r,rp,p)
 		Duel.SetOperationInfo(0,CATEGORY_HANDES,nil,0,PLAYER_ALL,0)
-		Duel.SetOperationInfo(0,CATEGORY_DRAW,nil,0,PLAYER_ALL,5)
+		Duel.SetOperationInfo(0,CATEGORY_DRAW,nil,0,PLAYER_ALL,p.n or 5)
 	end,
-	op=function(e,tp)
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
 		local g=Duel.GetFieldGroup(tp,LOCATION_HAND,LOCATION_HAND)
 		if #g>0 then Duel.SendtoGrave(g,REASON_DISCARD|REASON_EFFECT) end
 		Duel.BreakEffect()
-		Duel.Draw(tp,5,REASON_EFFECT)
-		Duel.Draw(1-tp,5,REASON_EFFECT)
+		Duel.Draw(tp,p.n or 5,REASON_EFFECT)
+		Duel.Draw(1-tp,p.n or 5,REASON_EFFECT)
 	end}
 --Parasite Paracide.
 U.parasite={cat=CATEGORY_TODECK,deck_reverse=true,
@@ -6629,6 +6676,18 @@ R.Act.taunt_force_attack_target={cat=0,target=true,loc1=LOCATION_MZONE,loc2=0,
 		eff:SetLabel(tc:GetRealFieldID())
 		eff:SetReset(RESET_PHASE|PHASE_END)
 		Duel.RegisterEffect(eff,tp)
+		--review Dec 25c (Discord): the text says they must attack. Taunt itself only limits which monster an attack may
+		--choose, so an opponent that did not want to attack simply did not. Only while the target is still there.
+		local must=Effect.CreateEffect(e:GetHandler())
+		must:SetType(EFFECT_TYPE_FIELD)
+		must:SetCode(EFFECT_MUST_ATTACK)
+		must:SetTargetRange(0,LOCATION_MZONE)
+		must:SetLabel(tc:GetRealFieldID())
+		must:SetCondition(function(e)
+			return Duel.IsExistingMatchingCard(function(c) return c:GetRealFieldID()==e:GetLabel() end,e:GetOwnerPlayer(),LOCATION_MZONE,0,1,nil)
+		end)
+		must:SetReset(RESET_PHASE|PHASE_END)
+		Duel.RegisterEffect(must,tp)
 	end}
 R.Act.staunch_defender_attack_target={cat=0,target=true,loc1=LOCATION_MZONE,loc2=0,
 	filter=function(c) return c:IsFaceup() end,
@@ -7317,18 +7376,18 @@ R.Act.cold_wave={cat=0,
 		Duel.RegisterEffect(e2,tp)
 	end}
 R.Act.limiter_removal={cat=CATEGORY_ATKCHANGE+CATEGORY_DESTROY,damage_step=true,
-	check=function(e,tp)
-		return Duel.IsExistingMatchingCard(function(c) return c:IsFaceup() and c:IsRace(RACE_MACHINE) end,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p)
+		return Duel.IsExistingMatchingCard(function(c) return c:IsFaceup() and c:IsRace((p.race or RACE_MACHINE)) end,
 			tp,LOCATION_MZONE,0,1,nil)
 	end,
-	prep=function(e,tp)
-		local g=Duel.GetMatchingGroup(function(c) return c:IsFaceup() and c:IsRace(RACE_MACHINE) end,
+	prep=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local g=Duel.GetMatchingGroup(function(c) return c:IsFaceup() and c:IsRace((p.race or RACE_MACHINE)) end,
 			tp,LOCATION_MZONE,0,nil)
 		Duel.SetOperationInfo(0,CATEGORY_ATKCHANGE,g,#g,0,0)
 		Duel.SetOperationInfo(0,CATEGORY_DESTROY,g,#g,0,0)
 	end,
-	op=function(e,tp)
-		local g=Duel.GetMatchingGroup(function(c) return c:IsFaceup() and c:IsRace(RACE_MACHINE) and not c:IsImmuneToEffect(e) end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local g=Duel.GetMatchingGroup(function(c) return c:IsFaceup() and c:IsRace((p.race or RACE_MACHINE)) and not c:IsImmuneToEffect(e) end,
 			tp,LOCATION_MZONE,0,nil)
 		for tc in g:Iter() do
 			local e1=Effect.CreateEffect(e:GetHandler())
@@ -8042,6 +8101,9 @@ R.Aura={
 	your_stat_mod_aura=function(e,p)
 		e:SetType(EFFECT_TYPE_FIELD)
 		e:SetCode(p.stat=='DEF' and EFFECT_UPDATE_DEFENSE or EFFECT_UPDATE_ATTACK)
+		--Dec 25 (Discord): its text always says "during the Battle Phase", so it checks that itself; it relied on a
+		--separately dealt battle_phase condition and applied in every phase without one.
+		e:SetCondition(function() return Duel.IsBattlePhase() end)
 		e:SetTargetRange(LOCATION_MZONE,0)
 		e:SetTarget(function(se,c) return real_sel(c,p) end)
 		e:SetValue(p.sign=='minus' and -p.n or p.n)
@@ -8068,12 +8130,12 @@ R.Aura={
 		e2:SetTarget(target)
 		c:RegisterEffect(e2)
 	end,
-	hand_limit_opp=function(e)
+	hand_limit_opp=function(e,p)
 		e:SetType(EFFECT_TYPE_FIELD)
 		e:SetCode(EFFECT_HAND_LIMIT)
 		e:SetProperty(EFFECT_FLAG_PLAYER_TARGET)
-		e:SetTargetRange(0,1)
-		e:SetValue(5)
+		e:SetTargetRange(p.who and p.who~='opp' and 1 or 0,p.who~='you' and 1 or 0)
+		e:SetValue(p.n or 5)
 	end,
 	no_attack_race_opp=function(e,p)
 		e:SetType(EFFECT_TYPE_FIELD)
@@ -8309,7 +8371,7 @@ R.Aura={
 		e2:SetRange(LOCATION_SZONE)
 		e2:SetOperation(function(se,tp,eg,ep,ev,re,r,rp)
 			if re:IsHasType(EFFECT_TYPE_ACTIVATE) and re:IsTrapEffect() and c:GetFlagEffect(1)>0 then
-				Duel.Damage(rp,1000,REASON_EFFECT)
+				Duel.Damage(rp,p.n or 1000,REASON_EFFECT)
 			end
 		end)
 		c:RegisterEffect(e2)
@@ -14246,6 +14308,7 @@ end
 --them. target() records which cards each action's prep added; while an action resolves, GetFirstTarget/GetTargetCards
 --return those (an action without its own targets reads the targeting action's), but only when another action added
 --targets too: a card with one targeting action is unchanged.
+R.STOP='stop'
 local act_targets={}
 local act_now=nil
 local base_first,base_tcards=Duel.GetFirstTarget,Duel.GetTargetCards
@@ -14271,12 +14334,31 @@ local function act_own_targets(p)
 	if mine and #mine<n then return mine end
 	return nil
 end
+--The player and number the current chain link was given (Duel.SetTargetPlayer, Duel.SetTargetParam).
+local function chain_player() return Duel.GetChainInfo(0,CHAININFO_TARGET_PLAYER,CHAININFO_TARGET_PARAM) end
+--A chain link keeps one player and one number, so with "inflict 500 damage to your opponent for each ..., then gain 400
+--LP for each ..." the LP gain's player took the damage as well (audit of Dec 26). Each act gets back what its own prep
+--chose, unless another card changed the player since.
+local function act_own_player(p)
+	local cid=Duel.GetChainInfo(0,CHAININFO_CHAIN_ID)
+	local rec=cid and act_targets[cid]
+	local mine=rec and rec.players[p]
+	if not mine then return end
+	local player,param=chain_player()
+	if player~=rec.player or param~=rec.param then return end
+	if mine.player==player and mine.param==param then return end
+	Duel.SetTargetPlayer(mine.player) Duel.SetTargetParam(mine.param)
+	rec.player,rec.param=mine.player,mine.param
+end
 --Target function of the effect. Its second return value tells whether some act targets. chkc: re-check a chosen
 --target; chk==0: every act that must be possible is (the first one and the targeting ones); otherwise each act
 --announces itself with prep.
 local function target(rand)
 	local tact
 	for _,p in ipairs(rand.acts) do local a=R.Act[p.k] if a.target and not a.notarget then tact=p end end
+	--a block that holds others (mod-blocks.lua) may target through them
+	local held=false
+	for _,p in ipairs(rand.acts) do local a=R.Act[p.k] if a.holds_target and a.holds_target(p) then held=true end end
 	return function(e,tp,eg,ep,ev,re,r,rp,chk,chkc)
 		if chkc then
 			if not tact then return false end
@@ -14299,7 +14381,7 @@ local function target(rand)
 			cost_room=false
 			return ok
 		end
-		local own,cid={},Duel.GetChainInfo(0,CHAININFO_CHAIN_ID)
+		local own,players,cid={},{},Duel.GetChainInfo(0,CHAININFO_CHAIN_ID)
 		for _,p in ipairs(rand.acts) do
 			local a=R.Act[p.k]
 			if a.prep then
@@ -14311,10 +14393,18 @@ local function target(rand)
 				local mine={}
 				if g then for tc in aux.Next(g) do if not seen[tc] then mine[#mine+1]=tc end end end
 				if #mine>0 then own[p]=mine end
+				if a.player_target then
+					local player,param=chain_player()
+					players[p]={player=player,param=param}
+				end
 			end
 		end
-		if cid then act_targets[cid]={own=own,tact=tact} end
-	end,tact~=nil
+		if cid then
+			local player,param=chain_player()
+			act_targets[cid]={own=own,tact=tact,players=players,player=player,param=param}
+		end
+		if limit(rand,'no_response') then Duel.SetChainLimit(function(_,rp_,tp_) return tp_==rp_ end) end
+	end,tact~=nil or held
 end
 
 --Time Wizard's loss as one block (Nov 19): destroy as many monsters you control as possible, and if you do, take
@@ -14401,8 +14491,11 @@ local function operation(rand)
 				if i>1 then Duel.BreakEffect() end
 				local prev=act_now
 				act_now=act_own_targets(p)
+				act_own_player(p)
 				last=R.Act[p.k].op(e,tp,eg,ep,ev,re,r,rp,p,m or 1,rand)
 				act_now=prev
+				--the opponent paid to stop it (mod-blocks.lua opp_can_stop)
+				if last==R.STOP then return end
 			end
 		end
 		if not w then run(rand.acts)
@@ -14444,7 +14537,9 @@ local function activated(c,id,rand)
 	end
 	local range=home(slot)
 	for _,p in ipairs(rand.acts) do
-		if R.Act[p.k].hand then range=LOCATION_HAND|LOCATION_DECK end
+		--review Dec 25c (Discord): from the hand only, as these effects' texts say. With the Deck here too, a trigger such
+		--as "Special Summon this card from your hand" activated in the Deck and then did nothing.
+		if R.Act[p.k].hand then range=LOCATION_HAND end
 		if R.Act[p.k].grave then range=LOCATION_GRAVE end
 		if R.Act[p.k].banished then range=LOCATION_REMOVED end
 	end
@@ -14525,6 +14620,13 @@ local function activated(c,id,rand)
 	local soft=clones and function() e:SetCountLimit(1,0,EFFECT_COUNT_CODE_SINGLE) end or function() e:SetCountLimit(1) end
 	if limit(rand,'opt') then soft()
 	elseif limit(rand,'hopt') then e:SetCountLimit(1,id,(ONE_SHOT[slot] or equips_self) and EFFECT_COUNT_CODE_OATH or 0)
+	elseif limit(rand,'opt_chain') then e:SetCountLimit(1,0,EFFECT_COUNT_CODE_CHAIN)
+	elseif limit(rand,'opt_faceup') then e:SetCountLimit(1) e:SetProperty(e:GetProperty()|EFFECT_FLAG_NO_TURN_RESET)
+	elseif limit(rand,'opt_n') then
+		--up to p.n times per turn: this effect of this card, or by card name for a card that is used up
+		local times=limit(rand,'opt_n').n or 2
+		if ONE_SHOT[slot] or equips_self then e:SetCountLimit(times,id,EFFECT_COUNT_CODE_OATH)
+		elseif clones then e:SetCountLimit(times,0,EFFECT_COUNT_CODE_SINGLE) else e:SetCountLimit(times) end
 	elseif limit(rand,'once_duel') then e:SetCountLimit(1,id,((ONE_SHOT[slot] or equips_self) and EFFECT_COUNT_CODE_OATH or 0)|EFFECT_COUNT_CODE_DUEL)
 	elseif evt and evt.once then soft() end
 	e:SetCondition(function(e,tp,eg,ep,ev,re,r,rp)
@@ -14796,10 +14898,10 @@ R.Act.spell_absorbing_life={cat=CATEGORY_POSITION+CATEGORY_RECOVER,
 		Duel.SetOperationInfo(0,CATEGORY_POSITION,nil,0,PLAYER_ALL,LOCATION_MZONE)
 		Duel.SetOperationInfo(0,CATEGORY_RECOVER,nil,0,tp,0)
 	end,
-	op=function(e,tp)
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
 		local g=Duel.GetMatchingGroup(Card.IsFacedown,tp,LOCATION_MZONE,LOCATION_MZONE,nil)
 		if #g>0 then Duel.ChangePosition(g,POS_FACEUP_ATTACK,POS_FACEUP_ATTACK,POS_FACEUP_DEFENSE,POS_FACEUP_DEFENSE,true) end
-		local n=Duel.GetMatchingGroupCount(aux.FaceupFilter(Card.IsType,TYPE_EFFECT),tp,LOCATION_MZONE,LOCATION_MZONE,nil)*400
+		local n=Duel.GetMatchingGroupCount(aux.FaceupFilter(Card.IsType,TYPE_EFFECT),tp,LOCATION_MZONE,LOCATION_MZONE,nil)*(p.n or 400)
 		if n>0 then Duel.Recover(tp,n,REASON_EFFECT) end
 	end}
 
@@ -19179,7 +19281,12 @@ R.Act.supply_fusion_materials={cat=CATEGORY_TOHAND,target=true,loc1=LOCATION_GRA
 	filter=function(tc,e,tp)
 		return tc:IsReason(REASON_FUSION) and tc:IsMonster() and tc:IsAbleToHand()
 	end,
-	check=function() return true end,
+	--"You can target 2 ..." needs 2 to target (Dec 26); a mandatory effect is activated either way
+	check=function(e,tp)
+		return e:IsHasType(EFFECT_TYPE_TRIGGER_F) or Duel.IsExistingMatchingCard(function(tc)
+			return tc:IsReason(REASON_FUSION) and tc:IsMonster() and tc:IsAbleToHand()
+		end,tp,LOCATION_GRAVE,0,2,nil)
+	end,
 	prep=function(e,tp)
 		local g=Duel.GetMatchingGroup(function(tc)
 			return tc:IsReason(REASON_FUSION) and tc:IsMonster() and tc:IsAbleToHand()
@@ -19717,7 +19824,8 @@ R.Rule.arcana_knight_joker={reg=function(c)
 		Duel.DiscardHand(tp,filter,1,1,REASON_COST|REASON_DISCARD,nil)
 	end)
 	negate:SetTarget(function(_,tp,eg,ep,ev,re,r,rp,chk)
-		if chk==1 then Duel.SetOperationInfo(0,CATEGORY_DISABLE,eg,1,0,0) end
+		if chk==0 then return true end -- Dec 25: nil here meant "cannot activate"
+		Duel.SetOperationInfo(0,CATEGORY_DISABLE,eg,1,0,0)
 	end)
 	negate:SetOperation(function(_,_,_,_,ev) Duel.NegateEffect(ev) end)
 	c:RegisterEffect(negate)
@@ -20295,6 +20403,7 @@ R.Rule.cyber_jar={reg=function(c)
 	effect:SetCategory(CATEGORY_DESTROY+CATEGORY_SPECIAL_SUMMON+CATEGORY_TOHAND)
 	effect:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_FLIP)
 	effect:SetTarget(function(_,tp,eg,ep,ev,re,r,rp,chk)
+		if chk==0 then return true end -- Dec 25: nil here meant "cannot activate"
 		if chk==1 then
 			local g=Duel.GetFieldGroup(tp,LOCATION_MZONE,LOCATION_MZONE)
 			Duel.SetOperationInfo(0,CATEGORY_DESTROY,g,#g,0,0)
@@ -20335,47 +20444,58 @@ R.Rule.cyber_jar={reg=function(c)
 end}
 
 R.Rule.morphing_jar_two={reg=function(c)
+	-- Dec 25 (flag 0a0fb13e, Discord): written after the official Morphing Jar #2 (c79106360). The target answered
+	-- nothing to chk==0, so the FLIP never activated, and the excavation reread the same top card (endless on a Spell).
 	local effect=Effect.CreateEffect(c)
 	effect:SetCategory(CATEGORY_SPECIAL_SUMMON+CATEGORY_TODECK+CATEGORY_TOGRAVE)
 	effect:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_FLIP)
 	effect:SetTarget(function(_,tp,eg,ep,ev,re,r,rp,chk)
-		if chk==1 then Duel.SetPossibleOperationInfo(0,CATEGORY_SPECIAL_SUMMON,nil,0,PLAYER_ALL,LOCATION_DECK) end
+		if chk==0 then return true end
+		Duel.SetOperationInfo(0,CATEGORY_TODECK,nil,1,PLAYER_ALL,LOCATION_MZONE)
+		Duel.SetPossibleOperationInfo(0,CATEGORY_SPECIAL_SUMMON,nil,0,PLAYER_ALL,LOCATION_DECK)
 	end)
-	effect:SetOperation(function(e,tp)
-		local onfield=Duel.GetFieldGroup(tp,LOCATION_MZONE,LOCATION_MZONE)
-		if #onfield==0 then return end
-		Duel.SendtoDeck(onfield,nil,SEQ_DECKSHUFFLE,REASON_EFFECT)
-		local shuffled=Duel.GetOperatedGroup()
-		local counts={shuffled:FilterCount(function(tc,p) return tc:IsMonster() and tc:GetOwner()==p end,nil,tp),shuffled:FilterCount(function(tc,p) return tc:IsMonster() and tc:GetOwner()==p end,nil,1-tp)}
-		for _,p in ipairs({tp,1-tp}) do
-			local need=counts[p==tp and 1 or 2]
-			if need>0 then
-				local excavated=Group.CreateGroup()
-				local found=0
-				while found<need and Duel.GetFieldGroupCount(p,LOCATION_DECK,0)>0 do
-					Duel.ConfirmDecktop(p,1)
-					local top=Duel.GetDecktopGroup(p,1)
-					local tc=top:GetFirst()
-					if not tc then break end
-					excavated:AddCard(tc)
-					if tc:IsMonster() then found=found+1 end
-				end
-				local summonable=excavated:Filter(function(tc,se,player) return tc:IsMonster() and tc:IsLevelBelow(4) and tc:IsCanBeSpecialSummoned(se,0,player,false,false,POS_FACEDOWN_DEFENSE) end,nil,e,p)
-				local ft=Duel.GetLocationCount(p,LOCATION_MZONE)
-				local chosen=summonable
-				if #chosen>ft then
-					Duel.Hint(HINT_SELECTMSG,p,HINTMSG_SPSUMMON)
-					chosen=summonable:Select(p,ft,ft,nil)
-				end
-				local remain=excavated:Clone(); remain:Sub(chosen)
-				for tc in chosen:Iter() do
-					Duel.DisableShuffleCheck()
-					Duel.SpecialSummonStep(tc,0,p,p,false,false,POS_FACEDOWN_DEFENSE)
-				end
-				if #remain>0 then Duel.SendtoGrave(remain,REASON_EFFECT|REASON_EXCAVATE) end
-			end
+	-- Excavate p's Deck from the top until `need` monsters are revealed; Set the Level 4 or lower ones, send the rest to the GY.
+	local function excavate(e,p,need)
+		local deck=Duel.GetFieldGroup(p,LOCATION_DECK,0)
+		local size=#deck
+		if size==0 then return nil end
+		local by_seq={}
+		for tc in deck:Iter() do if tc:IsMonster() then by_seq[tc:GetSequence()]=tc end end
+		local found=Group.CreateGroup()
+		local last=nil
+		local seq=size-1
+		while #found<need and seq>=0 do
+			if by_seq[seq] then found:AddCard(by_seq[seq]); last=by_seq[seq] end
+			seq=seq-1
 		end
+		local revealed=last and size-last:GetSequence() or size
+		Duel.ConfirmDecktop(p,revealed)
+		local chosen=found:Filter(function(tc,se,player) return tc:IsLevelBelow(4) and tc:IsCanBeSpecialSummoned(se,0,player,false,false,POS_FACEDOWN_DEFENSE) end,nil,e,p)
+		local ft=Duel.GetLocationCount(p,LOCATION_MZONE)
+		if #chosen>ft then
+			Duel.Hint(HINT_SELECTMSG,p,HINTMSG_SPSUMMON)
+			chosen=chosen:Select(p,ft,ft,nil)
+		end
+		for tc in chosen:Iter() do
+			Duel.DisableShuffleCheck()
+			Duel.SpecialSummonStep(tc,0,p,p,false,false,POS_FACEDOWN_DEFENSE)
+		end
+		if revealed-#chosen>0 then Duel.DiscardDeck(p,revealed-#chosen,REASON_EFFECT|REASON_EXCAVATE) end
+		return chosen
+	end
+	effect:SetOperation(function(e,tp)
+		local onfield=Duel.GetMatchingGroup(function(tc) return not tc:IsStatus(STATUS_BATTLE_DESTROYED) and tc:IsAbleToDeck() end,tp,LOCATION_MZONE,LOCATION_MZONE,nil)
+		if #onfield==0 then return end
+		Duel.SendtoDeck(onfield,nil,SEQ_DECKTOP,REASON_EFFECT)
+		-- Only monsters that went back to a Main Deck count; Extra Deck monsters return to the Extra Deck.
+		local returned=Duel.GetOperatedGroup():Match(function(tc) return tc:IsLocation(LOCATION_DECK) and tc:IsMonster() end,nil)
+		local counts={[tp]=returned:FilterCount(Card.IsControler,nil,tp),[1-tp]=returned:FilterCount(Card.IsControler,nil,1-tp)}
+		for _,p in ipairs({tp,1-tp}) do if counts[p]>0 then Duel.ShuffleDeck(p) end end
+		Duel.BreakEffect()
+		local set={}
+		for _,p in ipairs({tp,1-tp}) do if counts[p]>0 then set[p]=excavate(e,p,counts[p]) end end
 		Duel.SpecialSummonComplete()
+		for _,p in ipairs({tp,1-tp}) do if set[p] and #set[p]>0 then Duel.ShuffleSetCard(set[p]) end end
 	end)
 	c:RegisterEffect(effect)
 end}
@@ -20781,15 +20901,15 @@ R.Act.relinquished_absorb={cat=CATEGORY_EQUIP+CATEGORY_CONTROL+CATEGORY_ATKCHANG
 		c:RegisterEffect(damage)
 	end}
 R.Act.draw_until_seven={cat=CATEGORY_DRAW,player_target=true,
-	check=function(e,tp) return Duel.IsPlayerCanDraw(1-tp) and Duel.GetFieldGroupCount(1-tp,LOCATION_HAND,0)<7 end,
-	prep=function(e,tp)
+	check=function(e,tp,eg,ep,ev,re,r,rp,p) return Duel.IsPlayerCanDraw(1-tp) and Duel.GetFieldGroupCount(1-tp,LOCATION_HAND,0)<(p.n or 7) end,
+	prep=function(e,tp,eg,ep,ev,re,r,rp,p)
 		Duel.SetTargetPlayer(1-tp)
 		local hand_count=Duel.GetFieldGroupCount(1-tp,LOCATION_HAND,0)
-		if hand_count<7 then Duel.SetOperationInfo(0,CATEGORY_DRAW,nil,7-hand_count,1-tp,0) end
+		if hand_count<(p.n or 7) then Duel.SetOperationInfo(0,CATEGORY_DRAW,nil,(p.n or 7)-hand_count,1-tp,0) end
 	end,
-	op=function(e,tp)
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
 		local player=Duel.GetChainInfo(0,CHAININFO_TARGET_PLAYER)
-		local count=7-Duel.GetFieldGroupCount(player,LOCATION_HAND,0)
+		local count=(p.n or 7)-Duel.GetFieldGroupCount(player,LOCATION_HAND,0)
 		if count>0 and Duel.IsPlayerCanDraw(player) then Duel.Draw(player,count,REASON_EFFECT) end
 	end}
 R.Act.control_all_low_level_opp={cat=CATEGORY_CONTROL,
@@ -24567,7 +24687,8 @@ R.Aura.ms_judge=function(e,p,field,c)
 	negate:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
 	negate:SetCode(EVENT_CHAIN_SOLVING)
 	negate:SetRange(LOCATION_MZONE)
-	negate:SetCountLimit(1,c:GetCode())
+	--not GetCode: a card also treated as a named one returns two codes, and the second is no count flag (Dec 26)
+	negate:SetCountLimit(1,c:GetOriginalCode())
 	negate:SetCondition(function(e,tp,eg,ep,ev,re,r,rp)
 		return rp~=tp and Duel.IsChainDisablable(ev) and c:GetFlagEffect(1)>0
 	end)
@@ -24814,27 +24935,27 @@ R.Act.destroy_battling_monster={cat=CATEGORY_DESTROY,
 	end}
 R.Act.self_atk_double={cat=CATEGORY_ATKCHANGE,
 	check=function(e) return e:GetHandler():IsFaceup() end,
-	op=function(e)
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
 		local c=e:GetHandler()
 		if not c:IsRelateToEffect(e) or not c:IsFaceup() then return 0 end
 		local e1=Effect.CreateEffect(c)
 		e1:SetType(EFFECT_TYPE_SINGLE)
 		e1:SetCode(EFFECT_SET_ATTACK_FINAL)
 		e1:SetValue(c:GetAttack()*2)
-		e1:SetReset(RESETS_STANDARD_DISABLE_PHASE_END)
+		e1:SetReset(lasting(p,RESETS_STANDARD_DISABLE_PHASE_END,tp))
 		c:RegisterEffect(e1)
 		return 1
 	end}
 R.Act.self_atk_halve={cat=CATEGORY_ATKCHANGE,
 	check=function(e) return e:GetHandler():IsFaceup() end,
-	op=function(e)
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
 		local c=e:GetHandler()
 		if not c:IsRelateToEffect(e) or not c:IsFaceup() then return 0 end
 		local e1=Effect.CreateEffect(c)
 		e1:SetType(EFFECT_TYPE_SINGLE)
 		e1:SetCode(EFFECT_SET_ATTACK_FINAL)
 		e1:SetValue(math.ceil(c:GetAttack()/2))
-		e1:SetReset(RESETS_STANDARD_DISABLE_PHASE_END)
+		e1:SetReset(lasting(p,RESETS_STANDARD_DISABLE_PHASE_END,tp))
 		c:RegisterEffect(e1)
 		return 1
 	end}
@@ -24945,7 +25066,7 @@ R.Act.stat_gain_target_sel={cat=CATEGORY_ATKCHANGE,target=true,locs=real_locs,
 		e1:SetType(EFFECT_TYPE_SINGLE)
 		e1:SetCode(EFFECT_UPDATE_ATTACK)
 		e1:SetValue((p.n or 0)*(m or 1))
-		e1:SetReset(RESETS_STANDARD_PHASE_END)
+		e1:SetReset(lasting(p,nil,tp))
 		tc:RegisterEffect(e1)
 		return 1
 	end}
@@ -25049,7 +25170,15 @@ R.State.field_any_sel=function(e,tp,p)
 	end
 	return false
 end
+--Audit of Dec 26: these could be activated, again and again, with no monster to destroy, turn or return. A mandatory
+--effect is activated either way.
+local function needs_monster(own,opp,filter)
+	return function(e,tp)
+		return e:IsHasType(EFFECT_TYPE_TRIGGER_F) or Duel.IsExistingMatchingCard(filter,tp,own,opp,1,nil)
+	end
+end
 R.Act.flip_all_facedown_def_no_flip={cat=CATEGORY_POSITION,
+	check=needs_monster(LOCATION_MZONE,LOCATION_MZONE,function(c) return c:IsPosition(POS_FACEDOWN_DEFENSE) end),
 	prep=function(e,tp)
 		local g=Duel.GetMatchingGroup(Card.IsPosition,tp,LOCATION_MZONE,LOCATION_MZONE,nil,POS_FACEDOWN_DEFENSE)
 		Duel.SetOperationInfo(0,CATEGORY_POSITION,g,#g,0,0)
@@ -25812,6 +25941,7 @@ R.Rule.summon_lock_except_named={reg=function(c,rand,p,range,cond)
 	end
 end}
 R.Act.destroy_opp_faceup_burn_atk={cat=CATEGORY_DESTROY+CATEGORY_DAMAGE,
+	check=needs_monster(0,LOCATION_MZONE,Card.IsFaceup),
 	op=function(e,tp)
 		local g=Duel.GetMatchingGroup(Card.IsFaceup,tp,0,LOCATION_MZONE,nil)
 		if #g==0 or not Duel.SelectYesNo(tp,aux.Stringid(e:GetHandler():GetOriginalCode(),0)) then return 0 end
@@ -26815,14 +26945,14 @@ R.Act.target_gain_atk_equal_def={cat=CATEGORY_ATKCHANGE,target=true,locs=real_lo
 		local g=Duel.SelectTarget(tp,R.Act.target_gain_atk_equal_def.filter,tp,l1,l2,1,1,nil,e,tp,p)
 		Duel.SetOperationInfo(0,CATEGORY_ATKCHANGE,g,1,0,0)
 	end,
-	op=function(e)
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
 		local tc=Duel.GetFirstTarget()
 		if not (relate(e,tc) and tc:IsFaceup()) then return 0 end
 		local e1=Effect.CreateEffect(e:GetHandler())
 		e1:SetType(EFFECT_TYPE_SINGLE)
 		e1:SetCode(EFFECT_UPDATE_ATTACK)
 		e1:SetValue(tc:GetDefense())
-		e1:SetReset(RESETS_STANDARD_PHASE_END)
+		e1:SetReset(lasting(p,nil,tp))
 		tc:RegisterEffect(e1)
 		return 1
 	end}
@@ -27709,6 +27839,9 @@ R.Act.banish_self_act={cat=CATEGORY_REMOVE,
 		return Duel.Remove(c,POS_FACEUP,REASON_EFFECT)
 	end}
 R.Act.destroy_extreme_all={cat=CATEGORY_DESTROY,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p)
+		return e:IsHasType(EFFECT_TYPE_TRIGGER_F) or #real_extreme_group(tp,p)>0
+	end,
 	prep=function(e,tp,eg,ep,ev,re,r,rp,p)
 		local g=real_extreme_group(tp,p)
 		if #g>0 then Duel.SetOperationInfo(0,CATEGORY_DESTROY,g,#g,0,0) end
@@ -29690,6 +29823,7 @@ R.Event.returned_to_hand_sel={build=function(p)
 	end}
 end}
 R.Act.opp_returns_own_monster={cat=CATEGORY_TOHAND,
+	check=needs_monster(0,LOCATION_MZONE,Card.IsAbleToHand),
 	prep=function(e,tp)
 		local g=Duel.GetMatchingGroup(Card.IsAbleToHand,tp,0,LOCATION_MZONE,nil)
 		Duel.SetOperationInfo(0,CATEGORY_TOHAND,g,1,0,0)
@@ -29864,7 +29998,7 @@ R.Act.set_atk_all_turn={cat=CATEGORY_ATKCHANGE,
 			atk:SetType(EFFECT_TYPE_SINGLE)
 			atk:SetCode(EFFECT_SET_ATTACK_FINAL)
 			atk:SetValue(p.n or 0)
-			atk:SetReset(RESET_EVENT|RESETS_STANDARD|RESET_PHASE|PHASE_END)
+			atk:SetReset(lasting(p,nil,tp))
 			tc:RegisterEffect(atk)
 		end
 		return #g
@@ -29980,6 +30114,18 @@ R.Aura.destroy_card_target_nth_standby=function(e,p,field,c)
 	end)
 end
 --end of Dec 7 splits
+--What mod-blocks.lua (the Mod Maker's own blocks, user Dec 26) uses from this file. It is loaded only by cards and
+--relics that hold one of its blocks.
+R.lib={real_sel=real_sel,real_locs=real_locs,real_group=real_group,real_move=real_move,real_can_move=real_can_move,
+	real_loc=REAL_LOC,move_cat=REAL_MOVE_CAT,ss_loc=real_ss_loc,ss_room=ss_room,lasting=lasting,home=home,
+	--runs f with `list` as the cards Duel.GetFirstTarget and Duel.GetTargetCards return
+	with_targets=function(list,f)
+		local prev=act_now
+		act_now=list or prev
+		local out=f()
+		act_now=prev
+		return out
+	end}
 --Card actions and conditions in mod relics (mod_relic_blocks.py "c:<key>" blocks; user, Dec 12: "add a lot more blocks to
 --the relic maker, reuse a lot of the card blocks"). A relic's effect is a global continuous effect: no card of its own and
 --no chain. So the target of a targeting action is chosen here and given to it as Duel.GetFirstTarget/GetTargetCards would
@@ -30000,7 +30146,7 @@ function Randomizer.RelicAct(e,tp,eg,ep,ev,re,r,rp,p,rand)
 		if a.target and not a.notarget then
 			local l1,l2=a.loc1,a.loc2 if a.locs then l1,l2=a.locs(p) end
 			Duel.Hint(HINT_SELECTMSG,tp,a.hint or HINTMSG_TARGET)
-			local g=Duel.SelectMatchingCard(tp,function(c) return a.filter(c,e,tp,p) end,tp,l1 or 0,l2 or 0,1,1,nil)
+			local g=Duel.SelectMatchingCard(tp,function(c) return a.filter(c,e,tp,p) end,tp,l1 or 0,l2 or 0,1,a.multi and p.n or 1,nil)
 			if #g==0 then return false end
 			Duel.HintSelection(g)
 			for tc in g:Iter() do tc:CreateEffectRelation(e) end

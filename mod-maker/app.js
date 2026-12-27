@@ -84,7 +84,9 @@ import { renderDeckBuilder } from "./deck-builder.js";
 // What each feature does (user, Dec 11): page intros, field help, the guide, search by what a field does.
 import { INTROS, SEARCH_EXTRA, helpFor } from "./help.js";
 import { watch, withTerms, openGuide } from "./explain.js";
-import { setArchetypeRows } from "./archetypes.js";
+import { setArchetypeRows, setGameSetcodes } from "./archetypes.js";
+import { textInputs } from "./translations.js";
+import { fillArchetypesSoon } from "./edopro.js";
 import { loadDeps } from "./deps.js";
 import { renderDependencies } from "./pages/dependencies.js";
 
@@ -1548,6 +1550,10 @@ const LANG_NAMES = {
   ko: "한국어",
   pt: "Português",
   zh: "中文",
+  tr: "Türkçe",
+  id: "Bahasa Indonesia",
+  "zh-tw": "繁體中文",
+  ar: "العربية",
 };
 // The Translations page: texts of the mod per language, written to i18n/<lang>.json.
 function renderTexts(rerender) {
@@ -1744,75 +1750,79 @@ function renderTexts(rerender) {
       rerender,
     ),
   );
-  // The mod's own cards, as a table: name and text per card.
-  const cards = [
-    ...(project.files["cards/cards.json"]?.add || [])
-      .filter((card) => card.id)
-      .map((card) => [String(card.id), card.name, card.desc || cardText(card)]),
-    ...Object.entries(project.files["cards/cards.json"]?.change || {}).map(
-      ([id, change]) => [
+  // The mod's cards and relics, as tables: name and text of each.
+  const cards = project.files["cards/cards.json"] || {},
+    relics = project.files["relics.json"] || {};
+  main.append(
+    textTable("cards", "Cards", "card", [
+      ...(cards.add || [])
+        .filter((card) => card.id)
+        .map((card) => [
+          String(card.id),
+          card.name,
+          card.desc || cardText(card),
+        ]),
+      ...Object.entries(cards.change || {}).map(([id, change]) => [
         id,
         change.name || game.cards.find((row) => row[0] === Number(id))?.[1],
         change.desc || "",
-      ],
-    ),
-  ];
-  const box = el(
+      ]),
+    ]),
+    textTable("relics", "Relics", "relic", [
+      ...(relics.add || [])
+        .filter((relic) => relic.key)
+        .map((relic) => [
+          relic.key,
+          relic.name,
+          relic.description || relicText(relic.blocks || []),
+        ]),
+      ...Object.entries(relics.change || {}).map(([key, change]) => {
+        const official = game.relics.find((relic) => relic.key === key);
+        return [
+          key,
+          change.name || official?.name,
+          change.description || official?.description,
+        ];
+      }),
+    ]),
+  );
+}
+// One of those tables. kind: "cards" or "relics" (translations.js); rows: [ID or key, English name, English text].
+function textTable(kind, title, iconName, rows) {
+  const picture = (id) =>
+    kind === "cards"
+      ? peekable(
+          el("img", { class: "thumb", src: cardArtURL(id) || "", alt: "" }),
+          id,
+        )
+      : icon("relic");
+  return el(
     "fieldset",
     { class: "list" },
     el(
       "div",
       { class: "list-head" },
-      icon("card"),
-      el("strong", { text: "Cards" }),
-      el("span", { class: "count", text: String(cards.length || "") }),
+      icon(iconName),
+      el("strong", { text: title }),
+      el("span", { class: "count", text: String(rows.length || "") }),
     ),
-  );
-  if (!cards.length)
-    box.append(el("p", { class: "muted", text: "The mod has no cards yet." }));
-  for (const [id, name, text] of cards) {
-    const saved = data.cards?.[id] || [],
-      set = (i, value) => {
-        const cardTexts = (data.cards ??= {}),
-          row = [...(cardTexts[id] || ["", ""])];
-        row[i] = value;
-        if (row.every((part) => !part)) delete cardTexts[id];
-        else cardTexts[id] = row;
-        changed();
-      };
-    const nameInput = el("input", {
-        type: "text",
-        value: saved[0] || "",
-        placeholder: name || "",
-        "aria-label": `${name} name in ${lang}`,
-      }),
-      textInput = el("textarea", {
-        rows: 2,
-        placeholder: text || "",
-        "aria-label": `${name} text in ${lang}`,
-      });
-    textInput.value = saved[1] || "";
-    nameInput.oninput = () => set(0, nameInput.value);
-    textInput.oninput = () => set(1, textInput.value);
-    box.append(
+    rows.length
+      ? null
+      : el("p", { class: "muted", text: `The mod has no ${kind} yet.` }),
+    ...rows.map(([id, name, text]) =>
       el(
         "div",
         { class: "tr-card" },
-        peekable(
-          el("img", { class: "thumb", src: cardArtURL(id) || "", alt: "" }),
-          id,
-        ),
+        picture(id),
         el(
           "div",
           { class: "grow" },
-          el("small", { class: "muted", text: `${name || "Card"} · ${id}` }),
-          nameInput,
-          textInput,
+          el("small", { class: "muted", text: `${name || id} · ${id}` }),
+          ...textInputs(kind, id, lang, [name, text]),
         ),
       ),
-    );
-  }
-  main.append(box);
+    ),
+  );
 }
 
 // ---- All code files ----------------------------------------------------------------------------------------------------
@@ -2362,6 +2372,7 @@ async function loadExample(id, name) {
     changed();
     go("home");
     fetchRealPicturesSoon(render);
+    fillArchetypesSoon(render);
     toast(`Opened the example ${example.name}.`, { level: "ok" });
   } catch (error) {
     toast(error.message, { level: "error" });
@@ -2386,6 +2397,7 @@ document.querySelector("#import-file").onchange = async (e) => {
     const moved = migrateStartingPacks();
     await storeAllCardImages();
     fetchRealPicturesSoon(render);
+    fillArchetypesSoon(render);
     if (moved)
       toast(
         `${moved} duelist starting pack${moved === 1 ? "" : "s"} moved from the Packs page to Playable duelists, where starting packs are now edited.`,
@@ -2428,6 +2440,7 @@ gameData.archetypes = await fetch("data/archetypes.json")
   .then((response) => (response.ok ? response.json() : []))
   .catch(() => []);
 setArchetypeRows(gameData.archetypes);
+setGameSetcodes(gameData.cardSetcodes);
 setGame(gameData);
 setupBlocks(gameData);
 setBlockEditor(openBlockEditor, relicText);
@@ -2436,6 +2449,7 @@ await loadDeps(gameData);
 if (migrateStartingPacks()) saveSoon();
 header();
 fetchRealPicturesSoon(() => render());
+fillArchetypesSoon(() => render());
 page = hashPage();
 history.replaceState(
   { page },

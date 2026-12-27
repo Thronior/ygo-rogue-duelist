@@ -258,6 +258,18 @@ renamable folders); the game ignores it.
   ("[Dragon/Manga/Effect]"), the inspect window shows it, and it is an archetype of that name (its first one), so
   relics (`set:Manga`), card effect blocks (`setcode`) and Lua (`c:IsSetCard(code)`) pick these cards by it. What the
   subtype does (a Spirit's return to the hand, say) comes from the card's own effect. The Mod Maker's Subtype box sets it.
+- **Real cards in your archetype:** a card of the game can join archetypes on top of the ones it has: in `change`,
+  `"6285791": {"archetypes": ["The Wicked"]}` puts The Wicked Worm Beast in the mod's "The Wicked" as well as in "Worm".
+  Names (your own archetypes or EDOPro's) and set codes both work. Everything that asks for the archetype then finds
+  the card: Lua's `c:IsSetCard(code)`, effect blocks (`setcode`), relics (`set:The Wicked`) and Fusion Materials by
+  archetype. The inspect window says it under the card's text. It holds while the mod is on. The card keeps its own
+  archetypes first and is in 4 at most (EDOPro's limit): one that does not fit is left out, and the Mod Maker's Check
+  page and the Mods window say so. When several mods put archetypes on the same card, all of them count, in load order,
+  up to the 4. In the Mod Maker: Cards → Archetypes lists every custom archetype, yours and those of the
+  mods yours requires: its set code (with a Copy button), whether the code is given or made from the name, how many cards
+  are in it, and any other archetype on the same code. "All archetypes and set codes…" under a card's Archetypes field
+  opens the same list. Open an archetype to add or take out cards, the game's too. A changed game card has an Archetypes box as well, which
+  also offers EDOPro's archetypes.
 - **An archetype's set code:** made from its name unless the mod gives one. With no code: in the Mod Maker, Archetypes
   → "New archetype…" on a card has a "Set code" box (the same dialog with an archetype the mod already has changes its
   code). In `cards/cards.json`: `"archetypes": [{"name": "Crew Member", "code": "0xa42"}]` (a number or `"0x..."`; plain
@@ -301,8 +313,27 @@ Member`) and Fusion materials by archetype follow the code by themselves; card e
   card name, and the locks `no_bp`, `no_ss` and `self_no_attack` for the rest of the turn. Only activated effects
   toss or roll, once per effect. In the Mod Maker these are the blocks under "Others", with slots for the Tails
   actions and for each range's actions, costs and limits.
-- **How long an ATK/DEF change lasts:** `stat_mod_all` takes a `duration`: `end_phase` (when left out),
-  `opp_turn` (until the end of your opponent's turn), `battle_phase` or `permanent`.
+- **How long an ATK/DEF change lasts:** `stat_mod_all`, `stat_mod_target` and the other blocks that end "until the End
+  Phase" take a `duration`: `end_phase` (when left out), `opp_turn` (until the end of your opponent's turn),
+  `battle_phase`, `your_standby` (until your next Standby Phase), `your_next_turn` or `permanent`.
+- **Which cards:** the newer blocks (`count_cards`, `banish_cards`, `target_negate`...; the full list with every setting
+  is `data/mod-blocks.json`) take the same filter, every part optional: `kind` (`monster`, `spell`, `trap`, `st`),
+  `frame` (`normal`, `effect`, `fusion`, `ritual`, `flip`, `spirit`, `toon`, `union`), `stype` (`quick`, `continuous`,
+  `equip`, `field`, `counter`...), `attr`, `race`, `setcode`, `names`, `level_eq`/`level_min`/`level_max`,
+  `atk_min`/`atk_max`, `def_min`/`def_max`, `pos`, `faceup`. `{"k": "banish_cards", "n": 2, "race": "Zombie",
+"level_max": 4}` is "banish 2 Level 4 or lower Zombie monsters from your GY".
+- **You can activate 1 of these effects:** the action `choose_effect` holds 2 to 5 `branches`, each a small effect of its
+  own with `conds`, `costs` and `acts`: `{"k": "choose_effect", "branches": [{"acts": [{"k": "draw", "n": 1}]}, {"costs":
+[{"k": "lp", "n": 500}], "acts": [{"k": "damage", "n": 800}]}]}`. A branch that cannot be done is not offered, and
+  the CPU takes the one that does the most for it. `pick`: `one` (when left out), `each_once` (each only once per turn)
+  or `both_if` with `both_conds` ("or if ..., you can activate all of them, in sequence"). `who`: `you`, `opp` (your
+  opponent chooses) or `random`.
+- **Actions inside an effect:** `do_if` (`conds`, `acts`, `else_acts`: "if ..., ... Otherwise, ..."), `do_later`
+  (`when`, `acts`), `do_after_paying` (`costs`, `acts`: "you can ..., and if you do, ...") and `reveal_top_card`.
+  `"link": "if_done"` on an action writes "and if you do" before it instead of "then", and it only happens when the
+  action before it did something.
+- **Split a big block:** the block editor's "Split into smaller blocks" button rebuilds a block that does several things
+  from smaller ones you can change one by one. The old blocks keep working as they are.
 - **Effects with code:** `cards/scripts/c<id>.lua`, an EDOPro card script. Lua is code: players are asked to trust
   the mod. A script also replaces an official card's script. How to write one: "Writing Lua card scripts" below; a
   block the game is missing: "Writing a new effect block".
@@ -909,6 +940,10 @@ Example: `examples/relic-sample`.
     `main_phase` (`whose`); `damage_taken`, `opponent_damaged`, `lp_gained`;
     `always` (while the relic is owned). Leave `when` out (or the Mod Maker's "when" slot empty) and the effect is
     `always`: active during every duel, for relics and curses alike.
+  - `card_moves` is any card going from one place to another: `side` (`you`, `opponent` or `either`), `moved_from` (`any`,
+    `hand`, `deck`, `extra`, `field`, `mzone`, `st`, `gy`, `banished`), `moved_to` (`any`, `gy`, `banished`, `hand` (not
+    by drawing), `deck`, `extra`, `field`) and `cards` (which cards). The side is the player who had the card. A card
+    that only changes zone or controller on the field did not move. "It" is the card, as after it left the field.
   - `if` (any number, all must hold): `lp_at_most`, `lp_at_least`, `opponent_lp_at_most`, `opponent_lp_at_least`,
     `monsters_at_least`, `monsters_at_most`, `opponent_monsters_at_least`, `opponent_monsters_at_most`,
     `hand_at_most`, `hand_at_least`, `opponent_hand_at_most`, `opponent_hand_at_least`, `gy_at_least`,
@@ -921,6 +956,10 @@ Example: `examples/relic-sample`.
     coin: the actions only on heads) and `dice_at_least` (roll a die: only on `n` or higher), not under `always`, summon
     procedures or the moments outside duels; `it_level_at_least`, `it_level_at_most`, `it_atk_at_least` (`n`), `it_is` (`monster`): about
     "it", the monster of the moment (see below).
+  - Card blocks work in relics too, as `"c:<block>"`: conditions and costs in `if` (a cost needs `you_choose` before
+    it), timings in `when`, actions and `choose_effect` in `do` (blocks held inside one are written without `c:`).
+    `once_per_turn` and `once_per_duel` take `times` (up to that many times), `coin_heads` takes `coins` and `heads`, the moments
+    take `cards` (a filter as on cards), and random or chosen cards take `many` and `cards`.
   - `do` (in order): `gain_lp`, `lose_lp`, `set_lp`, `damage`, `damage_both`, `opponent_gain_lp`, `draw`,
     `opponent_draw`, `mill_opponent`, `mill_self`, `gy_to_deck` (`n`); `discard_random`, `opponent_discard_random`;
     `search_deck`, `recover_gy`, `revive`, `summon_from_deck` (`monster`); `search_spell`, `search_trap`,
@@ -2238,8 +2277,10 @@ see the normal summon. In the Mod Maker: Looks & sound › Summon animations.
 
 - `assets/...`, `sound/...`, `textures/...`: same path as the game's file replaces it, a new path adds a file.
 - `ui/*.css`: styles added to every screen. `url(assets/...)` may point at the mod's own files.
-- `i18n/<lang>.json` (`de`, `es`, `fr`, `it`, `ja`, `ko`, `pt`, `zh`):
-  `{"ui": {"English text": "translation"}, "cards": {"<id>": ["name", "text"]}}`.
+- `i18n/<lang>.json` (`ar`, `de`, `es`, `fr`, `id`, `it`, `ja`, `ko`, `pt`, `tr`, `zh`, `zh-tw`):
+  `{"ui": {"English text": "translation"}, "cards": {"<id>": ["name", "text"]}, "relics": {"<key>": ["name", "text"]}}`.
+  `relics` takes your own relics and the game's you change; one mod holds every language, and each player sees theirs. An
+  empty name or text stays in English. In the Mod Maker, a relic has a Translations box like a card's.
 - **A new language:** `i18n/<code>.json` with a code the game does not have (2-3 letters, a region may follow:
   `nl`, `tr`, `pt-pt`) and a `language` entry:
   `{"language": {"name": "Nederlands", "locale": "nl-NL", "flag": "assets/flags/nl.svg"}, "ui": {...}, "cards": {...}}`.
