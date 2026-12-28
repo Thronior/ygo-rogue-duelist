@@ -2,6 +2,39 @@
  "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: the public Shadow Betting version this entry ships in (1.0, 1.1...; tools/shadow_betting_version.py); tools/publish_shadow_betting.py refuses to publish a version without its entry.",
  "entries": [
   {
+   "version": "1.21",
+   "date": "2026-12-29",
+   "notes": {
+    "en": [
+     "Updated to YGO Rogue Duelist 0.2.71: duelists save their best Traps for the stronger attacker and waste fewer Equip Spells."
+    ],
+    "de": [
+     "Aktualisiert auf YGO Rogue Duelist 0.2.71: Duellanten heben ihre besten Fallen für den stärkeren Angreifer auf und verschwenden weniger Ausrüstungszauber."
+    ],
+    "es": [
+     "Actualizado a YGO Rogue Duelist 0.2.71: los duelistas guardan sus mejores Trampas para el atacante más fuerte y desperdician menos Mágicas de Equipo."
+    ],
+    "fr": [
+     "Mis à jour vers YGO Rogue Duelist 0.2.71 : les duellistes gardent leurs meilleurs Pièges pour l'attaquant le plus fort et gaspillent moins de Magies d'Équipement."
+    ],
+    "it": [
+     "Aggiornato a YGO Rogue Duelist 0.2.71: i duellanti tengono le Trappole migliori per l'attaccante più forte e sprecano meno Magie Equipaggiamento."
+    ],
+    "ja": [
+     "YGO Rogue Duelist 0.2.71に更新：デュエリストが強力な罠をより強い攻撃モンスターのために残し、装備魔法の無駄づかいも減りました。"
+    ],
+    "ko": [
+     "YGO Rogue Duelist 0.2.71로 업데이트: 듀얼리스트가 좋은 함정을 더 강한 공격 몬스터를 위해 아껴 두고, 장착 마법을 덜 낭비합니다."
+    ],
+    "pt": [
+     "Atualizado para YGO Rogue Duelist 0.2.71: os duelistas guardam as melhores Armadilhas para o atacante mais forte e desperdiçam menos Magias de Equipamento."
+    ],
+    "zh": [
+     "更新至 YGO Rogue Duelist 0.2.71：决斗者会把最好的陷阱留给更强的攻击怪兽，也更少浪费装备魔法。"
+    ]
+   }
+  },
+  {
    "version": "1.20",
    "date": "2026-12-28",
    "notes": {
