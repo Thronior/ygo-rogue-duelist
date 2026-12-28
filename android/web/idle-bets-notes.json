@@ -2,6 +2,39 @@
  "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: the public Shadow Betting version this entry ships in (1.0, 1.1...; tools/shadow_betting_version.py); tools/publish_shadow_betting.py refuses to publish a version without its entry.",
  "entries": [
   {
+   "version": "1.20",
+   "date": "2026-12-28",
+   "notes": {
+    "en": [
+     "Updated to YGO Rogue Duelist 0.2.70: duelists see each other's relics and play around them, and Warashibe and Kurijada moved up a tier."
+    ],
+    "de": [
+     "Aktualisiert auf YGO Rogue Duelist 0.2.70: Duellanten erkennen die Relikte beider Seiten und spielen danach, und Warashibe und Kurijada sind eine Stufe aufgestiegen."
+    ],
+    "es": [
+     "Actualizado a YGO Rogue Duelist 0.2.70: los duelistas ven las reliquias de ambos lados y juegan en consecuencia, y Warashibe y Kurijada suben un nivel."
+    ],
+    "fr": [
+     "Mis à jour vers YGO Rogue Duelist 0.2.70 : les duellistes voient les reliques des deux camps et jouent en conséquence, et Warashibe et Kurijada montent d'un palier."
+    ],
+    "it": [
+     "Aggiornato a YGO Rogue Duelist 0.2.70: i duellanti vedono le reliquie di entrambi i lati e giocano di conseguenza, e Warashibe e Kurijada salgono di un livello."
+    ],
+    "ja": [
+     "YGO Rogue Duelist 0.2.70に更新：デュエリストが両者のレリックを見てプレイするようになり、WarashibeとKurijadaのティアが1つ上がりました。"
+    ],
+    "ko": [
+     "YGO Rogue Duelist 0.2.70로 업데이트: 듀얼리스트가 양쪽의 유물을 보고 그에 맞게 플레이하며, Warashibe와 Kurijada의 티어가 한 단계 올랐습니다."
+    ],
+    "pt": [
+     "Atualizado para YGO Rogue Duelist 0.2.70: os duelistas veem as relíquias dos dois lados e jogam de acordo, e Warashibe e Kurijada subiram um nível."
+    ],
+    "zh": [
+     "更新至 YGO Rogue Duelist 0.2.70：决斗者会看到双方的遗物并据此行动，Warashibe 和 Kurijada 提升了一个等级。"
+    ]
+   }
+  },
+  {
    "version": "1.19",
    "date": "2026-12-27",
    "notes": {
