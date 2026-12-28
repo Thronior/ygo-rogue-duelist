@@ -1769,10 +1769,7 @@ function summonBox(card, rerender) {
           ),
         );
       } else if (material.k === "race" || material.k === "attr") {
-        const options =
-          material.k === "race"
-            ? RACES
-            : ATTRIBUTES.filter((attribute) => attribute !== "DIVINE");
+        const options = material.k === "race" ? RACES : ATTRIBUTES;
         value = el(
           "select",
           { "aria-label": material.k === "race" ? "Type" : "Attribute" },

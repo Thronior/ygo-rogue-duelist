@@ -14715,6 +14715,8 @@ local function fusion(c,rand)
 		end
 	end
 	Fusion.AddProcMix(c,true,true,table.unpack(mats))
+	--Rapid Morph (relics_dec24b.tribute_fusion) asks which monsters are materials; the list it carries knows real cards only
+	c:GetMetatable().fusion_mats=mats
 end
 
 --A Ritual Spell always Ritual Summons its monster. Its rolled conditions, costs and restrictions apply to that
