@@ -811,12 +811,13 @@ R.Event={
 		for _,method in ipairs(p.methods or {}) do if event_codes[method] then codes[#codes+1]=event_codes[method] end end
 		return {code=codes[1] or EVENT_SUMMON_SUCCESS,codes=codes,delay=true,forced=p.mandatory,
 			con=function(e,tp,eg,ep)
-				if p.side=='opp' and ep==tp then return false end
 				if not eg then return false end
-				if p.exclude_self then
-					return eg:IsExists(function(c) return c~=e:GetHandler() and real_sel(c,p) end,1,nil)
-				end
-				return eg:IsExists(real_sel,1,nil,p)
+				--The core gives no event player for a Special Summon, so each monster is asked who Summoned it (Skullyz,
+				--Discord Dec 27: "when your opponent Summons" answered your own Summons).
+				return eg:IsExists(function(c)
+					return (p.side~='opp' or c:IsSummonPlayer(1-tp)) and (not p.exclude_self or c~=e:GetHandler())
+						and real_sel(c,p)
+				end,1,nil)
 			end}
 	end},
 	--You Tribute Summon or Set a monster by Tributing 2 or more monsters (materials that were monsters on the field).
@@ -1307,12 +1308,19 @@ local function real_ss_loc(p)
 	if p.zone=='extra' then return LOCATION_EXTRA end
 	return LOCATION_HAND
 end
+--The battle position a Special Summon uses: p.position 'attack', 'defense', 'facedown', or either face-up one when left out.
+local function real_ss_position(p)
+	if p.position=='attack' then return POS_FACEUP_ATTACK end
+	if p.position=='defense' then return POS_FACEUP_DEFENSE end
+	if p.position=='facedown' then return POS_FACEDOWN_DEFENSE end
+	return POS_FACEUP
+end
 --A monster the selector names, matching p.race, p.attr, p.level_max and p.atk_max, that can be Special Summoned
 --normally.
 local function real_ss_filter(c,e,tp,p)
 	return real_sel(c,p) and c:IsMonster() and (not p.race or c:IsRace(p.race)) and (not p.attr or c:IsAttribute(p.attr))
 		and (not p.level_max or c:IsLevelBelow(p.level_max)) and (not p.atk_max or c:IsAttackBelow(p.atk_max))
-		and c:IsCanBeSpecialSummoned(e,0,tp,false,false)
+		and c:IsCanBeSpecialSummoned(e,0,tp,false,false,real_ss_position(p))
 end
 --Every monster in the Monster Zones of the side p.side names (you, opp or both).
 local function real_mass_group(tp,p)
@@ -4038,7 +4046,9 @@ R.Act.ss_filtered={cat=CATEGORY_SPECIAL_SUMMON,
 		if Duel.GetLocationCount(tp,LOCATION_MZONE)<=0 or (p.no_monsters and Duel.GetFieldGroupCount(tp,LOCATION_MZONE,0)>0) then return end
 		local loc=real_ss_loc(p)
 		local g=Duel.SelectMatchingCard(tp,real_ss_filter,tp,loc,0,1,1,nil,e,tp,p)
-		if #g>0 and Duel.SpecialSummon(g,0,tp,tp,false,false,p.position=='attack' and POS_FACEUP_ATTACK or POS_FACEUP)>0 and p.no_attack then
+		if #g==0 or Duel.SpecialSummon(g,0,tp,tp,false,false,real_ss_position(p))==0 then return end
+		if p.position=='facedown' then Duel.ConfirmCards(1-tp,g) end
+		if p.no_attack then
 			local tc=g:GetFirst()
 			while tc do
 				local e1=Effect.CreateEffect(e:GetHandler())
@@ -4102,7 +4112,7 @@ R.Act.ss_any_filtered={cat=CATEGORY_SPECIAL_SUMMON,
 		Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_SPSUMMON)
 		local g=Duel.SelectMatchingCard(tp,real_ss_filter,tp,loc,0,1,max,nil,e,tp,p)
 		if #g==0 then return end
-		local pos=p.position=='attack' and POS_FACEUP_ATTACK or (p.position=='defense' and POS_FACEUP_DEFENSE or (p.position=='facedown' and POS_FACEDOWN_DEFENSE or POS_FACEUP))
+		local pos=real_ss_position(p)
 		Duel.SpecialSummon(g,0,tp,tp,false,false,pos)
 	end}
 R.Act.ss_up_to_n_filtered={cat=CATEGORY_SPECIAL_SUMMON,
@@ -4120,7 +4130,7 @@ R.Act.ss_up_to_n_filtered={cat=CATEGORY_SPECIAL_SUMMON,
 		if max<=0 then return end
 		local g=Duel.SelectMatchingCard(tp,real_ss_filter,tp,real_ss_loc(p),0,1,max,nil,e,tp,p)
 		if #g>0 then
-			local pos=p.position=='attack' and POS_FACEUP_ATTACK or (p.position=='defense' and POS_FACEUP_DEFENSE or (p.position=='facedown' and POS_FACEDOWN_DEFENSE or POS_FACEUP))
+			local pos=real_ss_position(p)
 			Duel.SpecialSummon(g,0,tp,tp,false,false,pos)
 		end
 	end}

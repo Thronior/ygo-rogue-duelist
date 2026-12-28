@@ -26,6 +26,7 @@ import { game, CARD_TYPES, nextCardId } from "./schemas.js";
 import { writeZip, readZip } from "./lib/mod-zip.js";
 import { addAsset, removeAsset } from "./assets.js";
 import { writeCdb } from "./cdb-writer.js";
+import { fillSummons } from "./import-summons.js";
 import {
   cardSetcodes,
   gameCardSetcodes,
@@ -93,6 +94,10 @@ const MONSTER_TYPES = {
   "Toon Monster": 0x400021,
   "Union Effect Monster": 0x421,
   "Gemini Monster": 0x821,
+  // Synchro 0x2000 (+ Tuner 0x1000), Xyz 0x800000, as the game's loader reads them (mod-merge.js MONSTER_TYPES).
+  "Synchro Monster": 0x2021,
+  "Synchro Tuner Monster": 0x3021,
+  "Xyz Monster": 0x800021,
 };
 // Spell sub-type -> TYPE_* bit added to TYPE_SPELL (0x2): Quick-Play 0x10000, Continuous 0x20000, Equip 0x40000, Field 0x80000, Ritual 0x80.
 const SPELL_KINDS = {
@@ -127,6 +132,7 @@ const TYPE_RITUAL = 0x80;
 const TYPE_SPIRIT = 0x200;
 const TYPE_UNION = 0x400;
 const TYPE_GEMINI = 0x800;
+const TYPE_TUNER = 0x1000;
 const TYPE_SYNCHRO = 0x2000;
 const TYPE_FLIP = 0x200000;
 const TYPE_TOON = 0x400000;
@@ -194,6 +200,9 @@ function typeName(bits) {
   if (bits & TYPE_FUSION) return "Fusion Monster";
   if (bits & TYPE_RITUAL)
     return bits & TYPE_EFFECT ? "Ritual Effect Monster" : "Ritual Monster";
+  if (bits & TYPE_SYNCHRO)
+    return bits & TYPE_TUNER ? "Synchro Tuner Monster" : "Synchro Monster";
+  if (bits & TYPE_XYZ) return "Xyz Monster";
   if (bits & TYPE_SPIRIT) return "Spirit Monster";
   if (bits & TYPE_TOON) return "Toon Monster";
   if (bits & TYPE_UNION) return "Union Effect Monster";
@@ -1673,8 +1682,9 @@ export async function exportEdopro() {
 // plain list, or YGOPRODeck-style {"data": [...]}, with type as words or EDOPro's numbers), their pictures (<id>.jpg or
 // .png: whole card pictures) and scripts (c<id>.lua), as loose files or inside ZIPs, all picked at once.
 const KEEP = (name) => /\.(json|jpe?g|png|lua)$/i.test(name);
-// Card kinds the game has no frame or rules for: they are refused on custom card import.
-const NOT_HERE = /Synchro|XYZ|Xyz|Link|Pendulum|Skill/;
+// Card kinds the game has no rules for: they are refused on custom card import. Synchro and Xyz Monsters load in the
+// game since Dec 21 (mod-merge.js MONSTER_TYPES) and are imported (Pending input item 69, Dec 27).
+const NOT_HERE = /Link|Pendulum|Skill/;
 // Maps a type name from an imported file to one of CARD_TYPES, or null if unsupported.
 function cardType(type) {
   if (CARD_TYPES.includes(type)) return type;
@@ -1685,6 +1695,9 @@ function cardType(type) {
   if (/Fusion/i.test(type)) return "Fusion Monster";
   if (/Ritual/i.test(type))
     return /Effect/i.test(type) ? "Ritual Effect Monster" : "Ritual Monster";
+  if (/Synchro/i.test(type))
+    return /Tuner/i.test(type) ? "Synchro Tuner Monster" : "Synchro Monster";
+  if (/Xyz/i.test(type)) return "Xyz Monster";
   for (const kind of ["Flip", "Toon", "Spirit", "Union", "Gemini", "Token"])
     if (new RegExp(kind, "i").test(type))
       return {
@@ -1706,8 +1719,8 @@ function customCard(entry) {
   );
   if (!entry.name) return "no name";
   if (typeof entry.type === "number") {
-    if (entry.type & (TYPE_SYNCHRO | TYPE_XYZ | TYPE_PENDULUM | TYPE_LINK))
-      return `${entry.name}: Synchro, Xyz, Pendulum and Link cards are not in this game`;
+    if (entry.type & (TYPE_PENDULUM | TYPE_LINK))
+      return `${entry.name}: Pendulum and Link cards are not in this game`;
     return edoproCard({
       id,
       name: entry.name,
@@ -1742,7 +1755,7 @@ function customCard(entry) {
       entry.race || entry.property || (monster ? "Warrior" : "Normal"),
     ),
     attribute: monster ? String(entry.attribute || "DARK").toUpperCase() : "",
-    level: monster ? Number(entry.level ?? entry.rank) || 0 : 0,
+    level: monster ? Number(entry.level ?? entry.rank) || 0 : 0, // an Xyz Monster's Rank
     atk: monster ? Number(entry.atk) || 0 : 0,
     defense: monster ? Number(entry.def ?? entry.defense) || 0 : 0,
     desc: String(entry.desc ?? entry.text ?? entry.description ?? ""),
@@ -1761,6 +1774,17 @@ const listOf = (json) =>
           : json?.name && (json.id || json.passcode)
             ? [json]
             : [];
+// findCard(name) for import-summons.js: a card of the mod, the game or EDOPro by its exact name, as {id, name, type,
+// race, desc}. game.cards rows are [id, name, type, race, attribute, level, atk, def, desc].
+function cardFinder(modCards, edoMap) {
+  const byName = new Map();
+  for (const row of edoMap.values())
+    if (!row.token) byName.set(row.name, edoproCard(row));
+  for (const [id, name, type, race, , , , , desc] of game.cards)
+    byName.set(name, { id, name, type, race, desc });
+  for (const card of modCards) byName.set(card.name, card);
+  return (name) => byName.get(name) || null;
+}
 // Imports a custom card list from other tools: JSON card lists with pictures and scripts (c<id>.lua), loose or zipped.
 export async function importCustomCards(files) {
   const all = new Map();
@@ -1789,7 +1813,8 @@ export async function importCustomCards(files) {
     moved = new Map(),
     problems = [],
     real = [],
-    keptReal = [];
+    keptReal = [],
+    imported = [];
   let added = 0,
     replaced = 0,
     pics = 0,
@@ -1837,6 +1862,7 @@ export async function importCustomCards(files) {
       }
       if (row) real.push(row.id);
       if (isRealCard(card.id)) keptReal.push(card);
+      imported.push(card);
     }
   }
   // Real cards bring the tokens their effects make; card-studio.js fetchRealPictures gets those tokens' pictures.
@@ -1907,6 +1933,14 @@ export async function importCustomCards(files) {
       }
     }),
   );
+  // Fusion Materials and Ritual Spells' monsters from the cards' texts, for the cards the game builds itself: no script
+  // of their own (an imported c<ID>.lua, or a real card's official one) to summon them.
+  const summonsLeft = fillSummons(
+    imported,
+    (card) =>
+      !isRealCard(card.id) && !project.text[`cards/scripts/c${card.id}.lua`],
+    cardFinder(data.add, edoMap),
+  );
   // Its real picture too, unless the import brought one (user, Dec 12: imported cards get their pictures by themselves;
   // cards that kept a real ID get theirs from card-studio.js fetchRealPictures).
   const art = (id) =>
@@ -1932,6 +1966,7 @@ export async function importCustomCards(files) {
     scripts,
     moved: moved.size,
     problems,
+    summonsLeft,
     jsonFiles: [...all.keys()].filter((path) => /\.json$/i.test(path)).length,
   };
 }
@@ -1972,6 +2007,9 @@ async function openImportCustom(rerender, changed) {
       result.moved
         ? `${result.moved} had a game card's ID and got a new one.`
         : "",
+      result.summonsLeft.length
+        ? `Still to set by hand: ${result.summonsLeft.slice(0, 3).join("; ")}${result.summonsLeft.length > 3 ? "…" : ""}.`
+        : "",
       result.problems.length
         ? `Left out ${result.problems.length}: ${result.problems.slice(0, 3).join("; ")}${result.problems.length > 3 ? "…" : ""}.`
         : "",
@@ -1979,8 +2017,9 @@ async function openImportCustom(rerender, changed) {
       .filter(Boolean)
       .join(" "),
     {
-      level: result.problems.length ? "warning" : "ok",
-      seconds: result.problems.length ? 12 : 6,
+      level:
+        result.problems.length || result.summonsLeft.length ? "warning" : "ok",
+      seconds: result.problems.length || result.summonsLeft.length ? 12 : 6,
     },
   );
 }

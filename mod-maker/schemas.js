@@ -135,6 +135,10 @@ export const MONSTER_TYPES = [
   "Toon Monster",
   "Union Effect Monster",
   "Gemini Monster",
+  // Load in the game since Dec 21 (mod-merge.js MONSTER_TYPES); summoned by their scripts (Pending input item 69).
+  "Synchro Monster",
+  "Synchro Tuner Monster",
+  "Xyz Monster",
   "Token",
 ];
 export const CARD_TYPES = [...MONSTER_TYPES, "Spell Card", "Trap Card"];
@@ -1953,12 +1957,41 @@ const signatures = (key = "cards", label = "Signature cards") => ({
       ),
     ),
 });
-// A new relic's Lua starts with a working "at the start of the duel, add a card" (Discord, Dec 12: a player's relic
-// added its card with no animation, and ChatGPT's tries at a start-of-duel trigger failed). Relic.Show / Relic.Flash:
-// the game's mod_hooks.relic_block; the guide's "Writing Lua relic scripts" has more.
+// A new relic's Lua starts with a working example in today's relic API (Discord, Dec 12: a player's relic added its card
+// with no animation, and ChatGPT's tries at a start-of-duel trigger failed; Dec 27, item 69: the old start-of-duel example
+// picked a random card and never checked first). It checks in its condition that there is a card to take, lets the
+// player choose it and shows the relic when it acts. Relic.Show / Relic.Forecast: the game's mod_hooks.relic_block; the
+// guide's "Writing Lua relic scripts" has the other moments and a stat example.
 // Starting text of a relic's Lua file (runs in every duel while the relic is owned; player 0 is the human).
 const RELIC_LUA = (key) =>
-  `-- Runs in every duel while the player owns the relic ${key} (the player is 0).\n-- Relic.Show(): this relic's picture appears over the field. Relic.Flash(): its icon flashes.\n-- Call one when the relic acts. Guide: "Writing Lua relic scripts".\n-- A boost you give a monster when it is Summoned: also tell the hand's "On the field" stats with\n-- Relic.Forecast(function(c, how) return atk, def end). ATK/DEF effects need nothing: the game shows them.\n-- Example: at the start of the duel, add 1 "Dark Magician" (card ID 46986414) from your Deck to your hand.\nlocal e=Effect.GlobalEffect()\ne:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS)\ne:SetCode(EVENT_STARTUP)\ne:SetOperation(function(e)\n\te:Reset()\n\tlocal g=Duel.GetMatchingGroup(function(c) return c:IsCode(46986414) and c:IsAbleToHand() end,0,LOCATION_DECK,0,nil)\n\tif #g==0 then return end\n\tRelic.Show()\n\tDuel.SendtoHand(g:RandomSelect(0,1),nil,REASON_EFFECT)\n\tDuel.ShuffleDeck(0)\nend)\nDuel.RegisterEffect(e,0)\n`;
+  [
+    `-- Relic ${key}: runs as each duel is set up, while the player owns it. The player is 0, the opponent 1.`,
+    "-- Relic.Show(): this relic's picture appears over the field; call it when the relic acts.",
+    "-- ATK/DEF effects (EFFECT_UPDATE_ATTACK...) show in monster windows and the deck builder by themselves; a boost",
+    '-- given when a monster is Summoned also needs Relic.Forecast. Guide: "Writing Lua relic scripts".',
+    '-- Example: once per duel, during your Standby Phase, add 1 "Dark Magician" (card ID 46986414) from your Deck to',
+    "-- your hand. The condition checks first that there is one, so the relic never acts with nothing to show.",
+    "local used=false",
+    "local function wanted(c) return c:IsCode(46986414) and c:IsAbleToHand() end",
+    "local e=Effect.GlobalEffect()",
+    "e:SetType(EFFECT_TYPE_FIELD|EFFECT_TYPE_CONTINUOUS)",
+    "e:SetCode(EVENT_PHASE_START|PHASE_STANDBY)",
+    "e:SetCondition(function()",
+    "\treturn not used and Duel.GetTurnPlayer()==0",
+    "\t\tand Duel.IsExistingMatchingCard(wanted,0,LOCATION_DECK,0,1,nil)",
+    "end)",
+    "e:SetOperation(function(e)",
+    "\tused=true",
+    "\tRelic.Show()",
+    "\tDuel.Hint(HINT_SELECTMSG,0,HINTMSG_ATOHAND)",
+    "\tlocal g=Duel.SelectMatchingCard(0,wanted,0,LOCATION_DECK,0,1,1,nil)",
+    "\tDuel.SendtoHand(g,nil,REASON_EFFECT)",
+    "\tDuel.ConfirmCards(1,g)",
+    "\tDuel.ShuffleDeck(0)",
+    "end)",
+    "Duel.RegisterEffect(e,0)",
+    "",
+  ].join("\n");
 // A relic's picture: a file in assets/relics/ (stored as the file name) or a card's name to use that card's art.
 const relicArt = {
   key: "art",

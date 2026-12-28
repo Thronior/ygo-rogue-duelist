@@ -103,6 +103,9 @@ export function typeLine(card) {
     "Toon Monster": ["Toon", "Effect"],
     "Union Effect Monster": ["Union", "Effect"],
     "Gemini Monster": ["Gemini", "Effect"],
+    "Synchro Monster": ["Synchro", "Effect"],
+    "Synchro Tuner Monster": ["Synchro", "Tuner", "Effect"],
+    "Xyz Monster": ["Xyz", "Effect"],
   }[card.type] || ["Effect"];
   if (card.type === "Fusion Monster" && card.effects?.length)
     kind.push("Effect");

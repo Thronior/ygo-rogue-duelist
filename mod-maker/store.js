@@ -1002,10 +1002,14 @@ export function check(game) {
   // Block keys that cannot be used in an always-active effect.
   const LIMITS = ["once_per_turn", "once_per_duel", "chance"];
   // Errors for an always-active block effect that uses an action or a limit it cannot have.
+  const blockWords = (key) =>
+    String(
+      (game.relicBlocks.do || []).find((x) => x.key === key)?.text || key,
+    ).replace(/\{(\w+)\}/g, "…");
   const alwaysCheck = (who, e) => {
     for (const b of alwaysOnAfterMoment([e], game.relicBlocks.continuousOnly))
       err(
-        `${who}: "${String((game.relicBlocks.do || []).find((x) => x.key === b.k)?.text || b.k).replace(/\{(\w+)\}/g, "…")}" is always active, so it cannot follow a "when" block: take the "when" block away (the effect then applies while you own it), or write this effect in Lua.`,
+        `${who}: "${blockWords(b.k)}" is always active, so it cannot follow a "when" block: take the "when" block away (the effect then applies while you own it), or write this effect in Lua.`,
       );
     if (e.when?.k && e.when.k !== "always") return;
     const bad = (e.do || []).find(
@@ -1183,6 +1187,17 @@ export function check(game) {
           )
             err(`Relic ${r.key}: "${b.k}" is not a relic ${part} block.`);
       alwaysCheck(`Relic ${r.key}`, e);
+      // Coins, run LP and shop blocks after a duel moment: the game refuses the mod (mod_relic_blocks.normalize).
+      if (
+        e.when?.k &&
+        e.when.k !== "always" &&
+        !game.relicBlocks.campaignWhens.includes(e.when.k)
+      )
+        for (const b of e.do || [])
+          if (game.relicBlocks.campaignActions.includes(b.k))
+            err(
+              `Relic ${r.key}: "${blockWords(b.k)}" only works outside the duel. Use a "when" block such as "After you win a duel", "When you get this relic" or "When a shop opens".`,
+            );
     }
   }
   for (const c of (project.files["characters.json"] || {}).add || []) {

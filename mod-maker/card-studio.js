@@ -664,6 +664,24 @@ const oneShot = (card) =>
     /^(Normal|Quick-Play|Ritual)$/.test(card?.race || "Normal")) ||
   (/Trap/.test(card?.type || "") &&
     /^(Normal|Counter)$/.test(card?.race || "Normal"));
+// Actions that equip this Equip Spell as they resolve (Premature Burial, Fulfillment of the Contract): with no timing
+// they are the card's activation, so there is no "You can" (the game's randomizer.EQUIPS_SELF and _equips_self).
+const EQUIPS_SELF = new Set([
+  "equip_revive",
+  "equip_revive_destroy",
+  "equip_revive_gy",
+  "equip_self_to_target",
+  "equip_self_target_sel",
+]);
+const equipsSelf = (card, effect) =>
+  card?.type === "Spell Card" &&
+  card?.race === "Equip" &&
+  !(effect.conds || []).some((cond) => blockDef("conds", cond.k)?.event) &&
+  (effect.acts || []).some((block) => EQUIPS_SELF.has(block.k));
+// A filter that already says where needs no second "on the field" after the stat, as the game writes it
+// (randomizer._PLACE_TWICE): "the face-up monster(s) on the field with the highest ATK".
+const PLACE_TWICE =
+  /\b(on the field|you control|your opponent controls)( with the (?:highest|lowest) (?:ATK|DEF)) on the field\b/g;
 // A card's whole text when the mod leaves it empty: its Fusion Materials or Ritual line, then its effects.
 export const cardText = (card) =>
   [summonText(card), effectText(card.effects, card)].filter(Boolean).join("\n");
@@ -840,7 +858,7 @@ export function effectText(effects, card) {
               .join(", ") + ": "
           : "";
       if ((effect.kind || "activated") === "activated" && body.trim()) {
-        const once = oneShot(card),
+        const once = oneShot(card) || equipsSelf(card, effect),
           trigger = (effect.conds || []).find(
             (cond) => blockDef("conds", cond.k)?.event,
           ),
@@ -863,6 +881,10 @@ export function effectText(effects, card) {
             "each",
             "the",
             "at",
+            // an effect that starts with its own duration: "for the rest of this turn ..." (item 74, Dec 27)
+            "for",
+            "after",
+            "until",
           ].includes(first) ||
             (isModBlock(steps[0]?.k) && NO_VERB_FIRST.includes(first)) ||
             /^\d/.test(first))
@@ -891,6 +913,7 @@ export function effectText(effects, card) {
         statesFirst + lead + body.charAt(0).toUpperCase() + body.slice(1);
       text = text.charAt(0).toUpperCase() + text.slice(1);
       if (text && !/[.!]$/.test(text)) text += ".";
+      text = text.replace(PLACE_TWICE, "$1$2");
       if (!body.trim()) text = "";
       return [
         text +

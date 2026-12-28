@@ -356,26 +356,12 @@ export function drawRandomizedCard(
   // Rainbow frame around the art (user, 2026-11-17), so randomized cards stand out in a deck at a glance.
   if (!plain) {
     const lineWidth = W * 0.014,
-      rainbow = ctx.createLinearGradient(ax0 * W, ay0 * H, ax1 * W, ay1 * H);
-    [
-      "#ff3b3b",
-      "#ff9f1c",
-      "#ffe03a",
-      "#4ade50",
-      "#2ec4f0",
-      "#5b6cff",
-      "#c04bff",
-    ].forEach((color, i, colors) =>
-      rainbow.addColorStop(i / (colors.length - 1), color),
-    );
+      artBox = [ax0 * W, ay0 * H, ax1 * W, ay1 * H];
     // And a 20% rainbow wash over the art itself (user, 2026-11-25). Drawn once into the picture, so the hand, field,
     // card window, deck editor, collection and shop all show it at no cost per frame.
+    rainbowWash(ctx, artBox, ART_WASH);
     ctx.save();
-    ctx.globalAlpha = 0.2;
-    ctx.fillStyle = rainbow;
-    ctx.fillRect(ax0 * W, ay0 * H, (ax1 - ax0) * W, (ay1 - ay0) * H);
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = rainbow;
+    ctx.strokeStyle = rainbowAcross(ctx, artBox);
     ctx.lineWidth = lineWidth;
     ctx.strokeRect(
       ax0 * W + lineWidth / 2,
@@ -391,24 +377,8 @@ export function drawRandomizedCard(
   fill(ctx, W, H, box);
   // A faint rainbow over the text box (user, 2026-11-18): the effect is randomized, not the real card's.
   if (!plain) {
-    const [bx0, by0, bx1, by1] = box,
-      tint = ctx.createLinearGradient(bx0 * W, by0 * H, bx1 * W, by1 * H);
-    [
-      "#ff3b3b",
-      "#ff9f1c",
-      "#ffe03a",
-      "#4ade50",
-      "#2ec4f0",
-      "#5b6cff",
-      "#c04bff",
-    ].forEach((color, i, colors) =>
-      tint.addColorStop(i / (colors.length - 1), color),
-    );
-    ctx.save();
-    ctx.globalAlpha = 0.16;
-    ctx.fillStyle = tint;
-    ctx.fillRect(bx0 * W, by0 * H, (bx1 - bx0) * W, (by1 - by0) * H);
-    ctx.restore();
+    const [bx0, by0, bx1, by1] = box;
+    rainbowWash(ctx, [bx0 * W, by0 * H, bx1 * W, by1 * H], TEXT_WASH);
   }
   ctx.fillStyle = "#16110c";
   let top = box[1] * H + H * 0.004;
@@ -454,35 +424,74 @@ export function drawRandomizedCard(
     );
     ctx.textAlign = "left";
   }
-  // A small marker so nobody mistakes a randomized "Dark Magician" for the real card.
   if (!plain) {
-    const markerX = ART[2] * W - W * 0.05,
-      markerY = ART[1] * H + W * 0.05,
-      markerRadius = W * 0.032;
-    ctx.beginPath();
-    ctx.arc(markerX, markerY, markerRadius, 0, Math.PI * 2);
-    const gradient = ctx.createLinearGradient(
-      markerX - markerRadius,
-      markerY - markerRadius,
-      markerX + markerRadius,
-      markerY + markerRadius,
+    randomMarker(
+      ctx,
+      ART[2] * W - W * 0.05,
+      ART[1] * H + W * 0.05,
+      W,
+      fonts.name,
     );
-    ["#ff5a7a", "#ffd25a", "#5affb4", "#5ab4ff", "#c45aff"].forEach((c, i) =>
-      gradient.addColorStop(i / 4, c),
-    );
-    ctx.fillStyle = gradient;
-    ctx.fill();
-    ctx.lineWidth = W * 0.005;
-    ctx.strokeStyle = "#1b1020";
-    ctx.stroke();
-    ctx.fillStyle = "#1b1020";
-    ctx.font = `700 ${Math.round(markerRadius * 1.35)}px "${fonts.name}"`;
-    ctx.textAlign = "center";
-    ctx.fillText("?", markerX, markerY + markerRadius * 0.48);
-    ctx.textAlign = "left";
     rainbowFrame(ctx, W, H);
   }
   return canvas;
+}
+
+// The rainbow of a randomized card's art and text box, and how strongly it covers each.
+const WASH_COLORS = [
+  "#ff3b3b",
+  "#ff9f1c",
+  "#ffe03a",
+  "#4ade50",
+  "#2ec4f0",
+  "#5b6cff",
+  "#c04bff",
+];
+export const ART_WASH = 0.2;
+const TEXT_WASH = 0.16;
+// The rainbow running diagonally across a box ([x0, y0, x1, y1] in pixels).
+function rainbowAcross(ctx, [x0, y0, x1, y1]) {
+  const rainbow = ctx.createLinearGradient(x0, y0, x1, y1);
+  WASH_COLORS.forEach((color, i) =>
+    rainbow.addColorStop(i / (WASH_COLORS.length - 1), color),
+  );
+  return rainbow;
+}
+// Tints a box with the rainbow (also used by anime-card-art.js).
+export function rainbowWash(ctx, box, strength) {
+  const [x0, y0, x1, y1] = box;
+  ctx.save();
+  ctx.globalAlpha = strength;
+  ctx.fillStyle = rainbowAcross(ctx, box);
+  ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.restore();
+}
+// A small "?" so nobody mistakes a randomized "Dark Magician" for the real card; W is the card's width.
+export function randomMarker(ctx, x, y, W, fontName) {
+  const radius = W * 0.032,
+    gradient = ctx.createLinearGradient(
+      x - radius,
+      y - radius,
+      x + radius,
+      y + radius,
+    );
+  ["#ff5a7a", "#ffd25a", "#5affb4", "#5ab4ff", "#c45aff"].forEach((c, i) =>
+    gradient.addColorStop(i / 4, c),
+  );
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fillStyle = gradient;
+  ctx.fill();
+  ctx.lineWidth = W * 0.005;
+  ctx.strokeStyle = "#1b1020";
+  ctx.stroke();
+  ctx.fillStyle = "#1b1020";
+  ctx.font = `700 ${Math.round(radius * 1.35)}px "${fontName}"`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillText("?", x, y + radius * 0.48);
+  ctx.restore();
 }
 
 // One thin rainbow frame round the whole card (user, 2026-11-15), so a randomized card is recognisable at a glance in

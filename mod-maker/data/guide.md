@@ -136,6 +136,9 @@ Every JSON file a mod ships uses the same shape:
 
 ## Cards: cards/cards.json
 
+When two mods add a card with the same ID, both load: the card of the mod later in the load order is the one the game
+uses (its text, data, script and picture), and the packs and decks both mods name for it keep it.
+
 A new card or relic may have `"folder": "Dragons"`: the Mod Maker groups its Cards and Relics lists by it (collapsible,
 renamable folders); the game ignores it.
 
@@ -201,8 +204,11 @@ renamable folders); the game ignores it.
 - **Custom cards from JSON:** the Maker's **Import custom cards (JSON)** button takes a JSON list of cards (a
   `cards.json`, a plain list, or YGOPRODeck-style `{"data": [...]}`, with `type` as words or EDOPro's numbers), their
   pictures (`<id>.jpg` or `.png`, whole card pictures) and scripts (`c<id>.lua`), picked together or inside ZIPs. A card
-  with a game card's ID gets a free ID of the mod's own (its picture and script follow it); Synchro, Xyz, Pendulum and
-  Link cards are left out.
+  with a game card's ID gets a free ID of the mod's own (its picture and script follow it). Synchro and Xyz Monsters
+  come in (they are summoned by their scripts); Pendulum and Link cards are left out. A Fusion Monster or Ritual Spell
+  with no script of its own gets its summon from its text: the Fusion Materials of its first line (`"Card A" +
+  "Card B"`, `2 Dragon monsters`, `1 "Elemental HERO" monster`...) and the Ritual Monster a Ritual Spell names (or
+  the one whose text names the Spell). What the Maker cannot read is listed, to set in the card.
 - **type:** `Normal Monster`, `Effect Monster`, `Flip Effect Monster`, `Fusion Monster`, `Ritual Monster`,
   `Ritual Effect Monster`, `Spirit Monster`, `Toon Monster`, `Union Effect Monster`, `Gemini Monster`, `Token`,
   `Spell Card`, `Trap Card`, and `Synchro Monster`, `Synchro Tuner Monster`, `Xyz Monster`, `Pendulum Normal Monster`,
@@ -2550,7 +2556,7 @@ Moments:
   `EVENT_STARTUP` before turn 1. The Decks are random Level 4 monsters plus the cards put in them: put the card the
   relic searches for in your Deck.
 
-At the start of the duel, add a card from your Deck to your hand (the "Or a Lua script" box starts with this):
+At the start of the duel, add a card from your Deck to your hand (at random: nobody chooses before the opening hands):
 
 ```lua
 -- At the start of the duel: add 1 "Dark Magician" from your Deck to your hand.
@@ -2608,7 +2614,7 @@ same with no code (in the Mod Maker: "Build the effect from blocks…" on the re
 archetype picked by name), and shows in the window the same way. The game's effect kind `archetype_atk` is something else: 400 ATK for each face-up monster of the
 archetype on the field (Ojama Gang, the archetype relics), so 3 of them gain 1,200 each.
 
-Once per duel, during your Standby Phase, choose a card from your Deck:
+Once per duel, during your Standby Phase, choose a card from your Deck (the "Or a Lua script" box starts with this):
 
 ```lua
 -- Once per duel, during your Standby Phase: add 1 "Dark Magician" from your Deck to your hand.
