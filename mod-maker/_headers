@@ -1,0 +1,3 @@
+# Card pictures (tools/mod_card_pictures.py): browsers keep them for a week.
+/card-pic/*
+  Cache-Control: public, max-age=604800
