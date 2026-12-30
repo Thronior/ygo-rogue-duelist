@@ -54,3 +54,14 @@ then open http://127.0.0.1:4260.
       python/python.exe _legacy/tests/tools/test_mod_maker_data.py mod-maker/data/game-data.json
 
   Run the check after every export.
+
+## Card pictures
+
+`card-pic/<id>.jpg` holds the pictures of the real cards (288x420). The game and the Maker's import download them from
+the hosted site. The folder is not in git: about 15,000 files, made once from YGOPRODeck's pictures. It must be in
+the site's folder at every deploy, or mods that leave their pictures out show drawn stand-ins:
+
+    python tools/mod_card_pictures.py fetch <site folder>/card-pic    downloads what is missing, new cards too
+    python tools/mod_card_pictures.py check <site folder>/card-pic    run before every deploy
+
+Do not serve them through a Pages Function again: every picture would be billed as a Worker request.

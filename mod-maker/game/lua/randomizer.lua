@@ -6476,9 +6476,12 @@ R.Act.set_target_faceup_opp=targeted({cat=CATEGORY_POSITION,target=true,loc1=0,l
 		if relate(e,tc) and tc:IsFaceup() then Duel.ChangePosition(tc,POS_FACEDOWN_DEFENSE) end
 	end})
 R.Act.ss_fusion_same_level={cat=CATEGORY_SPECIAL_SUMMON,
+	--the label holds the Tributed monster's Level only once the cost is paid: before that the cost's own check answers
+	--(flag Dec 29, 6c7eb47f: the card could never be activated)
 	check=function(e,tp)
+		if R.Cost.tribute_level_for_fusion.check(e,tp) then return true end
 		local lv=e:GetLabel()
-		return lv>0 and Duel.GetLocationCount(tp,LOCATION_MZONE)>0 and Duel.IsExistingMatchingCard(function(fc)
+		return lv>0 and Duel.IsExistingMatchingCard(function(fc)
 			return fc:IsType(TYPE_FUSION) and fc:GetLevel()==lv and fc:IsCanBeSpecialSummoned(e,0,tp,false,false)
 				and Duel.GetLocationCountFromEx(tp,tp,nil,fc)>0
 		end,tp,LOCATION_EXTRA,0,1,nil)
@@ -12682,32 +12685,29 @@ R.Rule.minor_goblin_official={reg=function(c,rand,p,range,cond,act)
 	c:RegisterEffect(e)
 end}
 R.Rule.two_man_cell_battle={reg=function(c,rand,p,range)
+	--as Two-Man Cell Battle: the turn player's own effect, once per End Phase, for a Level 4 Normal Monster (Gazza on
+	--Discord, Dec 29: it had no limit, took any Level 4 monster and asked its owner in the opponent's End Phase)
+	local function normal4(tc,se,tp)
+		return tc:IsType(TYPE_NORMAL) and tc:IsLevel(4) and tc:IsCanBeSpecialSummoned(se,0,tp,false,false)
+	end
 	local e=Effect.CreateEffect(c)
+	e:SetCategory(CATEGORY_SPECIAL_SUMMON)
 	e:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_O)
+	e:SetProperty(EFFECT_FLAG_BOTH_SIDE)
 	e:SetCode(EVENT_PHASE+PHASE_END)
 	e:SetRange(range)
-	e:SetCondition(function(se,tp)
-		local player=Duel.GetTurnPlayer()
-		return player~=PLAYER_NONE and Duel.GetLocationCount(player,LOCATION_MZONE)>0
-			and Duel.IsExistingMatchingCard(function(tc)
-				return tc:IsType(TYPE_MONSTER+TYPE_NORMAL) and tc:IsLevel(4)
-					and tc:IsCanBeSpecialSummoned(se,0,player,false,false)
-			end,player,LOCATION_HAND,0,1,nil)
-	end)
+	e:SetCountLimit(1)
+	e:SetCondition(function(_,tp) return Duel.IsTurnPlayer(tp) end)
 	e:SetTarget(function(se,tp,eg,ep,ev,re,r,rp,chk)
-		local player=Duel.GetTurnPlayer()
-		if chk==0 then return Duel.GetLocationCount(player,LOCATION_MZONE)>0 end
-		Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,nil,1,player,LOCATION_HAND)
+		if chk==0 then return Duel.GetLocationCount(tp,LOCATION_MZONE)>0
+			and Duel.IsExistingMatchingCard(normal4,tp,LOCATION_HAND,0,1,nil,se,tp) end
+		Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,nil,1,tp,LOCATION_HAND)
 	end)
-	e:SetOperation(function(se)
-		local player=Duel.GetTurnPlayer()
-		if Duel.GetLocationCount(player,LOCATION_MZONE)<=0 then return end
-		Duel.Hint(HINT_SELECTMSG,player,HINTMSG_SPSUMMON)
-		local g=Duel.SelectMatchingCard(player,function(tc)
-			return tc:IsType(TYPE_MONSTER+TYPE_NORMAL) and tc:IsLevel(4)
-				and tc:IsCanBeSpecialSummoned(se,0,player,false,false)
-		end,player,LOCATION_HAND,0,1,1,nil)
-		if #g>0 then Duel.SpecialSummon(g,0,player,player,false,false,POS_FACEUP) end
+	e:SetOperation(function(se,tp)
+		if Duel.GetLocationCount(tp,LOCATION_MZONE)<=0 then return end
+		Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_SPSUMMON)
+		local g=Duel.SelectMatchingCard(tp,normal4,tp,LOCATION_HAND,0,1,1,nil,se,tp)
+		if #g>0 then Duel.SpecialSummon(g,0,tp,tp,false,false,POS_FACEUP) end
 	end)
 	c:RegisterEffect(e)
 end}

@@ -4,7 +4,7 @@
 //   tools/export_mod_maker_data.py from runtime/expansions/cards.cdb). An EDOPro card keeps its official ID.
 //   User, 2026-12-09: "make it possible to just paste a list of card IDs or a .ydk file that features cards that are
 //   already in edopro's libraries and it autofetches the images and card effect LUAs". The picture is YGOPRODeck's full-size
-//   one through the Maker site's relay (_worker.js), else EDOPro's small one (Project Ignis's picture server), scaled to
+//   one from the Maker site's copies (card-pic/), else EDOPro's small one (Project Ignis's picture server), scaled to
 //   the game's 288 x 420. The game already ships EDOPro's official script for almost every card (the list says which), so the
 //   Maker fetches a script from Project Ignis's CardScripts only for the few it lacks: a card script in a mod makes
 //   players trust the mod, which a script the game already has should not. If a fetch fails the Maker draws the card.
@@ -27,6 +27,15 @@ import { writeZip, readZip } from "./lib/mod-zip.js";
 import { addAsset, removeAsset } from "./assets.js";
 import { writeCdb } from "./cdb-writer.js";
 import { fillSummons } from "./import-summons.js";
+import {
+  LINK_MONSTER,
+  TYPE_LINK,
+  TYPE_PENDULUM,
+  databaseNumbers,
+  kindNote,
+  kindNumbers,
+  kindNumbersInWords,
+} from "./card-kinds.js";
 import {
   cardSetcodes,
   gameCardSetcodes,
@@ -98,6 +107,9 @@ const MONSTER_TYPES = {
   "Synchro Monster": 0x2021,
   "Synchro Tuner Monster": 0x3021,
   "Xyz Monster": 0x800021,
+  "Pendulum Normal Monster": 0x1000011,
+  "Pendulum Effect Monster": 0x1000021,
+  "Link Monster": 0x4000021,
 };
 // Spell sub-type -> TYPE_* bit added to TYPE_SPELL (0x2): Quick-Play 0x10000, Continuous 0x20000, Equip 0x40000, Field 0x80000, Ritual 0x80.
 const SPELL_KINDS = {
@@ -137,12 +149,8 @@ const TYPE_SYNCHRO = 0x2000;
 const TYPE_FLIP = 0x200000;
 const TYPE_TOON = 0x400000;
 const TYPE_XYZ = 0x800000;
-const TYPE_PENDULUM = 0x1000000;
-const TYPE_LINK = 0x4000000;
 // An unknown monster type is written as an Effect Monster (TYPE_MONSTER 0x1 + TYPE_EFFECT 0x20).
 const DEFAULT_MONSTER_TYPE = 0x21;
-// The level column keeps the Level in its low byte (Pendulum scales live above it).
-const LEVEL_MASK = 0xff;
 // The .cdb setcode column packs up to four 16-bit set codes.
 const SETCODE_MASK = 0xffff;
 const SETCODE_BITS = 16;
@@ -203,6 +211,11 @@ function typeName(bits) {
   if (bits & TYPE_SYNCHRO)
     return bits & TYPE_TUNER ? "Synchro Tuner Monster" : "Synchro Monster";
   if (bits & TYPE_XYZ) return "Xyz Monster";
+  if (bits & TYPE_LINK) return "Link Monster";
+  if (bits & TYPE_PENDULUM)
+    return bits & TYPE_EFFECT
+      ? "Pendulum Effect Monster"
+      : "Pendulum Normal Monster";
   if (bits & TYPE_SPIRIT) return "Spirit Monster";
   if (bits & TYPE_TOON) return "Toon Monster";
   if (bits & TYPE_UNION) return "Union Effect Monster";
@@ -219,19 +232,20 @@ function kindName(bits) {
     "Normal"
   );
 }
-// The mod card (cards/cards.json add[] shape) for an EDOPro row: readable fields the game shows plus `data` with the raw engine numbers (type, race as text, attribute, setcodes, alias). Level keeps only the low byte (Pendulum scales live above it).
+// The mod card (cards/cards.json add[] shape) for an EDOPro row: readable fields the game shows plus `data` with the raw engine numbers (type, race as text, attribute, setcodes, alias; Pendulum Scales and Link Arrows: card-kinds.js).
 export function edoproCard(row) {
   const type = typeName(row.type),
-    monster = !(row.type & TYPE_SPELL_OR_TRAP);
+    monster = !(row.type & TYPE_SPELL_OR_TRAP),
+    numbers = kindNumbers(row);
   return {
     id: row.id,
     name: row.name,
     type,
     race: monster ? nameOf(RACES, row.race) : kindName(row.type),
     attribute: monster ? nameOf(ATTRIBUTES, row.attribute) : "",
-    level: monster ? row.level & LEVEL_MASK : 0,
+    level: monster ? numbers.level : 0,
     atk: monster ? row.atk : 0,
-    defense: monster ? row.def : 0,
+    defense: monster ? numbers.defense : 0,
     desc: row.desc,
     ...(row.strings?.length ? { strings: row.strings } : {}),
     data: {
@@ -240,6 +254,7 @@ export function edoproCard(row) {
       attribute: row.attribute,
       setcodes: row.setcodes || [],
       ...(row.alias ? { alias: row.alias } : {}),
+      ...(monster ? numbers.data : {}),
     },
   };
 }
@@ -302,15 +317,15 @@ const MAX_SEARCH_HITS = 30;
 const SHOWN_MISSING = 5;
 const SCRIPT = (dir, id) =>
   `https://raw.githubusercontent.com/ProjectIgnis/CardScripts/master/${dir}/c${id}.lua`;
-// Full-size pictures (421x614) come from YGOPRODeck through the Maker site's own relay (mod-maker/_worker.js; YGOPRODeck's
-// server sends no CORS header). EDOPro's pictures are only 177x254 and looked blurry scaled up to the game's 288x420
-// (user, Dec 13), so they are the fallback: a card YGOPRODeck lacks, or no connection to the relay. A copy of the Maker
-// run from elsewhere (a local folder) asks the hosted relay.
-const RELAY = "https://mod-maker.ygo-rogue.pages.dev/card-pic/";
-const relayPicture = (id) =>
+// Pictures come from the Maker site's own copies of YGOPRODeck's (card-pic/, tools/mod_card_pictures.py: already at the
+// game's card size; YGOPRODeck's server sends no CORS header). EDOPro's pictures are only 177x254 and looked blurry scaled up to the game's 288x420
+// (user, Dec 13), so they are the fallback: a card the site lacks, or no connection to it. A copy of the Maker
+// run from elsewhere (a local folder) asks the hosted site.
+const HOSTED_PICTURES = "https://mod-maker.ygo-rogue.pages.dev/card-pic/";
+const sitePicture = (id) =>
   (/(^|\.)mod-maker\.ygo-rogue\.pages\.dev$/.test(location.hostname)
     ? "/card-pic/"
-    : RELAY) + `${id}.jpg`;
+    : HOSTED_PICTURES) + `${id}.jpg`;
 // The picture as an image the canvas can draw, or null.
 async function loadPicture(url) {
   const r = await fetch(url).catch(() => null);
@@ -323,7 +338,7 @@ async function loadPicture(url) {
 // still cannot be had (returns false: nothing changed).
 // as: the mod card it is for (a real card imported under an ID of the mod's own).
 async function fetchPicture(id, as = id) {
-  let bitmap = await loadPicture(relayPicture(id)),
+  let bitmap = await loadPicture(sitePicture(id)),
     fetched = "full";
   if (!bitmap) {
     if (project.assets[`cards/art/${as}.jpg`]?.fetched === true) return false;
@@ -355,7 +370,7 @@ export const fetchCardPicture = (id) => fetchPicture(id);
 export const smallPicture = (id) =>
   project.assets[`cards/art/${id}.jpg`]?.fetched === true;
 // Pictures of a card for a canvas (sent with CORS): the full-size one first, then EDOPro's.
-export const pictureURLs = (id) => [relayPicture(id), PICS(id)];
+export const pictureURLs = (id) => [sitePicture(id), PICS(id)];
 // EDOPro's picture of a card (sent with CORS, so a canvas can draw it: the preview of a changed game card).
 export const edoproPictureURL = (id) => PICS(id);
 // A real card's ID: below the mods' own range (191,000,000 and up).
@@ -773,12 +788,11 @@ export async function openAddCards(rerender, changed) {
   }
   const data = file("cards/cards.json");
   data.add ??= [];
-  let added = 0;
-  for (const [id, where] of found)
-    if (where === "edopro") {
-      data.add.push(edoproCard(edoMap.get(id)));
-      added++;
-    }
+  const fresh = [...found]
+    .filter(([, where]) => where === "edopro")
+    .map(([id]) => edoproCard(edoMap.get(id)));
+  data.add.push(...fresh);
+  const added = fresh.length;
   // The tokens their effects make come too (cards added before this also get theirs when pasted again).
   const tokens = addTokens(data, [...found.keys()], edoMap);
   // A pack picked twice takes the rarity of its last row.
@@ -837,6 +851,7 @@ export async function openAddCards(rerender, changed) {
         ? `${inGame} already in the game or this mod${packs.length ? `, put in the pack${packs.length === 1 ? "" : "s"}` : ""}.`
         : "",
       filed ? `${filed} in the folder "${folder}".` : "",
+      kindNote(fresh),
       missing.length
         ? `Not found: ${missing.slice(0, SHOWN_MISSING).join(", ")}${missing.length > SHOWN_MISSING ? "…" : ""}.`
         : "",
@@ -877,7 +892,7 @@ export function pickFiles(accept = ".ydk,.txt,text/plain") {
 }
 // Reads picked .ydk / deck list files (deck-builder.js, pages/starter-decks.js). EDOPro cards they use that the mod
 // lacks are added with their pictures and scripts; cards nobody has are left out. Returns {decks, added, got, unknown,
-// missing}.
+// missing, note} (note: what to know about the added kinds, card-kinds.js).
 export async function readDeckFiles(files) {
   let edoMap = new Map();
   try {
@@ -936,12 +951,10 @@ export async function readDeckFiles(files) {
   }
   const data = file("cards/cards.json");
   data.add ??= [];
-  let added = 0;
-  for (const id of toAdd)
-    if (!have.has(id)) {
-      data.add.push(edoproCard(edoMap.get(id)));
-      added++;
-    }
+  const fresh = [...toAdd]
+    .filter((id) => !have.has(id))
+    .map((id) => edoproCard(edoMap.get(id)));
+  data.add.push(...fresh);
   const tokens = addTokens(data, [...toAdd], edoMap);
   let got = { pics: 0, scripts: 0, failed: [] };
   if (toAdd.size) {
@@ -960,16 +973,17 @@ export async function readDeckFiles(files) {
   saveSoon();
   return {
     decks,
-    added,
+    added: fresh.length,
     tokens,
     got,
     unknown: [...unknown],
     missing: [...new Set(decks.flatMap((parsed) => parsed.missing))],
+    note: kindNote(fresh),
   };
 }
 // One toast line summing up readDeckFiles' result (`what` names the decks: 'deck', 'starter deck').
 export function deckImportText(
-  { decks, added, tokens = [], got, unknown, missing },
+  { decks, added, tokens = [], got, unknown, missing, note = "" },
   what = "deck",
 ) {
   return [
@@ -981,6 +995,7 @@ export function deckImportText(
     got.failed.length
       ? `${got.failed.length} could not be fetched (the Maker drew those cards).`
       : "",
+    note,
     unknown.length
       ? `Left out, not in the game or EDOPro: ${unknown.slice(0, SHOWN_MISSING).join(", ")}${unknown.length > SHOWN_MISSING ? "…" : ""}.`
       : "",
@@ -1216,6 +1231,7 @@ export async function openYdkPacks(rerender, changed) {
           }),
         )
       : "",
+    r.note ? el("p", { class: "hint", text: r.note }) : "",
     few.length
       ? el("p", {
           class: "hint",
@@ -1547,6 +1563,7 @@ function cdbRow(card) {
   cardSetcodes(card).forEach((code, i) => {
     setcode |= BigInt(Number(code) & SETCODE_MASK) << BigInt(SETCODE_BITS * i);
   });
+  const numbers = databaseNumbers(card);
   return {
     id: Number(card.id),
     ot: OT_OCG_AND_TCG,
@@ -1554,8 +1571,8 @@ function cdbRow(card) {
     setcode,
     type,
     atk: monster ? Number(card.atk) || 0 : 0,
-    def: monster ? Number(card.defense ?? card.def) || 0 : 0,
-    level: monster ? Number(card.level) || 0 : 0,
+    def: monster ? numbers.def : 0,
+    level: monster ? numbers.level : 0,
     race: monster ? Number(data.race) || RACES[card.race] || 0 : 0,
     attribute: monster
       ? Number(data.attribute) || ATTRIBUTES[card.attribute] || 0
@@ -1682,9 +1699,9 @@ export async function exportEdopro() {
 // plain list, or YGOPRODeck-style {"data": [...]}, with type as words or EDOPro's numbers), their pictures (<id>.jpg or
 // .png: whole card pictures) and scripts (c<id>.lua), as loose files or inside ZIPs, all picked at once.
 const KEEP = (name) => /\.(json|jpe?g|png|lua)$/i.test(name);
-// Card kinds the game has no rules for: they are refused on custom card import. Synchro and Xyz Monsters load in the
-// game since Dec 21 (mod-merge.js MONSTER_TYPES) and are imported (Pending input item 69, Dec 27).
-const NOT_HERE = /Link|Pendulum|Skill/;
+// Card kinds the game has no rules for: they are refused on custom card import. Synchro and Xyz Monsters are imported
+// since Dec 27 (Pending input item 69), Pendulum and Link Monsters since Dec 29 (card-kinds.js).
+const NOT_HERE = /Skill/;
 // Maps a type name from an imported file to one of CARD_TYPES, or null if unsupported.
 function cardType(type) {
   if (CARD_TYPES.includes(type)) return type;
@@ -1698,6 +1715,11 @@ function cardType(type) {
   if (/Synchro/i.test(type))
     return /Tuner/i.test(type) ? "Synchro Tuner Monster" : "Synchro Monster";
   if (/Xyz/i.test(type)) return "Xyz Monster";
+  if (/Link/i.test(type)) return LINK_MONSTER;
+  if (/Pendulum/i.test(type))
+    return /Normal/i.test(type)
+      ? "Pendulum Normal Monster"
+      : "Pendulum Effect Monster";
   for (const kind of ["Flip", "Toon", "Spirit", "Union", "Gemini", "Token"])
     if (new RegExp(kind, "i").test(type))
       return {
@@ -1719,8 +1741,6 @@ function customCard(entry) {
   );
   if (!entry.name) return "no name";
   if (typeof entry.type === "number") {
-    if (entry.type & (TYPE_PENDULUM | TYPE_LINK))
-      return `${entry.name}: Pendulum and Link cards are not in this game`;
     return edoproCard({
       id,
       name: entry.name,
@@ -1746,8 +1766,13 @@ function customCard(entry) {
     ("defense" in entry || entry.packs || entry.effects || entry.data)
       ? { ...entry }
       : {};
+  const numbers = own.data ? {} : kindNumbersInWords(entry, type);
+  // "Synchro Pendulum Effect Monster" is a Synchro Monster here, and a Pendulum one by its type number.
+  if (numbers.data && /Pendulum/i.test(entry.type) && !/Pendulum/.test(type))
+    numbers.data.type = MONSTER_TYPES[type] | TYPE_PENDULUM | TYPE_EFFECT;
   return {
     ...own,
+    ...(numbers.data ? { data: numbers.data } : {}),
     id,
     name: String(entry.name),
     type,
@@ -1755,7 +1780,10 @@ function customCard(entry) {
       entry.race || entry.property || (monster ? "Warrior" : "Normal"),
     ),
     attribute: monster ? String(entry.attribute || "DARK").toUpperCase() : "",
-    level: monster ? Number(entry.level ?? entry.rank) || 0 : 0, // an Xyz Monster's Rank
+    // An Xyz Monster's Rank, a Link Monster's Link Rating.
+    level: monster
+      ? (numbers.level ?? (Number(entry.level ?? entry.rank) || 0))
+      : 0,
     atk: monster ? Number(entry.atk) || 0 : 0,
     defense: monster ? Number(entry.def ?? entry.defense) || 0 : 0,
     desc: String(entry.desc ?? entry.text ?? entry.description ?? ""),
@@ -1837,7 +1865,8 @@ export async function importCustomCards(files) {
         problems.push(card);
         continue;
       }
-      const row = !card.data && edoMap.get(card.id);
+      const inWords = !entry.data && typeof entry.type !== "number",
+        row = inWords && edoMap.get(card.id);
       if (row) {
         const official = edoproCard(row);
         card.data = official.data;
@@ -1965,6 +1994,7 @@ export async function importCustomCards(files) {
     pics,
     scripts,
     moved: moved.size,
+    note: kindNote(imported),
     problems,
     summonsLeft,
     jsonFiles: [...all.keys()].filter((path) => /\.json$/i.test(path)).length,
@@ -2007,6 +2037,7 @@ async function openImportCustom(rerender, changed) {
       result.moved
         ? `${result.moved} had a game card's ID and got a new one.`
         : "",
+      result.note,
       result.summonsLeft.length
         ? `Still to set by hand: ${result.summonsLeft.slice(0, 3).join("; ")}${result.summonsLeft.length > 3 ? "…" : ""}.`
         : "",

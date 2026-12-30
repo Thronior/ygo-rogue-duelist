@@ -14,6 +14,7 @@ import {
   saveSoon,
 } from "./store.js";
 import { el } from "./form.js";
+import { KIND_FIELDS, forgetKind, isLink } from "./card-kinds.js";
 import { peekable } from "./card-peek.js";
 import { folderField } from "./folders.js";
 import { assetURL, moveAsset, removeAsset } from "./assets.js";
@@ -135,10 +136,14 @@ export const MONSTER_TYPES = [
   "Toon Monster",
   "Union Effect Monster",
   "Gemini Monster",
-  // Load in the game since Dec 21 (mod-merge.js MONSTER_TYPES); summoned by their scripts (Pending input item 69).
+  // Load in the game since Dec 21 (mod-merge.js MONSTER_TYPES); summoned by their scripts (Pending input item 69;
+  // Pendulum and Link: user, Dec 29, card-kinds.js).
   "Synchro Monster",
   "Synchro Tuner Monster",
   "Xyz Monster",
+  "Pendulum Normal Monster",
+  "Pendulum Effect Monster",
+  "Link Monster",
   "Token",
 ];
 export const CARD_TYPES = [...MONSTER_TYPES, "Spell Card", "Trap Card"];
@@ -1678,6 +1683,7 @@ export const CARD_FIELDS = ({ renamed, retitled = () => {} }) => ({
           )
             card.race = "Normal";
         }
+        forgetKind(card);
         // Summon settings that only fit the old type go with it (card-studio.js summonBox).
         if (!/Fusion/.test(card.type)) delete card.materials;
         if (card.type !== "Spell Card" || card.race !== "Ritual")
@@ -1730,11 +1736,24 @@ export const CARD_FIELDS = ({ renamed, retitled = () => {} }) => ({
       label: "Level",
       type: "number",
       min: 0,
-      max: 12,
+      max: 13,
       show: isMonster,
+      hint: (card) =>
+        isLink(card)
+          ? "Its Link Rating."
+          : card.type === "Xyz Monster"
+            ? "Its Rank."
+            : "",
     },
     { key: "atk", label: "ATK", type: "number", step: 50, show: isMonster },
-    { key: "defense", label: "DEF", type: "number", step: 50, show: isMonster },
+    {
+      key: "defense",
+      label: "DEF",
+      type: "number",
+      step: 50,
+      show: (card) => isMonster(card) && !isLink(card),
+    },
+    ...KIND_FIELDS,
     cardArt(),
     {
       key: "desc",

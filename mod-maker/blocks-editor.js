@@ -5,6 +5,7 @@ import { toast } from "./ui.js";
 // Nothing here makes code: the game turns these blocks into its own Lua.
 // Imported by app.js, which opens the editor from the card, relic and curse forms.
 import { el } from "./form.js";
+import { partsFlyout } from "./block-flyout.js";
 import {
   setTokenGame,
   tokenSpec,
@@ -1703,6 +1704,7 @@ export function openBlockEditor(kind, owner, onSave) {
   };
   const workspace = blockly().inject(area, {
     toolbox,
+    plugins: { flyoutsVerticalToolbox: partsFlyout(blockly()) },
     sounds: false,
     media: "vendor/blockly/media/",
     trashcan: true,

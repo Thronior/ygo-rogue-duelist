@@ -2158,6 +2158,16 @@ select.add-select {
   display: grid;
   gap: 4px;
 }
+.link-arrows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.link-arrows label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
 .loadout-relics {
   display: grid;
   gap: 2px;

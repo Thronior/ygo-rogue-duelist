@@ -192,7 +192,7 @@ renamable folders); the game ignores it.
   (YGOPRODeck's, through the Maker site; EDOPro's smaller one when YGOPRODeck has none) and, for the very few cards
   the game has no script for, the script from Project Ignis's CardScripts. A card whose effect makes tokens brings
   those tokens too, as Token cards with their official IDs (the game's own tokens are already in every duel). So do
-  the deck, pack and card-list imports.
+  the deck, pack and card-list imports. Synchro, Xyz, Pendulum and Link Monsters are in its list.
 - **Packs from `.ydk` files:** the Packs page's **Make packs from .ydk files** button makes a pack of each `.ydk`
   (or puts its cards in one of the mod's or the game's packs). Cards the game or the mod has are used as they are;
   cards only EDOPro has are added to the mod as **Add cards** adds them. A `.ydk` has no rarities: by default its Main
@@ -204,8 +204,9 @@ renamable folders); the game ignores it.
 - **Custom cards from JSON:** the Maker's **Import custom cards (JSON)** button takes a JSON list of cards (a
   `cards.json`, a plain list, or YGOPRODeck-style `{"data": [...]}`, with `type` as words or EDOPro's numbers), their
   pictures (`<id>.jpg` or `.png`, whole card pictures) and scripts (`c<id>.lua`), picked together or inside ZIPs. A card
-  with a game card's ID gets a free ID of the mod's own (its picture and script follow it). Synchro and Xyz Monsters
-  come in (they are summoned by their scripts); Pendulum and Link cards are left out. A Fusion Monster or Ritual Spell
+  with a game card's ID gets a free ID of the mod's own (its picture and script follow it). Synchro, Xyz,
+  Pendulum and Link Monsters come in (they are summoned by their scripts; YGOPRODeck's `scale`, `linkval` and
+  `linkmarkers` are read). A Fusion Monster or Ritual Spell
   with no script of its own gets its summon from its text: the Fusion Materials of its first line (`"Card A" +
   "Card B"`, `2 Dragon monsters`, `1 "Elemental HERO" monster`...) and the Ritual Monster a Ritual Spell names (or
   the one whose text names the Spell). What the Maker cannot read is listed, to set in the card.
@@ -216,7 +217,10 @@ renamable folders); the game ignores it.
   loads when `data.type` gives its EDOPro type number. Synchro, Xyz, Pendulum and Link Monsters load and go in the
   Extra Deck (Pendulums in the Main Deck); their summons come from their scripts (EDOPro's official script for a real
   card), and the duel's own selection windows pick the materials. The game has no screens or CPU plans of its own
-  for them yet (no Pendulum Zones on the field, no Link Arrows), so test such cards in a duel.
+  for them yet, so test such cards in a duel. A Pendulum Monster is played as a monster only: there are no Pendulum
+  Zones, so no Scales or Pendulum Summons. `data` holds its Scales (`lscale`, `rscale`) and a Link Monster's arrows
+  (`link_marker`: the sum of Bottom-Left 1, Bottom 2, Bottom-Right 4, Left 8, Right 32, Top-Left 64, Top 128,
+  Top-Right 256); a Link Monster's `level` is its Link Rating and it has no DEF.
 - **Fusion Materials:** a `Fusion Monster` lists them in `materials`, one entry per material: `{"k": "code", "v": <card ID>}`
   (that card), `{"k": "race", "v": "Dragon"}` (any monster of a Type), `{"k": "attr", "v": "DARK"}` (any monster of an
   Attribute), `{"k": "normal"}` (any Normal Monster), `{"k": "low"}` (Level 4 or lower) or `{"k": "high"}` (Level 5 or
