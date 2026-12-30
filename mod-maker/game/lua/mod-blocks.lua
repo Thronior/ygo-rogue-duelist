@@ -205,18 +205,81 @@ R.Event.counter_placed={build=function(p)
 	return {code=COUNTER_PLACED,con=function(e,tp,eg,ep,ev,...) return ev==p.counter and placed(e,tp,eg,ep,ev,...) end}
 end}
 
+--A card goes from one place (p.zone, of the player p.side) to another. A drawn card is not "added to the hand".
+local MOVE_EVENT={grave=EVENT_TO_GRAVE,banish=EVENT_REMOVE,hand=EVENT_TO_HAND,deck=EVENT_TO_DECK,summon=EVENT_SPSUMMON_SUCCESS}
+R.Event.card_moved={build=function(p)
+	local from=L.real_loc[p.zone]
+	return {code=MOVE_EVENT[p.to],delay=true,con=about(p,function(c,tp)
+		return c:IsPreviousLocation(from) and is_who(p.side,tp)(c:GetPreviousControler()) and not (p.to=='hand' and c:IsReason(REASON_DRAW))
+	end)}
+end}
+--The card of the event's own effect (re), of the player who used it.
+local function about_effect(p,who)
+	return function(e,tp,eg,ep,ev,re,r,rp)
+		local card=re and re:GetHandler() --a relic's effect has no card
+		return card~=nil and is_who(who,tp)(rp) and L.real_sel(card,p)
+	end
+end
+R.Event.activation_negated={build=function(p)
+	return {code=EVENT_CHAIN_NEGATED,codes={EVENT_CHAIN_NEGATED,EVENT_CHAIN_DISABLED},delay=true,con=about_effect(p,p.who)}
+end}
+R.Event.effect_activated_of={build=function(p) return {code=EVENT_CHAINING,quick=true,con=about_effect(p,p.who)} end}
+R.Event.yours_destroys={build=function(p)
+	if p.by=='effect' then
+		local by_yours=about_effect(p,'you')
+		return {code=EVENT_DESTROYED,delay=true,con=function(e,tp,eg,ep,ev,re,r,rp)
+			return r&REASON_EFFECT~=0 and by_yours(e,tp,eg,ep,ev,re,r,rp) and eg:IsExists(Card.IsPreviousControler,1,nil,1-tp)
+		end}
+	end
+	return {code=EVENT_BATTLE_DESTROYED,con=function(e,tp,eg)
+		return eg:IsExists(function(c)
+			local winner=c:GetReasonCard()
+			return c:IsPreviousControler(1-tp) and winner~=nil and winner:IsControler(tp) and L.real_sel(winner,p)
+		end,1,nil)
+	end}
+end}
+--p.on: what the attack is on (any, direct, attack, defense, facedown).
+local ATTACK_ON={
+	any=function() return true end,
+	direct=function(d) return d==nil end,
+	attack=function(d) return d~=nil and d:IsPosition(POS_FACEUP_ATTACK) end,
+	defense=function(d) return d~=nil and d:IsPosition(POS_FACEUP_DEFENSE) end,
+	facedown=function(d) return d~=nil and d:IsFacedown() end}
+R.Event.attack_declared_on={build=function(p)
+	return {code=EVENT_ATTACK_ANNOUNCE,con=function(e,tp)
+		local a=Duel.GetAttacker()
+		return a~=nil and is_who(p.side,tp)(a:GetControler()) and L.real_sel(a,p) and ATTACK_ON[p.on](Duel.GetAttackTarget())
+	end}
+end}
+R.Event.flipped_up={build=function(p)
+	return {code=EVENT_FLIP,con=about(p,function(c,tp) return is_who(p.side,tp)(c:GetControler()) end)}
+end}
+R.Event.lp_moves={build=function(p)
+	local reason=({battle=REASON_BATTLE,effect=REASON_EFFECT})[p.what]
+	return {code=p.what=='gain' and EVENT_RECOVER or EVENT_DAMAGE,con=function(e,tp,eg,ep,ev,re,r)
+		return is_who(p.who,tp)(ep) and ev>=p.n and (not reason or r&reason~=0)
+	end}
+end}
+R.Event.cards_drawn={build=function(p)
+	return {code=EVENT_DRAW,delay=true,con=function(e,tp,eg,ep)
+		return is_who(p.who,tp)(ep) and not (p.extra and Duel.IsPhase(PHASE_DRAW))
+	end}
+end}
+
 --============ 5. costs
---A cost that moves n cards the piece names. can: may this card go there as a cost; pay: does it.
-local function moving_cost(loc,can,pay,hint)
+--A cost that moves n cards the piece names. where: the place, or p.zone when nil. can: may this card go there as a
+--cost; pay: does it.
+local function moving_cost(where,can,pay,hint)
+	local function place(p) return where or L.real_loc[p.zone] end
 	local function filter(p) return names(p,can) end
 	--a Spell or Trap being activated cannot pay with itself
 	local function except(e,p)
 		local c=e:GetHandler()
 		return c and (p.other or not c:IsLocation(LOCATION_MZONE)) and c or nil
 	end
-	return {check=function(e,tp,p) return enough(tp,filter(p),loc,0,p,except(e,p)) end,
+	return {check=function(e,tp,p) return enough(tp,filter(p),place(p),0,p,except(e,p)) end,
 		pay=function(e,tp,p)
-			local g=choose(tp,filter(p),loc,0,p,hint,except(e,p))
+			local g=choose(tp,filter(p),place(p),0,p,hint,except(e,p))
 			if #g>0 then pay(g,tp,p) end
 		end}
 end
@@ -239,6 +302,9 @@ R.Cost.banished_to_gy=moving_cost(LOCATION_REMOVED,Card.IsFaceup,function(g)
 	Duel.SendtoGrave(g,REASON_COST|REASON_RETURN)
 end,HINTMSG_TOGRAVE)
 R.Cost.banish_cards=moving_cost(LOCATION_GRAVE,Card.IsAbleToRemoveAsCost,function(g)
+	Duel.Remove(g,POS_FACEUP,REASON_COST)
+end,HINTMSG_REMOVE)
+R.Cost.banish_from=moving_cost(nil,Card.IsAbleToRemoveAsCost,function(g)
 	Duel.Remove(g,POS_FACEUP,REASON_COST)
 end,HINTMSG_REMOVE)
 R.Cost.send_yours=moving_cost(LOCATION_ONFIELD,Card.IsAbleToGraveAsCost,function(g)
@@ -286,6 +352,20 @@ local function put_rest(tp,g,where)
 	Duel.SortDeckbottom(tp,tp,#g)
 end
 local function has_deck(n) return function(e,tp,eg,ep,ev,re,r,rp,p) return Duel.GetFieldGroupCount(tp,LOCATION_DECK,0)>=(n and n(p) or 1) end end
+--You look at the opponent's whole hand and choose what they discard (Confiscation, but discarded by the effect).
+R.Act.discard_from_opp_hand={cat=CATEGORY_HANDES,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p) return Duel.GetFieldGroupCount(tp,0,LOCATION_HAND)>0 end,
+	prep=function(e,tp,eg,ep,ev,re,r,rp,p) Duel.SetOperationInfo(0,CATEGORY_HANDES,nil,0,1-tp,p.n) end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local hand=Duel.GetFieldGroup(tp,0,LOCATION_HAND)
+		if #hand==0 then return 0 end
+		Duel.ConfirmCards(tp,hand)
+		local fits=names(p,function(c) return c:IsDiscardable(REASON_EFFECT) end)
+		local g=choose(tp,fits,0,LOCATION_HAND,p,HINTMSG_DISCARD)
+		local done=#g>0 and Duel.SendtoGrave(g,REASON_EFFECT|REASON_DISCARD) or 0
+		Duel.ShuffleHand(1-tp)
+		return done
+	end}
 R.Act.excavate_cards={cat=CATEGORY_TOHAND+CATEGORY_SPECIAL_SUMMON,check=has_deck(function(p) return p.dig end),
 	op=function(e,tp,eg,ep,ev,re,r,rp,p)
 		local dug=math.min(p.dig,Duel.GetFieldGroupCount(tp,LOCATION_DECK,0))
@@ -637,6 +717,134 @@ R.Act.remove_counters={cat=CATEGORY_COUNTER,
 		return count
 	end}
 
+--============ 6b. actions with more settings (user, Dec 31 2026)
+--The phases a player can skip: the effect that skips it, and the phase itself.
+local SKIP={draw={EFFECT_SKIP_DP,PHASE_DRAW},standby={EFFECT_SKIP_SP,PHASE_STANDBY},main1={EFFECT_SKIP_M1,PHASE_MAIN1},
+	battle={EFFECT_SKIP_BP,PHASE_BATTLE_START},main2={EFFECT_SKIP_M2,PHASE_MAIN2}}
+R.Act.skip_phases={cat=0,op=function(e,tp,eg,ep,ev,re,r,rp,p)
+	local player=p.who=='opp' and 1-tp or tp
+	local code,phase=table.unpack(SKIP[p.phase])
+	--counted by the ends of that player's turns; a phase that already began this turn is not the "next" one
+	local turns=p.n+(Duel.IsTurnPlayer(player) and Duel.GetCurrentPhase()>=phase and 1 or 0)
+	local e1=Effect.CreateEffect(e:GetHandler())
+	e1:SetType(EFFECT_TYPE_FIELD)
+	e1:SetProperty(EFFECT_FLAG_PLAYER_TARGET)
+	e1:SetCode(code)
+	e1:SetTargetRange(1,0)
+	e1:SetReset(RESET_PHASE|PHASE_END|RESET_SELF_TURN,turns)
+	Duel.RegisterEffect(e1,player)
+end}
+--A Trap Monster with stats of its own.
+local SS_POSITION={attack=POS_FACEUP_ATTACK,defense=POS_FACEUP_DEFENSE,facedown=POS_FACEDOWN_DEFENSE}
+local function ss_position(p) return SS_POSITION[p.position] or POS_FACEUP end
+local function trap_monster_type(p) return p.mon_kind=='effect' and TYPE_EFFECT or TYPE_NORMAL end
+local function can_be_trap_monster(c,tp,p)
+	return Duel.GetLocationCount(tp,LOCATION_MZONE)>0 and Duel.IsPlayerCanSpecialSummonMonster(tp,c:GetCode(),0,
+		TYPE_MONSTER|trap_monster_type(p),p.atk,p.def,p.level,p.mon_race,p.mon_attr,ss_position(p))
+end
+R.Act.trap_monster_custom={cat=CATEGORY_SPECIAL_SUMMON,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p) return can_be_trap_monster(e:GetHandler(),tp,p) end,
+	prep=function(e) Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,e:GetHandler(),1,0,0) end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local c=e:GetHandler()
+		if not c:IsRelateToEffect(e) or not can_be_trap_monster(c,tp,p) then return 0 end
+		c:AddMonsterAttribute(trap_monster_type(p)|TYPE_TRAP,p.mon_attr,p.mon_race,p.level,p.atk,p.def)
+		Duel.SpecialSummonStep(c,0,tp,tp,true,false,ss_position(p))
+		c:AddMonsterAttributeComplete()
+		return Duel.SpecialSummonComplete()
+	end}
+--p.mode plus, minus or set; p.stat ATK, DEF or both.
+local function change_stats(tc,e,tp,p)
+	local set=p.mode=='set'
+	local value=p.mode=='minus' and -p.amount or p.amount
+	if p.stat~='DEF' then mark(e,tc,set and EFFECT_SET_ATTACK_FINAL or EFFECT_UPDATE_ATTACK,value,L.lasting(p,nil,tp)) end
+	if p.stat~='ATK' then mark(e,tc,set and EFFECT_SET_DEFENSE_FINAL or EFFECT_UPDATE_DEFENSE,value,L.lasting(p,nil,tp)) end
+end
+R.Act.stats_of_chosen={cat=CATEGORY_ATKCHANGE,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p) return L.real_group(tp,p):IsExists(faceup,1,nil) end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local l1,l2=L.real_locs(p)
+		local g=choose(tp,names(p,faceup),l1,l2,{n=p.n,up_to=true},HINTMSG_FACEUP)
+		Duel.HintSelection(g)
+		for tc in g:Iter() do change_stats(tc,e,tp,p) end
+		return #g
+	end}
+R.Act.target_attacks=on_target{hint=HINTMSG_FACEUP,filter=faceup,op=function(tc,e,tp,p)
+	if tc:IsFacedown() then return 0 end
+	mark(e,tc,EFFECT_EXTRA_ATTACK,p.n-1,L.lasting(p,nil,tp))
+end}
+local CANNOT={attack={EFFECT_CANNOT_ATTACK},position={EFFECT_CANNOT_CHANGE_POSITION},
+	tribute={EFFECT_UNRELEASABLE_SUM,EFFECT_UNRELEASABLE_NONSUM},effects={EFFECT_CANNOT_TRIGGER}}
+R.Act.target_cannot=on_target{hint=HINTMSG_FACEUP,filter=faceup,op=function(tc,e,tp,p)
+	if tc:IsFacedown() then return 0 end
+	for _,code in ipairs(CANNOT[p.what]) do mark(e,tc,code,1,L.lasting(p,nil,tp)) end
+end}
+--Special Summons N chosen monsters. free_rules: their Summoning conditions are ignored; player(tp): whose field.
+local function summon_chosen(free_rules,player)
+	local function fits(e,tp,p)
+		return names(p,function(c)
+			return c:IsMonster() and free(c) and c:IsCanBeSpecialSummoned(e,0,tp,free_rules,false,ss_position(p),player(tp))
+		end)
+	end
+	local function has_room(tp,n)
+		if player(tp)==tp then return L.ss_room(tp,n) end
+		return Duel.GetLocationCount(1-tp,LOCATION_MZONE,tp)>=n
+	end
+	return {cat=CATEGORY_SPECIAL_SUMMON,
+		check=function(e,tp,eg,ep,ev,re,r,rp,p)
+			return has_room(tp,p.n) and enough(tp,fits(e,tp,p),L.ss_loc(p),0,p)
+		end,
+		prep=function(e,tp,eg,ep,ev,re,r,rp,p) Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,nil,p.n,tp,L.ss_loc(p)) end,
+		op=function(e,tp,eg,ep,ev,re,r,rp,p)
+			if not has_room(tp,p.n) then return 0 end
+			local g=choose(tp,fits(e,tp,p),L.ss_loc(p),0,p,HINTMSG_SPSUMMON)
+			return #g>0 and Duel.SpecialSummon(g,0,tp,player(tp),free_rules,false,ss_position(p)) or 0
+		end}
+end
+R.Act.summon_to_opponent=summon_chosen(false,function(tp) return 1-tp end)
+R.Act.summon_ignoring=summon_chosen(true,function(tp) return tp end)
+local function whose(p,tp) return p.who=='opp' and 1-tp or tp end
+R.Act.reorder_deck_top={cat=0,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p) return Duel.GetFieldGroupCount(whose(p,tp),LOCATION_DECK,0)>1 end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local count=math.min(p.n,Duel.GetFieldGroupCount(whose(p,tp),LOCATION_DECK,0))
+		if count>0 then Duel.SortDecktop(tp,whose(p,tp),count) end
+		return count
+	end}
+R.Act.lp_becomes={cat=0,op=function(e,tp,eg,ep,ev,re,r,rp,p) Duel.SetLP(whose(p,tp),p.n) end}
+R.Act.lp_per_card={cat=0,catf=function(p) return p.what=='gain' and CATEGORY_RECOVER or CATEGORY_DAMAGE end,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p) return #L.real_group(tp,p)>0 end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local total=#L.real_group(tp,p)*p.n
+		if total==0 then return 0 end
+		if p.what=='gain' then return Duel.Recover(tp,total,REASON_EFFECT) end
+		return Duel.Damage(1-tp,total,REASON_EFFECT)
+	end}
+R.Act.banish_deck_top={cat=CATEGORY_REMOVE,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local g=Duel.GetDecktopGroup(whose(p,tp),p.n)
+		return #g==p.n and g:IsExists(Card.IsAbleToRemove,p.n,nil,tp)
+	end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local g=Duel.GetDecktopGroup(whose(p,tp),p.n)
+		if #g==0 then return 0 end
+		Duel.DisableShuffleCheck()
+		return Duel.Remove(g,POS_FACEUP,REASON_EFFECT)
+	end}
+local function mentions(p)
+	return names(p,function(c) return c:ListsCode(p.card_code) and c:IsAbleToHand() and free(c) end)
+end
+R.Act.search_mentioning={cat=CATEGORY_TOHAND+CATEGORY_SEARCH,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p) return enough(tp,mentions(p),L.real_locs(p),0,{n=1}) end,
+	prep=function(e,tp,eg,ep,ev,re,r,rp,p) Duel.SetOperationInfo(0,CATEGORY_TOHAND,nil,1,tp,(L.real_locs(p))) end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local g=choose(tp,mentions(p),L.real_locs(p),0,{n=1},HINTMSG_ATOHAND)
+		if #g==0 then return 0 end
+		local done=Duel.SendtoHand(g,nil,REASON_EFFECT)
+		Duel.ConfirmCards(1-tp,g)
+		return done
+	end}
+
 --============ 8. blocks that hold other blocks
 local function states_hold(list,e,tp)
 	for _,p in ipairs(list or {}) do
@@ -972,15 +1180,83 @@ R.Rule.stats_per_counter={reg=function(c,_,p,range,cond)
 	if p.stat~='ATK' then boost(EFFECT_UPDATE_DEFENSE) end
 end}
 
+--A player cannot Summon, or activate, the cards the piece names.
+R.Aura.no_summons_of=function(e,p)
+	e:SetType(EFFECT_TYPE_FIELD)
+	e:SetCode(p.summon=='normal' and EFFECT_CANNOT_SUMMON or EFFECT_CANNOT_SPECIAL_SUMMON)
+	for_players(e,p.who)
+	e:SetTarget(function(_,c) return L.real_sel(c,p) end)
+end
+R.Aura.no_activations_of=function(e,p)
+	e:SetType(EFFECT_TYPE_FIELD)
+	e:SetCode(EFFECT_CANNOT_ACTIVATE)
+	for_players(e,p.who)
+	e:SetValue(function(_,re) return L.real_sel(re:GetHandler(),p) end)
+end
+R.Aura.normal_summon_free=function(e,p)
+	e:SetType(EFFECT_TYPE_FIELD)
+	e:SetCode(EFFECT_SUMMON_PROC)
+	e:SetTargetRange(LOCATION_HAND,0)
+	e:SetCondition(function(_,c,minc)
+		if c==nil then return true end
+		return minc==0 and c:IsLevelAbove(5) and Duel.GetLocationCount(c:GetControler(),LOCATION_MZONE)>0
+	end)
+	e:SetTarget(aux.FieldSummonProcTg(function(_,c) return L.real_sel(c,p) end))
+end
+R.Aura.normal_summons_per_turn=function(e,p)
+	e:SetType(EFFECT_TYPE_FIELD)
+	e:SetCode(EFFECT_SET_SUMMON_COUNT_LIMIT)
+	for_players(e,p.who)
+	e:SetValue(p.n)
+end
+R.Aura.gy_to_banish=function(e,p)
+	e:SetType(EFFECT_TYPE_FIELD)
+	e:SetCode(EFFECT_TO_GRAVE_REDIRECT)
+	e:SetProperty(EFFECT_FLAG_SET_AVAILABLE|EFFECT_FLAG_IGNORE_RANGE|EFFECT_FLAG_IGNORE_IMMUNE)
+	e:SetTargetRange(LOCATION_ALL,LOCATION_ALL)
+	--a card goes to its owner's GY
+	e:SetTarget(function(se,c) return is_who(p.who,se:GetHandlerPlayer())(c:GetOwner()) and L.real_sel(c,p) end)
+	e:SetValue(LOCATION_REMOVED)
+end
+local PROTECTED_FROM={battle=EFFECT_INDESTRUCTABLE_BATTLE,effect=EFFECT_INDESTRUCTABLE_EFFECT,
+	target=EFFECT_CANNOT_BE_EFFECT_TARGET,attack=EFFECT_CANNOT_BE_BATTLE_TARGET}
+R.Aura.cards_protected=function(e,p)
+	e:SetType(EFFECT_TYPE_FIELD)
+	e:SetCode(PROTECTED_FROM[p.from])
+	e:SetTargetRange(L.real_locs(p))
+	e:SetTarget(function(_,c) return L.real_sel(c,p) end)
+	if p.from~='target' then e:SetValue(1) return end
+	e:SetProperty(EFFECT_FLAG_SET_AVAILABLE|EFFECT_FLAG_IGNORE_IMMUNE)
+	e:SetValue(aux.tgoval)
+end
+R.Rule.must_summoned_by={reg=function(c,_,p)
+	c:EnableReviveLimit()
+	local e=Effect.CreateEffect(c)
+	e:SetType(EFFECT_TYPE_SINGLE)
+	e:SetProperty(EFFECT_FLAG_CANNOT_DISABLE|EFFECT_FLAG_UNCOPYABLE)
+	e:SetCode(EFFECT_SPSUMMON_CONDITION)
+	e:SetValue(function(_,se)
+		local by=se and se:GetHandler() --a relic's effect has no card
+		return by~=nil and by:IsCode(p.card_code)
+	end)
+	c:RegisterEffect(e)
+end}
+
 --Fusion Summon with other materials than Polymerization's (p.materials), through the engine's own Fusion procedure:
 --which monsters of the hand and field count, the group added to them, and what is done with them.
 local function gy_or_deck(loc,can)
 	return function(e,tp) return Duel.GetMatchingGroup(aux.NecroValleyFilter(Fusion.IsMonsterFilter(can)),tp,loc,0,nil) end
 end
+--The opponent's face-up monsters, as for "Super Polymerization".
+local function their_field(e,tp)
+	return Duel.GetMatchingGroup(Fusion.IsMonsterFilter(Card.IsFaceup,Card.IsAbleToGrave),tp,0,LOCATION_MZONE,nil)
+end
 local FUSION_MATERIALS={
 	hand_field={},
 	hand={Card.IsLocation,LOCATION_HAND},
 	field={Card.IsLocation,LOCATION_MZONE},
+	either_field={Card.IsLocation,LOCATION_MZONE,extra=their_field},
+	hand_either_field={extra=their_field},
 	deck={extra=gy_or_deck(LOCATION_DECK,Card.IsAbleToGrave)},
 	banish_gy={none=true,extra=gy_or_deck(LOCATION_GRAVE,Card.IsAbleToRemove),move=Fusion.BanishMaterial},
 	banish_all={Card.IsAbleToRemove,extra=gy_or_deck(LOCATION_GRAVE,Card.IsAbleToRemove),move=Fusion.BanishMaterial},

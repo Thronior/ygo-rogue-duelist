@@ -64,6 +64,29 @@ function filterRow(key, setting) {
       .map(([value, label]) => [value, label]);
   return { ...row, type: "select", options };
 }
+// The window's settings under their headings; a setting of mod-blocks.json that no heading names comes last.
+const FILTER_SECTIONS = [
+  ["What it is", ["kind", "frame", "stype", "non_effect", "not_token"]],
+  ["Name", ["names", "setcode"]],
+  ["Type and Attribute", ["race", "attr"]],
+  ["Level", ["level_eq", "level_min", "level_max"]],
+  ["ATK and DEF", ["atk_min", "atk_max", "def_min", "def_max"]],
+  [
+    "On the field",
+    ["pos", "faceup", "facedown", "tribute_summoned", "special"],
+  ],
+];
+function filterRows(skip) {
+  const settings = modBlocks().selector;
+  const named = new Set(FILTER_SECTIONS.flatMap(([, keys]) => keys));
+  const rest = Object.keys(settings).filter((key) => !named.has(key));
+  return [...FILTER_SECTIONS, ["More", rest]].flatMap(([label, keys]) => {
+    const rows = keys
+      .filter((key) => settings[key] && !skip.includes(key))
+      .map((key) => filterRow(key, settings[key]));
+    return rows.length ? [{ type: "section", label }, ...rows] : [];
+  });
+}
 // The filter as the window edits it (an archetype and cards by name), and back.
 const toForm = (filter) => {
   const { names, codes, setcode, setname, ...rest } = filter;
@@ -84,9 +107,7 @@ function fromForm(typed) {
 // Asks for a filter; null when the window is closed without saving. A wrong name opens it again with the reason.
 async function askFilter(filter, skip) {
   const typed = toForm(filter),
-    rows = Object.entries(modBlocks().selector)
-      .filter(([key]) => !skip.includes(key))
-      .map(([key, setting]) => filterRow(key, setting));
+    rows = filterRows(skip);
   for (let problem = ""; ;) {
     const answer = await ask({
       title: "Which cards",
@@ -224,29 +245,83 @@ function settingField(name, setting, optional) {
 const isHolder = (setting) =>
   HELD.includes(setting.type) || setting.type === "branches";
 
+// The settings of a block stand in rows by what they are about: which cards, whose and where, what happens, how long.
+const PLACE_SETTINGS = ["side", "zone", "from", "to", "who", "whose", "dest"];
+const CARD_SETTINGS = [
+  "filter",
+  "setcode",
+  "kind",
+  "frame",
+  "race",
+  "attr",
+  "up_to",
+];
+const COUNT_LABELS = ["how many", "number"];
+const TIME_SETTINGS = ["duration", "until"];
+const ROWS = ["cards", "place", "change", "time"];
+// This many settings still fit beside the block's name.
+const SETTINGS_BESIDE_NAME = 2;
+function rowOfSetting({ label, field }, aboutCards) {
+  if (field.type === FILTER_FIELD || field.name === "CARDS") return "cards";
+  const name = field.name.slice("P_".length);
+  if (
+    CARD_SETTINGS.includes(name) ||
+    (aboutCards && COUNT_LABELS.includes(label))
+  )
+    return "cards";
+  if (PLACE_SETTINGS.includes(name)) return "place";
+  return TIME_SETTINGS.includes(name) ? "time" : "change";
+}
+const placeOrder = ({ name }) =>
+  PLACE_SETTINGS.indexOf(name.slice("P_".length));
+// Adds [{label, field}] to a block definition that has its first line (message0, args0), and returns the definition.
+export function addSettingRows(def, settings) {
+  const beside = settings.length <= SETTINGS_BESIDE_NAME;
+  const aboutCards = settings.some(({ field }) => field.type === FILTER_FIELD);
+  if (beside) {
+    for (const { label, field } of settings) {
+      def.args0.push(field);
+      def.message0 += ` · ${label} %${def.args0.length}`;
+    }
+    return def;
+  }
+  let line = 0;
+  for (const row of ROWS) {
+    const fields = settings.filter(
+      (setting) => rowOfSetting(setting, aboutCards) === row,
+    );
+    if (!fields.length) continue;
+    if (row === "place")
+      fields.sort((a, b) => placeOrder(a.field) - placeOrder(b.field));
+    line += 1;
+    def["message" + line] = fields
+      .map(({ label }, i) => `${label} %${i + 1}`)
+      .join(" · ");
+    def["args" + line] = fields.map(({ field }) => field);
+  }
+  return def;
+}
+
 // A new block of game-data.json "blocks" as a Blockly definition: its label, its settings, then its slots.
 export function modBlockDef(category, row, type, colour) {
   const spec = editorSpec(row.key),
-    args = [];
-  let message = row.label.replace(/%/g, "%%");
-  const add = (label, field) => {
-    args.push(field);
-    message += ` · ${label} %${args.length}`;
-  };
+    settings = [];
+  const add = (label, field) => settings.push({ label, field });
   if (spec.sel) add("cards", filterField("SEL", spec.sel === "monster"));
   for (const [name, setting] of Object.entries(spec.params))
     if (!isHolder(setting))
       add(setting.label, settingField(name, setting, false));
   const def = {
     type,
-    message0: message,
-    args0: args,
+    message0: row.label.replace(/%/g, "%%"),
+    args0: [],
     previousStatement: "ygo_" + category,
     nextStatement: "ygo_" + category,
     colour,
     tooltip: `${row.label}. The text under the workspace shows how the card reads.`,
   };
-  let line = 0;
+  addSettingRows(def, settings);
+  let line = ROWS.filter((_, i) => def["message" + (i + 1)]).length;
   for (const [name, setting] of Object.entries(spec.params).filter(
     ([, setting]) => isHolder(setting),
   )) {

@@ -1,0 +1,429 @@
+{
+"_about": "The Mod Maker's merged blocks (user, Dec 30 2026): one block per family, whose menus choose which effect block it is (block-families.js). Every block of game-data.json is in one family or in \"alone\" (tests/js/mod_maker_block_families.test.mjs). menus: {first menu: [block keys]}; start: the block the list shows; names: what a choice is called; like: a real card, for blocks that read the same but play a little differently.",
+"alone": {"conds": [], "acts": ["choose_effect", "do_if", "do_later", "do_after_paying", "opponent_can_stop", "reveal_top_card"], "costs": [], "limits": [], "relic_when": ["always", "summon_procedure", "summon_procedure_ignoring"], "relic_if": ["you_choose"], "relic_do": ["token"]},
+"families": {
+"acts": [
+{"id": "move", "label": "Move cards: destroy, banish, send, return (any cards)", "section": "use", "start": "move_target", "menus": {
+  "": ["move_summoned_nontarget", "move_all", "column_of_this", "move_select", "move_target_n_if_available", "move_target", "column_of_target", "target_move_zone", "move_summoned", "move_target_matching", "stay_until_opp_nth_end_phase"]}
+},
+{"id": "destroy", "label": "Destroy", "section": "use", "start": "destroy_mon", "menus": {
+  "cards in this battle or Summon": ["destroy_banish_summoned", "blast_held_by_tribute", "destroy_summoned", "attack_guidance_destroy", "destroy_attacker", "destroy_attacker_end_damage_step", "destroy_facedown_battle_target", "paladin_destroy_battle_target", "destroy_attack_target", "king_tiger_destroy_summoned", "destroy_attacked_this_card", "destroy_battling_monster", "destroy_battle_destroyer", "destroy_current_attacker"],
+  "cards without targeting": ["declare_race_destroy", "destroy_payoff_per", "throwstone_destroy", "cliff_choice", "destroy_all_monsters", "destroy_all_except_sel", "destroy_jars_turn_dragons_attack", "destroy_declared_race", "destroy_def_below_tribute", "destroy_weak", "destroy_opp_atk_le_sent", "destroy_all_lock_named", "destroy_all_sel_banish", "destroy_other_faceup", "destroy_other_monsters", "destroy_all_st", "destroy_yours_half_atk", "infernal_flame_destroy_st", "destroy_extreme_all", "destroy_extreme", "destroy_opp_draws_atk_max", "destroy_opp_hand_field_atk_max", "destroy_opp_hand_field_atk_min", "wingbeat_dragon", "destroy_opp_faceup_burn_atk", "opp_destroys_deck_atk_min"],
+  "later": ["destroy_sel_end_phase", "destroy_moved_end_phase", "returned_destroy_next_standby", "destroy_target_end_phase", "delayed_battle_destroy"],
+  "cards you target": ["reveal_destroy_spell", "destroy_draw_target", "reveal_destroy_set_mon", "destroy_def_below_target", "freed_destroy_stronger", "destroy_target_atk_up_to_sent", "destroy_any_mon", "destroy_mon", "destroy_target_opp", "destroy_any_st", "destroy_st", "destroy_two_own_one_opp", "destroy_banish_duplicates", "destroy_damage_both", "destroy_payoff_target", "destroy_target_mill_opp", "reveal_destroy_st", "destroy_up_to_two_st"],
+  "this card": ["destroy_self", "destroy_self_battle", "destroy_self_after_damage_calc", "destroy_self_end_phase", "reflect_attacker_atk", "remove_counter_or_destroy_self"]}
+, "like": {"attack_guidance_destroy": "Attack Guidance Armor", "paladin_destroy_battle_target": "Paladin of White Dragon", "destroy_target_opp": "Dream Clown", "destroy_self_battle": "Reflect Bounder"}
+, "names": {"destroy_jars_turn_dragons_attack": "destroy all face-up copies of a named card, then change all face-up Dragons to Attack Position", "destroy_all_monsters": "destroy all monsters of a player, or both"}
+},
+{"id": "banish", "label": "Banish", "section": "use", "start": "banish_opp_gy", "menus": {
+  "": ["dd_capsule", "banish_hand_temp", "banish_opp_gy_all", "banish_same_name_opp_hand_deck", "banish_all_monsters_deck_gy", "banish_copies", "banish_self_act", "banish_battle_participants", "banish_opp_gy", "banish_target_if_this_destroyed", "return_from_different_dimension", "banish_target_until_end_phase", "banish_target_return_end_phase", "banish_temp_target", "banish_target_each_side", "banish_opp_gy_monsters", "banish_opp_field_gy_monsters", "fusion_banish_materials_turn", "banish_deck_top"]}
+},
+{"id": "to_gy", "label": "Send to the GY or Tribute", "section": "use", "start": "send_self_gy", "menus": {
+  "from the hand or field": ["law_wipe", "send_hand_end_phase", "send_all_hands_field_burn", "send_self_gy", "send_self_gy_end_phase", "tribute_opp_target_turn", "send_summoned_and_own_to_gy", "tribute_other_effect", "revolution", "opponent_tribute_monster"],
+  "from the Deck (mill)": ["send_extra_to_gy", "mill_until", "mill_opp", "opp_choose_spell_deck_gy"]}
+},
+{"id": "to_hand", "label": "Add or return to the hand", "section": "use", "start": "search_sel", "menus": {
+  "from the field": ["chick_yellow_choice", "bounce_all_opp_mon", "bounce_all_opp_st", "return_battle_target", "return_self_hand", "bounce_mon", "opp_returns_own_monster", "ordeal_guess"],
+  "from the Deck": ["search_named", "search_sel", "search_race", "sangan_search_lock", "witch_search_lock", "search_ritual", "search_spell", "meanae_search_choice", "emissary_search_each_player", "search_mentioning"],
+  "from the GY": ["gy_to_hand", "return_self_gy_hand", "return_of_doomed", "self_gy_to_hand", "gy_to_hand_per_tribute", "return_equip_no_activate", "supply_fusion_materials"]}
+},
+{"id": "to_deck", "label": "Return to the Deck or reorder it", "section": "use", "start": "hand_to_deck_bottom", "menus": {
+  "": ["battle_destroyed_mon_to_deck", "swap_deck_gy", "look_reorder_top5", "send_activated_name_opp_hand_deck", "exchange_of_spirit", "shuffle_either_deck", "hand_to_deck_bottom", "decktop_attacker", "decktop_battle_target", "self_to_deck_top", "gorg_strong_choice", "flip_search_or_top", "mask_remnants_shuffle", "shuffle_own_deck", "opp_choose_insect_decktop", "reorder_deck_top"]}
+},
+{"id": "draw", "label": "Draw cards", "section": "use", "start": "draw", "menus": {
+  "": ["hand_wipe_next_draw", "hand_wipe_draw_same", "draw", "draw_per_card", "draw_per_gy_copy_plus", "legacy_yata_draw", "draw_plus_named_faceup", "draw_then_bottomdeck_one", "draw_until", "dragged_down", "return_high_level_draw", "muko_replace_draw", "fiber_reset", "shuffle_hand_draw_same", "activator_may_draw", "opp_draw", "draw_until_seven", "shuffle_opp_hand_draw_two", "shuffle_opp_hand_draw_same"]}
+},
+{"id": "hand", "label": "Discard", "section": "use", "start": "discard_opp_n", "menus": {
+  "discard": ["discard_hand", "discard_up_to", "discard_drawn_random_next_standby", "discard_one_each", "opp_discard", "discard_opp_n", "discard_from_opp_hand", "discard_opp", "discard_drawn_card", "thestalos_random_discard"]}
+},
+{"id": "look", "label": "Look at, reveal or excavate cards", "section": "use", "start": "reveal_deck_top", "menus": {
+  "": ["exchange_card", "oath_guess", "quiz_swap", "excavate_until", "excavate_cards", "inspect_opp_hand_card", "reveal_deck_top", "inspect_opp_hidden_cards", "reveal_opp_set_all", "reveal_opp_set_all_spell", "reveal_opp_set_spell_traps", "chain_master_steal_monster", "reveal_target", "reveal_opp_set_card"]}
+, "like": {"reveal_opp_set_all_spell": "Seal of the Ancients"}
+},
+{"id": "special_summon", "label": "Special Summon a monster", "section": "use", "start": "ss_filtered", "menus": {
+  "from the GY or banished": ["ss_all_banished_both", "revive", "ss_mokey_any_gy", "ghost_knight_jackal", "ss_tribute_materials", "mass_revive", "ss_gy_lower_level_than_discard", "archfiend_roar_summon", "creator_revival", "revive_linked", "ss_event_monster", "question_revive", "opp_may_ss_from_gy"],
+  "from the hand or Deck": ["destroy_special_summoned", "dark_mimic_draw", "each_reveal_top_ss_rest_hand", "ultimate_insect_lv", "ss_filtered_proc", "tokens_ss_per_opp_monster", "token_ss", "ss_filtered", "ss_deck_level_le_destroyed", "ss_hand_same_level_as_target", "token_summon_attack", "evolve", "summon_dark_magician", "ninjitsu_transform_summon", "ss_level4_noattack", "ss_hand", "ss_skull_knight_copy", "summon_total_level", "ss_any_filtered", "ss_dark_scorpions_unique", "deal_with_dark_ruler_summon", "revive_battle_destroyed_same_side", "ss_up_to_n_filtered", "summon_wall_shadow", "ss_target", "ninjitsu_transform_leave_destroy", "ss_hand_up_to_destroyed", "ss_optional", "hero_emerges", "summon_to_opponent", "summon_ignoring"],
+  "from the Extra Deck": ["ss_extra_sel", "ss_fusion_from_extra", "ss_fusion_same_level", "ss_hand_deck_or_extra_fusion", "illusionist_fusion", "tribute_fusion_attr"]}
+, "like": {"tokens_ss_per_opp_monster": "Tricky Spell 4"}
+, "names": {"token_summon_attack": "Special Summon 1 Token with its own Type, Attribute, Level, ATK and DEF in Attack Position"}
+},
+{"id": "ss_self", "label": "Special Summon this card", "section": "use", "start": "ss_self_gy", "menus": {
+  "now": ["ss_self_banished_dino_boost", "trap_monster_normal", "manticore_revive", "ss_self_gy", "ss_self_gy_position", "ss_self_gy_gain_atk", "ss_self_gy_swap_base", "ss_self", "ss_self_from_hand", "ss_self_hand", "ss_self_hand_deck_proper", "ss_chaos_light_dark", "ss_tribute_named_hand_if", "ss_self_if_opp_more", "trap_monster_effect", "swift_gaia_lone_hand_summon", "ss_banish_attr_gy", "ss_banish_attr_gy_or_field", "trap_monster_custom"],
+  "later": ["return_self_end_phase"]}
+, "names": {"ss_self_gy_position": "Special Summon this card from your GY in the position you choose"}
+, "like": {"manticore_revive": "Manticore of Darkness", "ss_self_hand_deck_proper": "Dark Sage", "ss_self_hand": "The Tricky", "ss_self": "Theinen the Great Sphinx"}
+},
+{"id": "ss_tokens", "label": "Special Summon Tokens", "section": "use", "start": "ojama_tokens", "menus": {
+  "": ["ojama_tokens", "lekunga_token", "poisonous_snake_token", "wicked_token", "kuriboh_tokens", "token_copy_target", "token_copy_summoned"]}
+},
+{"id": "fusion_ritual", "label": "Fusion or Ritual Summon", "section": "use", "start": "fusion_summon", "menus": {
+  "": ["fusion_summon_gy", "fusion_summon_from", "fusion_summon", "ritual_summon_by_effect"]}
+},
+{"id": "normal_summon", "label": "Normal Summon", "section": "use", "menus": {
+  "": ["next_turn_summon_level_below_burn", "extra_normal_summon_of"]}
+},
+{"id": "stats", "label": "Change ATK or DEF", "section": "use", "start": "stat_mod_target", "menus": {
+  "a target or the battling monster": ["declare_race_hunter", "stat_gain_target_sel", "wild_nature_release", "amazoness_swap_original_atk", "target_gain_others_atk", "swap_target_base_atk_def", "set_target_def_to_total_original_def", "atk_down", "atk_gain_other_target_opp_turn", "stat_mod_target", "stat_mod_perm_target", "target_gain_atk_equal_def", "swap_target_atk_def_opp_turn", "kazejin_zero_attacker", "summoned_lose_atk_destroy_zero", "attacker_zero", "reduce_battle_target_atk_500", "reduce_battle_opponent_both", "weaken_battle_destroyer", "battling_opp_stat_down_paid", "stats_of_chosen"],
+  "every monster": ["stat_mod_all_perm", "stat_mod_all", "halve_summoned_original_atk", "big_march_beast_atk", "swap_base_atk_def_all_turn", "set_atk_all_turn", "base_stats_up_sel_turn"],
+  "this card": ["self_atk_double", "double_base_atk_then_destroy_end_phase", "self_atk_halve", "copy_stats_target", "self_atk_up_until_attack", "self_atk_def_temp", "self_atk_per_destroyed", "self_atk_per_tributed", "self_atk_per_summon_tribute", "self_atk", "bazoo_gain_atk", "chaosrider_boost", "injection_lily_boost", "self_atk_level_500", "self_atk_def_lp_paid", "self_atk_permanent", "self_atk_permanent_dice", "self_def_permanent", "lose_atk_permanent", "lose_200_atk", "self_set_atk_def", "self_swap_base_atk_def", "self_base_atk_set", "self_base_atk_tributes", "self_base_def_set", "self_base_def_tributes", "set_self_atk_2400_damage", "returned_atk_double"]}
+},
+{"id": "level_type", "label": "Change Level, Type, Attribute or name", "section": "use", "start": "target_level", "menus": {
+  "": ["all_your_monsters_dragon_turn", "self_change_attribute", "target_attribute", "target_type", "target_level", "target_name", "all_levels"]}
+},
+{"id": "position", "label": "Change battle position", "section": "use", "start": "self_change_defense", "menus": {
+  "": ["position_all_noflip", "flip_all_facedown_def_no_flip", "change_battle_target_def", "set_defense_summoned", "self_change_defense", "self_set", "big_shield_change_attack", "self_change_position", "turn_event_opp_monsters_faceup_attack", "self_set_main_phase", "shuffle_facedown_monsters", "pos_toggle_target_lock", "pos_def", "set_target_faceup_opp", "otohime_change_position", "self_no_position_change_turn"]}
+, "names": {"position_all_noflip": "change the battle position of all chosen cards without activating their Flip effects"}
+},
+{"id": "control", "label": "Take or give control", "section": "use", "start": "take_control_target", "menus": {
+  "": ["give_self", "owner_seal", "control_all_low_level_opp", "take_control_target", "take_control_direct_target", "swap_control_with_opp_mon", "mind_control", "arm_shield", "give_control_target"]}
+},
+{"id": "equip", "label": "Equip", "section": "use", "start": "equip_self_to_target", "menus": {
+  "": ["destroy_equipped_event", "destroy_equipped_burn_next_opp_standby", "equip_self_to_target", "equip_self_to_attacker", "beast_union_damage", "union_equipped_damage_destroy", "union_generic", "union_equip_proc", "equip_revive", "equip_revive_destroy", "control_while_equipped_this_effect", "equip_revive_gy", "equip_spell_from_gy", "equip_spell_from", "equip_monster_from", "equip_from_deck_to_target", "steal_equip_self_gy", "equip_self_target_sel", "ss_target_unions_attack_again", "absorb", "steal_equip_self", "opp_choose_equip_deck_gy"]}
+},
+{"id": "counters", "label": "Counters", "section": "use", "start": "counters_on_this", "menus": {
+  "": ["counters_on_all", "counters_on_this", "place_counter_self", "apprentice_place_counter", "spell_counter_all", "hannibal_normal_summon_counter", "breaker_place_counter", "remove_spell_counters_all", "remove_self_counters_destroy_atk", "remove_counters", "counters_on_target", "magic_reflector", "hannibal_counter_setup"]}
+},
+{"id": "damage", "label": "Damage", "section": "use", "start": "damage", "menus": {
+  "": ["no_damage_turn", "token_reflect_battle_damage", "double_battle_damage_this_battle", "opp_no_damage_turn", "damage_battle_attacker", "damage_battle_destroyer", "damage", "damage_both", "damage_per_sel", "wave_motion_damage", "damage_battle_target_half_stat", "damage_half_tribute_atk", "damage_target_atk_opp", "damage_opp_attacker_atk", "damage_battle_target_level", "shinato_battle_damage", "damage_lp_difference", "damage_saved_atk", "target_no_battle_damage_turn", "reflect_effect_damage", "target_damage_original_atk", "damage_attacker_atk", "event_card_controller_damage", "damage_destroyer_per_counter", "damage_turn_player", "token_battle_destroyed_burn", "damage_self", "no_battle_damage_this_battle", "no_battle_damage_turn", "prevent_effect_damage_turn", "opp_no_damage_next_turn"]}
+, "names": {"no_damage_turn": "you take no battle damage or effect damage this turn"}
+},
+{"id": "lp", "label": "Gain or lose LP", "section": "use", "start": "recover", "menus": {
+  "": ["recover_both", "token_upkeep_lp", "equipped_drain_half_atk_opp_standby", "recover", "recover_per_sel", "recover_1000_per_st_cost", "heal_1000_plus_named_gy", "recover_battle_target_level", "recover_per_banished", "recover_battle_damage", "sebek_recover_damage", "recover_battle_destroyed_base_atk", "recover_battle_target_atk", "recover_tribute_stat", "recover_from_gy", "pay_lp_or_destroy_self", "toon_attack_cost", "recover_attacker_atk", "event_card_controller_recover", "zolga_recover", "handshake", "recover_opp", "lp_becomes", "lp_per_card"]}
+, "names": {"recover_attacker_atk": "target the attacking monster; gain LP equal to its ATK"}
+},
+{"id": "negate_activation", "label": "Negate an activation, Summon or attack", "section": "use", "start": "negate_activation", "menus": {
+  "the activation or Summon": ["negate_destroy_group", "negate_effect_only", "negate_discard_effect", "dragon_bead_negate", "cursed_seal_negate", "negate_monster_effect", "negate_spell_activation", "negate_spell_activation_faceup", "negate_activation", "negate_destroying_activation", "negate_effect", "negate_targeting", "negate_ban", "big_shield_negate_spell", "negate_summon", "negate_trap_activation_destroy"],
+  "the attack": ["negate_attack", "negate_targeted_attack", "end_battle_phase"]}
+, "like": {"negate_effect": "Anti Raigeki", "negate_targeting": "Fushioh Richie", "negate_destroying_activation": "My Body as a Shield"}
+},
+{"id": "negate_effects", "label": "Negate effects of cards on the field", "section": "use", "start": "target_negate", "menus": {
+  "": ["negate_opp_kind_turn", "disable_continuous_type_until_end", "negate_opp_trap_effects_turn", "disable_defense_monsters_turn", "target_negate_battle_destroyed_turn", "target_negate", "destroy_trap_negator"]}
+},
+{"id": "protect", "label": "Protect cards this turn", "section": "use", "start": "target_protect", "menus": {
+  "": ["protect_set_st_until_opp_end", "target_protect", "target_unaffected", "ninja_battle_protection", "indestructible_battle_selector_turn", "indestructible_low_water_turn", "indes_battle_turn"]}
+},
+{"id": "attack", "label": "Attacks this turn", "section": "use", "start": "self_direct", "menus": {
+  "": ["must_attack_all_turn", "named_cannot_attack_turn", "choose_attack_target", "token_cannot_attack", "target_cannot_attack_turn", "target_no_attack_no_tribute_turn", "target_must_attack_turn", "no_attack_facedown_turn", "taunt_force_attack_target", "opp_mon_cannot_attack_while_this_faceup", "dark_sleep_lock_target", "attacker_battles_target_sel", "dark_spirit_silent_redirect", "attack_guidance_redirect", "direct_attack_target", "target_attack_all_turn", "tokens_cannot_attack", "self_direct", "self_direct_attack_turn", "gray_wing_extra_attack", "chain_attack_self", "self_chain_attack", "self_pierce", "pierce_all_turn", "no_attack_opp", "direct_attack_turn", "no_attack_opp_next_turn", "others_cannot_attack_turn", "target_attacks", "target_cannot"]}
+, "like": {"self_direct_attack_turn": "Gear Golem the Moving Fortress", "chain_attack_self": "Black Luster Soldier - Envoy of the Beginning"}
+, "names": {"token_cannot_attack": "the Token cannot attack", "tokens_cannot_attack": "the Tokens cannot declare an attack"}
+},
+{"id": "lock", "label": "Stop players this turn", "section": "use", "start": "opp_cannot_activate_kind_turn", "menus": {
+  "": ["lock_positions_turn", "no_spells_traps_activation_turn", "no_traps_activated_turn", "only_summon_these", "opp_cannot_activate_kind_turn", "no_spells_opp_until_next_end", "opp_cannot_activate_traps_turn", "opp_no_summon_next_turn", "opp_cannot_set_st_turn", "opp_cannot_summon_turn"]}
+},
+{"id": "spells", "label": "Use, Set or redirect Spells and Traps", "section": "use", "menus": {
+  "": ["pyro_clock", "fairy_hand_mirror_redirect", "place_faceup", "set_spell_traps", "copy_gy_normal_trap", "redirect_spell_st_target", "apply_opp_gy_spell", "set_card_target", "apply_chained_spell_effect", "traps_from_hand"]}
+},
+{"id": "coin_die", "label": "Toss a coin or roll a die", "section": "use", "menus": {
+  "a coin": ["twin_barrel_coin_destroy", "coin_destroy_battling", "kryuel_coin_destroy_opp"],
+  "a die": ["dice_duel"]}
+},
+{"id": "turn", "label": "Skip or end phases, win the Duel", "section": "use", "start": "skip_phase", "menus": {
+  "": ["skip_phase", "self_destruct", "end_battle_phase_now", "neko_mane_end_phase", "skip_next_n_draw_phases", "skip_next_two_draw_phases", "extra_battle_phase", "win", "hand_limit_7_duel", "skip_draw", "timeater_skip_main1", "end_turn", "skip_phases"]}
+, "names": {"skip_phase": "skip a phase"}
+},
+{"id": "one_card", "label": "Copy the whole effect of a real card", "section": "use", "menus": {
+  "A–C": ["seven_trio", "abyssal_designator", "acid_trap_hole", "agido_die_revive", "amazoness_archers_effect", "amazoness_scouts_protect", "amplifier", "ancient_lamp_redirect", "ante", "aqua_spirit_position", "archfiend_general_search", "archfiend_of_gilfer_equip", "archlord_zerato", "attack_and_receive", "bait_doll", "bark_of_dark_ruler", "barrel_dragon_coin_destroy", "batteryman_charger_summon", "battle_scarred", "beast_soul_swap", "beckoning_light", "big_wave_small_wave", "blast_magician", "blast_sphere", "blast_with_chain_destroy", "blast_with_chain_equip", "blowback_dragon", "bubble_crash", "card_of_demise_draw", "castle_dark_illusions_growth", "catnipped_kitty_def_zero", "ceasefire", "chain_destruction", "chain_disappearance", "chosen_one", "coach_goblin", "cold_wave", "collected_power", "combination_attack", "contract_with_exodia", "cost_down", "covering_fire", "creature_swap", "cross_counter", "crush_card_virus", "cup_of_ace_effect", "curse_of_anubis", "cyber_archfiend", "cyber_raider_choice", "cybernetic_fusion_support", "cybernetic_zone"],
+  "D–F": ["dd_designator", "damage_condenser_summon", "dark_balter", "dark_coffin", "dark_designator_search", "dark_magician_of_chaos", "dark_master_zorc_dice", "dark_paladin", "dark_renewal", "dark_scorpion_combination", "dark_zebra_change_def", "deal_of_phantom", "deck_devastation_virus", "delinquent_duo", "delta_attacker", "des_dendle_union", "dice_jar", "dice_re_roll", "dicephoon", "different_dimension_gate", "diffusion_wave_motion", "dimension_jar", "dimensionhole", "disc_fighter", "dna_checkup", "don_zaloog_choice", "dragons_gunfire", "dramatic_rescue", "dreamsprite_redirect", "drill_bug_search_top", "dust_tornado", "earthshaker", "ekibyo_drakmord", "electric_lizard_lock_attacker", "electric_virus_control", "enchanting_fitting_room", "enemy_controller_change_position", "energy_drain", "fairy_guardian_bottom_deck", "fake_trap_protect", "familiar_knight_summon", "fengsheng_mirror", "fiend_skull_dragon", "fiendish_engine_omega", "final_countdown", "fire_darts", "flint", "formation_union", "furinkazan_choice", "fushioh_richie", "forgiving_maiden_recover"],
+  "G–L": ["gambler_of_legend", "gate_guardian_proc", "gatling_dragon_coin_destroy", "gilasaurus_ss_proc", "goddess_of_whim_coin", "gold_sarcophagus", "good_goblin_housekeeping", "graceful_dice", "graverobber", "great_dezard", "great_phantom_thief", "guardian_ceal_summon", "guardian_grarl_rule", "half_or_nothing", "hex_sealed_fusion", "hiro_shadow_scout", "human_wave_tactics", "inferno_fire_blast", "insect_imitation", "insect_queen", "jigen_bakudan_arm", "jirai_gumo_coin", "judgment_of_anubis", "kiryu_union", "kiseitai", "koitsu_union", "kunai_with_chain", "last_turn", "last_will", "lava_golem_procedure", "legacy_hunter_return_random", "legion_fiend_jester", "level_conversion_lab", "level_up_lv", "light_of_judgment", "limiter_removal", "lucky_chance"],
+  "M–R": ["machine_duplication", "magic_drain", "magical_dimension", "magical_hats", "magical_merchant_excavate", "magical_scientist_fusion", "maharaghi_next_draw", "maju_garzett_stats", "manticore_grave_flag", "mask_of_dispel", "mausoleum_summon", "mazera_deville", "megarock_dragon_proc", "mesmeric_control", "metallizing_parasite_lunatite", "metalmorph_equip", "mind_crush", "miracle_restoring", "mirage_knight", "monster_gate", "morphing_jar_effect", "mucus_yolk_growth", "multiplication_of_ants_tokens", "mysterious_guard", "mystic_box", "mystic_swordsman_lv6_destroy", "mystical_refpanel", "necrovalley", "ocean_dragonlord", "orb_of_yasaka", "orca_mega_fortress", "order_to_smash", "painful_choice", "parasite", "penalty_game_choice", "pharaoh_treasure", "treasure", "pineapple_blast", "pitch_black_power_stone", "pitch_dark_dragon", "pixie_knight_spell_topdeck", "pole_position", "prepare_to_strike_back", "pumpking_king_of_ghosts", "puppet_magic_dark_ruler", "puppet_master_revive_two_fiends", "pyramid_energy_choice", "reaper_on_nightmare", "reasoning", "relieve_monster", "relinquished_absorb", "rescue_cat", "reversal_quiz_effect", "reverse_trap", "revival_jam_mark", "ring_of_destruction", "riryoku", "rope_of_life", "roulette_barrel_dice_destroy", "roulette_spider", "royal_oppression", "royal_tribute", "ryu_senshi", "paths_of_destiny"],
+  "S–Z": ["sand_gambler", "satellite_cannon", "scapegoat_tokens", "second_goblin_union", "secret_of_bandit", "shift", "shifting_shadows_shuffle", "silent_magician_lv4", "silent_swordsman_lv5", "sinister_serpent_recycle", "sixth_sense", "skull_lair_destroy", "snipe_hunter_dice_destroy", "sorcerer_dark_magic", "soul_charge", "soul_demolition", "soul_exchange", "soul_absorbing_bone_tower_mill", "spatial_collapse", "spear_cretin_revive_both", "spell_vanishing", "spirit_elimination", "spirit_ryu_battle_boost", "spiritual_energy_settle", "staunch_defender_attack_target", "steel_scorpion_delayed_destroy", "stray_lambs_tokens", "strike_ninja_temp_banish", "super_rejuvenation_draw", "super_robo_pair", "swamp_mirrorer", "sword_hunter", "sword_of_soul_eater", "tailor_of_the_fickle", "shallow_grave", "spell_absorbing_life", "wicked_eraser", "thousand_energy", "tiki_curse", "tiki_peace", "time_wizard_coin", "toon_mermaid_extra", "total_defense_shogun_attack_rule", "trap_of_board_eraser", "triangle_ecstasy_spark", "tricky_spell_4", "tyrant_dragon", "ultimate_insect_lv1", "ultimate_offering_summon", "union_rider_steal_equip", "valkyrion_magna_warrior", "vampire_lady", "victory_dragon_tribute", "virus_cannon_mill", "yado_karu_bottom_deck", "yu_jo_friendship", "zombie_tiger_union"]}
+, "names": {"abyssal_designator": "Abyssal Designator", "acid_trap_hole": "Acid Trap Hole", "agido_die_revive": "Agido", "amazoness_archers_effect": "Amazoness Archers", "amazoness_scouts_protect": "Amazoness Scouts", "amplifier": "Amplifier", "ancient_lamp_redirect": "Ancient Lamp", "ante": "Ante", "aqua_spirit_position": "Aqua Spirit", "archfiend_general_search": "Archfiend General", "archfiend_of_gilfer_equip": "Archfiend of Gilfer", "archlord_zerato": "Archlord Zerato", "attack_and_receive": "Attack and Receive", "bait_doll": "Bait Doll", "bark_of_dark_ruler": "Bark of Dark Ruler", "barrel_dragon_coin_destroy": "Barrel Dragon", "batteryman_charger_summon": "Batteryman Charger", "battle_scarred": "Battle-Scarred", "beast_soul_swap": "Beast Soul Swap", "beckoning_light": "Beckoning Light", "big_wave_small_wave": "Big Wave Small Wave", "blast_magician": "Blast Magician", "blast_sphere": "Blast Sphere", "blast_with_chain_destroy": "Blast with Chain: blast with chain destroy", "blast_with_chain_equip": "Blast with Chain: blast with chain equip", "blowback_dragon": "Blowback Dragon", "bubble_crash": "Bubble Crash", "card_of_demise_draw": "Card of Demise", "castle_dark_illusions_growth": "Castle of Dark Illusions", "catnipped_kitty_def_zero": "Catnipped Kitty", "ceasefire": "Ceasefire", "chain_destruction": "Chain Destruction", "chain_disappearance": "Chain Disappearance", "chosen_one": "Chosen One", "coach_goblin": "Coach Goblin", "cold_wave": "Cold Wave", "collected_power": "Collected Power", "combination_attack": "Combination Attack", "contract_with_exodia": "Contract with Exodia", "cost_down": "Cost Down", "covering_fire": "Covering Fire", "creature_swap": "Creature Swap", "cross_counter": "Cross Counter", "crush_card_virus": "Crush Card Virus", "cup_of_ace_effect": "Cup of Ace", "curse_of_anubis": "Curse of Anubis", "cyber_archfiend": "Cyber Archfiend", "cyber_raider_choice": "Cyber Raider", "cybernetic_fusion_support": "Cybernetic Fusion Support", "cybernetic_zone": "Cybernetic Zone", "damage_condenser_summon": "Damage Condenser", "dark_balter": "Dark Balter the Terrible", "dark_coffin": "Dark Coffin", "dark_designator_search": "Dark Designator", "dark_magician_of_chaos": "Dark Magician of Chaos", "dark_master_zorc_dice": "Dark Master - Zorc", "dark_paladin": "Dark Paladin", "dark_renewal": "Dark Renewal", "dark_scorpion_combination": "Dark Scorpion Combination", "dark_zebra_change_def": "Dark Zebra", "dd_designator": "D.D. Designator", "deal_of_phantom": "Deal of Phantom", "deck_devastation_virus": "Deck Devastation Virus", "delinquent_duo": "Delinquent Duo", "delta_attacker": "Delta Attacker", "des_dendle_union": "Des Dendle", "dice_jar": "Dice Jar", "dice_re_roll": "Dice Re-Roll", "dicephoon": "Dicephoon", "different_dimension_gate": "Different Dimension Gate", "diffusion_wave_motion": "Diffusion Wave-Motion", "dimension_jar": "Dimension Jar", "dimensionhole": "Dimensionhole", "disc_fighter": "Disc Fighter", "dna_checkup": "DNA Checkup", "don_zaloog_choice": "Don Zaloog", "dragons_gunfire": "Dragon's Gunfire", "dramatic_rescue": "Dramatic Rescue", "dreamsprite_redirect": "Dreamsprite", "drill_bug_search_top": "Drill Bug", "dust_tornado": "Dust Tornado", "earthshaker": "Earthshaker", "ekibyo_drakmord": "Ekibyo Drakmord", "electric_lizard_lock_attacker": "Electric Lizard", "electric_virus_control": "Electric Virus", "enchanting_fitting_room": "Enchanting Fitting Room", "enemy_controller_change_position": "Enemy Controller", "energy_drain": "Energy Drain", "fairy_guardian_bottom_deck": "Fairy Guardian", "fake_trap_protect": "Fake Trap", "familiar_knight_summon": "Familiar Knight", "fengsheng_mirror": "Fengsheng Mirror", "fiend_skull_dragon": "Fiend Skull Dragon", "fiendish_engine_omega": "Fiendish Engine Ω", "final_countdown": "Final Countdown", "fire_darts": "Fire Darts", "flint": "Flint", "forgiving_maiden_recover": "The Forgiving Maiden", "formation_union": "Formation Union", "furinkazan_choice": "Fuh-Rin-Ka-Zan", "fushioh_richie": "Fushioh Richie", "gambler_of_legend": "Gambler of Legend", "gate_guardian_proc": "Gate Guardian", "gatling_dragon_coin_destroy": "Gatling Dragon", "gilasaurus_ss_proc": "Gilasaurus", "goddess_of_whim_coin": "Goddess of Whim", "gold_sarcophagus": "Gold Sarcophagus", "good_goblin_housekeeping": "Good Goblin Housekeeping", "graceful_dice": "Graceful Dice", "graverobber": "Graverobber", "great_dezard": "Great Dezard", "great_phantom_thief": "Great Phantom Thief", "guardian_ceal_summon": "Guardian Ceal", "guardian_grarl_rule": "Guardian Grarl", "half_or_nothing": "Half or Nothing", "hex_sealed_fusion": "Hex-Sealed Fusion", "hiro_shadow_scout": "Hiro's Shadow Scout", "human_wave_tactics": "Human-Wave Tactics", "inferno_fire_blast": "Inferno Fire Blast", "insect_imitation": "Insect Imitation", "insect_queen": "Insect Queen", "jigen_bakudan_arm": "Jigen Bakudan", "jirai_gumo_coin": "Jirai Gumo", "judgment_of_anubis": "Judgment of Anubis", "kiryu_union": "Kiryu", "kiseitai": "Kiseitai", "koitsu_union": "Koitsu", "kunai_with_chain": "Kunai with Chain", "last_turn": "Last Turn", "last_will": "Last Will", "lava_golem_procedure": "Lava Golem", "legacy_hunter_return_random": "Legacy Hunter", "legion_fiend_jester": "Legion the Fiend Jester", "level_conversion_lab": "Level Conversion Lab", "level_up_lv": "Level Up!", "light_of_judgment": "Light of Judgment", "limiter_removal": "Limiter Removal", "lucky_chance": "Lucky Chance", "machine_duplication": "Machine Duplication", "magic_drain": "Magic Drain", "magical_dimension": "Magical Dimension", "magical_hats": "Magical Hats", "magical_merchant_excavate": "Magical Merchant", "magical_scientist_fusion": "Magical Scientist", "maharaghi_next_draw": "Maharaghi", "maju_garzett_stats": "Maju Garzett", "manticore_grave_flag": "Manticore of Darkness (needed by its revival)", "mask_of_dispel": "Mask of Dispel", "mausoleum_summon": "Mausoleum of the Emperor", "mazera_deville": "Mazera DeVille", "megarock_dragon_proc": "Megarock Dragon", "mesmeric_control": "Mesmeric Control", "metallizing_parasite_lunatite": "Metallizing Parasite - Lunatite", "metalmorph_equip": "Metalmorph", "mind_crush": "Mind Crush", "miracle_restoring": "Miracle Restoring", "mirage_knight": "Mirage Knight", "monster_gate": "Monster Gate", "morphing_jar_effect": "Morphing Jar", "mucus_yolk_growth": "Mucus Yolk", "multiplication_of_ants_tokens": "Multiplication of Ants", "mysterious_guard": "Mysterious Guard", "mystic_box": "Mystic Box", "mystic_swordsman_lv6_destroy": "Mystic Swordsman LV6", "mystical_refpanel": "Mystical Refpanel", "necrovalley": "Necrovalley", "ocean_dragonlord": "Ocean Dragon Lord - Neo-Daedalus", "orb_of_yasaka": "Orb of Yasaka", "orca_mega_fortress": "Orca Mega-Fortress of Darkness", "order_to_smash": "Order to Smash", "painful_choice": "Painful Choice", "parasite": "Parasite Paracide", "paths_of_destiny": "The Paths of Destiny", "penalty_game_choice": "Penalty Game!", "pharaoh_treasure": "Pharaoh's Treasure", "pineapple_blast": "Pineapple Blast", "pitch_black_power_stone": "Pitch-Black Power Stone", "pitch_dark_dragon": "Pitch-Dark Dragon", "pixie_knight_spell_topdeck": "Pixie Knight", "pole_position": "Pole Position", "prepare_to_strike_back": "Prepare to Strike Back", "pumpking_king_of_ghosts": "Pumpking the King of Ghosts", "puppet_magic_dark_ruler": "Puppet Magic of Dark Ruler", "puppet_master_revive_two_fiends": "Puppet Master", "pyramid_energy_choice": "Pyramid Energy", "reaper_on_nightmare": "Reaper on the Nightmare", "reasoning": "Reasoning", "relieve_monster": "Relieve Monster", "relinquished_absorb": "Relinquished", "rescue_cat": "Rescue Cat", "reversal_quiz_effect": "Reversal Quiz", "reverse_trap": "Reverse Trap", "revival_jam_mark": "Revival Jam", "ring_of_destruction": "Ring of Destruction", "riryoku": "Riryoku", "rope_of_life": "Rope of Life", "roulette_barrel_dice_destroy": "Roulette Barrel", "roulette_spider": "Roulette Spider", "royal_oppression": "Royal Oppression", "royal_tribute": "Royal Tribute", "ryu_senshi": "Ryu Senshi", "sand_gambler": "Sand Gambler", "satellite_cannon": "Satellite Cannon", "scapegoat_tokens": "Scapegoat", "second_goblin_union": "Second Goblin", "secret_of_bandit": "Secrets of the Bandit", "seven_trio": "\"7\" cards", "shallow_grave": "The Shallow Grave", "shift": "Shift", "shifting_shadows_shuffle": "Shifting Shadows", "silent_magician_lv4": "Silent Magician LV4", "silent_swordsman_lv5": "Silent Swordsman LV5", "sinister_serpent_recycle": "Sinister Serpent", "sixth_sense": "Sixth Sense", "skull_lair_destroy": "Skull Lair", "snipe_hunter_dice_destroy": "Snipe Hunter", "sorcerer_dark_magic": "Sorcerer of Dark Magic", "soul_absorbing_bone_tower_mill": "Soul-Absorbing Bone Tower", "soul_charge": "Soul Charge", "soul_demolition": "Soul Demolition", "soul_exchange": "Soul Exchange", "spatial_collapse": "Spatial Collapse", "spear_cretin_revive_both": "Spear Cretin", "spell_absorbing_life": "The Spell Absorbing Life", "spell_vanishing": "Spell Vanishing", "spirit_elimination": "Spirit Elimination", "spirit_ryu_battle_boost": "Spirit Ryu", "spiritual_energy_settle": "Spiritual Energy Settle Machine", "staunch_defender_attack_target": "Staunch Defender", "steel_scorpion_delayed_destroy": "Steel Scorpion", "stray_lambs_tokens": "Stray Lambs", "strike_ninja_temp_banish": "Strike Ninja", "super_rejuvenation_draw": "Super Rejuvenation", "super_robo_pair": "Super Roboyarou and Super Robolady", "swamp_mirrorer": "Swamp Mirrorer", "sword_hunter": "Sword Hunter", "sword_of_soul_eater": "Sword of the Soul-Eater", "tailor_of_the_fickle": "Tailor of the Fickle", "thousand_energy": "Thousand Energy", "tiki_curse": "Tiki Curse", "tiki_peace": "Tiki Peace", "time_wizard_coin": "Time Wizard", "toon_mermaid_extra": "Toon Mermaid", "total_defense_shogun_attack_rule": "Total Defense Shogun", "trap_of_board_eraser": "Trap of Board Eraser", "treasure": "Pharaoh’s Treasure (add 1 card)", "triangle_ecstasy_spark": "Triangle Ecstasy Spark", "tricky_spell_4": "Tricky Spell 4", "tyrant_dragon": "Tyrant Dragon", "ultimate_insect_lv1": "Ultimate Insect LV1", "ultimate_offering_summon": "Ultimate Offering", "union_rider_steal_equip": "Union Rider", "valkyrion_magna_warrior": "Valkyrion the Magna Warrior", "vampire_lady": "Vampire Lady", "victory_dragon_tribute": "Victory Dragon", "virus_cannon_mill": "Virus Cannon", "wicked_eraser": "The Wicked Eraser", "yado_karu_bottom_deck": "Yado Karu", "yu_jo_friendship": "Yu-Jo Friendship", "zombie_tiger_union": "Zombie Tiger"}
+},
+{"id": "c_stats", "label": "Always on: ATK, DEF or Level", "section": "always", "start": "your_stat_mod_aura", "menus": {
+  "other monsters": ["aura_attr_atk", "aura_race_atk", "stat_mod_aura", "stat_mod_aura_both", "attr_atk_mod_all", "atk_per_race_count", "lightning_blade", "archfiend_standby_boost", "same_name_field_stat", "aura_opp_down", "level_down_aura", "persistent_target_stat", "dreadroot_half_other_monsters", "your_stat_mod_aura"],
+  "this card": ["self_gain_battle_target_base_atk", "self_atk_damage_step_direct", "self_atk_damage_step_battling", "atk_bonus_attacking_wind", "self_atk_battle_phase", "opponent_attacker_base_atk_200", "opp_atk_down_if_ss_by_named", "stronghold_gadget_bonus", "suijin_attack_zero", "card_target_atk", "self_atk_def_per_selector", "self_atk_def_per_hand", "self_atk_per_gy_sel", "self_atk_per_named_gy", "self_atk_per_field_race", "self_atk_per_race_field_gy", "self_atk_per_opp_race_field_gy", "self_atk_per_race", "self_atk_if_attr", "self_atk_when_battling_attr", "self_atk_if_empty_hand_st", "self_atk_aura", "toon_dmg_gy_atk", "self_atk_per_gy_monsters", "self_stat_lp_difference", "self_lose_atk_def_per_hand", "self_atk_down_per_opp_monster", "self_stats_equal_card_target", "self_stats_per_banished", "self_atk_when_race_destroyed", "atk_down_if_opp_monster"]}
+, "like": {"stat_mod_aura_both": "Yellow Luster Shield"}
+, "names": {"persistent_target_stat": "the target of this card gains or loses ATK/DEF"}
+},
+{"id": "c_protect", "label": "Always on: protection", "section": "always", "start": "self_indes", "menus": {
+  "from battle": ["self_indes_battle_level_max", "replace_destruction", "own_indes_once", "self_indes_once", "self_indes", "self_indes_battle_atk_min", "self_indes_battle_equal_atk", "battle_indestructible_nonlight_dark", "self_indes_while_card_target", "indes_battle_equal_attack"],
+  "from effects": ["sel_unaffected_opp_spells", "opp_cannot_target_set", "self_no_control_change", "horus_lv4_control_lock", "dragons_untargetable", "no_player_targets_dragons", "non_effect_monsters_spell_immune", "extreme_stat_unaffected_spells", "self_indes_non_target_spell_trap", "self_indes_spell_trap", "self_untargetable", "cannot_be_tributed", "self_unaffected_by", "rite_of_spirit_nvalley", "self_spell_immune", "horus_lv6", "silent_magician_lv8_spell_immune", "self_no_control_change_if_attr", "umi_fisherman", "spell_immune_while_umi", "necro_valley_immune_gy", "cards_protected"]}
+},
+{"id": "c_attack", "label": "Always on: attack rules", "section": "always", "start": "self_direct_always", "menus": {
+  "this card": ["self_def_after_attack", "toon_direct_summon_lock", "attack_all_opp_monsters", "self_direct_always", "alligator_sword_direct", "drillago_direct_attack", "self_extra_attack_one", "attack_only_sel", "cannot_direct_attack", "cannot_attack_special_summon_turn", "cannot_attack_summon_turn", "self_cannot_attack_unless_alone", "self_cannot_attack_unless_other_race", "self_lp_cost_to_attack", "tribute_monster_to_attack", "self_must_attack", "self_direct_while_umi"],
+  "other monsters": ["battled_opponent_cannot_attack", "declared_race_no_attack", "array_revealing_light", "double_direct_battle_damage", "toll_attack_cost", "no_attack_level", "no_attack_summon_turn", "battled_monsters_cannot_attack_or_change_pos", "no_attack_atk_min", "opp_monsters_cannot_attack_summon_turn", "opp_monsters_cannot_attack", "one_attack_per_battle_phase", "freeze_others", "persistent_target_lock", "opp_attack_target_named", "no_bp_if_no_spells_gy", "choose_opp_attack_targets", "no_attack_race_opp", "attack_tax", "opp_attack_deck_cost"],
+  "cannot be attacked": ["self_cannot_be_battle_target", "self_cannot_be_attacked_if_race", "self_ignore_battle_target", "protect_other_sel_from_attack", "protect_other_race_from_attack"]}
+, "names": {"persistent_target_lock": "the target of this card cannot attack or change its battle position"}
+},
+{"id": "c_damage", "label": "Always on: damage and LP", "section": "always", "start": "self_pierce_always", "menus": {
+  "damage and LP each time or each turn": ["pay_lp_to", "archetype_no_standby_cost", "bad_reaction_simochi", "standby_damage", "dark_snake", "equip_send_field_recover", "equip_send_field_damage", "equip_return_top_pay", "zoma_burn", "recover_opp_discard", "recover_on_monster_return", "spell_absorption", "solemn_wishes", "burn_on_recover", "dark_room_bonus_damage", "spell_economics", "no_effect_damage", "eye_truth"],
+  "battle damage": ["battle_damage_is_effect", "avoid_battle_damage_sel", "double_battle_damage_when_attacked", "half_battle_damage_to_opp", "self_half_battle_damage", "return_battle_damage_monster", "match_kill", "avoid_battle_damage_fairy", "canyon", "no_battle_damage_while_env", "avoid_battle_damage_with_monster", "self_avoid_battle_damage"],
+  "piercing": ["pierce_sel", "self_pierce_always", "pierce_friendly_races", "pierce_dragons"]}
+, "like": {"self_half_battle_damage": "Shadowknight Archfiend"}
+},
+{"id": "c_negate", "label": "Always on: negate effects", "section": "always", "start": "negate_sel_monster_effects", "menus": {
+  "cards that target this card": ["negate_type_targeting_self", "negate_destroy_type_targeting_self", "negate_targeting_card_type", "chaos_command_negate_target", "card_target_negate_first_spell"],
+  "": ["negate_spells_field", "gy_effects_locked", "negate_sel_monster_effects", "negate_faceup_monster_effects", "negate_battle_destroyed_effects", "negate_battled_effect_monster", "negate_effects_destroyed_by_battle", "negate_battled_flip_monster", "dark_ruler_hades_fiend_battle_negate", "self_effects_unnegatable", "jinzo_trap_lock", "faceup_sel_targeted_dice_negate", "targeted_die_negate_destroy"]}
+, "like": {"negate_battled_effect_monster": "Element Soldier", "negate_effects_destroyed_by_battle": "Ultimate Obedient Fiend"}
+},
+{"id": "c_lock", "label": "Always on: what players cannot do", "section": "always", "menus": {
+  "when this card can be activated": ["act_cond_monster_cap", "equip_activation_discard", "persistent_target", "activate_ss_target", "activate_only_if_field_count_max", "activate_only_if_env", "summon_cannot_be_negated", "activation_move_all", "summon_no_response", "no_traps_on_normal_summon", "activate_only_if_opp_lp_max"],
+  "activations": ["activations_per_turn", "trap_activate_set_turn_once", "opp_cannot_activate_quickplay", "no_traps_opp_battle_phase", "opp_cannot_draw_except_draw_phase", "protect_facedown_from_attack", "opp_cannot_set_activate_named", "no_activations_of"],
+  "Summons": ["special_summons_per_turn", "field_card_cap", "normal_summon_cap", "last_warrior_no_summon", "jowgen_no_special_summon", "mask_of_restrict", "summon_lock_except_named", "no_summons_of", "normal_summon_free", "normal_summons_per_turn"]}
+},
+{"id": "c_position", "label": "Always on: battle positions", "section": "always", "menus": {
+  "": ["force_defense_race", "set_defense_level4", "judgment_desert", "equip_lock_opp_position", "lock_opp_positions"]}
+, "like": {"equip_lock_opp_position": "Gravity Axe - Grarl"}
+},
+{"id": "c_equip_only", "label": "Always on: the equipped monster", "section": "always", "start": "equip_atk", "menus": {
+  "everything else": ["activate_equip_target", "rod_of_minds_eye", "scroll_bewitchment", "equip_self_destroy_atk", "equip_pierce", "equip_battle_damage_recover", "smoke_grenade_thief", "equip_leave_destroy_equipped", "equipped_monster_battle_substitute", "rod_silence_kayest", "emperor_holiday", "equip_battle_destroyed_negated", "union_equipped_change_position", "snatch_steal_control", "equip_direct", "equip_extra_attack", "equip_cannot_attack", "mask_of_accursed", "equip_indes", "equip_indes_effect", "equip_indes_effect_targeted", "equip_no_attack_no_position", "equip_spirit_may_not_return", "extra_attack_per_equip", "equip_traps_unaffected_by_equipped", "sword_dragon_soul", "union_equip_pierce"],
+  "what the equipped monster gains or loses": ["equip_destroy_after_turns", "seven_completed", "equip_opp_standby_recover_opp", "gearfried_equip_destroy", "ballista_rampart_smashing", "equip_no_attack_non_machine", "equip_destroy_substitute_battle", "union_equipped_destroys_random_discard", "equip_atk", "equip_def", "equip_atk_down", "equip_def_down", "self_atk_per_equip", "union_equip_atk", "union_equip_unaffected_opp_spells", "union_tribute_equipped_direct", "battle_damage_mirror_while_equipped"]}
+},
+{"id": "c_spirit_union", "label": "Always on: Union Monster", "section": "always", "menus": {
+  "Union Monsters": ["union_to_named", "union_procedure", "union_equipped_kill_token"]}
+},
+{"id": "c_name", "label": "Always on: names, Types and hands", "section": "always", "menus": {
+  "": ["exodia_head", "archfiend_setcode", "name_always_treated_as", "name_treated_as", "ss_link_named_faceup", "maiden_of_aqua_environment", "hand_limit_opp"]}
+},
+{"id": "c_counters", "label": "Always on: counters", "section": "always", "menus": {
+  "": ["stats_per_counter", "spell_counter_per_spell_activation", "spell_counter_on_spell_resolve", "skilled_magician", "spell_counter_on_opp_draw", "vandalgyon", "wave_motion_counter", "self_atk_per_spell_counter", "breaker_counter_atk", "destroy_self_at_spell_counters_damage"]}
+},
+{"id": "c_banish", "label": "Always on: where cards go instead", "section": "always", "menus": {
+  "": ["banisher_of_the_light", "gy_cannot_be_banished", "equip_return_top", "self_banish_if_leaves", "all_battle_destroyed_to_deck", "banish_battle_destroyed_monsters", "battle_destroyed_to_deck_bottom", "send_monster_reborn_summons_to_gy", "forgotten_temple", "on_leave_move_all", "opp_cannot_banish_gy", "gy_to_banish"]}
+},
+{"id": "c_draw", "label": "Always on: draw, hand and search", "section": "always", "menus": {
+  "": ["reveal_both_hands", "fusion_material_substitute", "heart_of_underdog", "gy_battle_destroyed_opp_bp_discard", "draw_if_flipped_battle_destroyed", "mercury_empty_hand_draw", "spirit_return", "spirits_do_not_return", "no_hand_limit", "archetype_destroyed_search", "reveal_opp_hand"]}
+},
+{"id": "c_revive", "label": "Always on: comes back later", "section": "always", "menus": {
+  "": ["fox_fire", "desrook_terorking_revive", "sacred_phoenix_nephthys", "return_banished_if_destroyed", "vampires_curse", "revival_jam_revive", "twin_headed_behemoth", "butterfly_dagger", "malice_doll_revival", "gernia_revival"]}
+},
+{"id": "c_destroy_other", "label": "Always on: destroy other cards", "section": "always", "menus": {
+  "": ["destroy_card_target_nth_standby", "standby_destroy_by_level_die", "trap_monster_battle_destroy", "destroy_lower_atk_attacker", "destroy_lower_atk_attacker_facedown", "destroy_battle_target_selector", "destroy_card_target_on_leave", "continuous_destroy_weaker_attacker"]}
+},
+{"id": "c_destroy_self", "label": "Always on: destroy this card", "section": "always", "menus": {
+  "": ["self_destroy_nth_standby", "destroy_self_nth_standby", "selfdes_unless_control_sel", "thunder_nyan_self_destroy", "self_destroy_unless_gy_named", "self_destroy_unless_env", "self_destroy_card_target_gone", "self_destroy_defense_pos", "self_destroy_when_targeted", "self_destroy_unless_control_named", "destroy_self_target_leaves", "self_destroy_when_card_target_destroyed", "self_destroy_when_card_target_leaves"]}
+},
+{"id": "c_upkeep", "label": "Always on: pay to keep this card", "section": "always", "menus": {
+  "pay or lose something to keep it": ["end_phase_discard_or_destroy_self", "upkeep_lp_mandatory", "standby_pay_lp_mandatory", "dangerous_machine_type6", "standby_tribute_or_destroy", "mirage", "recycle_nonmonster_gy"]}
+},
+{"id": "c_summon_self", "label": "Rule: how this card is Summoned", "section": "always", "menus": {
+  "when it cannot be Summoned": ["archfiend_required_summon", "cannot_normal_summon_if_control_monster", "mystic_swordsman_normal_set_only", "cannot_ss_other_ways", "summon_needs_faceup_named", "summon_only_if_named_faceup", "real_set_piece", "set_piece", "dark_ruler_hades_no_gy_ss", "unique_on_field"],
+  "how it is Special Summoned": ["ss_tribute_named_hand", "must_be_fusion_summoned", "must_ss_banish_sel", "must_ss_tribute", "must_ss_from_hand", "contact_cannon", "ss_proc_tribute_incl_named", "ss_proc_while_control_named", "ss_proc_banish_sel_gy", "must_be_ss_by_own_effect", "metal_tribute_equip_proc", "contact_fusion_banish", "exxod_sphinx_proc", "cocoon_moth_summon", "ss_proc_tribute_sel", "gy_ss_extra_tribute", "ss_proc_pay_lp", "must_summoned_by"],
+  "Tributes for its Normal Summon": ["mausoleum_proc", "dreadroot_three_tribute_rule", "requires_tributes", "summon_tributes_n", "tribute_n_no_set", "moisture_three_tribute_rule", "double_tribute_light", "double_tribute_attribute", "tribute_summon_n", "normal_summon_no_tribute", "extra_tribute_summon_race", "tribute_summon_one_lower_atk"]}
+, "names": {"mausoleum_proc": "Summon it by paying LP instead of Tributes"}
+, "like": {"summon_only_if_named_faceup": "Guardian Tryce"}
+},
+{"id": "c_one_card", "label": "Copy the always-on effect of a real card", "section": "always", "menus": {
+  "A–C": ["after_the_struggle", "amazoness_swords_woman_reflect", "amazoness_tiger", "amazoness_trainee", "amazoness_village", "sphinx_pyramid_summon", "anti_spell_counter_trap", "anti_spell_fragrance", "appropriate", "arcana_knight_joker", "archfiend_warden", "archfiend_general_if_no_pandemonium", "armed_dragon_lv5", "armed_dragon_lv7", "armor_exe", "arsenal_bug_stats", "astral_barrier", "autonomous_action_unit", "axe_of_despair", "bes_big_core", "balloon_lizard", "batteryman_aa_position_stats", "batteryman_c_position_stats", "batteryman_charger_stats", "behemoth_king_of_animals", "berserk_gorilla_rules", "big_bang_shot", "black_luster_soldier_envoy", "black_tyranno_direct_attack", "blade_knight", "blue_eyes_shining_dragon", "bottomless_shifting_sand", "brain_jacker", "buster_rancher", "call_of_darkness", "castle_gate", "catnipped_kitty_protect", "cave_dragon_rules", "centrifugal_field", "chain_burst", "chain_energy_cost", "chaos_emperor_envoy", "cipher_soldier_battle_boost", "cloning_token", "cocoon_of_evolution", "coffin_seller", "convulsion", "criosphinx", "curse_of_darkness_spell_damage", "cyber_jar", "agent_of_force_mars", "agent_of_judgment_saturn"],
+  "D–F": ["dark_artist_half_def_vs_light", "dark_necrofear", "dark_sage", "dark_snake_syndrome", "darkbishop_archfiend", "de_fusion", "demotion", "des_counterblow", "destiny_board", "dna_surgery", "dna_transplant", "dora_of_fate", "double_spell", "dragonic_attack", "dust_barrier", "ectoplasmer", "element_doom", "element_dragon_fire_wind", "element_magician", "element_saurus", "element_soldier", "emissary_of_oasis", "exarion_universe", "exodia_necross", "fairy_box", "fairy_king_truesdale", "falling_down", "fatal_abacus", "fiends_sanctuary", "final_attack_orders", "forced_requisition", "freed_matchless_general", "frontier_wiseman", "fusilier_no_tribute", "fusion_gate", "end_of_anubis_gy_lock", "eye_of_truth", "first_sarcophagus", "sarcophagus"],
+  "G–L": ["legendary_ocean", "gaia_soul_combustible_collective", "gandora_dragon_destruction", "gemini_imps", "germ_infection", "goblin_attack_force_lock", "goblin_king_protection", "goblin_king_stats", "goblin_of_greed", "gora_turtle_target_negate", "gradius_option", "gravekeepers_chief", "great_maju_garzett", "greed", "ground_collapse", "guardian_baou", "guardian_kayest", "guardian_tryce", "harpies_hunting_ground", "helpoemer", "hino_kagu_tsuchi", "hourglass_of_courage", "hydro_pressure_cannon", "imperial_order", "infinite_dismissal", "insect_princess_force_attack", "inspection", "jam_breeding_machine", "jam_defender", "jar_robber", "judgment_pharaoh", "juragedo", "kaiser_colosseum", "kotodama", "labyrinth_of_nightmare", "lava_golem_standby_burn", "life_absorbing_machine", "light_of_intervention"],
+  "M–R": ["mage_power", "magical_marionette_counters", "magical_thorn", "major_riot", "mask_of_brutality_upkeep", "masked_beast_des_gardius", "megamorph", "metalsilver_armor", "minor_goblin_official", "mirror_of_yata", "mirror_wall", "mist_archfiend", "mokey_mokey_smackdown", "monster_recovery", "morale_boost", "morphing_jar_two", "ms_judge", "mystical_beast_serket", "narrow_pass", "necklace_of_command", "needle_wall", "nightmare_wheel", "nightmares_steelcage", "nuvia_the_wicked", "obelisk_divine_beast", "ojama_king_zone_lock", "ominous_fortunetelling", "pandemonium", "pandemonium_watchbear", "penguin_knight", "physical_double_token", "prohibition", "proton_blast", "pyramid_of_light", "rare_metalmorph", "raregold_armor", "red_eyes_darkness_dragon_atk", "remove_brainwashing", "respect_play", "ring_of_magnetism", "rivalry_of_warlords", "rocket_warrior_protection", "royal_command", "royal_decree", "royal_magical_library_counters", "regulation_of_tribe", "rock_spirit_opp_battle_atk"],
+  "S–Z": ["second_coin_toss", "senri_eye", "serial_spell", "shadow_spell", "shadowslayer_direct_attack", "silent_swordsman_lv3", "skull_invitation_damage", "slifer_divine_beast", "snatch_steal_recover", "spell_canceller", "spell_of_pain", "spellbinding_circle", "spiral_spear_strike", "spirit_of_the_pharaoh", "spirit_reaper_targeted", "spirits_invitation", "stim_pack", "swords_concealing", "swords_revealing", "talisman_sealing", "temple_of_the_kings", "unfriendly_amazon_upkeep", "unhappy_girl_battle_lock", "ra_divine_beast", "theinen_great_sphinx", "thousand_eyes_restrict", "tiki_soul_protect", "toon_defense", "toon_world_destroyed", "tornado_wall", "tour_of_doom", "tower_of_babel", "trap_of_darkness", "two_man_cell_battle", "ultimate_baseball_kid_atk", "ultimate_insect_lv7", "ultimate_obedient_fiend", "union_attack", "united_we_stand", "vampire_baby_revive", "vampire_genesis", "vampire_lord", "vilepawn_archfiend_guard", "viser_des", "wall_of_revealing_light", "wandering_mummy", "weapon_change", "weather_report", "white_hole", "baou", "xing_zhen_hu"]}
+, "names": {"after_the_struggle": "After the Struggle", "agent_of_force_mars": "The Agent of Force - Mars", "agent_of_judgment_saturn": "The Agent of Judgment - Saturn", "amazoness_swords_woman_reflect": "Amazoness Swords Woman", "amazoness_tiger": "Amazoness Tiger", "amazoness_trainee": "Amazoness Trainee", "amazoness_village": "Amazoness Village", "anti_spell_counter_trap": "Anti-Spell", "anti_spell_fragrance": "Anti-Spell Fragrance", "appropriate": "Appropriate", "arcana_knight_joker": "Arcana Knight Joker", "archfiend_general_if_no_pandemonium": "Archfiend General", "archfiend_warden": "Archfiend (Standby cost and die roll)", "armed_dragon_lv5": "Armed Dragon LV5", "armed_dragon_lv7": "Armed Dragon LV7", "armor_exe": "Armor Exe", "arsenal_bug_stats": "Arsenal Bug", "astral_barrier": "Astral Barrier", "autonomous_action_unit": "Autonomous Action Unit", "axe_of_despair": "Axe of Despair", "balloon_lizard": "Balloon Lizard", "baou": "Wicked-Breaking Flamberge - Baou", "batteryman_aa_position_stats": "Batteryman AA", "batteryman_c_position_stats": "Batteryman C", "batteryman_charger_stats": "Batteryman Charger", "behemoth_king_of_animals": "Behemoth the King of All Animals", "berserk_gorilla_rules": "Berserk Gorilla", "bes_big_core": "B.E.S. Big Core", "big_bang_shot": "Big Bang Shot", "black_luster_soldier_envoy": "Black Luster Soldier", "black_tyranno_direct_attack": "Black Tyranno", "blade_knight": "Blade Knight", "blue_eyes_shining_dragon": "Blue-Eyes Shining Dragon", "bottomless_shifting_sand": "Bottomless Shifting Sand", "brain_jacker": "Brain Jacker", "buster_rancher": "Buster Rancher", "call_of_darkness": "Call of Darkness", "castle_gate": "Castle Gate", "catnipped_kitty_protect": "Catnipped Kitty", "cave_dragon_rules": "Cave Dragon", "centrifugal_field": "Centrifugal Field", "chain_burst": "Chain Burst", "chain_energy_cost": "Chain Energy", "chaos_emperor_envoy": "Chaos Emperor Dragon - Envoy of the End", "cipher_soldier_battle_boost": "Cipher Soldier", "cloning_token": "Cloning", "cocoon_of_evolution": "Cocoon of Evolution", "coffin_seller": "Coffin Seller", "convulsion": "Convulsion of Nature", "criosphinx": "Criosphinx", "curse_of_darkness_spell_damage": "Curse of Darkness", "cyber_jar": "Cyber Jar", "dark_artist_half_def_vs_light": "Dark Artist", "dark_necrofear": "Dark Necrofear", "dark_sage": "Dark Sage", "dark_snake_syndrome": "Dark Snake Syndrome", "darkbishop_archfiend": "Darkbishop Archfiend", "de_fusion": "De-Fusion", "demotion": "Demotion", "des_counterblow": "Des Counterblow", "destiny_board": "Destiny Board", "dna_surgery": "DNA Surgery", "dna_transplant": "DNA Transplant", "dora_of_fate": "Dora of Fate", "double_spell": "Double Spell", "dragonic_attack": "Dragonic Attack", "dust_barrier": "Dust Barrier", "ectoplasmer": "Ectoplasmer", "element_doom": "Element Doom", "element_dragon_fire_wind": "Element Dragon", "element_magician": "Element Magician", "element_saurus": "Element Saurus", "element_soldier": "Element Soldier", "emissary_of_oasis": "Emissary of the Oasis", "end_of_anubis_gy_lock": "The End of Anubis", "exarion_universe": "Exarion Universe", "exodia_necross": "Exodia Necross", "eye_of_truth": "The Eye of Truth", "fairy_box": "Fairy Box", "fairy_king_truesdale": "Fairy King Truesdale", "falling_down": "Falling Down", "fatal_abacus": "Fatal Abacus", "fiends_sanctuary": "Fiend's Sanctuary", "final_attack_orders": "Final Attack Orders", "first_sarcophagus": "The First Sarcophagus", "forced_requisition": "Forced Requisition", "freed_matchless_general": "Freed the Matchless General", "frontier_wiseman": "Frontier Wiseman", "fusilier_no_tribute": "Fusilier Dragon, the Dual-Mode Beast", "fusion_gate": "Fusion Gate", "gaia_soul_combustible_collective": "Gaia Soul the Combustible Collective", "gandora_dragon_destruction": "Gandora the Dragon of Destruction", "gemini_imps": "Gemini Imps", "germ_infection": "Germ Infection", "goblin_attack_force_lock": "Goblin Attack Force", "goblin_king_protection": "Goblin King: goblin king protection", "goblin_king_stats": "Goblin King: goblin king stats", "goblin_of_greed": "Goblin of Greed", "gora_turtle_target_negate": "Gora Turtle", "gradius_option": "Gradius' Option", "gravekeepers_chief": "Gravekeeper's Chief", "great_maju_garzett": "Great Maju Garzett", "greed": "Greed", "ground_collapse": "Ground Collapse", "guardian_baou": "Guardian Baou", "guardian_kayest": "Guardian Kay'est", "guardian_tryce": "Guardian Tryce", "harpies_hunting_ground": "Harpies' Hunting Ground", "helpoemer": "Helpoemer", "hino_kagu_tsuchi": "Hino-Kagu-Tsuchi", "hourglass_of_courage": "Hourglass of Courage", "hydro_pressure_cannon": "Hydro Pressure Cannon", "imperial_order": "Imperial Order", "infinite_dismissal": "Infinite Dismissal", "insect_princess_force_attack": "Insect Princess", "inspection": "Inspection", "jam_breeding_machine": "Jam Breeding Machine", "jam_defender": "Jam Defender", "jar_robber": "Jar Robber", "judgment_pharaoh": "Judgment of the Pharaoh", "juragedo": "Juragedo", "kaiser_colosseum": "Kaiser Colosseum", "kotodama": "Kotodama", "labyrinth_of_nightmare": "Labyrinth of Nightmare", "lava_golem_standby_burn": "Lava Golem", "legendary_ocean": "A Legendary Ocean", "life_absorbing_machine": "Life Absorbing Machine", "light_of_intervention": "Light of Intervention", "mage_power": "Mage Power", "magical_marionette_counters": "Magical Marionette", "magical_thorn": "Magical Thorn", "major_riot": "Major Riot", "mask_of_brutality_upkeep": "Mask of Brutality", "masked_beast_des_gardius": "Masked Beast Des Gardius", "megamorph": "Megamorph", "metalsilver_armor": "Metalsilver Armor", "minor_goblin_official": "Minor Goblin Official", "mirror_of_yata": "Mirror of Yata", "mirror_wall": "Mirror Wall", "mist_archfiend": "Mist Archfiend", "mokey_mokey_smackdown": "Mokey Mokey Smackdown", "monster_recovery": "Monster Recovery", "morale_boost": "Morale Boost", "morphing_jar_two": "Morphing Jar", "ms_judge": "Ms. Judge", "mystical_beast_serket": "Mystical Beast of Serket", "narrow_pass": "Narrow Pass", "necklace_of_command": "Necklace of Command", "needle_wall": "Needle Wall", "nightmare_wheel": "Nightmare Wheel", "nightmares_steelcage": "Nightmare's Steelcage", "nuvia_the_wicked": "Nuvia the Wicked", "obelisk_divine_beast": "Obelisk the Tormentor", "ojama_king_zone_lock": "Ojama King", "ominous_fortunetelling": "Ominous Fortunetelling", "pandemonium": "Pandemonium", "pandemonium_watchbear": "Pandemonium Watchbear", "penguin_knight": "Penguin Knight", "physical_double_token": "Physical Double", "prohibition": "Prohibition", "proton_blast": "Proton Blast", "pyramid_of_light": "Pyramid of Light", "ra_divine_beast": "The Winged Dragon of Ra", "rare_metalmorph": "Rare Metalmorph", "raregold_armor": "Raregold Armor", "red_eyes_darkness_dragon_atk": "Red-Eyes Darkness Dragon", "regulation_of_tribe": "The Regulation of Tribe", "remove_brainwashing": "Remove Brainwashing", "respect_play": "Respect Play", "ring_of_magnetism": "Ring of Magnetism", "rivalry_of_warlords": "Rivalry of Warlords", "rock_spirit_opp_battle_atk": "The Rock Spirit", "rocket_warrior_protection": "Rocket Warrior", "royal_command": "Royal Command", "royal_decree": "Royal Decree", "royal_magical_library_counters": "Royal Magical Library", "sarcophagus": "The First Sarcophagus (place the next one)", "second_coin_toss": "Second Coin Toss", "senri_eye": "Senri Eye", "serial_spell": "Serial Spell", "shadow_spell": "Shadow Spell", "shadowslayer_direct_attack": "Shadowslayer", "silent_swordsman_lv3": "Silent Swordsman LV3", "skull_invitation_damage": "Skull Invitation", "slifer_divine_beast": "Slifer the Sky Dragon", "snatch_steal_recover": "Snatch Steal", "spell_canceller": "Spell Canceller", "spell_of_pain": "Spell of Pain", "spellbinding_circle": "Spellbinding Circle", "sphinx_pyramid_summon": "Andro Sphinx or Sphinx Teleia", "spiral_spear_strike": "Spiral Spear Strike", "spirit_of_the_pharaoh": "Spirit of the Pharaoh", "spirit_reaper_targeted": "Spirit Reaper", "spirits_invitation": "Spirit's Invitation", "stim_pack": "Stim-Pack", "swords_concealing": "Swords of Concealing Light", "swords_revealing": "Swords of Revealing Light", "talisman_sealing": "Talisman of Trap Sealing", "temple_of_the_kings": "Temple of the Kings", "theinen_great_sphinx": "Theinen the Great Sphinx", "thousand_eyes_restrict": "Thousand-Eyes Restrict", "tiki_soul_protect": "Tiki Soul", "toon_defense": "Toon Defense", "toon_world_destroyed": "Toon World", "tornado_wall": "Tornado Wall", "tour_of_doom": "Tour of Doom", "tower_of_babel": "Tower of Babel", "trap_of_darkness": "Trap of Darkness", "two_man_cell_battle": "Two-Man Cell Battle", "ultimate_baseball_kid_atk": "Ultimate Baseball Kid", "ultimate_insect_lv7": "Ultimate Insect LV7", "ultimate_obedient_fiend": "Ultimate Obedient Fiend", "unfriendly_amazon_upkeep": "The Unfriendly Amazon", "unhappy_girl_battle_lock": "The Unhappy Girl", "union_attack": "Union Attack", "united_we_stand": "United We Stand", "vampire_baby_revive": "Vampire Baby", "vampire_genesis": "Vampire Genesis", "vampire_lord": "Vampire Lord", "vilepawn_archfiend_guard": "Vilepawn Archfiend", "viser_des": "Viser Des", "wall_of_revealing_light": "Wall of Revealing Light", "wandering_mummy": "Wandering Mummy", "weapon_change": "Weapon Change", "weather_report": "Weather Report", "white_hole": "White Hole", "xing_zhen_hu": "Xing Zhen Hu"}
+}
+],
+"conds": [
+{"id": "t_summon", "label": "When: a Summon or flip", "section": "when", "start": "summoned", "menus": {
+  "this card": ["flip", "special_summoned", "summoned", "flipped_then_sent_gy", "any_special_summoned", "special_summoned_from_gy", "tribute_summoned", "tribute_summoned_optional", "tribute_summoned_n", "gilford_three_tribute_summon", "skull_knight_fiend_tribute_material", "flip_summon_forced", "flip_summoned", "flip_mandatory", "normal_or_special_summoned", "normal_summon_forced", "normal_summoned_mandatory", "special_summon_forced", "ss_by_own_effect", "gilasaurus_procedure_summoned", "summon_trigger", "zolga_tribute_release"],
+  "other monsters": ["used_as_material", "summon_event", "summon_event_cont", "summon_event_cont_monster", "summon_event_cont_spell", "opp_monster_ss_facedown", "ss_from_own_gy", "summon_same_race", "summon_try_any", "spell_special_summon", "zombie_special_summoned", "normal_summon_opp_more", "tribute_summon_2plus", "opp_flip_summon", "opp_normal_summon", "opp_summon", "opp_summon_try"]}
+, "like": {"flip_summon_forced": "Twin-Barrel Dragon", "normal_summon_forced": "B.E.S. Big Core", "summon_event_cont": "Goblin Fan", "summon_event_cont_monster": "King Tiger Wanghu", "summon_event_cont_spell": "Stumbling", "opp_normal_summon": "Hidden Soldiers"}
+},
+{"id": "t_battle", "label": "When: an attack or battle", "section": "when", "start": "self_attacks", "menus": {
+  "other monsters": ["opponent_attacks_stronger_defense", "opp_damage_calc_battle_damage", "cross_counter_window", "battle_damage_2000_plus", "covering_fire_window", "named_inflicts_piercing", "beast_battle_damage_opp", "your_battle_damage_opp", "opp_tribute_summon_attack", "opp_attack", "attack_declared", "battle_damage_event", "battle_damage_to_you", "your_direct_battle_damage", "amazoness_archers_attack", "yours_destroys", "attack_declared_on"],
+  "this card attacks or battles": ["kelbek_battled", "battled_face_down_target", "attacked_by_this_card", "battled", "attacked_not_destroyed", "attacked_by_weaker", "attacked_still_in_battle", "battled_damage_step_end", "battle_opponent_not_destroyed", "attacked_while_defense", "battling_with_monster", "attacks_facedown_pre_damage", "injection_lily_battle_window", "end_phase_destroyed_battle_mandatory", "spirit_ryu_battle", "kazejin_attacked", "standby_after_direct_damage", "destroys_defense_by_battle", "battle_destroying", "bounder_damaged_battle", "battle_damage", "direct_damage", "attacked_facedown_forced", "attacked_by_non_zombie", "opp_attacks_this_card", "equipped_destroys_battle_gy", "attacks_facedown", "paladin_attacks_facedown", "attacks_faceup_defense", "self_attacks", "gravekeeper_attacks_necrovalley", "shinato_destroyed_defense", "destroyed_insect_by_battle", "battle_destroying_mandatory", "destroyed_opp_by_battle", "destroyed_opp_by_battle_sent_gy", "battle_damage_to_opp", "drill_bug_battle_damage", "this_card_battle_damage_to_opp", "direct_damage_mandatory", "this_card_direct_battle_damage", "attacked_facedown_mandatory", "bounder_attacked_faceup", "legacy_hunter_facedown_destroy", "ancient_lamp_attacked_facedown"]}
+, "like": {"paladin_attacks_facedown": "Paladin of White Dragon", "battle_destroying_mandatory": "Fenrir", "drill_bug_battle_damage": "Drill Bug"}
+},
+{"id": "t_gy", "label": "When: this card leaves, is destroyed or sent", "section": "when", "start": "sent_gy", "menus": {
+  "this card, any other way": ["neko_mane_sent_opp_effect", "sent_by_opp", "added_to_hand_from_deck_by_effect", "destroyed", "destroyed_not_battle", "equip_lost_target_destroyed", "destroyed_by_opp", "hand_discarded_by_opp", "sangan_sent_field_gy", "sent_field_gy", "sent_gy_from_field_mandatory", "fear_from_dark_sent", "hand_sent_by_opp", "sent_gy", "sent_gy_equipped_returned_hand", "destroyed_face_down_monster", "returned_faceup_to_deck", "banished_faceup", "destroyed_anywhere", "destroyed_mandatory", "blast_with_chain_destroyed", "sent_from_field_to_gy", "sent_to_gy", "leaves_field_faceup", "self_leaves_field_mandatory", "destroyed_face_down_trap"],
+  "this card, by battle": ["battle_destroyed", "battle_destroyed_mandatory", "chain_master_battle_destroyed", "battle_destroyed_faceup", "battle_destroyed_forced", "battle_destroyed_by_race"]}
+, "like": {"sangan_sent_field_gy": "Makyura the Destructor"}
+},
+{"id": "t_other_gy", "label": "When: other cards move", "section": "when", "menus": {
+  "": ["searched_from_deck", "returned_to_deck", "your_faceup_fire_destroyed", "named_pair_destroyed", "own_sel_destroyed_to_gy", "sel_destroyed_to_gy", "returned_to_hand_sel", "battle_destroyed_any", "your_monster_destroyed_by_effect", "monster_battle_destroyed_to_gy", "your_monster_to_gy", "non_token_banished", "st_destroyed_opp", "opp_normal_draw", "card_moved"]}
+},
+{"id": "t_activate", "label": "When: a card or effect is activated", "section": "when", "start": "opp_activate", "menus": {
+  "": ["activate_type_any", "card_type_activated", "freechain_quick", "chain_link_min", "becomes_target", "continuous_type_activated", "effect_damage_to_you", "targeted_by_card_effect", "amazoness_becomes_target", "monster_effect_any", "normal_quick_spell_resolved", "normal_spell_activated", "spell_activate_negatable", "spell_targets_one_monster", "activate_any", "st_targets_zombie", "targeted_spelltrap_destroy_activation", "targeted_st", "damage_or_reversed_recover_to_you", "draw_effect_player_target", "pot_of_greed_activation", "you_activate_normal_spell", "opp_activates_named", "opp_monster_reborn", "opp_activate", "opp_targets_monster_gy", "opp_monster_effect", "opp_spell_activate", "opp_negatable_spell_activate", "opp_spell_activation_negatable", "fairy_hand_mirror_window", "fiends_hand_mirror_spell_targets_st", "big_shield_targeted_spell", "opp_spell_would_destroy_st", "opp_effect_makes_you_discard", "opp_activate_st", "opp_trap_activation", "opp_trap_targets_your_dragon", "opp_effect_would_destroy_monster", "opp_discard_effect", "activation_negated", "effect_activated_of"]}
+, "like": {"card_type_activated": "Ryu Senshi", "opp_spell_activation_negatable": "Magic Drain"}
+},
+{"id": "t_phase", "label": "When: a phase or turn", "section": "when", "start": "standby", "menus": {
+  "": ["opp_end_phase_mandatory", "draw_phase_start", "any_standby_phase", "each_standby", "each_standby_mandatory", "quick", "shabti_window", "each_end_phase", "each_end_phase_mandatory", "end_phase_destroyed_this_turn", "end_phase_normal_flip_summoned_turn", "manticore_end_phase", "end_phase_battle_destroyed_turn", "end_phase_gy_destroyed_by_opp", "end_phase_no_tribute_summoned", "your_predraw", "end_phase", "end_phase_mandatory", "opponent_end_phase", "opp_standby", "opp_standby_mandatory", "own_standby_phase_monster", "standby", "standby_forced", "standby_mandatory", "your_standby_phase", "sinister_serpent_standby", "standby_empty_hand", "standby_defense", "standby_faceup_attack"]}
+, "like": {"any_standby_phase": "Inspection", "own_standby_phase_monster": "Blast Juggler", "your_standby_phase": "Curse of Fiend", "standby_forced": "Dangerous Machine Type-6"}
+},
+{"id": "t_position", "label": "When: a battle position changes", "section": "when", "menus": {
+  "": ["position_changed", "opp_monster_set", "opp_monster_changed_to_defense", "opp_monster_changed_facedown", "yado_karu_defense_change", "changed_from_attack_to_defense", "changed_from_defense_to_attack", "flipped_up"]}
+},
+{"id": "t_equip", "label": "When: equips or control change", "section": "when", "menus": {
+  "": ["equip_spell_equipped", "equip_spell_leaves_field", "control_changes", "equipped_to_this", "control_changed"]}
+},
+{"id": "t_event", "label": "When: damage, LP, coins, dice, counters", "section": "when", "menus": {
+  "": ["lp_paid", "rolled", "counter_placed", "time_wizard_called_right", "coin_heads", "damage_to_controller", "lp_moves", "cards_drawn"]}
+},
+{"id": "i_field", "label": "If: cards on the field", "section": "if", "start": "count_cards", "menus": {
+  "either field": ["count_cards", "field_named_any", "env_active", "field_monster_sel", "compare_cards", "attr_on_field", "field_attr", "field_named", "equip_card_equipped", "all_yours_are", "necrovalley_environment", "total_stat", "different_cards", "furinkazan_four_attributes", "field_any_sel", "opp_controls_sel", "opp_more", "opp_controls_none"],
+  "your field": ["control_sel", "control_normals", "win_field", "control_race", "control_other_race", "control_named", "no_monsters", "highest_atk_yours"]}
+, "like": {"attr_on_field": "Element Magician"}
+},
+{"id": "i_hand", "label": "If: cards in a hand", "section": "if", "start": "hand_count", "menus": {
+  "": ["hand_count", "hand_at_most", "win_hand", "hand_not_empty", "hand_empty", "opp_hand_has"]}
+, "names": {"hand_count": "you have a number of cards in your hand"}
+},
+{"id": "i_gy", "label": "If: cards in the GY or banished", "section": "if", "start": "gy_cards", "menus": {
+  "": ["gy_named", "banished_race_count", "gy_cards", "win_gy", "gy_monsters", "gy_empty", "win_banished", "banished_cards", "banished_monsters"]}
+, "names": {"win_gy": "there are N or more cards in your GY (for a win condition)"}
+},
+{"id": "i_lp", "label": "If: LP", "section": "if", "start": "lp_max", "menus": {
+  "": ["lp_behind", "lp_max", "lp_low", "lp_higher", "lp_gap", "opp_lp_above"]}
+},
+{"id": "i_phase", "label": "If: the turn or phase", "section": "if", "start": "main_phase", "menus": {
+  "": ["main_phase", "not_battle_phase", "battle_phase", "during_battle_phase", "main1_first", "win_turn", "main1", "opp_bp", "opp_main1", "opp_standby_phase", "opp_turn", "your_standby_phase_state", "your_turn", "opp_before_main2", "can_enter_bp"]}
+, "names": {"opp_before_main2": "your opponent's turn, before Main Phase 2"}
+, "like": {"battle_phase": "Banner of Courage"}
+},
+{"id": "i_battle", "label": "If: during a battle", "section": "if", "menus": {
+  "": ["metalmorph_damage_step", "battle_step", "bark_damage_window", "not_damage_calculated"]}
+, "names": {"not_damage_calculated": "before damage is calculated"}
+},
+{"id": "i_self", "label": "If: this card", "section": "if", "menus": {
+  "": ["no_monster_equipped", "self_battled_turn", "self_spell_counters", "kills", "self_attack_position", "self_faceup_attack", "no_equipped_monster", "union_rider_unencumbered", "battle_destroyed_last_turn", "marked_for_revival", "summoned_this_turn", "not_summoned_this_turn", "self_special_summoned", "only_your_monster"]}
+, "like": {"self_attack_position": "Castle Gate"}
+},
+{"id": "i_turn", "label": "If: what happened this turn", "section": "if", "menus": {
+  "": ["player_summoned_count", "activated_this_turn", "destroyed_this_turn", "level8_mzone_sent_this_turn", "ultimate_offering_window", "damage_this_turn"]}
+}
+],
+"costs": [
+{"id": "p_lp", "label": "Pay LP", "start": "lp", "menus": {
+  "": ["equip_lp", "lp", "injection_lily_pay", "lp_half", "dark_curtain_cost", "pay_lp_multiple", "pay_lp_down_to"]}
+, "like": {"equip_lp": "Fulfillment of the Contract"}
+},
+{"id": "p_discard", "label": "Discard, or send from the hand", "start": "discard", "menus": {
+  "": ["discard_sel", "discard", "discard_one_cost", "dragon_bead_discard", "discard_cost_change", "discard_same_type_as_chain", "discard_dragon_cost", "discard_monster_cost", "discard_random_cost", "discard_spell", "cursed_seal_discard_spell", "discard_spell_cost", "discard_wind_cost", "rope_of_life_discard", "discard_self_hand", "discard_hand_all", "send_hand", "send_hand_for_equip", "send_hand_monster_atk", "send_hand_monster_save_atk", "send_self_hand_cost"]}
+, "like": {"dragon_bead_discard": "The Dragon's Bead", "discard_spell_cost": "Spell Shield Type-8", "send_hand_monster_save_atk": "Armed Dragon LV5"}
+},
+{"id": "p_tribute", "label": "Tribute", "start": "tribute_sel", "menus": {
+  "": ["tribute_save_original_atk", "tribute_sel", "ninjitsu_transform_tribute", "insect_imitation_tribute", "tribute_level_for_fusion", "tribute_one", "tribute_recover_stat", "tribute_other", "throwstone_warrior_tribute", "elemental_burst_cost", "virus_cannon_tribute", "tribute_self", "tribute_labyrinth_pair", "tribute_sel_up_to"]}
+, "like": {"tribute_save_original_atk": "Castle Gate", "insect_imitation_tribute": "Insect Imitation", "tribute_level_for_fusion": "Metamorphosis"}
+},
+{"id": "p_banish", "label": "Banish", "start": "banish_gy", "menus": {
+  "": ["banish_gy", "banish_cards", "banish_hand_random", "bazoo_banish_gy", "infernal_flame_banish_fire", "strike_ninja_banish_dark_gy", "freed_banish_light", "lekunga_banish_water", "sanctity_banish", "skull_lair_banish", "banish_top_deck", "banish_self", "chaosrider_banish_spells", "banished_to_gy", "banish_from"]}
+},
+{"id": "p_send", "label": "Send to the GY", "start": "send_sel_cost", "menus": {
+  "": ["send_from_deck", "send_field_cost", "send_sel_cost", "send_yours", "manticore_send_cost", "send_equipped", "send_fire_monster_cost", "send_st_cost_max5", "send_all", "mill_self", "send_self", "send_self_mzone"]}
+, "like": {"send_field_cost": "Ocean Dragon Lord - Neo-Daedalus"}
+},
+{"id": "p_counter", "label": "Remove counters", "menus": {
+  "": ["remove_counters_cost", "remove_self_spell_counter", "remove_spell_counters_cost", "miracle_restoring_remove_counters", "remove_three_self_spell_counters"]}
+},
+{"id": "p_return", "label": "Return, shuffle or reveal", "menus": {
+  "": ["hand_to_deck", "return_yours", "return_self_extra", "reveal_cards", "shuffle_gy"]}
+},
+{"id": "p_lock", "label": "Give something up this turn", "menus": {
+  "": ["yours_to_defense", "declare_race", "chaos_no_attack", "skip_normal_draw", "oath_no_other_activations", "stray_lambs_lock", "card_of_demise_lock"]}
+}
+],
+"limits": [
+{"id": "l_once", "label": "How often it can be used", "menus": {
+  "": ["opt", "hopt", "opt_n", "opt_chain", "opt_faceup", "once_duel"]}
+},
+{"id": "l_turn", "label": "What the activation prevents", "menus": {
+  "": ["self_no_attack", "no_bp", "no_ss", "no_response", "unnegatable"]}
+},
+{"id": "l_summon", "label": "How this card can be Summoned or equipped", "menus": {
+  "": ["cannot_normal", "summon_by", "cannot_ss_gy", "cannot_ss", "gilford_three_tribute", "equip_only"]}
+}
+],
+"relic_when": [
+{"id": "r_phase", "label": "At the start or end of a turn or phase", "menus": {
+  "": ["turn_start", "standby", "main_phase", "battle_phase", "end_phase", "phase", "duel_start"]}
+},
+{"id": "r_summon", "label": "When a monster is Summoned or flipped", "menus": {
+  "": ["summon", "normal_summon", "tribute_summon", "special_summon", "fusion_summon", "ritual_summon", "flipped"]}
+},
+{"id": "r_battle", "label": "When monsters attack or battle", "menus": {
+  "": ["attack_declared", "direct_attack", "attack_targeted", "battle_damage", "battle_destroyed", "destroys_by_battle", "damage_step_end"]}
+},
+{"id": "r_move", "label": "When a card moves", "menus": {
+  "": ["card_moves", "destroyed", "sent_to_gy", "banished", "leaves_field", "tributed", "added_to_hand", "discarded", "drawn", "card_set"]}
+, "names": {"drawn": "When a player draws"}
+},
+{"id": "r_effect", "label": "When a card or effect resolves", "menus": {
+  "": ["spell_activated", "trap_activated", "monster_effect"]}
+},
+{"id": "r_lp", "label": "When LP change", "menus": {
+  "": ["damage_taken", "opponent_damaged", "lp_gained"]}
+},
+{"id": "r_run", "label": "Between duels and in shops", "menus": {
+  "": ["duel_won", "boss_won", "duel_lost", "acquired", "shop_opened", "shop_rerolled", "item_bought", "relic_bought", "pack_bought", "single_bought"]}
+}
+],
+"relic_if": [
+{"id": "q_lp", "label": "LP", "menus": {
+  "": ["lp_at_most", "lp_at_least", "lp_lower", "lp_higher", "opponent_lp_at_most", "opponent_lp_at_least"]}
+},
+{"id": "q_count", "label": "Number of cards", "menus": {
+  "you": ["monsters_at_least", "monsters_at_most", "control_monsters_of", "spell_trap_at_least", "no_spell_trap", "hand_at_least", "hand_at_most", "gy_at_least", "gy_monsters_at_least", "banished_at_least", "deck_at_most"],
+  "your opponent": ["opponent_monsters_at_least", "opponent_monsters_at_most", "opponent_more_monsters", "opponent_spell_trap_at_least", "opponent_hand_at_least", "opponent_hand_at_most", "opponent_gy_at_least"]}
+},
+{"id": "q_have", "label": "A card you have", "menus": {
+  "": ["control_monster", "control_card", "card_in_hand", "card_in_gy", "control_level_at_least", "control_atk_at_least", "opponent_control_atk_at_least", "field_spell"]}
+},
+{"id": "q_turn", "label": "The turn or phase", "menus": {
+  "": ["your_turn", "opponent_turn", "battle_phase_now", "turn_at_least", "turn_at_most"]}
+},
+{"id": "q_chance", "label": "Chance, coin or die", "menus": {
+  "": ["chance", "coin_heads", "dice_at_least"]}
+},
+{"id": "q_limit", "label": "How often", "menus": {
+  "": ["once_per_turn", "once_per_duel"]}
+},
+{"id": "q_cost", "label": "Costs you pay", "menus": {
+  "": ["cost_lp", "cost_discard", "cost_tribute", "cost_send", "cost_send_monster", "cost_banish_gy"]}
+},
+{"id": "q_it", "label": "The monster that set the relic off (\"it\")", "menus": {
+  "": ["it_is", "it_level_at_least", "it_level_at_most", "it_atk_at_least"]}
+}
+],
+"relic_do": [
+{"id": "d_lp", "label": "LP and damage", "menus": {
+  "LP": ["gain_lp", "lose_lp", "set_lp", "opponent_gain_lp", "gain_lp_per_monster", "gain_lp_difference", "gain_lp_event"],
+  "damage": ["damage", "damage_both", "damage_per_monster", "damage_per_opponent_hand", "damage_event"]}
+},
+{"id": "d_draw", "label": "Draw, discard and mill", "menus": {
+  "draw": ["draw", "draw_until", "opponent_draw", "hand_refresh"],
+  "discard": ["discard_random", "opponent_discard_random"],
+  "Deck and GY": ["mill_self", "mill_opponent", "gy_to_deck", "banish_opponent_gy"]}
+},
+{"id": "d_search", "label": "Add a card to your hand", "menus": {
+  "a card you choose": ["search_choose", "search_spell_choose", "search_trap_choose", "search_deck_choose", "recover_gy_choose"],
+  "a random card": ["search_deck", "search_spell", "search_trap", "recover_gy", "recover_spell"]}
+},
+{"id": "d_summon", "label": "Special Summon", "menus": {
+  "": ["summon_choose", "revive_choose", "summon_from_deck", "revive", "it_copy_from_deck"]}
+},
+{"id": "d_named", "label": "Move a card you name", "menus": {
+  "": ["named_from_deck", "named_from_hand", "named_from_gy", "named_from_banished", "named_from_field", "named_from_extra"]}
+},
+{"id": "d_remove", "label": "Destroy, banish or return", "menus": {
+  "a card you choose": ["destroy_choose", "destroy_spell_trap_choose", "banish_choose", "bounce_choose", "foe_move"],
+  "a random card, or the strongest": ["destroy_random", "destroy_random_spell_trap", "destroy_own_random", "banish_random", "bounce_random", "destroy_highest_atk"],
+  "all of them": ["destroy_all_monsters", "destroy_opponent_spell_traps"]}
+, "names": {"foe_move": "destroy, banish or return your opponent's cards"}
+},
+{"id": "d_stats", "label": "ATK and DEF", "menus": {
+  "your monsters": ["boost_atk", "boost_def", "lower_atk", "boost_atk_turn", "boost_atk_per"],
+  "your opponent’s monsters": ["weaken_atk", "weaken_def", "opponent_boost_atk", "opponent_boost_def", "weaken_atk_turn", "weaken_atk_per"]}
+},
+{"id": "d_it", "label": "The monster that set the relic off (\"it\")", "menus": {
+  "": ["it_gain_atk", "it_gain_def", "it_lose_atk", "it_move", "it_to_defense", "it_change_position", "it_negate", "it_cannot_attack", "it_pierce", "it_indestructible_battle", "it_unaffected", "it_damage", "it_gain_lp"]}
+, "names": {"it_move": "destroy, banish or return it"}
+},
+{"id": "d_battle", "label": "Attacks, positions and battle damage", "menus": {
+  "attacks": ["extra_attack", "extra_attacks_n", "direct_attack_all", "pierce", "negate_attack", "redirect_attack"],
+  "damage": ["halve_battle_damage", "no_battle_damage", "double_battle_damage", "double_battle_damage_taken", "no_effect_damage", "double_effect_damage"],
+  "battle positions": ["opponent_defense", "opponent_attack_position"]}
+},
+{"id": "d_protect", "label": "Protection", "menus": {
+  "": ["indestructible_battle", "indestructible_effect", "indestructible_once", "cannot_be_targeted", "indestructible_spell_trap"]}
+, "names": {"indestructible_once": "once per turn, each chosen monster you control cannot be destroyed"}
+},
+{"id": "d_extra", "label": "Extra draws, Summons and Sets", "menus": {
+  "": ["extra_draw", "extra_normal_summon", "set_spell_trap"]}
+},
+{"id": "d_run", "label": "Coins, shops and rewards", "menus": {
+  "coins and LP": ["gain_coins", "lose_coins", "gain_coins_percent", "heal_run", "lose_lp_run"],
+  "shops": ["shop_discount", "extra_relic_slot", "reset_reroll", "pack_refund", "purchase_copy"],
+  "after each victory": ["duel_coins", "interest", "victory_heal", "coin_heal", "extra_reward_card"]}
+}
+]
+}
+}

@@ -342,6 +342,10 @@ Member`) and Fusion materials by archetype follow the code by themselves; card e
   (`when`, `acts`), `do_after_paying` (`costs`, `acts`: "you can ..., and if you do, ...") and `reveal_top_card`.
   `"link": "if_done"` on an action writes "and if you do" before it instead of "then", and it only happens when the
   action before it did something.
+- **One block per kind of effect:** the block editor lists one block for "Destroy", "Draw cards", "Discard" and so on.
+  The menus on top of the block choose which effect it is, and the other settings follow. Mods made before this open as
+  the same blocks and save the same way. A new card or relic starts with an Effect block: only what is inside one is
+  saved, and the editor says when a block is outside.
 - **Split a big block:** the block editor's "Split into smaller blocks" button rebuilds a block that does several things
   from smaller ones you can change one by one. The old blocks keep working as they are.
 - **Effects with code:** `cards/scripts/c<id>.lua`, an EDOPro card script. Lua is code: players are asked to trust

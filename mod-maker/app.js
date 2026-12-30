@@ -2442,7 +2442,7 @@ gameData.archetypes = await fetch("data/archetypes.json")
 setArchetypeRows(gameData.archetypes);
 setGameSetcodes(gameData.cardSetcodes);
 setGame(gameData);
-setupBlocks(gameData);
+setupBlocks(gameData, await (await fetch("data/block-families.json")).json());
 setBlockEditor(openBlockEditor, relicText);
 await load();
 await loadDeps(gameData);

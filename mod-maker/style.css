@@ -1660,6 +1660,23 @@ details.code-field[open] > summary {
   border-top: 1px solid var(--line);
   color: var(--accent);
 }
+/* The line under the workspace, with the button that puts loose blocks in an Effect block. */
+.block-editor-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-left: 14px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+.block-editor-foot .block-preview {
+  flex: 1;
+  padding-left: 0;
+  border-top: 0;
+}
+.block-editor-foot button[hidden] {
+  display: none;
+}
 .field .block-preview {
   border: 1px solid var(--line);
   border-radius: 6px;
