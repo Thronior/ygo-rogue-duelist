@@ -2,6 +2,39 @@
  "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: the public Shadow Betting version this entry ships in (1.0, 1.1...; tools/shadow_betting_version.py); tools/publish_shadow_betting.py refuses to publish a version without its entry.",
  "entries": [
   {
+   "version": "1.22",
+   "date": "2026-12-30",
+   "notes": {
+    "en": [
+     "Updated to YGO Rogue Duelist 0.2.72: duelists learned new habits from 10,000 player replays, such as saving Raigeki and bluffing with a Set Spell."
+    ],
+    "de": [
+     "Aktualisiert auf YGO Rogue Duelist 0.2.72: Duellanten haben aus 10.000 Wiederholungen von Spielern neue Gewohnheiten gelernt, etwa Raigeki aufzusparen und mit einem gesetzten Zauber zu bluffen."
+    ],
+    "es": [
+     "Actualizado a YGO Rogue Duelist 0.2.72: los duelistas aprendieron nuevos hábitos de 10 000 repeticiones de jugadores, como guardar Raigeki y farolear con una Mágica Colocada."
+    ],
+    "fr": [
+     "Mis à jour vers YGO Rogue Duelist 0.2.72 : les duellistes ont appris de nouvelles habitudes de 10 000 replays de joueurs, comme garder Raigeki et bluffer avec une Magie Posée."
+    ],
+    "it": [
+     "Aggiornato a YGO Rogue Duelist 0.2.72: i duellanti hanno imparato nuove abitudini da 10.000 replay di giocatori, come conservare Raigeki e bluffare con una Magia Posizionata."
+    ],
+    "ja": [
+     "YGO Rogue Duelist 0.2.72に更新：デュエリストがプレイヤーのリプレイ10,000件から新しい習慣を学び、サンダー・ボルトを温存したり、セットした魔法でブラフをかけたりします。"
+    ],
+    "ko": [
+     "YGO Rogue Duelist 0.2.72로 업데이트: 듀얼리스트가 플레이어 리플레이 10,000개에서 새로운 습관을 배웠습니다. 번개를 아끼거나 세트한 마법으로 블러핑을 합니다."
+    ],
+    "pt": [
+     "Atualizado para YGO Rogue Duelist 0.2.72: os duelistas aprenderam novos hábitos com 10.000 replays de jogadores, como guardar Raigeki e blefar com uma Magia Baixada."
+    ],
+    "zh": [
+     "更新至 YGO Rogue Duelist 0.2.72：决斗者从10,000份玩家录像中学到了新习惯，例如留着雷击，以及盖放魔法卡来虚张声势。"
+    ]
+   }
+  },
+  {
    "version": "1.21",
    "date": "2026-12-29",
    "notes": {
