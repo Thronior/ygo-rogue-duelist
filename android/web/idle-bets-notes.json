@@ -2,6 +2,48 @@
  "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: the public Shadow Betting version this entry ships in (1.0, 1.1...; tools/shadow_betting_version.py); tools/publish_shadow_betting.py refuses to publish a version without its entry.",
  "entries": [
   {
+   "version": "1.24",
+   "date": "2026-12-31",
+   "notes": {
+    "en": [
+     "Updated to YGO Rogue Duelist 0.2.74.",
+     "If duels can't start, the game now says why and offers a reload after an update."
+    ],
+    "de": [
+     "Aktualisiert auf YGO Rogue Duelist 0.2.74.",
+     "Wenn Duelle nicht starten, nennt das Spiel nun den Grund und bietet nach einem Update ein Neuladen an."
+    ],
+    "es": [
+     "Actualizado a YGO Rogue Duelist 0.2.74.",
+     "Si los duelos no empiezan, el juego ahora dice por qué y ofrece recargar tras una actualización."
+    ],
+    "fr": [
+     "Mis à jour vers YGO Rogue Duelist 0.2.74.",
+     "Si les duels ne démarrent pas, le jeu indique maintenant pourquoi et propose de recharger après une mise à jour."
+    ],
+    "it": [
+     "Aggiornato a YGO Rogue Duelist 0.2.74.",
+     "Se i duelli non partono, il gioco ora dice perché e propone di ricaricare dopo un aggiornamento."
+    ],
+    "ja": [
+     "YGO Rogue Duelist 0.2.74に更新。",
+     "デュエルを開始できないとき、理由を表示し、更新後は再読み込みを案内するようになりました。"
+    ],
+    "ko": [
+     "YGO Rogue Duelist 0.2.74로 업데이트.",
+     "듀얼이 시작되지 않으면 이제 이유를 알려 주고, 업데이트 후에는 새로고침을 안내합니다."
+    ],
+    "pt": [
+     "Atualizado para YGO Rogue Duelist 0.2.74.",
+     "Se os duelos não começarem, o jogo agora diz o motivo e oferece recarregar após uma atualização."
+    ],
+    "zh": [
+     "更新至 YGO Rogue Duelist 0.2.74。",
+     "如果决斗无法开始，现在会说明原因，并在更新后提示重新加载。"
+    ]
+   }
+  },
+  {
    "version": "1.23",
    "date": "2026-12-30",
    "notes": {
