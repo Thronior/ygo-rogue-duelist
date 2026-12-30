@@ -2,6 +2,48 @@
  "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: the public Shadow Betting version this entry ships in (1.0, 1.1...; tools/shadow_betting_version.py); tools/publish_shadow_betting.py refuses to publish a version without its entry.",
  "entries": [
   {
+   "version": "1.23",
+   "date": "2026-12-30",
+   "notes": {
+    "en": [
+     "Updated to YGO Rogue Duelist 0.2.73.",
+     "Fixed duels that could wait on \"Shuffling decks…\" forever. If a duel can't load, an error with a Retry button shows."
+    ],
+    "de": [
+     "Aktualisiert auf YGO Rogue Duelist 0.2.73.",
+     "Duelle behoben, die endlos bei „Decks werden gemischt…“ hängen konnten. Lässt sich ein Duell nicht laden, erscheint ein Fehler mit einem Knopf zum erneuten Versuch."
+    ],
+    "es": [
+     "Actualizado a YGO Rogue Duelist 0.2.73.",
+     "Corregidos los duelos que podían quedarse en \"Barajando decks…\" para siempre. Si un duelo no carga, aparece un error con un botón para reintentar."
+    ],
+    "fr": [
+     "Mis à jour vers YGO Rogue Duelist 0.2.73.",
+     "Correction des duels pouvant rester bloqués sur « Mélange des decks… ». Si un duel ne charge pas, une erreur s'affiche avec un bouton pour réessayer."
+    ],
+    "it": [
+     "Aggiornato a YGO Rogue Duelist 0.2.73.",
+     "Corretti i duelli che potevano restare per sempre su \"Mescolo i deck…\". Se un duello non si carica, appare un errore con un pulsante per riprovare."
+    ],
+    "ja": [
+     "YGO Rogue Duelist 0.2.73に更新。",
+     "「デッキをシャッフル中…」のまま進まないことがある問題を修正。デュエルを読み込めないときは、エラーと再試行ボタンが表示されます。"
+    ],
+    "ko": [
+     "YGO Rogue Duelist 0.2.73으로 업데이트.",
+     "듀얼이 \"덱을 섞는 중…\"에서 멈출 수 있던 문제를 수정했습니다. 듀얼을 불러올 수 없으면 오류와 다시 시도 버튼이 표시됩니다."
+    ],
+    "pt": [
+     "Atualizado para YGO Rogue Duelist 0.2.73.",
+     "Corrigidos os duelos que podiam ficar em \"Embaralhando decks…\" para sempre. Se um duelo não carregar, aparece um erro com um botão para tentar novamente."
+    ],
+    "zh": [
+     "更新至 YGO Rogue Duelist 0.2.73。",
+     "修复决斗可能一直停在“正在洗牌…”的问题。如果决斗无法加载，会显示错误和重试按钮。"
+    ]
+   }
+  },
+  {
    "version": "1.22",
    "date": "2026-12-30",
    "notes": {
