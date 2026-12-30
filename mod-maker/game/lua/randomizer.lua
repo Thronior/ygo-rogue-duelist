@@ -6200,7 +6200,10 @@ U.skip_draw={cat=0,op=function(e,tp)
 	e1:SetProperty(EFFECT_FLAG_PLAYER_TARGET)
 	e1:SetCode(EFFECT_SKIP_DP)
 	e1:SetTargetRange(0,1)
-	e1:SetReset(RESET_PHASE|PHASE_END|RESET_OPPO_TURN)
+	--Until their next Draw Phase. Resetting at their End Phase lost the skip when it resolved after that turn's Draw Phase
+	--(their Standby Phase: flag eedd76c8, 2026-12-30); in the Draw Phase itself, the next one counts.
+	local n=Duel.IsTurnPlayer(1-tp) and Duel.IsPhase(PHASE_DRAW) and 2 or 1
+	e1:SetReset(RESET_PHASE|PHASE_DRAW|RESET_OPPO_TURN,n)
 	Duel.RegisterEffect(e1,tp)
 end}
 --Magical Arm Shield (timing: an opponent's attack).
