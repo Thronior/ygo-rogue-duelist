@@ -2,6 +2,48 @@
  "_comment": "Shadow Betting update notes (user, 2026-11-29): newest first, one entry per update, the same lines in all 9 languages. The standalone app/site pops the newest entry up once; the full game shows them only under Shadow Betting's bell and adds them to the next release's patch notes as a Shadow Betting section (tools/shadow_betting_notes.py prints it). version: the public Shadow Betting version this entry ships in (1.0, 1.1...; tools/shadow_betting_version.py); tools/publish_shadow_betting.py refuses to publish a version without its entry.",
  "entries": [
   {
+   "version": "1.25",
+   "date": "2027-01-02",
+   "notes": {
+    "en": [
+     "Updated to YGO Rogue Duelist 0.2.75.",
+     "The CPU no longer repeats a Special Summon forever when its Monster Zones are full."
+    ],
+    "de": [
+     "Aktualisiert auf YGO Rogue Duelist 0.2.75.",
+     "Die CPU wiederholt eine Spezialbeschwörung nicht mehr endlos, wenn ihre Monsterzonen voll sind."
+    ],
+    "es": [
+     "Actualizado a YGO Rogue Duelist 0.2.75.",
+     "La CPU ya no repite una Invocación Especial sin fin cuando sus Zonas de Monstruos están llenas."
+    ],
+    "fr": [
+     "Mis à jour vers YGO Rogue Duelist 0.2.75.",
+     "La CPU ne répète plus une Invocation Spéciale sans fin quand ses Zones Monstre sont pleines."
+    ],
+    "it": [
+     "Aggiornato a YGO Rogue Duelist 0.2.75.",
+     "La CPU non ripete più all'infinito un'Evocazione Speciale quando le sue Zone Mostri sono piene."
+    ],
+    "ja": [
+     "YGO Rogue Duelist 0.2.75に更新。",
+     "CPUがモンスターゾーンの埋まった状態で特殊召喚を延々と繰り返さなくなりました。"
+    ],
+    "ko": [
+     "YGO Rogue Duelist 0.2.75로 업데이트.",
+     "CPU가 몬스터 존이 가득 찼을 때 특수 소환을 끝없이 반복하지 않습니다."
+    ],
+    "pt": [
+     "Atualizado para YGO Rogue Duelist 0.2.75.",
+     "A CPU não repete mais uma Invocação-Especial sem fim quando suas Zonas de Monstros estão cheias."
+    ],
+    "zh": [
+     "更新至 YGO Rogue Duelist 0.2.75。",
+     "怪兽区已满时，CPU不再无限重复特殊召唤。"
+    ]
+   }
+  },
+  {
    "version": "1.24",
    "date": "2026-12-31",
    "notes": {
