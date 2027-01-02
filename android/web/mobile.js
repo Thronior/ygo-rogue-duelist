@@ -352,6 +352,7 @@ import {
 } from "./src/core/background-assets.js";
 
 import { renderDuelDOM, clearDuelDOM } from "./src/duel/duel-dom.js";
+import { enemyHandAttrs, syncEnemyHand } from "./src/duel/enemy-hand.js";
 
 import { installVectorBackgrounds } from "./src/cosmetics/vector-backgrounds.js";
 import { installAmbientClock } from "./src/audio/ambient-clock.js";
@@ -12511,7 +12512,16 @@ function renderDuel() {
   app.querySelectorAll(".hand-temp").forEach((node) => node.remove());
   renderDuelDOM(
     app,
-    `<div class="duel"><aside class="inspection">${/* Bounty List: the current Bounty above the card details (real birb on Discord, Dec 16; user, Dec 19) */ bountyBanner(run).replace('class="bounty-banner"', 'class="bounty-banner duel-bounty"')}${previewMarkup()}</aside><div class="portrait-relics">${duelRelicRail()}</div><section class="duel-main"><div class="duel-particles" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--x:${(i * 37 + 7) % 100}%;--y:${(i * 19 + 3) % 100}%;--delay:-${(i * 1.7).toFixed(2)}s;--duration:${10 + (i % 6)}s;--mote-steps:${2 * (10 + (i % 6))}"></i>`).join("")}</div><div class="lpbar"><div class="life"><strong>${lpText(board.lp[0])}</strong><span>${esc(own.playerName || own.name)}</span></div><div class="turn">TURN<b>${displayTurn}</b>${tagUI?.room?.turnLimit ? `<small class="turn-limit" title="Turn limit">/${tagUI.room.turnLimit}</small>` : ""}</div>${finalCountdownChips()}<div class="life enemy"><span>${run.encore_active && !angryGrandpa(run) ? "World Champion" : esc(opponent.playerName || opponent.name)}</span><strong>${lpText(board.lp[1])}</strong></div></div><div class="field-wrap"><div class="enemy-hand">${board.players[1].hand.map((entry, i) => (engine.handRevealed?.(0, entry) ? `<button data-inspect="${entry.code}" data-preview="${entry.code}" data-location="1,${L.HAND},${i}" aria-label="Inspect revealed card"><img src="${image(entry.code)}" alt="${esc(engine.name(entry.code))}"></button>` : `<img src="${enemyBack}" alt="Hidden card">`)).join("")}</div><img class="field-character" src="assets/${opponent.sprite}">${run.fallen_routes?.[run.opponent] ? '<span class="uc-opponent-tag uc-field-tag" title="Ultimate Collector opponent">UC</span>' : ""}<img class="field-character own" data-do="duel-emotes" role="button" tabindex="0" aria-label="Send an emote" src="assets/${own.sprite}"><div class="mat">${rows.join("")}</div></div>${promptMarkup(pending)}<div class="hand"${handStyle}>${board.players[0].hand
+    `<div class="duel"><aside class="inspection">${/* Bounty List: the current Bounty above the card details (real birb on Discord, Dec 16; user, Dec 19) */ bountyBanner(run).replace('class="bounty-banner"', 'class="bounty-banner duel-bounty"')}${previewMarkup()}</aside><div class="portrait-relics">${duelRelicRail()}</div><section class="duel-main"><div class="duel-particles" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--x:${(i * 37 + 7) % 100}%;--y:${(i * 19 + 3) % 100}%;--delay:-${(i * 1.7).toFixed(2)}s;--duration:${10 + (i % 6)}s;--mote-steps:${2 * (10 + (i % 6))}"></i>`).join("")}</div><div class="lpbar"><div class="life"><strong>${lpText(board.lp[0])}</strong><span>${esc(own.playerName || own.name)}</span></div><div class="turn">TURN<b>${displayTurn}</b>${tagUI?.room?.turnLimit ? `<small class="turn-limit" title="Turn limit">/${tagUI.room.turnLimit}</small>` : ""}</div>${finalCountdownChips()}<div class="life enemy"><span>${run.encore_active && !angryGrandpa(run) ? "World Champion" : esc(opponent.playerName || opponent.name)}</span><strong>${lpText(board.lp[1])}</strong></div></div><div class="field-wrap"><div class="enemy-hand"${enemyHandAttrs(board.players[1].hand)}>${board.players[1].hand
+      .map((entry, i) => {
+        if (!entry) return "";
+        return engine.handRevealed?.(0, entry)
+          ? `<button data-inspect="${entry.code}" data-preview="${entry.code}" data-location="1,${L.HAND},${i}" aria-label="Inspect revealed card"><img src="${image(entry.code)}" alt="${esc(engine.name(entry.code))}"></button>`
+          : `<img src="${enemyBack}" alt="Hidden card">`;
+      })
+      .join(
+        "",
+      )}</div><img class="field-character" src="assets/${opponent.sprite}">${run.fallen_routes?.[run.opponent] ? '<span class="uc-opponent-tag uc-field-tag" title="Ultimate Collector opponent">UC</span>' : ""}<img class="field-character own" data-do="duel-emotes" role="button" tabindex="0" aria-label="Send an emote" src="assets/${own.sprite}"><div class="mat">${rows.join("")}</div></div>${promptMarkup(pending)}<div class="hand"${handStyle}>${board.players[0].hand
       .map((entry, i) => {
         if (!entry) return "";
         if (!entry.code)
@@ -14107,11 +14117,18 @@ function patchHand(cue) {
           count: cue.count,
           codes: cue.codes,
         });
+      else if (cue.player !== 0) syncEnemyHand(hand);
     }
     return;
   }
-  if (cue.from?.location === L.HAND && Number.isInteger(cue.from.sequence))
-    handChild(cue.from, cue.code)?.remove();
+  if (cue.from?.location === L.HAND && Number.isInteger(cue.from.sequence)) {
+    const removed = handChild(cue.from, cue.code);
+    if (removed) {
+      const parent = removed.parentElement;
+      removed.remove();
+      if (cue.from.controller !== 0) syncEnemyHand(parent);
+    }
+  }
   if (cue.to?.location !== L.HAND) return;
   const hand = row(cue.to);
   if (!hand) return;
@@ -14148,6 +14165,7 @@ function patchHand(cue) {
     slot.append(img);
     hand.append(slot);
   }
+  if (cue.to.controller !== 0) syncEnemyHand(hand);
 }
 // The row's card for a cue leaving a hand: the one at its engine sequence, unless a hand shuffle (Robbin' Goblin, Great
 // Phantom Thief) reordered the hand since the row was drawn; then the card with its code (Dec 12 hand audit, 7973ab68:

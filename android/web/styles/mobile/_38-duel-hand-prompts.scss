@@ -462,3 +462,97 @@
   grid-template-columns: repeat(3, minmax(0, 120px));
   justify-content: center;
 }
+
+/* Opponent hand count and contrast (enemy-hand.js): a crisp numeric pill sits beside the opponent's card backs so
+   players can read the exact hand size at a glance (including 0) on dark boards and mobile screens. Drawn with ::after
+   so .enemy-hand's DOM children stay solely the card elements that patchHand/handChild index by engine sequence. */
+.duel:not(.cpu-watch) .enemy-hand {
+  left: 22%;
+  width: 56%;
+  align-items: center;
+  opacity: 1;
+}
+.duel:not(.cpu-watch) .enemy-hand > img,
+.duel:not(.cpu-watch) .enemy-hand > button > img {
+  border-radius: 2px;
+  box-shadow:
+    0 1px 3px #000c,
+    0 0 0 1px #bcdff677;
+}
+.duel:not(.cpu-watch) .enemy-hand[data-crowded] > img,
+.duel:not(.cpu-watch) .enemy-hand[data-crowded] > button {
+  margin-right: -6px;
+}
+.duel:not(.cpu-watch) .enemy-hand[data-crowded] > button > img {
+  margin-right: 0;
+}
+.duel:not(.cpu-watch) .enemy-hand[data-crowded] > :last-child {
+  margin-right: 0;
+}
+.duel:not(.cpu-watch) .enemy-hand[data-count]::after {
+  content: attr(data-count);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.4em;
+  height: clamp(19px, 3.4dvh, 26px);
+  margin-left: 6px;
+  padding: 0 7px 0 22px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  border: 1px solid #bcdff699;
+  background: #0b1a2bf0
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 14'%3E%3Crect x='2' y='2.5' width='5.2' height='8.5' rx='1' fill='%2389b8d8' stroke='%230b1a2b' stroke-width='.9' transform='rotate(-18 5 11)'/%3E%3Crect x='5.4' y='1.5' width='5.2' height='8.8' rx='1' fill='%23cfe8fa' stroke='%230b1a2b' stroke-width='.9'/%3E%3Crect x='8.6' y='2.5' width='5.2' height='8.5' rx='1' fill='%23ffffff' stroke='%230b1a2b' stroke-width='.9' transform='rotate(18 11 11)'/%3E%3C/svg%3E")
+    5px center / 13px 12px no-repeat;
+  color: #ffffff;
+  font-size: clamp(12px, 2dvh, 15px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-shadow: 0 1px 2px #000;
+  box-shadow: 0 1px 5px #000d;
+}
+.duel:not(.cpu-watch) .enemy-hand[data-count="0"]::after {
+  margin-left: 0;
+  opacity: 0.78;
+}
+:root[data-duel-theme="clean-tournament"]
+  .duel:not(.cpu-watch)
+  .enemy-hand[data-count]::after {
+  background-color: #18212ae8;
+  border-color: #ffffff38;
+}
+:root[data-duel-theme="millennium-stone"]
+  .duel:not(.cpu-watch)
+  .enemy-hand[data-count]::after {
+  border-radius: 0;
+  background-color: #2c241ae8;
+  border-color: #d9b45c;
+}
+:root[data-duel-theme="paper"]
+  .duel:not(.cpu-watch)
+  .enemy-hand[data-count]::after {
+  border-radius: 0;
+  background-color: #2f2f2f;
+  border: 2px solid #ffffff;
+  box-shadow: none;
+  text-shadow: none;
+}
+:root[data-duel-theme="paper"] .duel:not(.cpu-watch) .enemy-hand > img,
+:root[data-duel-theme="paper"]
+  .duel:not(.cpu-watch)
+  .enemy-hand
+  > button
+  > img {
+  border-radius: 0;
+  box-shadow: 0 0 0 1px #ffffffc0;
+}
+:root[data-duel-theme="pixel-art"]
+  .duel:not(.cpu-watch)
+  .enemy-hand[data-count]::after {
+  border-radius: 0;
+  background-color: var(--pix-panel);
+  border-color: var(--pix-hi);
+  box-shadow: 2px 2px 0 0 #000a;
+}
