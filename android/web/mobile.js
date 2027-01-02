@@ -339,6 +339,7 @@ import {
   assetURL,
   originalAssetPath,
 } from "./src/core/startup-assets.js";
+import { keepWholePictures } from "./src/core/whole-pictures.js";
 
 import {
   deckRewardMarkup,
@@ -20570,6 +20571,7 @@ async function boot() {
         local: await assetsAreLocal(),
       },
     );
+    await keepWholePictures().catch(console.warn);
 
     // Finisher voice lines play from their downloaded files (juice.js), so they skip the up-front decode.
     if (bootDiag) bootDiag.stage = "sounds";
