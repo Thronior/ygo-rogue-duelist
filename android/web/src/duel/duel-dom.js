@@ -80,6 +80,15 @@ export function renderDuelDOM(container, html) {
           live.setAttribute(name, after);
       }
     }
+    // patchHand updates the opponent's hand count attributes between snapshots; restore them from the settled template.
+    if (node.classList.contains("enemy-hand")) {
+      for (const name of ["data-count", "data-crowded"]) {
+        const after = node.getAttribute(name);
+        if (after === null) live.removeAttribute(name);
+        else if (live.getAttribute(name) !== after)
+          live.setAttribute(name, after);
+      }
+    }
     const attrs = new Set(
       [...old.attributes, ...node.attributes].map(
         (attribute) => attribute.name,
