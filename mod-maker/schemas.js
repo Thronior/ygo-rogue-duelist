@@ -63,6 +63,7 @@ import {
 } from "./weights-editor.js";
 import { opponentScene, duelScenes } from "./lib/opponent-backgrounds.js";
 import { gameURL } from "./test-in-game.js";
+import { depMenus, depText } from "./deps.js";
 import { cosmeticEditors, COSMETIC_PAGES } from "./pages/cosmetics.js";
 import { RANDOMIZER_PAGES, setRandomizerChange } from "./randomizer-editor.js";
 import { eventsPlus } from "./pages/events-plus.js";
@@ -287,12 +288,13 @@ const fillField = {
     );
   },
 };
-// The mod's own menus (Menus page), to pick instead of typing a menu ID (UX pass, Dec 10).
-const menuIds = () =>
-  Object.entries(project.files["menus.json"]?.menus || {}).map(([id, menu]) => [
-    id,
-    menu?.title ? `${menu.title} (${id})` : id,
-  ]);
+// The mod's own menus (Menus page) and its dependencies', to pick instead of typing a menu ID (UX pass, Dec 10).
+const menuIds = () => [
+  ...Object.entries(project.files["menus.json"]?.menus || {}).map(
+    ([id, menu]) => [id, menu?.title ? `${menu.title} (${id})` : id],
+  ),
+  ...depMenus(),
+];
 // Opponent decks by name (data/decks/index.json keys): "Tea Gardner · Tier 1", grouped by tier; tutorial-N are the
 // Opening Duel decks (main deck only).
 // Decks the game reads by file name (Tier 4, WCT 2004...) are named from game.gameDecks: "Aknadin · Tier 2".
@@ -2554,7 +2556,7 @@ function gameRelicCode(key, relic, rerender) {
   const fill = async () => {
     if (box.dataset.loaded) return;
     box.dataset.loaded = "1";
-    const code = (await loadRelicCode())[key];
+    const code = (await loadRelicCode())[key] || depText(`relics/${key}.lua`);
     if (!code) {
       box.append(
         el("p", {
@@ -4201,6 +4203,8 @@ export const TEMPLATES = {
   "code/lua/global.lua": "-- Runs in every duel.\n",
   "code/opponent-select.js":
     "// The \"choose your next opponent\" screen. This file gets only screen: its look and what picking does (Guide > Code).\nexport default function opponentSelect(screen) {\n  // A line on each opponent's card. A hidden opponent's name is given too: show it only when revealed is true.\n  screen.decorate({\n    id: 'pack-line',\n    card: (el, opponent) => {\n      const line = document.createElement('small');\n      line.textContent = opponent.revealed ? `${opponent.name} · ${opponent.reward.packName}` : 'Unknown opponent';\n      el.append(line);\n    },\n  });\n\n  // A panel above the opponents ('top') or below them ('bottom').\n  screen.addSection({\n    id: 'scout', title: 'Scout report', where: 'top',\n    render: (root, ctx) => {\n      const list = ctx.opponents();\n      root.textContent = `Duel ${ctx.run.duel}: ${list.filter(o => o.revealed).length} of ${list.length} opponents known.`;\n    },\n  });\n\n  // A button under the opponents: duel a random one.\n  screen.addButton({\n    id: 'random', label: 'Random opponent',\n    onClick: ctx => {\n      const list = ctx.opponents();\n      ctx.choose(list[Math.floor(Math.random() * list.length)].id);\n    },\n  });\n\n  // Runs when the player picks an opponent; return false to stay on the screen.\n  screen.onChoose({ id: 'good-luck', choose: (opponent, ctx) => { ctx.toast(`Good luck against ${opponent.name}!`); return true; } });\n\n  // Draw the whole screen yourself (take out the two slashes):\n  // screen.replace({ id: 'list', render: (root, ctx) => {\n  //   for (const o of ctx.opponents()) {\n  //     const b = document.createElement('button');\n  //     b.textContent = o.revealed ? o.name : '???';\n  //     b.onclick = () => ctx.choose(o.id);\n  //     root.append(b);\n  //   }\n  // } });\n}\n",
+  "code/cpu.js":
+    "// Your own CPU (experimental). It is asked about every decision of the CPU's side (Guide > Code > Your own CPU).\nexport default function myCpu(cpu) {\n  cpu.add({\n    id: 'my-cpu',\n    // Which duels it plays. This one plays them all; for one duelist: duel.cpu.name === 'Aria'.\n    plays: duel => true,\n    // Return a move's number, a list of card numbers for 'cards' and 'tribute', or nothing: then the game's CPU decides.\n    choose(question, memory, duel) {\n      if (question.kind === 'battle' && question.opponent.monsters.length === 0)\n        return question.moves.find(move => move.does === 'attack')?.index;\n    },\n  });\n}\n",
   "code/deck-builder.js":
     "// The deck builder screen (\"Build your deck\"). This file gets only db: buttons, sorts, tabs and sections there.\nexport default function deckBuilder(db) {\n  // A Sort option. a and b are cards (Guide > Code); below 0 puts a first.\n  db.addSort({ id: 'atk-low', label: 'ATK (lowest)', compare: (a, b) => a.atk - b.atk });\n\n  // A tab beside All, Monster, Spell, Trap and Extra Deck: the cards filter() keeps.\n  db.addTab({ id: 'level-4', label: 'Level 4 or lower', filter: card => card.kind === 'Monster' && !card.extra && card.level <= 4 });\n\n  // A button in the filter row.\n  db.addButton({\n    id: 'add-dragons', label: '+ Dragons', title: 'Put every Dragon in the deck',\n    onClick: async ctx => {\n      if (ctx.readOnly) return ctx.toast('This deck is read-only.');\n      for (const card of ctx.cards()) if (card.race === 'Dragon' && !card.inDeck) await ctx.add(card.index);\n    },\n  });\n\n  // A section above the filters ('top') or below the cards ('bottom'), drawn again after every change to the deck.\n  db.addSection({\n    id: 'curve', title: 'Level curve', where: 'top',\n    render: (root, ctx) => {\n      const count = {};\n      for (const card of ctx.deck()) if (card.kind === 'Monster' && !card.extra) count[card.level] = (count[card.level] || 0) + 1;\n      root.textContent = Object.keys(count).sort((a, b) => a - b).map(level => `Level ${level}: ${count[level]}`).join(' \u00b7 ') || 'No monsters yet.';\n    },\n  });\n}\n",
 };
@@ -4286,6 +4290,11 @@ export const EDITORS = [
         "code/opponent-select.js",
         "JavaScript: the next-opponent screen",
         'Changes how "choose your next opponent" looks and what picking does: lines on the opponents, panels, buttons, a screen of your own (Guide › Code).',
+      ),
+      fixedCode(
+        "code/cpu.js",
+        "JavaScript: how the CPU plays (experimental)",
+        "Your own code picks the CPU's moves, for every duelist or only some. CPU hints (cpu.json) are easier and enough for most mods (Guide › Code › Your own CPU).",
       ),
       fixedCode(
         "code/python/hooks.py",
@@ -5924,7 +5933,7 @@ export const CATEGORIES = [
         title: "Dependencies",
         icon: "folder",
         intro:
-          "Other mods yours builds on, so cards from two mods work together. Add a mod's ZIP: its cards join your card lists (packs, decks, blocks), it goes in your Required mods, the game loads it before yours, and Test in game sends it along. Its files stay in its own tab here, read-only, apart from your work.",
+          "Other mods yours builds on, so two mods work together. Add a mod's ZIP: its cards, relics, packs, duelists, curses, shop categories and menus join your lists, it goes in your Required mods, the game loads it before yours, and Test in game sends it along. Its files stay in its own tab here, read-only, apart from your work.",
       },
     ],
   },

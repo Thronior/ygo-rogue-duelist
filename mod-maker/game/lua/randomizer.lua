@@ -475,7 +475,8 @@ R.Event={
 		con=function(e,tp)
 			local c=e:GetHandler()
 			local a=Duel.GetAttacker()
-			return Duel.GetAttackTarget()==c and a and a:IsControler(1-tp) and c:IsFacedown() and c:IsDefensePos()
+			--The attacked card is already flipped face-up here, so its position at the attack counts (as Ancient Lamp).
+			return Duel.GetAttackTarget()==c and a and a:IsControler(1-tp) and c:GetBattlePosition()==POS_FACEDOWN_DEFENSE
 		end},
 	drill_bug_battle_damage={single=true,forced=true,code=EVENT_BATTLE_DAMAGE,
 		con=function(e,tp,eg,ep) return ep~=tp and Duel.GetAttacker()==e:GetHandler() end},
@@ -1334,7 +1335,8 @@ end
 --Names the selector accepts for p.stype (Spell/Trap sub-type) and p.frame (monster type), mapped to EDOPro TYPE_*
 --flags.
 local REAL_STYPE={continuous=TYPE_CONTINUOUS,equip=TYPE_EQUIP,field=TYPE_FIELD,quick=TYPE_QUICKPLAY,ritual=TYPE_RITUAL,counter=TYPE_COUNTER}
-local REAL_FRAME={normal=TYPE_NORMAL,effect=TYPE_EFFECT,fusion=TYPE_FUSION,ritual=TYPE_RITUAL,spirit=TYPE_SPIRIT,union=TYPE_UNION,flip=TYPE_FLIP,toon=TYPE_TOON,gemini=TYPE_GEMINI}
+local REAL_FRAME={normal=TYPE_NORMAL,effect=TYPE_EFFECT,fusion=TYPE_FUSION,ritual=TYPE_RITUAL,spirit=TYPE_SPIRIT,union=TYPE_UNION,flip=TYPE_FLIP,toon=TYPE_TOON,gemini=TYPE_GEMINI,
+	tuner=TYPE_TUNER,synchro=TYPE_SYNCHRO,xyz=TYPE_XYZ,pendulum=TYPE_PENDULUM,link=TYPE_LINK}
 --True when card c is one the selector p names (the parameters are listed above).
 real_sel=function(c,p)
 	if p.faceup and not c:IsFaceup() then return false end
@@ -1356,6 +1358,9 @@ real_sel=function(c,p)
 	if p.atk_min and not (c:IsMonster() and c:IsAttackAbove(p.atk_min)) then return false end
 	if p.def_min and not (c:IsMonster() and c:IsDefenseAbove(p.def_min)) then return false end
 	if p.def_max and not (c:IsMonster() and c:IsDefenseBelow(p.def_max)) then return false end
+	if p.atk_eq and not (c:IsMonster() and c:IsAttack(p.atk_eq)) then return false end
+	if p.def_eq and not (c:IsMonster() and c:IsDefense(p.def_eq)) then return false end
+	if p.mentions and not c:ListsCode(p.mentions) then return false end
 	if p.pos=='attack' and not c:IsAttackPos() then return false end
 	if p.pos=='defense' and not c:IsDefensePos() then return false end
 	if p.token and not c:IsType(TYPE_TOKEN) then return false end
@@ -14417,6 +14422,8 @@ local function target(rand)
 			act_targets[cid]={own=own,tact=tact,players=players,player=player,param=param}
 		end
 		if limit(rand,'no_response') then Duel.SetChainLimit(function(_,rp_,tp_) return tp_==rp_ end) end
+		local unanswered=limit(rand,'no_response_by')
+		if unanswered then Duel.SetChainLimit(R.ChainLimitFor(unanswered.reply)) end
 	end,tact~=nil or held
 end
 
@@ -14633,6 +14640,8 @@ local function activated(c,id,rand)
 	local soft=clones and function() e:SetCountLimit(1,0,EFFECT_COUNT_CODE_SINGLE) end or function() e:SetCountLimit(1) end
 	if limit(rand,'opt') then soft()
 	elseif limit(rand,'hopt') then e:SetCountLimit(1,id,(ONE_SHOT[slot] or equips_self) and EFFECT_COUNT_CODE_OATH or 0)
+	--one count for every effect of this card's name that has this block
+	elseif limit(rand,'one_effect_per_turn') then e:SetCountLimit(1,id,EFFECT_COUNT_CODE_OATH)
 	elseif limit(rand,'opt_chain') then e:SetCountLimit(1,0,EFFECT_COUNT_CODE_CHAIN)
 	elseif limit(rand,'opt_faceup') then e:SetCountLimit(1) e:SetProperty(e:GetProperty()|EFFECT_FLAG_NO_TURN_RESET)
 	elseif limit(rand,'opt_n') then
@@ -21206,6 +21215,13 @@ R.Rule.mausoleum_proc={reg=function(c)
 	c:RegisterEffect(proc)
 end}
 
+--Burst Breath's Tribute needs a monster with DEF at or below the Tributed monster's ATK (ensure_def). Dealt with another
+--effect ("Tribute 1 Dragon monster; draw 3 cards") that unwritten rule stopped the card (flag Jan 1).
+local function drop_burst_breath_rule(effect)
+	for _,act in ipairs(effect.acts or {}) do if act.k=='destroy_def_below_tribute' then return end end
+	for _,cost in ipairs(effect.costs or {}) do cost.ensure_def=nil end
+end
+
 --Randomizer.BuildReal(c,s,id): builds a dealt card, a recreation of a real card. s.rand.effects holds one rand table
 --per effect and each is built by R.Build. Only the first effect keeps the card's frame, materials and Ritual data;
 --effects 2 to 15 get their own description string (desc). Starts the global trackers some blocks read. A card with no
@@ -21214,6 +21230,7 @@ function R.BuildReal(c,s,id)
 	local source=s.rand
 	if source.kind then monster_kind(c,source) end   --dealt Union Monsters (randomizer.py, Nov 19)
 	local effects=source.effects or {}
+	for _,effect in ipairs(effects) do drop_burst_breath_rule(effect) end
 	for _,effect in ipairs(effects) do
 		for _,p in ipairs(effect.conds or {}) do
 			if p.k=='level8_mzone_sent_this_turn' then ensure_level8_sent_tracker() end
@@ -26019,7 +26036,7 @@ R.Act.equipped_drain_half_atk_opp_standby={cat=CATEGORY_RECOVER,
 	end}
 --With no "except" filter (a mod's block, like Demise, King of Armageddon): destroy all other cards on the field. Before,
 --an empty filter kept every card, so the effect could never be activated (Puddin' on Discord, Dec 11).
-local SEL_KEYS={'kind','race','exclude_race','attr','stype','level_max','level_min','level_eq','atk_max','atk_min','def_min','def_max','pos','token','not_token','normal','normal_summonable','frame','codes','exclude_codes','setcode','special','equipped','faceup','facedown'}
+local SEL_KEYS={'kind','race','exclude_race','attr','stype','level_max','level_min','level_eq','atk_max','atk_min','atk_eq','def_min','def_max','def_eq','mentions','pos','token','not_token','normal','normal_summonable','frame','codes','exclude_codes','setcode','special','equipped','faceup','facedown'}
 local function sel_empty(p) for _,k in ipairs(SEL_KEYS) do if p[k]~=nil and p[k]~=false then return false end end return true end
 local function except_sel(p) if sel_empty(p) then return function() return false end end return function(c) return real_sel(c,p) end end
 R.Act.destroy_all_except_sel={cat=CATEGORY_DESTROY,

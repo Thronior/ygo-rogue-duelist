@@ -23,7 +23,7 @@ import { renderCard, renderCardJPEG, swapCardArt } from "./card-art.js";
 import { gameURL } from "./test-in-game.js";
 import { tokenText } from "./tokens.js";
 import {
-  NO_VERB_FIRST,
+  startsWithoutVerb,
   isModBlock,
   joinSteps,
   say,
@@ -678,6 +678,16 @@ const equipsSelf = (card, effect) =>
   card?.race === "Equip" &&
   !(effect.conds || []).some((cond) => blockDef("conds", cond.k)?.event) &&
   (effect.acts || []).some((block) => EQUIPS_SELF.has(block.k));
+// An Equip Spell that names no monsters to equip says so first, as the game writes it (randomizer._deal_text).
+function withEquipLine(card, effects, text) {
+  const needsLine =
+    card?.type === "Spell Card" &&
+    card?.race === "Equip" &&
+    text &&
+    !text.includes("Equip only to") &&
+    !(effects || []).some((effect) => equipsSelf(card, effect));
+  return needsLine ? "Equip only to a face-up monster. " + text : text;
+}
 // A filter that already says where needs no second "on the field" after the stat, as the game writes it
 // (randomizer._PLACE_TWICE): "the face-up monster(s) on the field with the highest ATK".
 const PLACE_TWICE =
@@ -750,7 +760,7 @@ export function effectText(effects, card) {
     };
   };
   const order = { rule: 0, continuous: 1, activated: 2 };
-  return splitAlwaysOn(effects)
+  const text = splitAlwaysOn(effects)
     .map((effect, i) => [effect, i])
     .sort(
       ([a, i], [b, j]) =>
@@ -790,16 +800,18 @@ export function effectText(effects, card) {
             ? per("turn")
             : limit.k === "once_duel"
               ? per("Duel")
-              : tokenText(
-                  fillBlock(
-                    String(blockDef("limits", limit.k)?.text || "").replace(
-                      "{what}",
-                      what,
+              : isModBlock(limit.k)
+                ? fill("limits", { ...limit, what }).replace(/\.$/, "")
+                : tokenText(
+                    fillBlock(
+                      String(blockDef("limits", limit.k)?.text || "").replace(
+                        "{what}",
+                        what,
+                      ),
+                      limit,
                     ),
                     limit,
-                  ),
-                  limit,
-                ).replace(/\.$/, ""),
+                  ).replace(/\.$/, ""),
         )
         .filter(Boolean);
       // A timing opens the sentence ("When ...:"); a condition follows it ("..., if ...:"), or stands alone before the
@@ -886,7 +898,7 @@ export function effectText(effects, card) {
             "after",
             "until",
           ].includes(first) ||
-            (isModBlock(steps[0]?.k) && NO_VERB_FIRST.includes(first)) ||
+            startsWithoutVerb(steps[0]?.k, first) ||
             /^\d/.test(first))
         )
           body = "activate this effect; " + effects;
@@ -929,6 +941,22 @@ export function effectText(effects, card) {
         .filter(Boolean)
         .join(" ");
     })
+    .filter(Boolean)
+    .join("\n");
+  return withEquipLine(card, effects, saidOnce(text));
+}
+// A sentence two effects both bring is written once, as the game does (randomizer: "written once").
+function saidOnce(text) {
+  const said = new Set();
+  const isNew = (sentence) => !said.has(sentence) && said.add(sentence);
+  return text
+    .split("\n")
+    .map((line) =>
+      line
+        .split(/(?<=\.) (?=[A-Z"])/)
+        .filter(isNew)
+        .join(" "),
+    )
     .filter(Boolean)
     .join("\n");
 }

@@ -31,6 +31,7 @@ const PHRASES = [
   [/\b(indestructible|cannot( be)? destroy(ed)?)\b/g, "nodestroy"],
   [/\b(cannot( be)? target(ed)?|untargetable)\b/g, "notarget"],
   [/\bspell ?speed 2\b/g, "quick"],
+  [/\b(delay(ed|s)?|wait(s|ing)?|after \w+ turns?|in \w+ turns?)\b/g, "later"],
   [/\bstart(ing)? hand\b/g, "opening hand"],
 ];
 // A word of the search also finds these; words joined by "+" must all be there, and

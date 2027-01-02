@@ -14,6 +14,7 @@ import {
 } from "./mod-block-text.js";
 
 const FILTER_FIELD = "field_which_cards";
+const LEGACY_MENU_FIELD = "field_legacy_menu";
 const HELD = ["acts", "conds", "costs"];
 const BRANCH_LISTS = [...HELD, "limits"];
 const BRANCH_LABELS = {
@@ -42,21 +43,20 @@ let raceNames = [],
   attributeNames = [],
   cardBox = { read: () => ({ codes: [], names: [] }), text: () => "" };
 
+// What to type in a box of the window that names cards or an archetype.
+const NAME_HINTS = {
+  cards: "Card names or IDs, separated by commas.",
+  card: "One card, by its name or ID.",
+  archetype: "By its name, the game's or this mod's.",
+};
 // One row of the window for a filter setting.
 function filterRow(key, setting) {
   const row = { key, label: setting.label };
   if (setting.type === "number")
     return { ...row, type: "number", min: setting.min, max: setting.max };
   if (setting.type === "flag") return { ...row, type: "bool" };
-  if (setting.type === "archetype" || setting.type === "cards")
-    return {
-      ...row,
-      type: "text",
-      hint:
-        setting.type === "cards"
-          ? "Card names or IDs, separated by commas."
-          : "By its name, the game's or this mod's.",
-    };
+  const hint = NAME_HINTS[setting.type];
+  if (hint) return { ...row, type: "text", hint };
   const options =
     { race: raceNames, attr: attributeNames }[setting.type] ||
     setting.options
@@ -67,10 +67,13 @@ function filterRow(key, setting) {
 // The window's settings under their headings; a setting of mod-blocks.json that no heading names comes last.
 const FILTER_SECTIONS = [
   ["What it is", ["kind", "frame", "stype", "non_effect", "not_token"]],
-  ["Name", ["names", "setcode"]],
+  ["Name", ["names", "setcode", "mentions"]],
   ["Type and Attribute", ["race", "attr"]],
   ["Level", ["level_eq", "level_min", "level_max"]],
-  ["ATK and DEF", ["atk_min", "atk_max", "def_min", "def_max"]],
+  [
+    "ATK and DEF",
+    ["atk_eq", "atk_min", "atk_max", "def_eq", "def_min", "def_max"],
+  ],
   [
     "On the field",
     ["pos", "faceup", "facedown", "tribute_summoned", "special"],
@@ -87,20 +90,38 @@ function filterRows(skip) {
     return rows.length ? [{ type: "section", label }, ...rows] : [];
   });
 }
+// One card typed by its name or ID, as {code, name}.
+function readOneCard(text, label) {
+  const { codes, names } = cardBox.read(text, label);
+  if (codes.length !== 1)
+    throw Error(`"${label}" takes one card, not ${codes.length}.`);
+  return { code: codes[0], name: names[0] };
+}
 // The filter as the window edits it (an archetype and cards by name), and back.
 const toForm = (filter) => {
-  const { names, codes, setcode, setname, ...rest } = filter;
+  const { names, codes, setcode, setname, mentions, mentions_name, ...rest } =
+    filter;
   if (names?.length) rest.names = cardBox.text(codes, names);
   if (setcode) rest.setcode = setname || archetypeName(setcode) || setcode;
+  if (mentions)
+    rest.mentions = cardBox.text(
+      [mentions],
+      [mentions_name || String(mentions)],
+    );
   return rest;
 };
 function fromForm(typed) {
-  const { names, setcode, ...filter } = typed;
+  const { names, setcode, mentions, ...filter } = typed;
   if (String(names || "").trim())
     Object.assign(filter, cardBox.read(names, "cards"));
   if (setcode) {
     filter.setcode = readArchetype(setcode);
     filter.setname = archetypeName(filter.setcode);
+  }
+  if (String(mentions || "").trim()) {
+    const card = readOneCard(mentions, modBlocks().selector.mentions.label);
+    filter.mentions = card.code;
+    filter.mentions_name = card.name;
   }
   return filter;
 }
@@ -164,6 +185,7 @@ export function registerFilterField({ box, races, attributes }) {
     }
   }
   blockly().fieldRegistry.register(FILTER_FIELD, CardFilterField);
+  registerLegacyMenu();
 }
 // An older block says which cards in its own "filter" box: a new pick in the window writes the box again.
 function updateFilterText(block) {
@@ -205,6 +227,34 @@ const filterField = (name, monster, skip = [], empty = undefined) => ({
   skip,
   empty,
 });
+// A menu with choices only older mods have ("legacy" in mod-blocks.json): a block that has one keeps and shows it, and
+// no other block offers it.
+function registerLegacyMenu() {
+  const { FieldDropdown, fieldRegistry } = blockly();
+  class LegacyMenuField extends FieldDropdown {
+    constructor(options, legacy) {
+      super(function () {
+        const own = this.getValue?.();
+        return options.filter(
+          ([, value]) => value === own || !legacy.includes(value),
+        );
+      });
+      this.legacy = legacy;
+    }
+    static fromJson({ options, legacy }) {
+      return new LegacyMenuField(options, legacy);
+    }
+    getOptions() {
+      return super.getOptions(false);
+    }
+    doClassValidation_(value) {
+      return this.legacy?.includes(value)
+        ? value
+        : super.doClassValidation_(value);
+    }
+  }
+  fieldRegistry.register(LEGACY_MENU_FIELD, LegacyMenuField);
+}
 // The Blockly field of one setting. optional: a setting an older block gained, which can stay empty.
 function settingField(name, setting, optional) {
   const field = { name: "P_" + name };
@@ -240,7 +290,9 @@ function settingField(name, setting, optional) {
       ([, a], [, b]) =>
         (b === String(setting.default)) - (a === String(setting.default)),
     );
-  return { ...field, type: "field_dropdown", options };
+  return setting.legacy
+    ? { ...field, type: LEGACY_MENU_FIELD, options, legacy: setting.legacy }
+    : { ...field, type: "field_dropdown", options };
 }
 const isHolder = (setting) =>
   HELD.includes(setting.type) || setting.type === "branches";
@@ -468,11 +520,9 @@ export function readCardSetting(field, key, item) {
   delete item[name];
   delete item[setting.name];
   if (!text) return true;
-  const { codes, names } = cardBox.read(text, setting.label);
-  if (codes.length !== 1)
-    throw Error(`"${setting.label}" takes one card, not ${codes.length}.`);
-  item[name] = codes[0];
-  item[setting.name] = names[0];
+  const card = readOneCard(text, setting.label);
+  item[name] = card.code;
+  item[setting.name] = card.name;
   return true;
 }
 export function cardSettingText(item, name, known) {

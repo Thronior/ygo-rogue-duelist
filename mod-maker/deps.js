@@ -5,7 +5,8 @@
 // key "deps"), never mixed into the mod's own files and never exported with it. Its id goes in mod.json "requires", so
 // the game loads it first and turns it on with this mod. Its cards join the Maker's card list like the game's own (card
 // pickers, decks, packs, block card boxes, checks), its archetypes the archetype list, and "Test in game" sends it along
-// (the game's mod-test.js loads it for the test without installing it). The Dependencies page shows each one in a tab
+// (the game's mod-test.js loads it for the test without installing it). Its relics, packs, curses, duelists and shop
+// categories join the Maker's lists too (dep-lists.js), and its menus the menu lists. The Dependencies page shows each one in a tab
 // of its own, read-only.
 import { readZip } from "./lib/mod-zip.js";
 import { inspectMod, readJSON } from "./lib/mod-format.js";
@@ -19,9 +20,21 @@ import {
   parseArchetypeCode,
   setArchetypeRows,
 } from "./archetypes.js";
+import { depLists, withRows } from "./dep-lists.js";
+import { relicText } from "./blocks-editor.js";
 
 const MAX = 10;
+// The Maker's other lists a dependency adds rows to (dep-lists.js), and what names a row in each.
+const LISTS = {
+  relics: "key",
+  packs: "id",
+  curses: "key",
+  characters: "id",
+  opponents: "id",
+};
 let game = null,
+  baseLists = null,
+  baseCategories = null,
   baseCards = null,
   baseArchetypes = null;
 // [{id, name, version, author, zip: Uint8Array, files: Map(path -> bytes), cards: [card]}], in the order they were added.
@@ -72,6 +85,44 @@ async function open(zip) {
     cards: Array.isArray(cards) ? cards.filter((c) => c && Number(c.id)) : [],
     changes: Object.entries(cardsFile?.change || {}),
   };
+}
+// The dependencies' relics, packs, curses, duelists, opponents and shop categories in the Maker's game data.
+function applyLists() {
+  baseLists ??= Object.fromEntries(
+    Object.keys(LISTS).map((name) => [name, game[name] || []]),
+  );
+  baseCategories ??= game.shop?.categories || [];
+  const added = deps.map((d) =>
+    depLists((path) => readJSON(d.files, path), relicText),
+  );
+  for (const [name, id] of Object.entries(LISTS))
+    game[name] = withRows(
+      baseLists[name],
+      added.flatMap((lists) => lists[name]),
+      id,
+    );
+  if (game.shop)
+    game.shop.categories = withRows(
+      baseCategories,
+      added.flatMap((lists) => lists.categories),
+      "key",
+    );
+}
+// The dependencies' menus as [["<mod ID>:<menu ID>", label]]: the game opens another mod's menu by that name.
+export const depMenus = () =>
+  deps.flatMap((d) =>
+    Object.entries(readJSON(d.files, "menus.json")?.menus || {})
+      .filter(([id]) => !id.startsWith("_"))
+      .map(([id, menu]) => [
+        `${d.id}:${id}`,
+        `${menu?.title || id} (${d.name})`,
+      ]),
+  );
+export const isDepMenu = (name) => depMenus().some(([id]) => id === name);
+// A dependency's own text file, such as relics/<key>.lua; null when none has it.
+export function depText(path) {
+  const bytes = deps.map((d) => d.files.get(path)).find(Boolean);
+  return bytes ? new TextDecoder().decode(bytes) : null;
 }
 // The dependencies' cards and archetypes in the Maker's game data, after the game's own (game.cards rows:
 // [id, name, type, race, attribute, level, atk, def, desc]).
@@ -132,6 +183,7 @@ function apply() {
   game.cards = rows;
   game.archetypes = arch;
   setArchetypeRows(arch);
+  applyLists();
   for (const u of urls.values()) URL.revokeObjectURL(u);
   urls.clear();
 }
@@ -216,7 +268,7 @@ export function depArchetypeCards() {
   return archetypeCards;
 }
 const urls = new Map();
-// A dependency's own picture (its cards/art/<id>.jpg) for the card pickers.
+// A dependency's own picture (its cards/art/<id>.jpg, a pack's or a duelist's) for the pickers.
 export function depAssetURL(path) {
   if (urls.has(path)) return urls.get(path);
   for (const d of deps) {

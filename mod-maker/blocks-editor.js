@@ -8,11 +8,18 @@ import { toast } from "./ui.js";
 import { el } from "./form.js";
 import { partsFlyout } from "./block-flyout.js";
 import {
+  registerSmallLists,
+  smallCategory,
+  styleToggle,
+  wantsSmallBlocks,
+} from "./block-style.js";
+import {
   addFamilyMenus,
   familyEntries,
   settingInWords,
   offerBlocks,
   setFamilies,
+  useMenus,
 } from "./block-families.js";
 import {
   isEmptyEffect,
@@ -205,7 +212,7 @@ const SLOTS_BY_TYPE = (card) =>
           : "m_main";
 // Parameter names that are numbers: typed as text fields but saved as numbers.
 const NUMBER =
-  /^(n|atk|def|atk_min|atk_max|def_min|def_max|level|lvl|level_min|level_max|amount|count|cap|turns|value|lp)$/;
+  /^(n|atk|def|atk_eq|atk_min|atk_max|def_eq|def_min|def_max|level|lvl|level_min|level_max|amount|count|cap|turns|value|lp)$/;
 // Module state: block types registered once; `game` = game-data.json; `paramInfo` = what values each parameter takes (collectParams).
 // A setting whose values the catalogue lists (24 at most) becomes a dropdown; more stays a text box.
 const MAX_DROPDOWN_VALUES = 24;
@@ -1220,10 +1227,10 @@ function blockArgs(type) {
         if (!field.name) continue;
         names.push(field.name);
         if (field instanceof blockly().FieldDropdown)
-          choices.set(
-            field.name,
-            field.getOptions(false).map((option) => String(option[1])),
-          );
+          choices.set(field.name, [
+            ...field.getOptions(false).map((option) => String(option[1])),
+            ...(field.legacy || []), // not on a new block's menu (mod-block-fields.js)
+          ]);
       }
     workspace.dispose();
     argCache.set(type, names);
@@ -1737,7 +1744,45 @@ export function openBlockEditor(kind, owner, onSave) {
     custom: "YGO_FOUND",
     toolboxitemid: "ygo-found",
   };
-  const toolbox = {
+  // The blocks each category offers in this editor: a card's, those that fit it; a relic's, those that work in one.
+  const fitting = (cat) =>
+    game.blocks[cat].filter(
+      (block) => !block.fits?.length || block.fits.includes(slot),
+    );
+  // Every list of the editor: its blocks, and the search over all of them.
+  const sections =
+    kind === "card"
+      ? CATS.map(([category, label]) => ({
+          id: category,
+          category,
+          label,
+          blocks: fitting(category),
+        }))
+      : [
+          ...RELIC_PARTS.map(([part, label]) => ({
+            id: "relic_" + part,
+            category: "relic_" + part,
+            label,
+            blocks: relicBlocksOf(part).filter((block) => !isRule(block)),
+          })),
+          ...Object.entries(RELIC_CARD_LISTS).map(([part, [label]]) => ({
+            id: "card_" + part,
+            category: RELIC_CARD_KEYS[part][0],
+            label,
+            blocks: cardRelicBlocks(part),
+          })),
+        ];
+  // A list of the toolbox: its blocks with menus, or a list per family of small ones.
+  const listOf = (id, name, colour, custom) => {
+    const list = { kind: "category", name, colour: String(colour), custom };
+    return wantsSmallBlocks()
+      ? smallCategory(
+          list,
+          sections.find((section) => section.id === id),
+        )
+      : list;
+  };
+  const toolbox = () => ({
     kind: "categoryToolbox",
     contents:
       kind === "card"
@@ -1749,12 +1794,9 @@ export function openBlockEditor(kind, owner, onSave) {
               colour: "230",
               contents: [{ kind: "block", type: "ygo_effect" }],
             },
-            ...CATS.map(([cat, label, colour]) => ({
-              kind: "category",
-              name: label,
-              colour: String(colour),
-              custom: "YGO_" + cat,
-            })),
+            ...CATS.map(([cat, label, colour]) =>
+              listOf(cat, label, colour, "YGO_" + cat),
+            ),
             COMBINE_CATEGORY,
           ]
         : [
@@ -1765,47 +1807,24 @@ export function openBlockEditor(kind, owner, onSave) {
               colour: "230",
               contents: [{ kind: "block", type: "ygo_relic_effect" }],
             },
-            ...RELIC_PARTS.map(([part, label, colour]) => ({
-              kind: "category",
-              name: label,
-              colour: String(colour),
-              custom: "RELIC_" + part,
-            })),
+            ...RELIC_PARTS.map(([part, label, colour]) =>
+              listOf("relic_" + part, label, colour, "RELIC_" + part),
+            ),
             {
               kind: "category",
               name: "Summon rules",
               colour: "260",
               custom: "RELIC_rules",
             },
-            {
-              kind: "category",
-              name: "Card conditions",
-              colour: "200",
-              custom: "RELIC_cardif",
-            },
-            {
-              kind: "category",
-              name: "Card actions",
-              colour: "120",
-              custom: "RELIC_carddo",
-            },
-            {
-              kind: "category",
-              name: "Card costs",
-              colour: "20",
-              custom: "RELIC_cardcost",
-            },
-            {
-              kind: "category",
-              name: "Card timings",
-              colour: "200",
-              custom: "RELIC_cardwhen",
-            },
+            listOf("card_if", "Card conditions", 200, "RELIC_cardif"),
+            listOf("card_do", "Card actions", 120, "RELIC_carddo"),
+            listOf("card_cost", "Card costs", 20, "RELIC_cardcost"),
+            listOf("card_when", "Card timings", 200, "RELIC_cardwhen"),
             COMBINE_CATEGORY,
           ],
-  };
+  });
   const workspace = blockly().inject(area, {
-    toolbox,
+    toolbox: toolbox(),
     plugins: { flyoutsVerticalToolbox: partsFlyout(blockly()) },
     sounds: false,
     media: "vendor/blockly/media/",
@@ -1814,11 +1833,6 @@ export function openBlockEditor(kind, owner, onSave) {
     move: { scrollbars: true, drag: true, wheel: false },
     grid: { spacing: 24, length: 2, colour: "#24414e", snap: false },
   });
-  // The blocks each category offers in this editor: a card's, those that fit it; a relic's, those that work in one.
-  const fitting = (cat) =>
-    game.blocks[cat].filter(
-      (block) => !block.fits?.length || block.fits.includes(slot),
-    );
   if (kind === "card")
     for (const [cat] of CATS)
       offerBlocks(
@@ -1844,29 +1858,6 @@ export function openBlockEditor(kind, owner, onSave) {
         parts.flatMap(cardRelicBlocks).map((block) => block.key),
       );
   }
-  // Every list of the editor: its blocks, and the search over all of them.
-  const sections =
-    kind === "card"
-      ? CATS.map(([category, label]) => ({
-          id: category,
-          category,
-          label,
-          blocks: fitting(category),
-        }))
-      : [
-          ...RELIC_PARTS.map(([part, label]) => ({
-            id: "relic_" + part,
-            category: "relic_" + part,
-            label,
-            blocks: relicBlocksOf(part).filter((block) => !isRule(block)),
-          })),
-          ...Object.entries(RELIC_CARD_LISTS).map(([part, [label]]) => ({
-            id: "card_" + part,
-            category: RELIC_CARD_KEYS[part][0],
-            label,
-            blocks: cardRelicBlocks(part),
-          })),
-        ];
   const searched = sectionSearch(sections);
   // The toolbox entries of a list: one per family, or the best matches of the search.
   const entriesOf = (id, most) => {
@@ -1878,9 +1869,13 @@ export function openBlockEditor(kind, owner, onSave) {
       category,
       blocks,
       (block) => blockEntry(category, block),
-      Boolean(query),
+      { searching: Boolean(query), small: wantsSmallBlocks() },
     ).slice(0, most);
   };
+  for (const section of sections)
+    registerSmallLists(workspace, section, (block) =>
+      blockEntry(section.category, block),
+    );
   // Category contents follow the search box; card blocks show only those that fit the card (at most 80 at a time).
   for (const [cat] of CATS)
     workspace.registerToolboxCategoryCallback("YGO_" + cat, () => {
@@ -1989,6 +1984,7 @@ export function openBlockEditor(kind, owner, onSave) {
     );
     stackEffects(workspace);
   };
+  useMenus(workspace, !wantsSmallBlocks());
   show(owner);
   workspace.clearUndo();
   // The Effect block the editor starts with counts only once something is in it.
@@ -2027,6 +2023,16 @@ export function openBlockEditor(kind, owner, onSave) {
     if (!smaller) return;
     show(kind === "card" ? { effects: smaller } : { blocks: smaller });
   };
+  // The same blocks drawn in the other style; they keep their ids, so undo still works.
+  const restyle = (small) => {
+    const { workspaces } = blockly().serialization,
+      state = workspaces.save(workspace);
+    useMenus(workspace, !small);
+    workspaces.load(state, workspace, { recordUndo: false });
+    workspace.updateToolbox(toolbox());
+    if (search.value.trim()) search.oninput();
+  };
+  search.after(styleToggle(restyle));
   const close = () => {
     workspace.dispose();
     overlay.remove();
@@ -2122,7 +2128,7 @@ const TO_WORDS = {
 function cardBlockText(b, part) {
   const key = b.k.slice(2),
     category = relicCardCategory(part, key);
-  if (category === "costs" || specOf({ ...b, k: key }))
+  if (category === "costs" || key === "move_select" || specOf({ ...b, k: key }))
     return pieceWords(category, { ...b, k: key });
   const meta = game.blocks[category].find((x) => x.key === key);
   if (!meta) return b.k.slice(2);

@@ -254,9 +254,16 @@ export function edoproCard(row) {
       attribute: row.attribute,
       setcodes: row.setcodes || [],
       ...(row.alias ? { alias: row.alias } : {}),
-      ...(monster ? numbers.data : {}),
+      ...(monster ? numbers.data : trapMonsterNumbers(row)),
     },
   };
+}
+// A Trap that becomes a monster (Embodiment of Apophis) keeps its monster numbers for the duel engine, as the game's own
+// cards do; without them it was Summoned with 0 ATK/DEF (Farn Magi on Discord, 2027-01-01).
+function trapMonsterNumbers(row) {
+  return row.race
+    ? { level: row.level, attack: row.atk, defense: row.def }
+    : {};
 }
 
 // Real cards in the mod that have no archetypes get their official set codes (Makiki Maki on Discord, Dec 26): those of
@@ -1379,11 +1386,21 @@ const frameOf = (card) =>
     : /Ritual/.test(card.type || "") && card.type !== "Spell Card"
       ? "ritual"
       : "");
+// The IDs of the other cards a card's text names in quotes: what "a card that mentions X" finds (mod_hooks.py
+// mentioned_cards).
+function mentionedCards(card) {
+  const find = cardFinder(file("cards/cards.json").add || [], new Map());
+  const ids = [...(card.desc || cardText(card) || "").matchAll(/"([^"]+)"/g)]
+    .map(([, name]) => Number(find(name)?.id))
+    .filter((id) => id && id !== Number(card.id));
+  return [...new Set(ids)].sort((a, b) => a - b);
+}
 // The Lua script of a block-made card, equal to what the game generates.
 export function blockScript(card) {
   const rand = blockRand(card);
   nameChoices(card, rand);
-  return `--${card.name} (made from blocks in the YGO Rogue Duelist Mod Maker)\nif not Randomizer then Duel.LoadScript("randomizer.lua") end\n${usesModBlocks(card.effects || []) ? LOAD_MOD_BLOCKS : ""}local s,id=GetID()\ns.rand=${lua(rand)}\nfunction s.initial_effect(c) Randomizer.BuildReal(c,s,id) end\n`;
+  const mentioned = mentionedCards(card);
+  return `--${card.name} (made from blocks in the YGO Rogue Duelist Mod Maker)\nif not Randomizer then Duel.LoadScript("randomizer.lua") end\n${usesModBlocks(card.effects || []) ? LOAD_MOD_BLOCKS : ""}local s,id=GetID()\ns.rand=${lua(rand)}\nfunction s.initial_effect(c) Randomizer.BuildReal(c,s,id) end\n${mentioned.length ? `s.listed_names={${mentioned}}\n` : ""}`;
 }
 // A card made from blocks as a Lua script to edit (user, Dec 12: "allow players to edit the lua of a card's effect
 // even if that effect was built with blocks"). It does exactly what the blocks did: the game's block helper builds the

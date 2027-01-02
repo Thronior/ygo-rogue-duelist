@@ -6,6 +6,7 @@
 --  1. shared helpers          4. moments (R.Event)     7. changes to a target or to all
 --  2. what happened this turn 5. costs (R.Cost)        8. blocks that hold other blocks, the "or" block
 --  3. conditions (R.State)    6. actions (R.Act)       9. always-on blocks (R.Aura, R.Rule)
+--  10. steps about "those cards"  11-13. more of each kind (Jan 1 2027)  14. Union Monsters
 local R=Randomizer
 if R.mod_blocks then return end
 R.mod_blocks=true
@@ -113,13 +114,16 @@ function R.State.all_yours_are(e,tp,p)
 	local g=Duel.GetFieldGroup(tp,LOCATION_MZONE,0)
 	return #g>0 and g:FilterCount(names(p,Card.IsFaceup),nil)==#g
 end
-local function field_total(player,stat)
-	return Duel.GetMatchingGroup(Card.IsFaceup,player,LOCATION_MZONE,0,nil):GetSum(stat=='DEF' and Card.GetDefense or Card.GetAttack)
+local TOTAL={ATK=Card.GetAttack,DEF=Card.GetDefense,Level=Card.GetLevel}
+--The total ATK, DEF or Level of a player's monsters in the place the piece names; a "?" in the GY counts as 0.
+local function total_of(player,p)
+	local monsters=Duel.GetMatchingGroup(function(c) return c:IsFaceup() and c:IsMonster() end,player,L.real_loc[p.zone],0,nil)
+	return monsters:GetSum(function(c) return math.max(0,TOTAL[p.stat](c)) end)
 end
 function R.State.total_stat(e,tp,p)
-	local mine=field_total(tp,p.stat)
+	local mine=total_of(tp,p)
 	if p.how=='least' then return mine>=p.n end
-	local theirs=field_total(1-tp,p.stat)
+	local theirs=total_of(1-tp,p)
 	if p.how=='lower' then return mine<theirs end
 	return mine>theirs
 end
@@ -447,6 +451,23 @@ R.Act.place_faceup={cat=0,
 		end
 		return Duel.MoveToField(tc,tp,tp,field and LOCATION_FZONE or LOCATION_SZONE,POS_FACEUP,true) and 1 or 0
 	end}
+--Places a monster in your Spell & Trap Zone, where it is a Continuous Spell until it leaves. p.zone "self": this card.
+R.Act.place_as_spell={cat=0,
+	filter=function(p) return names(p,function(c) return c:IsMonster() and not c:IsForbidden() and not c:IsType(TYPE_TOKEN) and free(c) end) end,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p)
+		if Duel.GetLocationCount(tp,LOCATION_SZONE)<=0 then return false end
+		if p.zone=='self' then return not e:GetHandler():IsForbidden() end
+		return enough(tp,R.Act.place_as_spell.filter(p),L.real_locs(p),0,{n=1})
+	end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		if Duel.GetLocationCount(tp,LOCATION_SZONE)<=0 then return 0 end
+		local tc
+		if p.zone=='self' then tc=e:GetHandler():IsRelateToEffect(e) and e:GetHandler() or nil
+		else tc=choose(tp,R.Act.place_as_spell.filter(p),L.real_locs(p),0,{n=1},HINTMSG_TOFIELD):GetFirst() end
+		if not tc or not Duel.MoveToField(tc,tp,tp,LOCATION_SZONE,POS_FACEUP,true) then return 0 end
+		mark(e,tc,EFFECT_CHANGE_TYPE,TYPE_SPELL|TYPE_CONTINUOUS,RESET_EVENT|(RESETS_STANDARD&~RESET_TURN_SET))
+		return 1
+	end}
 local function sum_ok(p)
 	return function(sg)
 		local sum=sg:GetSum(Card.GetLevel)
@@ -621,14 +642,17 @@ R.Act.target_name=on_target{hint=HINTMSG_FACEUP,filter=faceup,op=function(tc,e,t
 	if tc:IsFacedown() then return 0 end
 	mark(e,tc,EFFECT_CHANGE_CODE,p.new_code,L.lasting(p,nil,tp))
 end}
+local function negate_card(tc,e,tp,p)
+	Duel.NegateRelatedChain(tc,RESET_TURN_SET)
+	mark(e,tc,EFFECT_DISABLE,nil,L.lasting(p,nil,tp))
+	mark(e,tc,EFFECT_DISABLE_EFFECT,RESET_TURN_SET,L.lasting(p,nil,tp))
+	if tc:IsType(TYPE_TRAPMONSTER) then mark(e,tc,EFFECT_DISABLE_TRAPMONSTER,nil,L.lasting(p,nil,tp)) end
+end
 R.Act.target_negate=on_target{cat=CATEGORY_DISABLE,hint=HINTMSG_NEGATE,
 	filter=function(c) return c:IsNegatable() end,
 	op=function(tc,e,tp,p)
 		if tc:IsFacedown() or tc:IsDisabled() then return 0 end
-		Duel.NegateRelatedChain(tc,RESET_TURN_SET)
-		mark(e,tc,EFFECT_DISABLE,nil,L.lasting(p,nil,tp))
-		mark(e,tc,EFFECT_DISABLE_EFFECT,RESET_TURN_SET,L.lasting(p,nil,tp))
-		if tc:IsType(TYPE_TRAPMONSTER) then mark(e,tc,EFFECT_DISABLE_TRAPMONSTER,nil,L.lasting(p,nil,tp)) end
+		negate_card(tc,e,tp,p)
 	end}
 R.Act.target_protect=on_target{op=function(tc,e,tp,p)
 	if p.from~='effects' then mark(e,tc,EFFECT_INDESTRUCTABLE_BATTLE,1,L.lasting(p,nil,tp)) end
@@ -927,24 +951,51 @@ R.Act.do_after_paying={cat=0,catf=function(p) return category(p.acts) end,
 		pay(p.costs,e,tp)
 		return run(p.acts,nil,e,tp,eg,ep,ev,re,r,rp)
 	end}
---When do_later runs its actions: the phase, and whose turn (nil: this turn's).
+--When do_later runs its actions: the phase, and whose turn (nil: any turn's). `next`: not in the phase it is made in.
+--your_standby is what mods made before Jan 2 2027 saved: it can be the Standby Phase it is made in, and stays so for them.
 local LATER={end_phase={code=EVENT_PHASE+PHASE_END},
+	your_next_standby={code=EVENT_PHASE+PHASE_STANDBY,player=function(tp) return tp end,next=true},
 	your_standby={code=EVENT_PHASE+PHASE_STANDBY,player=function(tp) return tp end},
-	opp_turn={code=EVENT_PHASE_START+PHASE_DRAW,player=function(tp) return 1-tp end}}
+	opp_turn={code=EVENT_PHASE_START+PHASE_DRAW,player=function(tp) return 1-tp end},
+	your_turn={code=EVENT_PHASE_START+PHASE_DRAW,player=function(tp) return tp end,next=true},
+	next_standby={code=EVENT_PHASE+PHASE_STANDBY,next=true},
+	opp_standby={code=EVENT_PHASE+PHASE_STANDBY,player=function(tp) return 1-tp end,next=true},
+	your_end={code=EVENT_PHASE+PHASE_END,player=function(tp) return tp end,next=true},
+	opp_end={code=EVENT_PHASE+PHASE_END,player=function(tp) return 1-tp end,next=true},
+	your_nth_end={code=EVENT_PHASE+PHASE_END,player=function(tp) return tp end,next=true,counted=true},
+	opp_nth_end={code=EVENT_PHASE+PHASE_END,player=function(tp) return 1-tp end,next=true,counted=true},
+	turns_later={code=EVENT_PHASE+PHASE_END}}
+--Lets a later action move "this card" (Special Summon it from the GY): only while it stays where it was, except that an
+--activated Spell/Trap first goes to the GY.
+local function follow_this_card(c,e)
+	if c:IsSpellTrap() and c:IsOnField() and not c:IsType(TYPE_CONTINUOUS|TYPE_EQUIP|TYPE_FIELD) then
+		return function() if c:IsLocation(LOCATION_GRAVE) then c:CreateEffectRelation(e) end end
+	end
+	c:CreateEffectRelation(e)
+	return function() end
+end
 R.Act.do_later={cat=0,op=function(e,tp,eg,ep,ev,re,r,rp,p)
 	local when=LATER[p.when]
-	local made=Duel.GetTurnCount()
+	local made,made_phase=Duel.GetTurnCount(),Duel.GetCurrentPhase()
 	local e1=Effect.CreateEffect(e:GetHandler())
 	e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
 	e1:SetCode(when.code)
 	e1:SetCountLimit(1)
+	local follow=follow_this_card(e:GetHandler(),e1)
+	--how many of these phases are still to come ("your 2nd End Phase after activation"): the last one runs the actions
+	local left=when.counted and p.turns or 1
 	e1:SetCondition(function()
+		if p.when=='turns_later' then return Duel.GetTurnCount()==made+p.turns end
+		if when.next and Duel.GetTurnCount()==made and Duel.GetCurrentPhase()==made_phase then return false end
 		if not when.player then return true end
 		return Duel.IsTurnPlayer(when.player(tp)) and (p.when~='opp_turn' or Duel.GetTurnCount()~=made)
 	end)
 	e1:SetOperation(function(se)
+		left=left-1
+		if left>0 then return end
 		local c=se:GetHandler()
 		if c then Duel.Hint(HINT_CARD,0,c:GetOriginalCode()) end
+		follow()
 		run(p.acts,nil,se,tp,eg,ep,ev,re,r,rp)
 		se:Reset()
 	end)
@@ -1092,6 +1143,10 @@ R.Act.choose_effect={cat=0,
 	end}
 
 --============ 9. always-on blocks
+--A Chain limit that keeps the opponent's monster effects, Spells or Traps from answering (limit no_response_by).
+function R.ChainLimitFor(what)
+	return function(te,rp,tp) return rp==tp or kind_of(te)~=what end
+end
 --The player settings of an aura: whose actions it limits (you, opp, both).
 local function for_players(e,who)
 	e:SetProperty(EFFECT_FLAG_PLAYER_TARGET)
@@ -1220,14 +1275,23 @@ R.Aura.gy_to_banish=function(e,p)
 end
 local PROTECTED_FROM={battle=EFFECT_INDESTRUCTABLE_BATTLE,effect=EFFECT_INDESTRUCTABLE_EFFECT,
 	target=EFFECT_CANNOT_BE_EFFECT_TARGET,attack=EFFECT_CANNOT_BE_BATTLE_TARGET}
-R.Aura.cards_protected=function(e,p)
-	e:SetType(EFFECT_TYPE_FIELD)
-	e:SetCode(PROTECTED_FROM[p.from])
+R.Aura.equip_battle_banish=function(e,p)
+	e:SetType(EFFECT_TYPE_EQUIP)
+	e:SetCode(EFFECT_BATTLE_DESTROY_REDIRECT)
+	e:SetValue(LOCATION_REMOVED)
+end
+--What is protected, and from whom: the same for a card that stays and for an action that lasts some turns.
+local function protect(e,p)
 	e:SetTargetRange(L.real_locs(p))
 	e:SetTarget(function(_,c) return L.real_sel(c,p) end)
 	if p.from~='target' then e:SetValue(1) return end
 	e:SetProperty(EFFECT_FLAG_SET_AVAILABLE|EFFECT_FLAG_IGNORE_IMMUNE)
 	e:SetValue(aux.tgoval)
+end
+R.Aura.cards_protected=function(e,p)
+	e:SetType(EFFECT_TYPE_FIELD)
+	e:SetCode(PROTECTED_FROM[p.from])
+	protect(e,p)
 end
 R.Rule.must_summoned_by={reg=function(c,_,p)
 	c:EnableReviveLimit()
@@ -1272,6 +1336,739 @@ R.Act.fusion_summon_from={cat=CATEGORY_SPECIAL_SUMMON+CATEGORY_FUSION_SUMMON,
 	end,
 	prep=function(e,tp,eg,ep,ev,re,r,rp,p) Fusion.SummonEffTG(nil,fusion_from(p))(e,tp,eg,ep,ev,re,r,rp,1) end,
 	op=function(e,tp,eg,ep,ev,re,r,rp,p) Fusion.SummonEffOP(nil,fusion_from(p))(e,tp,eg,ep,ev,re,r,rp) end}
+--============ 10. steps that go on with "those cards": what the step before them moved (user, Jan 1 2027)
+do
+--Real cards chain such steps: "destroy it, then inflict damage equal to its ATK". The engine keeps the cards of the last
+--move; a step that moved nothing leaves none.
+local function those(test)
+	local g=Duel.GetOperatedGroup()
+	return g and g:Filter(function(c) return not test or test(c) end,nil) or Group.CreateGroup()
+end
+local function those_monsters() return those(function(c) return c:IsLocation(LOCATION_MZONE) and c:IsFaceup() end) end
+--An ATK or DEF of a moved monster: what it had on the field, or its original one; "?" counts as 0.
+local function moved_stat(c,stat)
+	local def=stat=='DEF'
+	if c:IsPreviousLocation(LOCATION_MZONE) and not c:IsLocation(LOCATION_MZONE) then
+		return math.max(0,def and c:GetPreviousDefenseOnField() or c:GetPreviousAttackOnField())
+	end
+	return math.max(0,def and c:GetDefense() or c:GetAttack())
+end
+function R.State.those_are(e,tp,p) return #those(names(p))>0 end
+R.Act.move_those={cat=0,catf=function(p) return p.to=='summon' and CATEGORY_SPECIAL_SUMMON or L.move_cat[p.to] or 0 end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		if p.to~='summon' then
+			local g=those(function(c) return free(c) and L.real_can_move(c,p) end)
+			return #g>0 and L.real_move(g,p) or 0
+		end
+		local g=those(function(c) return c:IsMonster() and free(c) and c:IsCanBeSpecialSummoned(e,0,tp,false,false) end)
+		local most=room(tp,#g)
+		if most==0 then return 0 end
+		if #g>most then
+			Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_SPSUMMON)
+			g=g:Select(tp,most,most,nil)
+		end
+		return Duel.SpecialSummon(g,0,tp,tp,false,false,POS_FACEUP)
+	end}
+R.Act.stats_of_those={cat=CATEGORY_ATKCHANGE,op=function(e,tp,eg,ep,ev,re,r,rp,p)
+	local g=those_monsters()
+	for tc in g:Iter() do change_stats(tc,e,tp,p) end
+	return #g
+end}
+R.Act.negate_those={cat=CATEGORY_DISABLE,op=function(e,tp,eg,ep,ev,re,r,rp,p)
+	local g=those(function(c) return c:IsOnField() and c:IsNegatable() end)
+	for tc in g:Iter() do negate_card(tc,e,tp,p) end
+	return #g
+end}
+local THOSE_CANNOT={attack={EFFECT_CANNOT_ATTACK},position={EFFECT_CANNOT_CHANGE_POSITION},effects={EFFECT_CANNOT_TRIGGER},
+	tribute={EFFECT_UNRELEASABLE_SUM,EFFECT_UNRELEASABLE_NONSUM},battle={EFFECT_INDESTRUCTABLE_BATTLE},
+	destroy={EFFECT_INDESTRUCTABLE_EFFECT}}
+R.Act.those_cannot={cat=0,op=function(e,tp,eg,ep,ev,re,r,rp,p)
+	local g=those_monsters()
+	for tc in g:Iter() do
+		for _,code in ipairs(THOSE_CANNOT[p.what]) do mark(e,tc,code,1,L.lasting(p,nil,tp)) end
+	end
+	return #g
+end}
+R.Act.lp_by_those={cat=0,catf=function(p) return p.what=='gain' and CATEGORY_RECOVER or CATEGORY_DAMAGE end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local total=those(function(c) return c:IsMonster() or c:IsPreviousLocation(LOCATION_MZONE) end):GetSum(function(c) return moved_stat(c,p.stat) end)
+		if total==0 then return 0 end
+		if p.what=='gain' then return Duel.Recover(tp,total,REASON_EFFECT) end
+		return Duel.Damage(1-tp,total,REASON_EFFECT)
+	end}
+R.Act.per_those={cat=0,
+	catf=function(p) return ({gain=CATEGORY_RECOVER,damage=CATEGORY_DAMAGE,draw=CATEGORY_DRAW})[p.what] end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local total=#those()*p.n
+		if total==0 then return 0 end
+		if p.what=='draw' then return Duel.Draw(tp,#those(),REASON_EFFECT) end
+		if p.what=='gain' then return Duel.Recover(tp,total,REASON_EFFECT) end
+		return Duel.Damage(1-tp,total,REASON_EFFECT)
+	end}
+--In the End Phase of this turn: each of those cards that has not moved since.
+R.Act.those_leave_later={cat=0,op=function(e,tp,eg,ep,ev,re,r,rp,p)
+	local g=those(Card.IsOnField)
+	if #g==0 then return 0 end
+	local field_ids={}
+	for tc in g:Iter() do field_ids[tc]=tc:GetFieldID() end
+	g:KeepAlive()
+	local function still(tc) return tc:IsOnField() and tc:GetFieldID()==field_ids[tc] and L.real_can_move(tc,p) end
+	local e1=Effect.CreateEffect(e:GetHandler())
+	e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
+	e1:SetCode(EVENT_PHASE+PHASE_END)
+	e1:SetCountLimit(1)
+	e1:SetReset(RESET_PHASE|PHASE_END)
+	e1:SetCondition(function() return g:IsExists(still,1,nil) end)
+	e1:SetOperation(function() L.real_move(g:Filter(still,nil),p) g:DeleteGroup() end)
+	Duel.RegisterEffect(e1,tp)
+	return #g
+end}
+
+--============ 11. more moments, conditions and costs (Jan 1 2027)
+--A moment of this card itself (p.which "this") or of a card you control that the piece names.
+local function this_or_yours(p,code,test)
+	if p.which=='this' then
+		return {single=true,code=code,delay=true,con=function(e,tp,eg,ep,ev,re,r,rp) return test(e:GetHandler(),tp,rp) end}
+	end
+	return {code=code,delay=true,con=function(e,tp,eg,ep,ev,re,r,rp)
+		return eg:IsExists(function(c)
+			return c:IsPreviousControler(tp) and c:IsPreviousLocation(LOCATION_ONFIELD) and L.real_sel(c,p) and test(c,tp,rp)
+		end,1,nil)
+	end}
+end
+R.Event.is_tributed={build=function(p) return this_or_yours(p,EVENT_RELEASE,function() return true end) end}
+R.Event.leaves_by_opponent={build=function(p)
+	return this_or_yours(p,EVENT_LEAVE_FIELD,function(c,tp,rp)
+		return c:IsPreviousControler(tp) and (c:GetReasonPlayer()==1-tp or rp==1-tp)
+	end)
+end}
+R.Event.summoned_by_effect_of={build=function(p)
+	return {single=true,code=EVENT_SPSUMMON_SUCCESS,delay=true,con=function(e,tp,eg,ep,ev,re)
+		local by=re and re:GetHandler()
+		return by~=nil and L.real_sel(by,p)
+	end}
+end}
+R.Event.card_is_set={build=function(p)
+	local function con(e,tp,eg,ep,ev,re,r,rp) return is_who(p.who,tp)(rp) end
+	return {code=p.card=='monster' and EVENT_MSET or EVENT_SSET,con=con}
+end}
+function R.State.no_duplicates(e,tp,p)
+	local g=Duel.GetFieldGroup(tp,L.real_loc[p.zone],0)
+	return #g>0 and g:GetClassCount(Card.GetCode)==#g
+end
+function R.State.this_in_zone(e,tp,p)
+	local c=e:GetHandler()
+	local seq=c:GetSequence()
+	if not c:IsLocation(LOCATION_MZONE) then return false end
+	if p.place=='center' then return seq==2 end
+	return seq==0 or seq==4
+end
+function R.State.in_its_column(e,tp,p)
+	local c=e:GetHandler()
+	return c:IsOnField() and c:GetColumnGroup():IsExists(function(tc)
+		return is_who(p.side,tp)(tc:GetControler()) and L.real_sel(tc,p)
+	end,1,nil)
+end
+function R.State.summoned_from_there(e,tp,p)
+	local from=L.real_loc[p.from]
+	return Duel.IsExistingMatchingCard(function(c)
+		return c:IsSpecialSummoned() and c:IsSummonLocation(from) and is_who(p.side,tp)(c:GetControler())
+	end,tp,LOCATION_MZONE,LOCATION_MZONE,1,nil)
+end
+--Face-down banishing: the top of the Deck, or cards you choose.
+local function facedown_cost_cards(e,tp,p)
+	local function can(c) return c:IsAbleToRemoveAsCost(POS_FACEDOWN) end
+	if p.place=='deck_top' then return Duel.GetDecktopGroup(tp,p.n):Filter(can,nil) end
+	return Duel.GetMatchingGroup(can,tp,L.real_loc[p.place],0,e:GetHandler())
+end
+R.Cost.banish_facedown_cost={check=function(e,tp,p) return #facedown_cost_cards(e,tp,p)>=p.n end,
+	pay=function(e,tp,p)
+		local g=facedown_cost_cards(e,tp,p)
+		if p.place=='deck_top' then Duel.DisableShuffleCheck()
+		else
+			Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_REMOVE)
+			g=g:Select(tp,p.n,p.n,nil)
+		end
+		Duel.Remove(g,POS_FACEDOWN,REASON_COST)
+	end}
+local HAND_FIELD=LOCATION_HAND|LOCATION_ONFIELD
+local GIVE={
+	grave=moving_cost(HAND_FIELD,Card.IsAbleToGraveAsCost,function(g) Duel.SendtoGrave(g,REASON_COST) end,HINTMSG_TOGRAVE),
+	banish=moving_cost(HAND_FIELD,Card.IsAbleToRemoveAsCost,function(g) Duel.Remove(g,POS_FACEUP,REASON_COST) end,HINTMSG_REMOVE),
+	deck=moving_cost(HAND_FIELD,Card.IsAbleToDeckAsCost,function(g) Duel.SendtoDeck(g,nil,SEQ_DECKSHUFFLE,REASON_COST) end,HINTMSG_TODECK)}
+R.Cost.give_hand_or_field={check=function(e,tp,p) return GIVE[p.to].check(e,tp,p) end,
+	pay=function(e,tp,p) GIVE[p.to].pay(e,tp,p) end}
+
+--============ 12. more actions, after cards released later than this game's (Jan 1 2027)
+--How long an effect on a player lasts: L.lasting without the resets that follow a card.
+local function player_lasting(p,tp)
+	local reset,count=L.lasting(p,nil,tp)
+	return reset&~(RESET_EVENT|RESETS_STANDARD),count or 1
+end
+--An effect on the field or on players that an action leaves behind.
+local function leave_behind(e,tp,p,code,set)
+	local e1=Effect.CreateEffect(e:GetHandler())
+	e1:SetType(EFFECT_TYPE_FIELD)
+	e1:SetCode(code)
+	set(e1)
+	e1:SetReset(player_lasting(p,tp))
+	Duel.RegisterEffect(e1,tp)
+end
+--When banished cards return to the field: the event, whose turn (nil: any), and not in the phase they left in.
+local RETURNS={end_phase={PHASE_END},your_standby={PHASE_STANDBY,0},opp_end={PHASE_END,1}}
+R.Act.banish_until={cat=CATEGORY_REMOVE,
+	filter=function(p) return names(p,function(c) return c:IsAbleToRemove() and not c:IsType(TYPE_TOKEN) end) end,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local l1,l2=L.real_locs(p)
+		return enough(tp,R.Act.banish_until.filter(p),l1,l2,{n=1})
+	end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local l1,l2=L.real_locs(p)
+		local g=choose(tp,R.Act.banish_until.filter(p),l1,l2,{n=p.n,up_to=true},HINTMSG_REMOVE)
+		if #g==0 then return 0 end
+		Duel.HintSelection(g)
+		if Duel.Remove(g,0,REASON_EFFECT|REASON_TEMPORARY)==0 then return 0 end
+		local gone=Duel.GetOperatedGroup():Filter(Card.IsLocation,nil,LOCATION_REMOVED)
+		local done=#gone
+		gone:KeepAlive()
+		local phase,side=table.unpack(RETURNS[p.when])
+		local made,made_phase=Duel.GetTurnCount(),Duel.GetCurrentPhase()
+		local e1=Effect.CreateEffect(e:GetHandler())
+		e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
+		e1:SetCode(EVENT_PHASE+phase)
+		e1:SetCountLimit(1)
+		e1:SetCondition(function()
+			if side and Duel.GetTurnCount()==made and made_phase==phase then return false end
+			return not side or Duel.IsTurnPlayer(side==0 and tp or 1-tp)
+		end)
+		e1:SetOperation(function(se)
+			for tc in gone:Iter() do
+				if tc:IsLocation(LOCATION_REMOVED) and tc:IsReason(REASON_TEMPORARY) then Duel.ReturnToField(tc) end
+			end
+			gone:DeleteGroup()
+			se:Reset()
+		end)
+		Duel.RegisterEffect(e1,tp)
+		return done
+	end}
+R.Act.banish_facedown={cat=CATEGORY_REMOVE,
+	filter=function(tp,p) return names(p,function(c) return c:IsAbleToRemove(tp,POS_FACEDOWN) and free(c) end) end,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local l1,l2=L.real_locs(p)
+		return enough(tp,R.Act.banish_facedown.filter(tp,p),l1,l2,{n=p.n},e:GetHandler())
+	end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local l1,l2=L.real_locs(p)
+		local f=R.Act.banish_facedown.filter(tp,p)
+		--a hidden hand is picked from at random
+		local g
+		if p.zone=='hand' and p.side=='opp' then g=Duel.GetMatchingGroup(f,tp,l1,l2,nil):RandomSelect(tp,p.n)
+		else g=choose(tp,f,l1,l2,{n=p.n},HINTMSG_REMOVE,e:GetHandler()) end
+		return #g>0 and Duel.Remove(g,POS_FACEDOWN,REASON_EFFECT) or 0
+	end}
+R.Act.negate_all={cat=CATEGORY_DISABLE,
+	group=function(tp,p) return L.real_group(tp,p):Filter(function(c) return c:IsNegatable() end,nil) end,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p) return #R.Act.negate_all.group(tp,p)>0 end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local g=R.Act.negate_all.group(tp,p)
+		for tc in g:Iter() do negate_card(tc,e,tp,p) end
+		return #g
+	end}
+R.Act.copy_monster=on_target{filter=function(c,e) return c~=e:GetHandler() and c:IsFaceup() and c:IsMonster() and c:IsType(TYPE_EFFECT) end,
+	op=function(tc,e,tp,p)
+		local c=e:GetHandler()
+		if not c:IsRelateToEffect(e) or c:IsFacedown() or not c:IsLocation(LOCATION_MZONE) then return 0 end
+		local code=tc:GetOriginalCode()
+		mark(e,c,EFFECT_CHANGE_CODE,code,L.lasting(p,nil,tp))
+		c:CopyEffect(code,L.lasting(p,nil,tp))
+	end}
+R.Act.opponent_keeps={cat=0,catf=function(p) return L.move_cat[p.to] or 0 end,
+	cards=function(tp,p)
+		return Duel.GetMatchingGroup(function(c)
+			if p.to=='facedown' then return c:IsAbleToRemove(1-tp,POS_FACEDOWN,REASON_RULE) end
+			return c:IsAbleToGrave()
+		end,tp,0,L.real_loc[p.zone],nil)
+	end,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p)
+		return Duel.GetFieldGroupCount(tp,0,L.real_loc[p.zone])>p.n and #R.Act.opponent_keeps.cards(tp,p)>0
+	end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local cards=R.Act.opponent_keeps.cards(tp,p)
+		local count=math.min(#cards,Duel.GetFieldGroupCount(tp,0,L.real_loc[p.zone])-p.n)
+		if count<=0 then return 0 end
+		Duel.Hint(HINT_SELECTMSG,1-tp,p.to=='facedown' and HINTMSG_REMOVE or HINTMSG_TOGRAVE)
+		local g=cards:Select(1-tp,count,count,nil)
+		--the player does it, not the effect: a card unaffected by effects goes too
+		if p.to=='facedown' then return Duel.Remove(g,POS_FACEDOWN,REASON_RULE,PLAYER_NONE,1-tp) end
+		return Duel.SendtoGrave(g,REASON_RULE,PLAYER_NONE,1-tp)
+	end}
+R.Act.opponent_gives_up={cat=0,catf=function(p) return L.move_cat[p.to] or 0 end,
+	filter=function(p) return names(p,function(c) return L.real_can_move(c,p) end) end,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p) return enough(tp,R.Act.opponent_gives_up.filter(p),0,L.real_loc[p.zone],{n=1}) end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local all=Duel.GetMatchingGroup(R.Act.opponent_gives_up.filter(p),tp,0,L.real_loc[p.zone],nil)
+		local count=math.min(p.n,#all)
+		if count==0 then return 0 end
+		Duel.Hint(HINT_SELECTMSG,1-tp,HINTMSG_TARGET)
+		local g=all:Select(1-tp,count,count,nil)
+		if p.zone~='hand' then Duel.HintSelection(g) end
+		return L.real_move(g,p)
+	end}
+--Cards with the banished card's original name: face-up ones are negated, and their activated effects too.
+R.Act.silence_name={cat=CATEGORY_REMOVE+CATEGORY_DISABLE,
+	filter=function(p) return names(p,function(c) return c:IsAbleToRemove() and free(c) end) end,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p) return enough(tp,R.Act.silence_name.filter(p),0,LOCATION_GRAVE,{n=1}) end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local tc=choose(tp,R.Act.silence_name.filter(p),0,LOCATION_GRAVE,{n=1},HINTMSG_REMOVE):GetFirst()
+		if not tc or Duel.Remove(tc,POS_FACEUP,REASON_EFFECT)==0 then return 0 end
+		local code=tc:GetOriginalCodeRule()
+		local function same(c) return c:IsOriginalCodeRule(code) end
+		leave_behind(e,tp,p,EFFECT_DISABLE,function(e1)
+			e1:SetTargetRange(LOCATION_ONFIELD,LOCATION_ONFIELD)
+			e1:SetTarget(function(_,c) return same(c) end)
+		end)
+		local e2=Effect.CreateEffect(e:GetHandler())
+		e2:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
+		e2:SetCode(EVENT_CHAIN_SOLVING)
+		e2:SetCondition(function(_,_,_,_,_,re) return same(re:GetHandler()) end)
+		e2:SetOperation(function(_,_,_,_,ev) Duel.NegateEffect(ev) end)
+		e2:SetReset(player_lasting(p,tp))
+		Duel.RegisterEffect(e2,tp)
+		return 1
+	end}
+--What a player cannot do: the effect's code, and the cards (target) or effects (value) it stops.
+local function from_place(location) return function(e1) e1:SetTarget(function(_,c) return c:IsLocation(location) end) end end
+local function effects_in(location)
+	return function(e1)
+		e1:SetValue(function(_,re) return Duel.GetCurrentChain()>=0 and re:GetActivateLocation()==location and re:IsMonsterEffect() end)
+	end
+end
+local STOPPED={
+	search={{EFFECT_CANNOT_TO_HAND,from_place(LOCATION_DECK)}},
+	draw={{EFFECT_CANNOT_DRAW,function(e1) e1:SetCondition(function() return not Duel.IsPhase(PHASE_DRAW) end) end}},
+	extra={{EFFECT_CANNOT_SPECIAL_SUMMON,from_place(LOCATION_EXTRA)}},
+	gy_summon={{EFFECT_CANNOT_SPECIAL_SUMMON,from_place(LOCATION_GRAVE)}},
+	deck_summon={{EFFECT_CANNOT_SPECIAL_SUMMON,from_place(LOCATION_DECK)}},
+	banish={{EFFECT_CANNOT_REMOVE}},
+	tribute={{EFFECT_CANNOT_RELEASE}},
+	gy_effects={{EFFECT_CANNOT_ACTIVATE,effects_in(LOCATION_GRAVE)}},
+	hand_effects={{EFFECT_CANNOT_ACTIVATE,effects_in(LOCATION_HAND)}},
+	set={{EFFECT_CANNOT_MSET},{EFFECT_CANNOT_SSET}}}
+R.Act.player_cannot={cat=0,op=function(e,tp,eg,ep,ev,re,r,rp,p)
+	for _,stop in ipairs(STOPPED[p.what]) do
+		leave_behind(e,tp,p,stop[1],function(e1)
+			for_players(e1,p.who)
+			if stop[2] then stop[2](e1) end
+		end)
+	end
+end}
+--Each time something happens: during a Chain, the actions wait until the link that is resolving is done.
+local EACH={
+	special={EVENT_SPSUMMON_SUCCESS,function(tp,eg) return eg:IsExists(Card.IsSummonPlayer,1,nil,1-tp) end},
+	normal={EVENT_SUMMON_SUCCESS,function(tp,eg) return eg:IsExists(Card.IsSummonPlayer,1,nil,1-tp) end},
+	monster={EVENT_CHAINING,function(tp,eg,ep,re,rp) return rp==1-tp and kind_of(re)=='monster' end},
+	spell={EVENT_CHAINING,function(tp,eg,ep,re,rp) return rp==1-tp and kind_of(re)=='spell' end},
+	trap={EVENT_CHAINING,function(tp,eg,ep,re,rp) return rp==1-tp and kind_of(re)=='trap' end},
+	search={EVENT_TO_HAND,function(tp,eg)
+		return eg:IsExists(function(c) return c:IsControler(1-tp) and c:IsPreviousLocation(LOCATION_DECK) and not c:IsReason(REASON_DRAW) end,1,nil)
+	end},
+	damage={EVENT_DAMAGE,function(tp,eg,ep) return ep==tp end},
+	destroyed={EVENT_DESTROYED,function(tp,eg) return eg:IsExists(Card.IsPreviousLocation,1,nil,LOCATION_MZONE) end}}
+R.Act.each_time={cat=0,op=function(e,tp,eg,ep,ev,re,r,rp,p)
+	local code,happened=table.unpack(EACH[p.event])
+	local waiting,busy=0,false
+	local function act(se,eg2,ep2,ev2,re2,r2,rp2)
+		busy=true --its own actions do not set it off again
+		run(p.acts,nil,se,tp,eg2,ep2,ev2,re2,r2,rp2)
+		busy=false
+	end
+	local function lasting_watch(event,con,op)
+		local e1=Effect.CreateEffect(e:GetHandler())
+		e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
+		e1:SetCode(event)
+		e1:SetCondition(con)
+		e1:SetOperation(op)
+		e1:SetReset(player_lasting(p,tp))
+		Duel.RegisterEffect(e1,tp)
+	end
+	lasting_watch(code,function(_,_,eg2,ep2,_,re2,_,rp2) return not busy and happened(tp,eg2,ep2,re2,rp2) end,
+		function(se,_,eg2,ep2,ev2,re2,r2,rp2)
+			if code==EVENT_CHAINING or Duel.IsChainSolving() then waiting=waiting+1
+			else act(se,eg2,ep2,ev2,re2,r2,rp2) end
+		end)
+	lasting_watch(EVENT_CHAIN_SOLVED,function() return waiting>0 end,function(se,_,...)
+		local times=waiting
+		waiting=0
+		for _=1,times do act(se,...) end
+	end)
+end}
+--The hands the block names, without the card that is being used.
+local function named_hands(tp,p,except)
+	local yours=p.who~='opp' and LOCATION_HAND or 0
+	local theirs=p.who~='you' and LOCATION_HAND or 0
+	return Duel.GetFieldGroup(tp,yours,theirs):Filter(function(c) return c~=except and c:IsDiscardable(REASON_EFFECT) end,nil)
+end
+R.Act.discard_whole_hand={cat=CATEGORY_HANDES,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p) return #named_hands(tp,p,e:GetHandler())>0 end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local hands=named_hands(tp,p)
+		return #hands>0 and Duel.SendtoGrave(hands,REASON_EFFECT|REASON_DISCARD) or 0
+	end}
+R.Act.discard_to_draw={cat=CATEGORY_HANDES+CATEGORY_DRAW,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p)
+		return Duel.IsPlayerCanDraw(tp,1+p.extra) and Duel.IsExistingMatchingCard(Card.IsDiscardable,tp,LOCATION_HAND,0,1,e:GetHandler(),REASON_EFFECT)
+	end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local most=math.min(p.n,Duel.GetFieldGroupCount(tp,LOCATION_DECK,0)-p.extra)
+		if most<=0 then return 0 end
+		local count=Duel.DiscardHand(tp,Card.IsDiscardable,1,most,REASON_EFFECT|REASON_DISCARD,nil,REASON_EFFECT)
+		if count==0 then return 0 end
+		Duel.BreakEffect()
+		return Duel.Draw(tp,count+p.extra,REASON_EFFECT)
+	end}
+R.Act.draw_to_match={cat=CATEGORY_DRAW,
+	count=function(tp,p)
+		return math.min(p.n,Duel.GetFieldGroupCount(tp,0,LOCATION_HAND)-Duel.GetFieldGroupCount(tp,LOCATION_HAND,0))
+	end,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p)
+		--a card played from the hand is still counted there when this is asked
+		local leaving=e:GetHandler() and e:GetHandler():IsLocation(LOCATION_HAND) and 1 or 0
+		return R.Act.draw_to_match.count(tp,p)+leaving>0 and Duel.IsPlayerCanDraw(tp,1)
+	end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local count=R.Act.draw_to_match.count(tp,p)
+		return count>0 and Duel.Draw(tp,count,REASON_EFFECT) or 0
+	end}
+R.Act.reveal_and_pick={cat=CATEGORY_TOHAND+CATEGORY_SEARCH,
+	group=function(tp,p) return Duel.GetMatchingGroup(names(p,Card.IsAbleToHand),tp,LOCATION_DECK,0,nil) end,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p) return R.Act.reveal_and_pick.group(tp,p):GetClassCount(Card.GetCode)>=p.n end,
+	prep=function(e,tp) Duel.SetOperationInfo(0,CATEGORY_TOHAND,nil,1,tp,LOCATION_DECK) end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local all=R.Act.reveal_and_pick.group(tp,p)
+		if all:GetClassCount(Card.GetCode)<p.n then return 0 end
+		local g=aux.SelectUnselectGroup(all,e,tp,p.n,p.n,aux.dncheck,1,tp,HINTMSG_CONFIRM)
+		Duel.ConfirmCards(1-tp,g)
+		local pick
+		if p.by=='random' then pick=g:RandomSelect(1-tp,1)
+		else
+			Duel.Hint(HINT_SELECTMSG,1-tp,HINTMSG_ATOHAND)
+			pick=g:Select(1-tp,1,1,nil)
+		end
+		g:Sub(pick)
+		if p.rest=='grave' then Duel.SendtoGrave(g,REASON_EFFECT) end
+		local done=Duel.SendtoHand(pick,nil,REASON_EFFECT)
+		Duel.ConfirmCards(1-tp,pick)
+		Duel.ShuffleDeck(tp)
+		return done
+	end}
+--A change to every face-up monster the piece names.
+local function to_all(change)
+	return {cat=CATEGORY_ATKCHANGE,
+		check=function(e,tp,eg,ep,ev,re,r,rp,p) return L.real_group(tp,p):IsExists(faceup,1,nil) end,
+		op=function(e,tp,eg,ep,ev,re,r,rp,p)
+			local g=L.real_group(tp,p):Filter(faceup,nil)
+			for tc in g:Iter() do change(tc,e,tp,p) end
+			return #g
+		end}
+end
+R.Act.switch_all_stats=to_all(function(tc,e,tp,p)
+	local atk,def=tc:GetAttack(),tc:GetDefense()
+	mark(e,tc,EFFECT_SET_ATTACK_FINAL,def,L.lasting(p,nil,tp))
+	mark(e,tc,EFFECT_SET_DEFENSE_FINAL,atk,L.lasting(p,nil,tp))
+end)
+R.Act.multiply_stats=to_all(function(tc,e,tp,p)
+	local function times(value) return p.by=='double' and value*2 or math.ceil(value/2) end
+	local atk,def=tc:GetAttack(),tc:GetDefense()
+	if p.stat~='DEF' then mark(e,tc,EFFECT_SET_ATTACK_FINAL,times(atk),L.lasting(p,nil,tp)) end
+	if p.stat~='ATK' then mark(e,tc,EFFECT_SET_DEFENSE_FINAL,times(def),L.lasting(p,nil,tp)) end
+end)
+R.Act.all_become_attribute=to_all(function(tc,e,tp,p) mark(e,tc,EFFECT_CHANGE_ATTRIBUTE,p.new_attr,L.lasting(p,nil,tp)) end)
+R.Act.all_become_type=to_all(function(tc,e,tp,p) mark(e,tc,EFFECT_CHANGE_RACE,p.new_race,L.lasting(p,nil,tp)) end)
+--Uses a Normal or Quick-Play Spell's own effect as this one. Blocks that do the same are left out: two would never end.
+local function can_apply(c,e)
+	if c==e:GetHandler() or not c:IsSpell() or not (c:GetType()==TYPE_SPELL or c:IsQuickPlaySpell()) then return false end
+	local rand=c:GetMetatable() and c:GetMetatable().rand
+	for _,one in ipairs(rand and {rand,table.unpack(rand.effects or {})} or {}) do
+		for _,a in ipairs(one.acts or {}) do
+			if a.k=='apply_spell_from' or a.k=='apply_opp_gy_spell' then return false end
+		end
+	end
+	return c:CheckActivateEffect(false,true,false)~=nil
+end
+R.Act.apply_spell_from={cat=0,
+	filter=function(e,p)
+		return names(p,function(c)
+			return free(c) and can_apply(c,e) and (p.how=='grave' and c:IsAbleToGrave() or p.how~='grave' and c:IsAbleToRemove())
+		end)
+	end,
+	from=function(p) return p.how=='from_gy' and LOCATION_GRAVE or L.real_loc[p.zone] end,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p)
+		return enough(tp,R.Act.apply_spell_from.filter(e,p),R.Act.apply_spell_from.from(p),0,{n=1})
+	end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local tc=choose(tp,R.Act.apply_spell_from.filter(e,p),R.Act.apply_spell_from.from(p),0,{n=1},HINTMSG_TARGET):GetFirst()
+		if not tc then return 0 end
+		local te=tc:CheckActivateEffect(false,true,false)
+		local moved=p.how=='grave' and Duel.SendtoGrave(tc,REASON_EFFECT) or p.how~='grave' and Duel.Remove(tc,POS_FACEUP,REASON_EFFECT)
+		if moved==0 then return 0 end
+		Duel.ClearTargetCard()
+		local target,operation=te:GetTarget(),te:GetOperation()
+		tc:CreateEffectRelation(te)
+		if target then target(te,tp,eg,ep,ev,re,r,rp,1) end
+		Duel.BreakEffect()
+		local g=Duel.GetChainInfo(0,CHAININFO_TARGET_CARDS)
+		for one in (g or Group.CreateGroup()):Iter() do one:CreateEffectRelation(te) end
+		if operation then operation(te,tp,eg,ep,ev,re,r,rp) end
+		for one in (g or Group.CreateGroup()):Iter() do one:ReleaseEffectRelation(te) end
+		tc:ReleaseEffectRelation(te)
+		return 1
+	end}
+R.Act.protect_all={cat=0,op=function(e,tp,eg,ep,ev,re,r,rp,p)
+	leave_behind(e,tp,p,PROTECTED_FROM[p.from],function(e1) protect(e1,p) end)
+end}
+--How many cards an action may take: a count of something on the board.
+local COUNTED={
+	your_monsters=function(tp) return Duel.GetFieldGroupCount(tp,LOCATION_MZONE,0) end,
+	opp_monsters=function(tp) return Duel.GetFieldGroupCount(tp,0,LOCATION_MZONE) end,
+	your_st=function(tp) return Duel.GetMatchingGroupCount(Card.IsSpellTrap,tp,LOCATION_ONFIELD,0,nil) end,
+	attributes=function(tp) return Duel.GetMatchingGroup(Card.IsFaceup,tp,LOCATION_MZONE,0,nil):GetBinClassCount(Card.GetAttribute) end,
+	types=function(tp) return Duel.GetMatchingGroup(Card.IsFaceup,tp,LOCATION_MZONE,0,nil):GetBinClassCount(Card.GetRace) end}
+R.Act.move_up_to_count={cat=0,catf=function(p) return L.move_cat[p.to] or 0 end,
+	filter=function(p) return names(p,function(c) return free(c) and L.real_can_move(c,p) end) end,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local l1,l2=L.real_locs(p)
+		return COUNTED[p.count](tp)>0 and enough(tp,R.Act.move_up_to_count.filter(p),l1,l2,{n=1},e:GetHandler())
+	end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local most=COUNTED[p.count](tp)
+		if most==0 then return 0 end
+		local l1,l2=L.real_locs(p)
+		local g=choose(tp,R.Act.move_up_to_count.filter(p),l1,l2,{n=most,up_to=true},HINTMSG_TARGET,e:GetHandler())
+		if #g==0 then return 0 end
+		Duel.HintSelection(g)
+		return L.real_move(g,p)
+	end}
+R.Act.hand_stays_revealed={cat=0,op=function(e,tp,eg,ep,ev,re,r,rp,p)
+	leave_behind(e,tp,p,EFFECT_PUBLIC,function(e1)
+		e1:SetTargetRange(p.who~='opp' and LOCATION_HAND or 0,p.who~='you' and LOCATION_HAND or 0)
+	end)
+end}
+--p.what: battle, effect or any damage; p.change: none, half or double.
+R.Act.damage_changes={cat=0,op=function(e,tp,eg,ep,ev,re,r,rp,p)
+	leave_behind(e,tp,p,EFFECT_CHANGE_DAMAGE,function(e1)
+		for_players(e1,p.who)
+		e1:SetValue(function(_,_,value,reason)
+			local hit=p.what=='any' or reason&(p.what=='battle' and REASON_BATTLE or REASON_EFFECT)~=0
+			if not hit then return value end
+			if p.change=='none' then return 0 end
+			return p.change=='double' and value*2 or value//2
+		end)
+	end)
+end}
+
+--============ 13. more always-on blocks (Jan 1 2027)
+R.Aura.first_destruction_saved=function(e,p)
+	e:SetType(EFFECT_TYPE_FIELD)
+	e:SetCode(EFFECT_INDESTRUCTABLE_COUNT)
+	e:SetTargetRange(L.real_locs(p))
+	e:SetTarget(function(_,c) return L.real_sel(c,p) end)
+	local reasons=({battle=REASON_BATTLE,effect=REASON_EFFECT})[p.by] or REASON_BATTLE|REASON_EFFECT
+	e:SetValue(function(_,_,r) return r&reasons~=0 and 1 or 0 end)
+end
+R.Aura.also_attribute=function(e,p)
+	e:SetType(EFFECT_TYPE_FIELD)
+	e:SetCode(EFFECT_ADD_ATTRIBUTE)
+	e:SetTargetRange(L.real_locs(p))
+	e:SetTarget(function(_,c) return L.real_sel(c,p) end)
+	e:SetValue(p.new_attr)
+end
+R.Aura.also_type=function(e,p)
+	e:SetType(EFFECT_TYPE_FIELD)
+	e:SetCode(EFFECT_ADD_RACE)
+	e:SetTargetRange(L.real_locs(p))
+	e:SetTarget(function(_,c) return L.real_sel(c,p) end)
+	e:SetValue(p.new_race)
+end
+R.Aura.players_cannot=function(e,p)
+	e:SetType(EFFECT_TYPE_FIELD)
+	local stop=STOPPED[p.what][1]
+	e:SetCode(stop[1])
+	for_players(e,p.who)
+	if stop[2] then stop[2](e) end
+end
+--This Spell or Trap itself: from the hand, or the turn it was Set, while the held conditions are true.
+local function sooner(trap_code,quick_code)
+	return {reg=function(c,_,p)
+		local e=Effect.CreateEffect(c)
+		e:SetType(EFFECT_TYPE_SINGLE)
+		e:SetProperty(EFFECT_FLAG_SET_AVAILABLE)
+		e:SetCode(c:IsTrap() and trap_code or quick_code)
+		e:SetCondition(function(se) return states_hold(p.conds,se,se:GetHandlerPlayer()) end)
+		c:RegisterEffect(e)
+	end}
+end
+R.Rule.from_hand_if=sooner(EFFECT_TRAP_ACT_IN_HAND,EFFECT_QP_ACT_IN_NTPHAND)
+--Your activations of the cards the piece names, and their effects, cannot be negated.
+R.Rule.yours_not_negated={reg=function(c,_,p,range,cond)
+	for _,code in ipairs{EFFECT_CANNOT_INACTIVATE,EFFECT_CANNOT_DISEFFECT} do
+		local e=Effect.CreateEffect(c)
+		e:SetType(EFFECT_TYPE_FIELD)
+		e:SetCode(code)
+		e:SetRange(range)
+		if cond then e:SetCondition(cond) end
+		e:SetValue(function(se,link)
+			local te,player=Duel.GetChainInfo(link,CHAININFO_TRIGGERING_EFFECT,CHAININFO_TRIGGERING_PLAYER)
+			return te~=nil and player==se:GetHandlerPlayer() and L.real_sel(te:GetHandler(),p)
+		end)
+		c:RegisterEffect(e)
+	end
+end}
+R.Rule.no_response_to_yours={reg=function(c,_,p,range,cond)
+	local e=Effect.CreateEffect(c)
+	e:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
+	e:SetCode(EVENT_CHAINING)
+	e:SetRange(range)
+	e:SetCondition(function(se,tp,_,_,_,re,_,rp)
+		return rp==tp and L.real_sel(re:GetHandler(),p) and (not cond or cond(se))
+	end)
+	e:SetOperation(function() Duel.SetChainLimit(function(_,rp,tp) return rp==tp end) end)
+	c:RegisterEffect(e)
+end}
+--This card gains p.amount for each different p.what among the cards the piece names.
+R.Rule.stats_per_different={reg=function(c,_,p,range,cond)
+	local function boost(code)
+		local e=Effect.CreateEffect(c)
+		e:SetType(EFFECT_TYPE_SINGLE)
+		e:SetProperty(EFFECT_FLAG_SINGLE_RANGE)
+		e:SetCode(code)
+		e:SetRange(range)
+		if cond then e:SetCondition(cond) end
+		e:SetValue(function(se)
+			local g=L.real_group(se:GetHandlerPlayer(),p)
+			local bits=p.what=='attr' or p.what=='race'
+			return (bits and g:GetBinClassCount(DIFFERENT[p.what]) or g:GetClassCount(DIFFERENT[p.what]))*p.amount
+		end)
+		c:RegisterEffect(e)
+	end
+	if p.stat~='DEF' then boost(EFFECT_UPDATE_ATTACK) end
+	if p.stat~='ATK' then boost(EFFECT_UPDATE_DEFENSE) end
+end}
+--Special Summons itself without starting a Chain, as later monsters do: held conditions and costs, once per turn by name
+--when p.once says so.
+R.Rule.summon_self_if={reg=function(c,_,p)
+	local e=Effect.CreateEffect(c)
+	e:SetType(EFFECT_TYPE_FIELD)
+	e:SetCode(EFFECT_SPSUMMON_PROC)
+	e:SetProperty(EFFECT_FLAG_UNCOPYABLE)
+	e:SetRange(p.zone=='gy' and LOCATION_GRAVE or LOCATION_HAND)
+	if p.once then e:SetCountLimit(1,c:GetOriginalCode(),EFFECT_COUNT_CODE_OATH) end
+	e:SetCondition(function(se,sc)
+		if sc==nil then return true end
+		local tp=sc:GetControler()
+		return Duel.GetLocationCount(tp,LOCATION_MZONE)>0 and states_hold(p.conds,se,tp) and can_pay(p.costs,se,tp)
+	end)
+	e:SetOperation(function(se,tp) pay(p.costs,se,tp) end)
+	c:RegisterEffect(e)
+end}
+
+--============ 14. Union Monsters and other cards equipped to a monster (Jan 1 2027)
+local function equip_bonus(c,code,value,cond,set)
+	local e=Effect.CreateEffect(c)
+	e:SetType(EFFECT_TYPE_EQUIP)
+	e:SetCode(code)
+	if value~=nil then e:SetValue(value) end
+	if cond then e:SetCondition(cond) end
+	if set then set(e) end
+	c:RegisterEffect(e)
+end
+R.Rule.union_stats={reg=function(c,_,p,_,cond)
+	if p.stat~='DEF' then equip_bonus(c,EFFECT_UPDATE_ATTACK,p.amount,cond) end
+	if p.stat~='ATK' then equip_bonus(c,EFFECT_UPDATE_DEFENSE,p.amount,cond) end
+end}
+--Effects the equipped monster is unaffected by.
+local function immune_to(test)
+	return {EFFECT_IMMUNE_EFFECT,function(se,te) return te:GetOwner()~=se:GetHandler():GetEquipTarget() and test(se,te) end}
+end
+local UNION_ABILITY={
+	twice={EFFECT_EXTRA_ATTACK,1},all={EFFECT_ATTACK_ALL,1},direct={EFFECT_DIRECT_ATTACK},pierce={EFFECT_PIERCE},
+	battle={EFFECT_INDESTRUCTABLE_BATTLE,1},effect={EFFECT_INDESTRUCTABLE_EFFECT,1},
+	target={EFFECT_CANNOT_BE_EFFECT_TARGET,aux.tgoval},banish={EFFECT_BATTLE_DESTROY_REDIRECT,LOCATION_REMOVED},
+	double={EFFECT_CHANGE_BATTLE_DAMAGE,aux.ChangeBattleDamage(1,DOUBLE_DAMAGE)},
+	spells=immune_to(function(se,te) return te:IsSpellEffect() and te:GetOwnerPlayer()~=se:GetHandlerPlayer() end),
+	traps=immune_to(function(se,te) return te:IsTrapEffect() and te:GetOwnerPlayer()~=se:GetHandlerPlayer() end),
+	monsters=immune_to(function(se,te) return te:IsMonsterEffect() and te:GetOwnerPlayer()~=se:GetHandlerPlayer() end)}
+R.Rule.union_ability={reg=function(c,_,p,_,cond)
+	local code,value=table.unpack(UNION_ABILITY[p.ability])
+	equip_bonus(c,code,value,cond)
+end}
+--When the held actions of an equipped card happen: the event, and whether it is about the monster it is equipped to.
+local UNION_WHEN={
+	destroys={EVENT_BATTLE_DESTROYING,function(ec,tp,eg) return eg:IsContains(ec) end},
+	damage={EVENT_BATTLE_DAMAGE,function(ec,tp,eg,ep) return ep~=tp and eg:IsContains(ec) end},
+	attack={EVENT_ATTACK_ANNOUNCE,function(ec) return Duel.GetAttacker()==ec end},
+	attacked={EVENT_BE_BATTLE_TARGET,function(ec,tp,eg) return eg:IsContains(ec) end}}
+R.Rule.union_when={reg=function(c,_,p,_,cond)
+	local e=Effect.CreateEffect(c)
+	e:SetCategory(category(p.acts))
+	e:SetRange(LOCATION_SZONE)
+	local when=UNION_WHEN[p.when]
+	if when then
+		e:SetType(EFFECT_TYPE_FIELD+(p.must and EFFECT_TYPE_TRIGGER_F or EFFECT_TYPE_TRIGGER_O))
+		e:SetCode(when[1])
+	else
+		e:SetType(EFFECT_TYPE_IGNITION)
+		e:SetCountLimit(1)
+	end
+	e:SetCondition(function(se,tp,eg,ep)
+		local ec=se:GetHandler():GetEquipTarget()
+		return ec~=nil and (not cond or cond(se)) and (not when or when[2](ec,tp,eg,ep))
+	end)
+	e:SetTarget(function(se,tp,eg,ep,ev,re,r,rp,chk)
+		if chk==0 then return when~=nil and p.must or can_do(p.acts,se,tp,eg,ep,ev,re,r,rp) end
+	end)
+	e:SetOperation(function(se,tp,eg,ep,ev,re,r,rp) run(p.acts,nil,se,tp,eg,ep,ev,re,r,rp) end)
+	c:RegisterEffect(e)
+end}
+--Equips a Union Monster from p.zone to a monster it can go to, as its own effect would.
+local function union_host(uc,tp)
+	return function(tc) return tc:IsFaceup() and tc~=uc and uc:CheckUnionTarget(tc) and aux.CheckUnionEquip(uc,tc) end
+end
+R.Act.equip_union_from={cat=CATEGORY_EQUIP,
+	filter=function(tp,p)
+		return names(p,function(c)
+			return c:IsType(TYPE_UNION) and c:IsMonster() and free(c) and c:CheckUniqueOnField(tp) and not c:IsForbidden()
+				and Duel.IsExistingMatchingCard(union_host(c,tp),tp,LOCATION_MZONE,0,1,c)
+		end)
+	end,
+	check=function(e,tp,eg,ep,ev,re,r,rp,p)
+		return Duel.GetLocationCount(tp,LOCATION_SZONE)>0 and enough(tp,R.Act.equip_union_from.filter(tp,p),L.real_locs(p),0,{n=1})
+	end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		if Duel.GetLocationCount(tp,LOCATION_SZONE)<=0 then return 0 end
+		local uc=choose(tp,R.Act.equip_union_from.filter(tp,p),L.real_locs(p),0,{n=1},HINTMSG_EQUIP):GetFirst()
+		if not uc then return 0 end
+		local tc=choose(tp,union_host(uc,tp),LOCATION_MZONE,0,{n=1},HINTMSG_FACEUP,uc):GetFirst()
+		if not tc or not Duel.Equip(tp,uc,tc) then return 0 end
+		aux.SetUnionState(uc)
+		return 1
+	end}
+R.Act.summon_equipped={cat=CATEGORY_SPECIAL_SUMMON,
+	filter=function(e,tp)
+		return function(c)
+			return c:GetEquipTarget()~=nil and c:GetOriginalType()&TYPE_MONSTER~=0 and c:IsCanBeSpecialSummoned(e,0,tp,true,false)
+		end
+	end,
+	check=function(e,tp)
+		return Duel.GetLocationCount(tp,LOCATION_MZONE)>0 and enough(tp,R.Act.summon_equipped.filter(e,tp),LOCATION_SZONE,0,{n=1})
+	end,
+	prep=function(e,tp) Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,nil,1,tp,LOCATION_SZONE) end,
+	op=function(e,tp,eg,ep,ev,re,r,rp,p)
+		local most=room(tp,p.n)
+		if most==0 then return 0 end
+		local g=choose(tp,R.Act.summon_equipped.filter(e,tp),LOCATION_SZONE,0,{n=most,up_to=true},HINTMSG_SPSUMMON)
+		return #g>0 and Duel.SpecialSummon(g,0,tp,tp,true,false,POS_FACEUP) or 0
+	end}
+end
 --============ relics (mod_relic_blocks.py): costs, moments and always-on blocks used without a card
 --A stand-in for the effect's card, as RelicAct makes one.
 function R.RelicCost(e,tp,p,paying)
@@ -1346,7 +2143,9 @@ end
 function R.RelicAura(p,tp,cond)
 	local function make() return Effect.GlobalEffect() end
 	local function register(e)
-		if cond then e:SetCondition(cond) end
+		--the relic's condition joins the block's own one, as on cards
+		local own=e:GetCondition()
+		if cond then e:SetCondition(own and function(...) return own(...) and cond(...) end or cond) end
 		Duel.RegisterEffect(e,tp)
 	end
 	if p.k=='pay_lp_to' then return R.lp_tax(p,make,register) end

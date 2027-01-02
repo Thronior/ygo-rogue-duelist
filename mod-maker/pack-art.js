@@ -9,6 +9,7 @@ import { project } from "./store.js";
 import { game, cardId, artSourcePath } from "./schemas.js";
 import { gameURL } from "./test-in-game.js";
 import { assetURL } from "./assets.js";
+import { depAssetURL } from "./deps.js";
 import { cardArtURL } from "./card-studio.js";
 import { ask, toast } from "./ui.js";
 
@@ -83,7 +84,7 @@ function load(src) {
   return images.get(src);
 }
 
-// Every duelist with a portrait: the game's, then the mod's own.
+// Every duelist with a portrait: the mod's own, then the game's and its dependencies'.
 function duelists() {
   const own = (project.files["characters.json"]?.add || [])
     .filter((c) => c.key && c.sprite)
@@ -101,7 +102,8 @@ function duelists() {
         ref: String(c.id),
         name: c.name,
         pack: c.pack,
-        picture: fromGame("assets/" + c.sprite),
+        picture:
+          depAssetURL("assets/" + c.sprite) || fromGame("assets/" + c.sprite),
       })),
   ];
 }
@@ -110,7 +112,10 @@ function cardPicture(id) {
   const only = artSourcePath(id);
   if (only) return { src: assetURL(only), whole: false };
   return {
-    src: cardArtURL(id) || fromGame(`assets/cards/${id}.jpg`),
+    src:
+      cardArtURL(id) ||
+      depAssetURL(`cards/art/${id}.jpg`) ||
+      fromGame(`assets/cards/${id}.jpg`),
     whole: true,
   };
 }

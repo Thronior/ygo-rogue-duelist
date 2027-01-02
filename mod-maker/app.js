@@ -1845,6 +1845,7 @@ const KINDS = [
   ["code/main.js", "JavaScript: runs when the game starts"],
   ["code/deck-builder.js", "JavaScript: the deck builder screen"],
   ["code/opponent-select.js", "JavaScript: the next-opponent screen"],
+  ["code/cpu.js", "JavaScript: how the CPU plays (experimental)"],
   ["code/python/hooks.py", "Python hooks"],
   ["code/lua/global.lua", "Lua: every duel"],
   ["ui/style.css", "Styles (CSS)"],

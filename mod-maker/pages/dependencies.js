@@ -39,7 +39,7 @@ export function renderDependencies(main, rerender) {
       shown = d.id;
       openFile = null;
       toast(
-        `${d.name} is a dependency: its cards are in your card lists, and the game loads it before your mod.`,
+        `${d.name} is a dependency: its cards, relics, packs, duelists, curses, shop categories and menus are in your lists, and the game loads it before your mod.`,
         { level: "ok", seconds: 6 },
       );
       rerender();
@@ -60,7 +60,7 @@ export function renderDependencies(main, rerender) {
     main.append(
       el("p", {
         class: "muted",
-        text: "No dependencies yet. Add the ZIP of a mod you build on: its cards, archetypes and files show up here and in your card lists, without mixing into your own files.",
+        text: "No dependencies yet. Add the ZIP of a mod you build on: its cards, archetypes, relics, packs, duelists, curses, shop categories and menus show up in your lists, without mixing into your own files.",
       }),
     );
     return;
@@ -229,7 +229,7 @@ export function renderDependencies(main, rerender) {
     ),
     el("p", {
       class: "hint",
-      text: "Read-only: they stay that mod's. To change one of its cards for your mod, use Cards › Changed game cards, which now lists its cards too.",
+      text: "Read-only: they stay that mod's. To change one of its cards for your mod, use Cards › Changed game cards, which now lists its cards too; its relics, packs, duelists and curses are changed the same way on their own pages.",
     }),
     el(
       "ul",

@@ -7,6 +7,7 @@
 // can run code. "default" plays for every run; a mode can play its own (Modes page, "Run timeline").
 // The pickers and rule editors come from schemas.js, like the Modes page's.
 import { project, CHECKS } from "../store.js";
+import { depMenus, isDepMenu } from "../deps.js";
 import { el, form } from "../form.js";
 
 const TIERS = [
@@ -138,10 +139,12 @@ function strip(t) {
   );
 }
 
-const menuOptions = () =>
-  Object.keys(project.files["menus.json"]?.menus || {})
+const menuOptions = () => [
+  ...Object.keys(project.files["menus.json"]?.menus || {})
     .filter((k) => !k.startsWith("_"))
-    .map((k) => [k, project.files["menus.json"].menus[k]?.title || k]);
+    .map((k) => [k, project.files["menus.json"].menus[k]?.title || k]),
+  ...depMenus(),
+];
 // Timeline ids, for the default and for modes (Modes page "Run timeline").
 export const timelineOptions = () =>
   (project.files["timeline.json"]?.timelines || [])
@@ -556,7 +559,7 @@ function checkTimelines(files, err, warn) {
       const kind = kindOf(s),
         at = `${where}, stop ${i + 1}`;
       if (kind === "menu" && !s.menu) err(`${at}: pick the menu it opens.`);
-      else if (kind === "menu" && !menus[s.menu])
+      else if (kind === "menu" && !menus[s.menu] && !isDepMenu(s.menu))
         warn(`${at}: the menu "${s.menu}" is not on the Menus page.`);
       if (kind === "event" && !(s.do || []).length && !s.code && !s.python)
         err(`${at}: an event needs at least one action (or code).`);

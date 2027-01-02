@@ -12,6 +12,7 @@ import {
   CODE_FILE,
 } from "./lib/mod-format.js";
 import { refreshTokens } from "./tokens.js";
+import { isDepMenu } from "./deps.js";
 import {
   addedToCard,
   allChanges,
@@ -978,7 +979,11 @@ export function check(game) {
       err(
         `Shop: "${item?.name || item?.id || "an item"}" needs a name and an ID.`,
       );
-    if (item?.menu && !project.files["menus.json"]?.menus?.[item.menu])
+    if (
+      item?.menu &&
+      !project.files["menus.json"]?.menus?.[item.menu] &&
+      !isDepMenu(item.menu)
+    )
       err(
         `Shop: "${item.name || item.id}" opens the menu "${item.menu}", which this mod does not have (Menus page).`,
       );

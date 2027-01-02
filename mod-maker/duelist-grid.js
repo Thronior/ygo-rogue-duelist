@@ -7,6 +7,7 @@ import { project } from "./store.js";
 import { assetURL } from "./assets.js";
 import { game } from "./schemas.js";
 import { gameURL } from "./test-in-game.js";
+import { depAssetURL } from "./deps.js";
 
 // Every duelist a mod can name: {ref, name, picture, mod}.
 // Tile.ref is the game duelist's id as text, or the mod duelist's key (what the mod files store). `opponents` also offers opponent-only mod duelists (playable: false).
@@ -14,6 +15,8 @@ export function duelistTiles({ opponents = false } = {}) {
   // Full URL of a game duelist picture, resolved against the game page the Mod Maker tests in (test-in-game.js); '' when unknown.
   const pictureURL = (sprite) => {
     if (!sprite) return "";
+    const fromDependency = depAssetURL("assets/" + sprite);
+    if (fromDependency) return fromDependency;
     try {
       return new URL("assets/" + sprite, gameURL()).href;
     } catch {

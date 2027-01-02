@@ -97,6 +97,8 @@ let places = new Map(),
   families = {},
   rowOf = () => null;
 const offered = new WeakMap();
+// Open editors that show small blocks (block-style.js): no menus.
+const withoutMenus = new WeakSet();
 
 const placeId = (category, key) => `${category} ${key}`;
 // data: block-families.json; findRow(category, key): the block's row in game-data.json.
@@ -115,16 +117,9 @@ export const familyOf = (category, key) =>
 // "ygo_relic_do__draw" -> ["relic_do", "draw"].
 const partsOf = (type) => /^ygo_(.+?)__(.+)$/.exec(type)?.slice(1) || [];
 
-// What a choice is called: its own name, or the block's text with its settings in words.
-export function choiceText(category, key) {
-  const family = familyOf(category, key),
-    row = rowOf(category, key);
-  if (family.names?.[key]) return family.names[key];
-  let text = (
-    isModBlock(key)
-      ? row.label
-      : [row.tclause, row.text || row.label].filter(Boolean).join("; ")
-  )
+// A block's text with its settings in words.
+const inWords = (text) =>
+  text
     .replace(/\{(\w+)\}/g, (all, setting) => settingInWords(setting))
     .replace(/\b(1|a|each|that) chosen cards\b/g, "$1 chosen card")
     .replace(/\bchosen cards? (monsters?)\b/g, "chosen $1")
@@ -132,6 +127,16 @@ export function choiceText(category, key) {
     .replace(/^(?:it|they) (?=cannot|must|can)/, "the target ")
     .replace(/\s+/g, " ")
     .trim();
+// What a choice is called: its own name, or the block's text.
+export function choiceText(category, key) {
+  const family = familyOf(category, key),
+    row = rowOf(category, key);
+  if (family.names?.[key]) return family.names[key];
+  let text = inWords(
+    isModBlock(key)
+      ? row.label
+      : [row.tclause, row.text || row.label].filter(Boolean).join("; "),
+  );
   if (text.length > MAX_CHOICE_TEXT)
     text = text.slice(0, MAX_CHOICE_TEXT).replace(/\s+\S*$/, "") + "…";
   if (row.forced) text += " (must be used)";
@@ -149,16 +154,28 @@ export function offerBlocks(workspace, category, keys) {
   if (!offered.has(workspace)) offered.set(workspace, {});
   offered.get(workspace)[category] = new Set(keys);
 }
+// The editor a block is in; a block of the toolbox's list is in a workspace of its own.
+const homeOf = (block) => block.workspace.targetWorkspace || block.workspace;
+export function useMenus(workspace, on) {
+  if (on) withoutMenus.delete(workspace);
+  else withoutMenus.add(workspace);
+}
 function isOffered(block, category, key) {
-  const home = block.workspace.targetWorkspace || block.workspace,
-    keys = offered.get(home)?.[category];
+  const keys = offered.get(homeOf(block))?.[category];
   return !keys || keys.has(key);
 }
 
 // The list of a category: one entry per family, under section titles. rows: the blocks that fit (and match the search);
 // entryOf(row): a block's toolbox entry. searching: rows come best match first, and stay in that order.
-export function familyEntries(category, rows, entryOf, searching = false) {
-  if (searching) return foundEntries(category, rows).map(entryOf);
+// small: the search of small blocks shows all of them.
+export function familyEntries(
+  category,
+  rows,
+  entryOf,
+  { searching = false, small = false } = {},
+) {
+  if (searching)
+    return (small ? rows : foundEntries(category, rows)).map(entryOf);
   const byKey = new Map(rows.map((row) => [row.key, row])),
     out = [];
   let section = "";
@@ -178,6 +195,33 @@ export function familyEntries(category, rows, entryOf, searching = false) {
   }
   const single = rows.filter((row) => !familyOf(category, row.key));
   return [...out, ...single.map(entryOf)];
+}
+
+// The blocks of a category as small ones: [{id, label, groups: [{name, rows}]}], a part per family. Left to the menus
+// and the search: families of ready-made effects, each copying one real card.
+export function smallParts(category, rows) {
+  const byKey = new Map(rows.map((row) => [row.key, row]));
+  const parts = (families[category] || [])
+    .filter((family) => !family.ready)
+    .map(({ id, label, menus }) => ({
+      id,
+      label,
+      groups: Object.entries(menus)
+        .map(([name, keys]) => ({
+          name,
+          rows: keys.flatMap((key) => byKey.get(key) || []),
+        }))
+        .filter((group) => group.rows.length),
+    }))
+    .filter((part) => part.groups.length);
+  const single = rows.filter((row) => !familyOf(category, row.key));
+  if (parts.length && single.length)
+    parts.unshift({
+      id: "alone",
+      label: "Basics",
+      groups: [{ name: "", rows: single }],
+    });
+  return parts;
 }
 
 // The best few blocks of each family.
@@ -201,9 +245,21 @@ export function addFamilyMenus(blockly, entryFor) {
     const init = definition.init;
     definition.init = function () {
       init.call(this);
+      addEmptyHints(this);
+      if (withoutMenus.has(homeOf(this))) {
+        addTarget(this, rowOf(category, key));
+        return;
+      }
       addMenus(blockly, this, { category, key, ...place }, entryFor);
     };
   }
+}
+// An older block says only what happens to its target ("destroy it"): without the menu, a line above names the target.
+function addTarget(block, { key, tclause }) {
+  if (!tclause || isModBlock(key)) return;
+  const line = block.inputList.length;
+  block.appendDummyInput().appendField(inWords(tclause) + ";");
+  block.moveNumberedInputBefore(line, 0);
 }
 // The menu names the block already: its own first line loses the name, and goes when nothing else is on it.
 function dropRepeatedName(block, name) {
@@ -260,7 +316,6 @@ function addMenus(blockly, block, { category, key, family, group }, entryFor) {
     if (isModBlock(key)) dropRepeatedName(block, chosen);
     else dropRepeatedText(block, chosen);
   }
-  addEmptyHints(block);
   const row = block
     .appendEndRowInput(MENU_INPUT)
     .appendField(`${family.label}:`);
@@ -268,6 +323,8 @@ function addMenus(blockly, block, { category, key, family, group }, entryFor) {
     const field = new blockly.FieldDropdown(options);
     row.appendField(field, name);
     field.setValue(value);
+    // The block's type says what the menu shows: nothing to save, so a saved block opens in either style.
+    field.isSerializable = () => false;
     field.setValidator(pick(keyOf));
   };
   if (Object.keys(family.menus).length > 1)

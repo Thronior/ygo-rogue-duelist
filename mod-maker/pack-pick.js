@@ -8,6 +8,7 @@ import { project } from "./store.js";
 import { assetURL } from "./assets.js";
 import { game } from "./schemas.js";
 import { gameURL } from "./test-in-game.js";
+import { depAssetURL } from "./deps.js";
 
 // Every rarity a card can have in a pack (user, Dec 10: "add more rarity options to packs"). Common cards come from the
 // pack's common slot, all others from its rare slot; the name is the card's label when the pack opens, and its kind
@@ -75,6 +76,8 @@ export const packName = (id) =>
 export function packPicture(id) {
   if (modPacks().some((pack) => pack.id === id))
     return assetURL(`assets/packs/${id}.jpg`) || "";
+  const fromDependency = depAssetURL(`assets/packs/${id}.jpg`);
+  if (fromDependency) return fromDependency;
   try {
     return new URL(`assets/packs/${id}.jpg`, gameURL()).href;
   } catch {

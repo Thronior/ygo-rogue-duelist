@@ -11,6 +11,7 @@ import { duelistsField } from "../duelist-grid.js";
 import { relicOptions } from "../pickers.js";
 import { shopPreview } from "./shop-preview.js";
 import { project } from "../store.js";
+import { depMenus } from "../deps.js";
 import { toast } from "../ui.js";
 import { icon } from "../icons.js";
 
@@ -134,11 +135,12 @@ function givesBox(item, rerender) {
 // Items that open a menu (user, Dec 11: "added items in the shop can also open a menu and be free to access. For example
 // players should be able to add a button to the shop that lets them trade cards for money or random other cards"): the
 // mod's menus (Menus page), and a ready-made card trader to start from.
-const menuOptions = () =>
-  Object.entries(project.files["menus.json"]?.menus || {}).map(([id, menu]) => [
-    id,
-    menu?.title ? `${menu.title} (${id})` : id,
-  ]);
+const menuOptions = () => [
+  ...Object.entries(project.files["menus.json"]?.menus || {}).map(
+    ([id, menu]) => [id, menu?.title ? `${menu.title} (${id})` : id],
+  ),
+  ...depMenus(),
+];
 // The ready-made card trader menu (menus.json format).
 const TRADER = {
   title: "Card trader",

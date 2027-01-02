@@ -328,10 +328,19 @@ Member`) and Fusion materials by archetype follow the code by themselves; card e
   `battle_phase`, `your_standby` (until your next Standby Phase), `your_next_turn` or `permanent`.
 - **Which cards:** the newer blocks (`count_cards`, `banish_cards`, `target_negate`...; the full list with every setting
   is `data/mod-blocks.json`) take the same filter, every part optional: `kind` (`monster`, `spell`, `trap`, `st`),
-  `frame` (`normal`, `effect`, `fusion`, `ritual`, `flip`, `spirit`, `toon`, `union`), `stype` (`quick`, `continuous`,
+  `frame` (`normal`, `effect`, `fusion`, `ritual`, `flip`, `spirit`, `toon`, `union`,
+  `gemini`, `tuner`, `synchro`, `xyz`, `pendulum`, `link`), `stype` (`quick`, `continuous`,
   `equip`, `field`, `counter`...), `attr`, `race`, `setcode`, `names`, `level_eq`/`level_min`/`level_max`,
-  `atk_min`/`atk_max`, `def_min`/`def_max`, `pos`, `faceup`. `{"k": "banish_cards", "n": 2, "race": "Zombie",
+  `atk_eq`/`atk_min`/`atk_max`, `def_eq`/`def_min`/`def_max`, `mentions` (a card ID its text names, with the name in
+  `mentions_name`), `pos`, `faceup`. `{"k": "banish_cards", "n": 2, "race": "Zombie",
 "level_max": 4}` is "banish 2 Level 4 or lower Zombie monsters from your GY".
+- **What a card mentions:** a card made from blocks mentions every other card its text names in quotes, and `mentions`
+  finds it. A card with its own Lua lists them itself (`s.listed_names={5405694}`).
+- **Total ATK, DEF or Level:** the condition `total_stat` adds up your monsters: `stat` is `ATK`, `DEF` or `Level`, and
+  `zone` is `mzone` (when left out), `gy` or `banished`.
+- **Monsters as Continuous Spells, and Equip Spells that banish:** the action `place_as_spell` puts a monster face-up in
+  your Spell & Trap Zone as a Continuous Spell (`zone`: `self` for this card, `mzone`, `hand`, `deck`, `gy`...). The
+  always-on `equip_battle_banish` banishes the monsters the equipped monster destroys by battle.
 - **You can activate 1 of these effects:** the action `choose_effect` holds 2 to 5 `branches`, each a small effect of its
   own with `conds`, `costs` and `acts`: `{"k": "choose_effect", "branches": [{"acts": [{"k": "draw", "n": 1}]}, {"costs":
 [{"k": "lp", "n": 500}], "acts": [{"k": "damage", "n": 800}]}]}`. A branch that cannot be done is not offered, and
@@ -339,13 +348,44 @@ Member`) and Fusion materials by archetype follow the code by themselves; card e
   or `both_if` with `both_conds` ("or if ..., you can activate all of them, in sequence"). `who`: `you`, `opp` (your
   opponent chooses) or `random`.
 - **Actions inside an effect:** `do_if` (`conds`, `acts`, `else_acts`: "if ..., ... Otherwise, ..."), `do_later`
-  (`when`, `acts`), `do_after_paying` (`costs`, `acts`: "you can ..., and if you do, ...") and `reveal_top_card`.
+  (`when`, `acts`; `when` is `end_phase`, `your_next_standby`, `next_standby`, `opp_standby`, `your_turn`, `opp_turn`,
+  `your_end`, `opp_end` or `turns_later` with `turns`: 1 is the next turn's End Phase; `your_nth_end` and `opp_nth_end`
+  count that player's End Phases after activation up to `turns`, this turn's too. "Special Summon this card from
+  your GY" works inside it while the card stays in the GY. Older mods have `your_standby`, which still works as before: made
+  in your Standby Phase, it happens in that same one), `do_after_paying` (`costs`, `acts`: "you can ..., and if you do, ...") and `reveal_top_card`.
   `"link": "if_done"` on an action writes "and if you do" before it instead of "then", and it only happens when the
   action before it did something.
+- **Whole hands:** `discard_whole_hand` (`who`: `you`, `opp` or `both`). With `do_later`: `{"k": "do_later", "when":
+  "opp_nth_end", "turns": 2, "acts": [{"k": "discard_whole_hand", "who": "opp"}]}` is "during your opponent's 2nd End
+  Phase after activation, your opponent discards their entire hand".
+- **Those cards:** after an action that moves, Summons or destroys cards, the next ones can be about the same cards:
+  `move_those` (`to`: `destroy`, `banish`, `hand`, `deck`, `grave`, `summon`), `stats_of_those`, `negate_those`,
+  `those_cannot` (`what`: `attack`, `effects`, `position`, `tribute`, `battle`, `destroy`), `lp_by_those`, `per_those`
+  (`what`: `damage`, `gain`, `draw`) and `those_leave_later`. The condition `those_are`, used in `do_if`, asks what
+  they are: "if any of those cards is a Dragon monster, ...".
+- **Locks and changes for a time:** `player_cannot` and the always-on `players_cannot` (`who`: `you`, `opp`, `both`;
+  `what`: `search`, `draw`, `extra`, `gy_summon`, `deck_summon`, `banish`, `tribute`, `gy_effects`, `hand_effects`,
+  `set`), `damage_changes` (`change`: `half`, `none`, `double`), `protect_all`, `negate_all`, `hand_stays_revealed`,
+  `all_become_attribute`, `all_become_type`, `switch_all_stats` and `multiply_stats` take the `duration` above.
+  `each_time` runs its `acts` every time its `event` happens: "each time your opponent Special Summons a monster until
+  the end of this turn, draw 1 card".
+- **Cards from the hand, and by themselves:** the always-on `from_hand_if` activates a Spell/Trap from the hand when its
+  `conds` are true, and `summon_self_if` Special Summons the monster by itself (`zone`: `hand` or `gy`, with `conds`
+  and `costs`). The limits `one_effect_per_turn` and `no_response_by` (`reply`: `monster`, `spell`, `trap`) go on any
+  activated effect.
+- **Union Monsters:** the always-on `union_stats` (`amount`, `stat`), `union_ability` (`ability`: `twice`, `all`,
+  `direct`, `pierce`, `double`, `banish`, `battle`, `effect`, `target`, `spells`, `traps`, `monsters`) and `union_when`
+  (`when`: `destroys`, `damage`, `attack`, `attacked`, `main`, with its `acts`) are what the monster equipped with it
+  gains. `equip_union_from` equips a Union from your hand, Deck or GY, and `summon_equipped` Special Summons your
+  equipped Monster Cards.
 - **One block per kind of effect:** the block editor lists one block for "Destroy", "Draw cards", "Discard" and so on.
   The menus on top of the block choose which effect it is, and the other settings follow. Mods made before this open as
   the same blocks and save the same way. A new card or relic starts with an Effect block: only what is inside one is
   saved, and the editor says when a block is outside.
+- **Blocks with menus or small blocks:** the two buttons beside the search box choose what the lists show. "Small
+  blocks" has one block for each thing an effect can do, in a list for each kind of effect, to chain under each other.
+  Both save the same, so you can change at any time. Ready-made effects that copy one real card stay under "Blocks with
+  menus"; the search finds them in both.
 - **Split a big block:** the block editor's "Split into smaller blocks" button rebuilds a block that does several things
   from smaller ones you can change one by one. The old blocks keep working as they are.
 - **Effects with code:** `cards/scripts/c<id>.lua`, an EDOPro card script. Lua is code: players are asked to trust
@@ -2389,6 +2429,7 @@ curses}`. A hidden opponent's name is given too: show it only when `revealed` is
   and `mod`. A part that throws shows one message and the screen goes on without it. Styles in `ui/*.css` change the
   screen's look too (`.route-page`, `.routes`, `.opponent`).
 
+- `code/cpu.js`: your own CPU, see [Your own CPU](#your-own-cpu-codecpujs-experimental) below.
 - Run timelines: `api.on('stop', s => ...)` in `code/main.js` hears of every stop of the run's timeline (see Run
   timelines: "Code at any stop").
 - `code/python/hooks.py`: functions `on_content_loaded(content)` and `on_cards_installed(game)`, and
@@ -2412,6 +2453,64 @@ value)` calls `dispatch(name, value, save)` there and resolves to what it return
 - Locks from Python (`mod_unlocks`): `register(kind, key, name, unlock, mod)`, `available(kind, key, profile)` and
   `lock_text(kind, key)`. In the page, `profile.mod_locks["<kind>:<key>"]` is `{id, text, done}` (`modLocked` and
   `modLockText` in `mod-unlocks.js`).
+
+### Your own CPU: code/cpu.js (experimental)
+
+Your own code can pick the CPU's moves in duels. Try CPU hints (`cpu.json`) first: they need no code and are enough for
+most cards. This is new, so details may still change; fields will be added, and the ones below should keep their names.
+A working mod to copy from is [examples/cpu-sample](examples/cpu-sample).
+
+```js
+export default function (cpu) {
+  cpu.add({
+    id: "my-cpu",
+    plays: (duel) => duel.cpu.name === "Aria",
+    choose(question, memory, duel) {
+      if (question.kind !== "battle") return; // the game's CPU decides
+      return question.moves.find((move) => move.does === "attack")?.index;
+    },
+  });
+}
+```
+
+- **`plays(duel)`** (optional): which duels this CPU plays; left out, all of them. `duel` is `{mode, cpu: {id, name},
+  opponent: {id, name}, boss}`. `mode` is `campaign`, `free`, `tag`, `watch` (Watch CPU Duel, where it can play both
+  sides) or `deck_test` (`name` is then the deck's name). In `tag` and `deck_test` there is no `id`, and `boss` is only ever true in `campaign`.
+- **`choose(question, memory, duel)`** runs for every decision. Return a move's `index`, or, for the kinds `cards` and
+  `tribute`, a list of card indexes such as `[0, 2]`. Return nothing and the game's CPU decides, so you can write code
+  for one card or one situation only. It must answer at once: no `async`.
+- **`memory`** is an empty object of your own, kept for the whole duel (one per side).
+- With several CPUs, the one added last is asked first; the next one is asked when it returns nothing.
+
+`question` holds:
+
+- `kind`: `main` (Main Phase), `battle`, `chain` (activate something in response?), `effect` and `yes_no`, `option`,
+  `position`, `zone`, `number`, `pick` (cards one by one), `cards` and `tribute`. Other decisions (cards that must add
+  up to a Level, counters, sorting, naming a card) stay with the game's CPU and are not asked.
+- `moves`: the legal moves, `[{index, does, text, card}]`. `does` is `summon`, `special_summon`, `set_monster`,
+  `set_spell_trap`, `activate`, `change_position`, `battle_phase`, `main_phase_2`, `end_turn`, `attack`, `pass`, `yes`,
+  `no`, `attack`/`defense`/`face_down_defense` (for `position`), `select`/`unselect`/`finish` (for `pick`) or
+  `choose`. A `zone` move has `side`, `zone` and `slot`.
+- `cards`, `min` and `max` for `cards` and `tribute` (`moves` is empty then): the cards to choose from, each with its
+  `index`; a Tribute's `worth` is how many Tributes it counts for. `hint` is EDOPro's HINTMSG number (500 Tribute, 501
+  discard, 502 destroy...) or null.
+- `gameMove`: what the game's CPU would do, in the same form (null when that is not one of the moves).
+- `me` and `opponent`: `{lp, hand, monsters, spells, graveyard, banished, deck, extra}`; `deck` and `extra` are counts.
+- `turn`, `phase` (`draw`, `standby`, `main1`, `battle`, `main2`, `end`), `myTurn`, `text` (the question, when it has
+  one), `source` (`{id, name}`, the card whose effect is asking, or null) and `chain` (`[{id, name, side}]`).
+
+A card is `{id, name, side ("me" or "opponent"), zone, slot, faceUp, attackPosition, type, race, attribute, level, atk,
+def, negated, attacks}`; `atk` and `def` are the current ones. **The CPU does not cheat:** a card it cannot see, such as
+your hand or a Set card, has `id` 0 and no name, and a Set monster's ATK and DEF are the game's usual guess.
+
+Everything you get is a copy, so changing it changes nothing in the duel. Code that throws, returns something that is
+not legal, or takes over 250 ms three times is switched off for the rest of that duel: the game's CPU takes over and
+the Mods window says why. After 200 answers in one turn the game's CPU finishes the turn. Code that never returns
+freezes the game, so keep loops short; phones are several times slower than a PC.
+
+It plays the CPU's side in the campaign, Free Duels, Tag, Watch CPU Duel and the Mod Maker's "Test against…", where it
+plays only the tested deck, so the win rate compares it with the game's CPU. It does not play in Draft Duels, Shadow
+Betting, the tutorial, or for the player (Autoplay, Millennium Puzzlebox).
 
 ## Mods made with the Mod Studio
 
